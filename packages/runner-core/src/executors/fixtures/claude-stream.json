@@ -1,0 +1,699 @@
+{
+  "01-einfach": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-1"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.00171466,
+      "duration_ms": 810,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 7961,
+        "cache_read_input_tokens": 11926,
+        "output_tokens": 6
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-1"
+    }
+  ],
+  "02-werkzeug": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-2"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "Read", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-1",
+            "content": "Synthetic tool output.",
+            "is_error": false
+          }
+        ]
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.0019869600000000003,
+      "duration_ms": 1552,
+      "usage": {
+        "input_tokens": 4,
+        "cache_creation_input_tokens": 8099,
+        "cache_read_input_tokens": 31776,
+        "output_tokens": 98
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-2"
+    }
+  ],
+  "03-mcp": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [{ "name": "example-1", "status": "connected" }],
+      "session_id": "example-session-3"
+    },
+    { "type": "system", "subtype": "thinking_tokens", "session_id": "example-session-3" },
+    { "type": "system", "subtype": "thinking_tokens", "session_id": "example-session-3" },
+    { "type": "assistant", "message": { "content": [] } },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "ToolSearch", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-1",
+            "content": [
+              { "type": "text", "text": "Synthetic tool output." },
+              { "type": "text", "text": "Synthetic tool output." }
+            ],
+            "is_error": false
+          }
+        ]
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "mcp__mini__echo", "id": "call-2", "input": {} }]
+      }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-2",
+            "content": [{ "type": "text", "text": "echo: ping" }],
+            "is_error": false
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "mcp__mini__fail", "id": "call-3", "input": {} }]
+      }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-3",
+            "content": "intentional failure",
+            "is_error": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.0018071399999999998,
+      "duration_ms": 2850,
+      "usage": {
+        "input_tokens": 6,
+        "cache_creation_input_tokens": 5704,
+        "cache_read_input_tokens": 54924,
+        "output_tokens": 233
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-3"
+    }
+  ],
+  "04-resume": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-1"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.00281136,
+      "duration_ms": 903,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 4668,
+        "cache_read_input_tokens": 15290,
+        "output_tokens": 20
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-1"
+    }
+  ],
+  "05-fehler-modell": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-4"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": true,
+      "terminal_reason": "api_error",
+      "api_error_status": 404,
+      "total_cost_usd": 0,
+      "duration_ms": 677,
+      "usage": {
+        "input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 0
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-4"
+    }
+  ],
+  "06-fehler-resume": [
+    {
+      "type": "result",
+      "subtype": "error_during_execution",
+      "is_error": true,
+      "startup_failure_reason": "resume_target_not_found",
+      "total_cost_usd": 0,
+      "duration_ms": 0,
+      "usage": {
+        "input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 0
+      },
+      "errors": ["Synthetic error."],
+      "session_id": "example-session-5"
+    }
+  ],
+  "07-budget": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-6"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "Bash", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "result",
+      "subtype": "error_max_budget_usd",
+      "is_error": true,
+      "terminal_reason": "budget_exhausted",
+      "total_cost_usd": 0.00113703,
+      "duration_ms": 1210,
+      "usage": {
+        "input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 0
+      },
+      "errors": ["Synthetic error."],
+      "session_id": "example-session-6"
+    }
+  ],
+  "08-abgelehnt": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-7"
+    },
+    { "type": "system", "subtype": "thinking_tokens", "session_id": "example-session-7" },
+    { "type": "system", "subtype": "thinking_tokens", "session_id": "example-session-7" },
+    { "type": "assistant", "message": { "content": [] } },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "Write", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "system",
+      "subtype": "permission_denied",
+      "tool_name": "Write",
+      "session_id": "example-session-7"
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-1",
+            "content": "Synthetic tool output.",
+            "is_error": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    { "type": "system", "subtype": "thinking_tokens", "session_id": "example-session-7" },
+    { "type": "system", "subtype": "thinking_tokens", "session_id": "example-session-7" },
+    { "type": "assistant", "message": { "content": [] } },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.00161638,
+      "duration_ms": 2720,
+      "usage": {
+        "input_tokens": 4,
+        "cache_creation_input_tokens": 5582,
+        "cache_read_input_tokens": 34658,
+        "output_tokens": 306
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-7"
+    }
+  ],
+  "09-max-turns": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-8"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "Bash", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-1",
+            "content": "Synthetic tool output.",
+            "is_error": false
+          }
+        ]
+      }
+    },
+    {
+      "type": "result",
+      "subtype": "error_max_turns",
+      "is_error": true,
+      "terminal_reason": "max_turns",
+      "total_cost_usd": 0.0002627,
+      "duration_ms": 1673,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 19850,
+        "output_tokens": 128
+      },
+      "errors": ["Synthetic error."],
+      "session_id": "example-session-8"
+    }
+  ],
+  "10-fehler-auth": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "ANTHROPIC_API_KEY",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-9"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": true,
+      "terminal_reason": "api_error",
+      "api_error_status": 401,
+      "total_cost_usd": 0,
+      "duration_ms": 334,
+      "usage": {
+        "input_tokens": 0,
+        "cache_creation_input_tokens": 0,
+        "cache_read_input_tokens": 0,
+        "output_tokens": 0
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-9"
+    }
+  ],
+  "11-abbruch-sigint": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-10"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "Bash", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-1",
+            "content": "Synthetic tool output.",
+            "is_error": true
+          }
+        ]
+      }
+    },
+    {
+      "type": "user",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "result",
+      "subtype": "error_during_execution",
+      "is_error": true,
+      "terminal_reason": "aborted_tools",
+      "total_cost_usd": 0.0012254100000000001,
+      "duration_ms": 4187,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 5120,
+        "cache_read_input_tokens": 14771,
+        "output_tokens": 107
+      },
+      "errors": ["Synthetic error."],
+      "session_id": "example-session-10"
+    }
+  ],
+  "12-abbruch-sigterm": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-11"
+    },
+    {
+      "type": "assistant",
+      "message": {
+        "content": [{ "type": "tool_use", "name": "Bash", "id": "call-1", "input": {} }]
+      }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "user",
+      "message": {
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "call-1",
+            "content": "Synthetic tool output.",
+            "is_error": true
+          }
+        ]
+      }
+    }
+  ],
+  "13-partial": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-12"
+    },
+    { "type": "system", "subtype": "status", "session_id": "example-session-12" },
+    { "type": "stream_event" },
+    { "type": "stream_event" },
+    { "type": "stream_event" },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    { "type": "stream_event" },
+    { "type": "stream_event" },
+    { "type": "stream_event" },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.00116611,
+      "duration_ms": 863,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 5076,
+        "cache_read_input_tokens": 14771,
+        "output_tokens": 6
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-12"
+    }
+  ],
+  "14-resume-anderer-ordner": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-1"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.0030602700000000004,
+      "duration_ms": 987,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 233,
+        "cache_read_input_tokens": 19911,
+        "output_tokens": 6
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-1"
+    }
+  ],
+  "16-mode-default": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-13"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.00116331,
+      "duration_ms": 969,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 5067,
+        "cache_read_input_tokens": 14771,
+        "output_tokens": 4
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-13"
+    }
+  ],
+  "17-resume-budget": [
+    {
+      "type": "system",
+      "subtype": "init",
+      "apiKeySource": "none",
+      "claude_code_version": "2.1.346",
+      "model": "example-model",
+      "mcp_servers": [],
+      "session_id": "example-session-1"
+    },
+    {
+      "type": "assistant",
+      "message": { "content": [{ "type": "text", "text": "Synthetic example text." }] }
+    },
+    {
+      "type": "rate_limit_event",
+      "rate_limit_info": { "status": "allowed", "rateLimitType": "five_hour" }
+    },
+    {
+      "type": "result",
+      "subtype": "success",
+      "is_error": false,
+      "terminal_reason": "completed",
+      "api_error_status": null,
+      "total_cost_usd": 0.0033248300000000004,
+      "duration_ms": 853,
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 312,
+        "cache_read_input_tokens": 19996,
+        "output_tokens": 4
+      },
+      "result": "Synthetic example result.",
+      "session_id": "example-session-1"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "create": "Neue Karte",
+  "addCard": "Karte hinzufügen",
+  "previous": "Vorherige Spalte",
+  "next": "Nächste Spalte",
+  "position": "{{index}} von {{count}}",
+  "choose": "Spalte auswählen",
+  "options": "Projektoptionen",
+  "errors": {
+    "slug_taken": "Dieses Kürzel wird schon verwendet.",
+    "project_not_archived": "Archiviere das Projekt, bevor du es löschst.",
+    "unknown_connection": "Diese Verbindung gibt es nicht.",
+    "repo_exists": "Dieses Repo ist schon mit dem Projekt verknüpft.",
+    "unknown_column": "Diese Spalte gehört nicht zum Projekt.",
+    "last_column": "Die letzte Spalte kann nicht gelöscht werden.",
+    "column_not_empty": "In der Spalte liegen noch Karten.",
+    "invalid_neighbor": "Das Board hat sich geändert. Bitte verschiebe die Karte noch einmal.",
+    "card_archived": "Die Karte ist archiviert. Stelle sie zuerst wieder her.",
+    "invalid_dependency": "Eine Karte kann nur auf andere Karten desselben Projekts warten.",
+    "dependency_cycle": "So würden die Karten gegenseitig aufeinander warten."
+  },
+  "back": "Projekte",
+  "paused": "Automatik pausiert",
+  "kind": {
+    "code": "Code",
+    "new_project": "Neues Projekt",
+    "action": "Aktion",
+    "research": "Recherche",
+    "plugin_build": "Plugin bauen",
+    "custom": "Eigener Typ"
+  },
+  "priority": {
+    "hoch": "Hoch",
+    "mittel": "Mittel",
+    "niedrig": "Niedrig"
+  },
+  "role": {
+    "backlog": "Ideen",
+    "todo": "Offen",
+    "ready": "Bereit",
+    "running": "In Arbeit",
+    "review": "Review",
+    "waiting": "Wartet",
+    "done": "Erledigt",
+    "blocked": "Blockiert",
+    "custom": "Eigene"
+  },
+  "approval": {
+    "none": "Keine Freigaben",
+    "external": "Bei Wirkung nach außen",
+    "plan": "Plan freigeben",
+    "every_step": "Jeden Schritt"
+  },
+  "checks": {
+    "none": "ohne Checks",
+    "pending": "Checks laufen",
+    "success": "Checks grün",
+    "failure": "Checks rot"
+  },
+  "card": {
+    "agent": "Agent",
+    "scheduled": "Hat einen Zeitplan",
+    "blocked": "Wartet auf andere",
+    "pr": "PR #{{number}}, {{checks}}"
+  },
+  "column": {
+    "new": "+ Spalte",
+    "create": "Spalte anlegen",
+    "save": "Speichern",
+    "name": "Name",
+    "role": "Rolle",
+    "trigger": "Auslöser beim Betreten",
+    "limit": "Höchstzahl Karten (WIP)",
+    "limitHint": "Leer lassen für keine Grenze.",
+    "collapsed": "Eingeklappt anzeigen",
+    "left": "Nach links",
+    "right": "Nach rechts",
+    "delete": "Spalte löschen",
+    "confirmDelete": "Endgültig löschen",
+    "moveTo": "Karten verschieben nach",
+    "editTitle": "Spalte „{{name}}“",
+    "add": "Karte in „{{name}}“ anlegen",
+    "settings": "Spalte „{{name}}“ bearbeiten",
+    "drag": "Spalte „{{name}}“ verschieben",
+    "expand": "Spalte „{{name}}“ ausklappen",
+    "starts": "Startet einen Lauf"
+  },
+  "trigger": {
+    "none": "Nichts tun",
+    "start_run": "Lauf starten",
+    "details": "Einstellungen für den Lauf",
+    "requireReady": "Nur wenn alle Abhängigkeiten erledigt sind",
+    "onlyKinds": "Nur für diese Kartentypen (keine Auswahl: alle)",
+    "executor": "Ausführer",
+    "model": "Modell",
+    "approval": "Freigabestufe",
+    "default": "Standard"
+  },
+  "quickAdd": {
+    "label": "Titel der neuen Karte",
+    "placeholder": "Titel, Enter zum Anlegen"
+  },
+  "filter": {
+    "toggleSearch": "Suche ein- oder ausblenden",
+    "search": "Karten suchen",
+    "button": "Filter",
+    "active": "Filter ({{count}})",
+    "label": "Label",
+    "kind": "Typ",
+    "status": "Status",
+    "priority": "Priorität",
+    "all": "Alle",
+    "agentOnly": "Nur von Agent",
+    "reset": "Zurücksetzen"
+  },
+  "dnd": {
+    "instructions": "Leertaste hebt auf, Pfeiltasten verschieben, Leertaste legt ab, Escape bricht ab. Enter öffnet eine Karte.",
+    "start": "{{item}} aufgehoben.",
+    "over": "{{item}} liegt über {{target}}.",
+    "end": "{{item}} abgelegt.",
+    "cancel": "Verschieben von {{item}} abgebrochen."
+  }
+}

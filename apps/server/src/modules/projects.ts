@@ -1,0 +1,206 @@
+/** Projects and their repositories (PLAN 5.2). */
+import type { FastifyPluginAsync } from 'fastify';
+import { createRepositories, sortKeyBetween } from '@werkbank/db';
+import { DEFAULT_COLUMNS, projectCreateSchema, type Project } from '@werkbank/shared';
+import { actorOf, assertOwnerChange } from '../auth/guard.ts';
+import { apiCards, findProject, sortFor } from '../board/common.ts';
+import {
+  positionSchema,
+  projectListQuerySchema,
+  projectPatchSchema,
+  repoCreateSchema,
+  repoUpdateSchema,
+  toArchived,
+} from '../board/schemas.ts';
+import { AppError, notFound, parse } from '../errors.ts';
+
+/** The part of the project defaults an API token may not change. */
+const guarded = (defaults: Project['defaults']) => [
+  defaults.test_command || null,
+  defaults.setup_command || null,
+  defaults.approval_level ?? null,
+];
+
+type Id = { Params: { id: string } };
+type RepoId = { Params: { id: string; repoId: string } };
+
+const slugTaken = () =>
+  new AppError(409, 'board.slug_taken', 'Dieses Kürzel wird schon verwendet.');
+
+const projects: FastifyPluginAsync = async (app) => {
+  const { ctx } = app;
+  const { repos, events } = ctx;
+
+  const publish = (type: string, project_id: string, data: unknown) =>
+    events.publish({ type, project_id, data });
+  const publishProject = (type: string, project: Project) => publish(type, project.id, { project });
+
+  const details = (project: Project) => ({
+    project,
+    columns: repos.columns.listByProject(project.id),
+    repos: repos.projectRepos.listByProject(project.id),
+  });
+
+  app.get('/api/projects', async (request) => {
+    const archived = toArchived(parse(projectListQuerySchema, request.query).archived);
+    const counts = repos.cards.countByRole();
+    return {
+      projects: repos.projects
+        .listSorted()
+        .filter((p) => archived === undefined || p.archived === archived)
+        .map((p) => ({
+          ...p,
+          card_counts: Object.fromEntries(
+            counts.filter((c) => c.project_id === p.id).map((c) => [c.role, c.count]),
+          ),
+        })),
+    };
+  });
+
+  app.post('/api/projects', async (request, reply) => {
+    const input = parse(projectCreateSchema, request.body);
+    assertOwnerChange(request, guarded({}), guarded(input.defaults));
+    if (repos.projects.findBySlug(input.slug)) throw slugTaken();
+    const project = ctx.db.transaction((tx) => {
+      const inTx = createRepositories(tx);
+      const last = inTx.projects.listSorted().at(-1);
+      const created = inTx.projects.create({
+        ...input,
+        sort: sortKeyBetween(last?.sort ?? null, null),
+      });
+      let sort: string | null = null;
+      for (const column of DEFAULT_COLUMNS) {
+        sort = sortKeyBetween(sort, null);
+        inTx.columns.create({ ...column, project_id: created.id, sort });
+      }
+      inTx.auditLog.create({
+        actor: actorOf(request),
+        action: 'project.created',
+        target: created.id,
+      });
+      return created;
+    });
+    publishProject('project.created', project);
+    return reply.status(201).send(details(project));
+  });
+
+  app.get<Id>('/api/projects/:id', async (request) => details(findProject(ctx, request.params.id)));
+
+  /** Everything the board page needs in one request. */
+  app.get<Id>('/api/projects/:id/board', async (request) => {
+    const project = findProject(ctx, request.params.id);
+    const cards = repos.cards.search({ project_id: project.id, archived: false });
+    return { ...details(project), cards: apiCards(ctx, cards) };
+  });
+
+  app.patch<Id>('/api/projects/:id', async (request) => {
+    const patch = parse(projectPatchSchema, request.body);
+    const project = findProject(ctx, request.params.id);
+    if (patch.defaults) {
+      assertOwnerChange(request, guarded(project.defaults), guarded(patch.defaults));
+    }
+    if (patch.slug && patch.slug !== project.slug && repos.projects.findBySlug(patch.slug)) {
+      throw slugTaken();
+    }
+    if (Object.keys(patch).length === 0) return { project };
+    const updated = repos.projects.update(project.id, patch as Partial<Project>)!;
+    publishProject('project.updated', updated);
+    return { project: updated };
+  });
+
+  app.post<Id>('/api/projects/:id/move', async (request) => {
+    const position = parse(positionSchema, request.body);
+    const project = findProject(ctx, request.params.id);
+    const siblings = repos.projects.listSorted().filter((p) => p.id !== project.id);
+    const updated = repos.projects.update(project.id, { sort: sortFor(siblings, position) })!;
+    publishProject('project.updated', updated);
+    return { project: updated };
+  });
+
+  // Removes all cards, comments and runs: only for archived projects and never with an API token.
+  app.delete<Id>('/api/projects/:id', { config: { sessionOnly: true } }, async (request, reply) => {
+    const project = findProject(ctx, request.params.id);
+    if (!project.archived) {
+      throw new AppError(409, 'board.project_not_archived', 'Archiviere das Projekt zuerst.');
+    }
+    repos.projects.delete(project.id);
+    repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'project.deleted',
+      target: project.id,
+    });
+    publish('project.deleted', project.id, { id: project.id });
+    return reply.status(204).send();
+  });
+
+  const findRepo = (projectId: string, repoId: string) => {
+    const repo = repos.projectRepos.get(repoId);
+    if (!repo || repo.project_id !== projectId) throw notFound();
+    return repo;
+  };
+
+  const checkConnection = (id: string | null | undefined) => {
+    if (id && !repos.connections.get(id)) {
+      throw new AppError(400, 'board.unknown_connection', 'Diese Verbindung gibt es nicht.');
+    }
+  };
+
+  /** A project with repositories has exactly one primary one. */
+  const keepOnePrimary = (projectId: string, preferred?: string) => {
+    const all = repos.projectRepos.listByProject(projectId);
+    const primary = all.find((r) => r.id === preferred) ?? all.find((r) => r.primary) ?? all.at(0);
+    for (const repo of all) {
+      const wanted = repo.id === primary?.id;
+      if (repo.primary !== wanted) repos.projectRepos.update(repo.id, { primary: wanted });
+    }
+  };
+
+  app.get<Id>('/api/projects/:id/repos', async (request) => ({
+    repos: repos.projectRepos.listByProject(findProject(ctx, request.params.id).id),
+  }));
+
+  // Where code goes, which token is used, which folder is read: only the logged-in owner.
+  const owner = { config: { ownerOnly: true } };
+
+  app.post<Id>('/api/projects/:id/repos', owner, async (request, reply) => {
+    const input = parse(repoCreateSchema, request.body);
+    const project = findProject(ctx, request.params.id);
+    checkConnection(input.connection_id);
+    const duplicate = repos.projectRepos
+      .listByProject(project.id)
+      .some(
+        (r) => r.provider === input.provider && r.owner === input.owner && r.name === input.name,
+      );
+    if (duplicate) {
+      throw new AppError(409, 'board.repo_exists', 'Dieses Repo ist schon verknüpft.');
+    }
+    const { id } = repos.projectRepos.create({ ...input, project_id: project.id });
+    keepOnePrimary(project.id, input.primary ? id : undefined);
+    const repo = repos.projectRepos.get(id)!;
+    publish('project.updated', project.id, { project });
+    return reply.status(201).send({ repo });
+  });
+
+  app.patch<RepoId>('/api/projects/:id/repos/:repoId', owner, async (request) => {
+    const patch = parse(repoUpdateSchema, request.body);
+    const project = findProject(ctx, request.params.id);
+    const { id } = findRepo(project.id, request.params.repoId);
+    checkConnection(patch.connection_id);
+    if (Object.keys(patch).length > 0) {
+      repos.projectRepos.update(id, patch as Parameters<typeof repos.projectRepos.update>[1]);
+      keepOnePrimary(project.id, patch.primary ? id : undefined);
+      publish('project.updated', project.id, { project });
+    }
+    return { repo: repos.projectRepos.get(id) };
+  });
+
+  app.delete<RepoId>('/api/projects/:id/repos/:repoId', owner, async (request, reply) => {
+    const project = findProject(ctx, request.params.id);
+    repos.projectRepos.delete(findRepo(project.id, request.params.repoId).id);
+    keepOnePrimary(project.id);
+    publish('project.updated', project.id, { project });
+    return reply.status(204).send();
+  });
+};
+
+export default projects;

@@ -1,0 +1,138 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { commitFile, createSandbox, git, testCard, testProject, testRepo } from './testing/git.ts';
+import type { Sandbox } from './testing/git.ts';
+import { authEnv, branchName, Worktrees, type PrepareInput } from './worktrees.ts';
+
+let box: Sandbox;
+let trees: Worktrees;
+beforeEach(() => {
+  box = createSandbox();
+  trees = new Worktrees(join(box.root, 'data'));
+});
+afterEach(() => box.remove());
+
+const input = (patch: Partial<PrepareInput> = {}): PrepareInput => ({
+  repo: testRepo(box.remote),
+  project: testProject,
+  card: testCard,
+  attempt: 1,
+  runnerId: 'runner',
+  ...patch,
+});
+
+describe('worktrees', () => {
+  test('creates a worktree on a new branch from the default branch', async () => {
+    const ws = await trees.prepare(input());
+    expect(ws.branch).toBe('werkbank/demo-1-ueber-den-fehler-groesse-pruefen');
+    expect(ws.workdir).toBe(join(box.root, 'data', 'worktrees', 'DEMO-1-1'));
+    expect(readFileSync(join(ws.workdir, 'README.md'), 'utf8')).toBe('Demo\n');
+    expect(git(ws.workdir, 'branch', '--show-current')).toBe(ws.branch);
+  });
+
+  test('an agent cannot push from the worktree', async () => {
+    const ws = await trees.prepare(input());
+    commitFile(ws.workdir, 'a.txt', 'a');
+    expect(() => git(ws.workdir, 'push', 'origin', 'HEAD')).toThrow();
+    expect(git(box.remote, 'branch', '--list')).toBe('* main');
+  });
+
+  test('never touches the working directory of a configured local path', async () => {
+    writeFileSync(join(box.seed, 'README.md'), 'fremde Änderung\n');
+    writeFileSync(join(box.seed, 'neu.txt'), 'untracked\n');
+    git(box.seed, 'checkout', '--quiet', '-b', 'eigene-arbeit');
+    const before = [
+      git(box.seed, 'status', '--porcelain'),
+      git(box.seed, 'branch', '--list'),
+      git(box.seed, 'worktree', 'list'),
+    ];
+    const ws = await trees.prepare(input({ repo: testRepo(box.seed) }));
+    expect(ws.remoteUrl).toBe(box.remote);
+    expect(readFileSync(join(ws.workdir, 'README.md'), 'utf8')).toBe('Demo\n');
+    expect([
+      git(box.seed, 'status', '--porcelain'),
+      git(box.seed, 'branch', '--list'),
+      git(box.seed, 'worktree', 'list'),
+    ]).toEqual(before);
+  });
+
+  test('a per-runner path wins over local_path', async () => {
+    const repo = { ...testRepo('/does/not/exist'), runner_paths: { runner: box.remote } };
+    await expect(trees.prepare(input({ repo }))).resolves.toMatchObject({ remoteUrl: box.remote });
+  });
+
+  test('the next attempt continues the branch and keeps uncommitted work', async () => {
+    const first = await trees.prepare(input());
+    commitFile(first.workdir, 'a.txt', 'a');
+    writeFileSync(join(first.workdir, 'offen.txt'), 'offen');
+    trees.release(first.workdir);
+
+    const second = await trees.prepare(
+      input({ attempt: 2, card: { ...testCard, branch: first.branch } }),
+    );
+    expect(existsSync(first.workdir)).toBe(false);
+    expect(second.branch).toBe(first.branch);
+    expect(readFileSync(join(second.workdir, 'a.txt'), 'utf8')).toBe('a');
+    expect(readFileSync(join(second.workdir, 'offen.txt'), 'utf8')).toBe('offen');
+  });
+
+  test('takes over commits pushed to the branch by others', async () => {
+    git(box.seed, 'checkout', '--quiet', '-b', 'feature/x');
+    commitFile(box.seed, 'von-anderen.txt', 'x');
+    git(box.seed, 'push', '--quiet', 'origin', 'feature/x');
+    const ws = await trees.prepare(input({ card: { ...testCard, branch: 'feature/x' } }));
+    expect(existsSync(join(ws.workdir, 'von-anderen.txt'))).toBe(true);
+  });
+
+  test('removes only stale worktrees and keeps their open changes on the branch', async () => {
+    const ws = await trees.prepare(input());
+    writeFileSync(join(ws.workdir, 'offen.txt'), 'offen');
+    const future = Date.now() + 60_000;
+
+    expect(await trees.removeStale(future)).toEqual([]);
+    trees.release(ws.workdir);
+    expect(await trees.removeStale(Date.now() - 60_000)).toEqual([]);
+
+    expect(await trees.removeStale(future)).toEqual([ws.workdir]);
+    expect(existsSync(ws.workdir)).toBe(false);
+    expect(git(ws.mirror, 'show', `${ws.branch}:offen.txt`)).toBe('offen');
+  });
+
+  test('keeps a stale worktree with a detached HEAD', async () => {
+    const ws = await trees.prepare(input());
+    git(ws.workdir, 'checkout', '--quiet', '--detach');
+    trees.release(ws.workdir);
+    expect(await trees.removeStale(Date.now() + 60_000)).toEqual([]);
+    expect(existsSync(ws.workdir)).toBe(true);
+  });
+
+  test('refuses the default branch and a branch in use', async () => {
+    await expect(trees.prepare(input({ card: { ...testCard, branch: 'main' } }))).rejects.toThrow(
+      'Standard-Branch',
+    );
+    const first = await trees.prepare(input());
+    await expect(
+      trees.prepare(input({ attempt: 2, card: { ...testCard, branch: first.branch } })),
+    ).rejects.toThrow('benutzt');
+  });
+
+  test('remove deletes only folders of the runner', async () => {
+    const ws = await trees.prepare(input());
+    await expect(trees.remove(ws.mirror, box.seed)).rejects.toThrow('unangetastet');
+    await trees.remove(ws.mirror, ws.workdir);
+    expect(existsSync(ws.workdir)).toBe(false);
+  });
+
+  test('uses the project branch prefix', () => {
+    const project = { ...testProject, defaults: { branch_prefix: 'agent/' } };
+    expect(branchName(project, { ...testCard, title: '!!!' })).toBe('agent/demo-1');
+  });
+
+  test('the token goes to the environment and only to its host', () => {
+    const env = authEnv('https://github.com/a/b.git', 'tok123456');
+    expect(env.GIT_CONFIG_KEY_0).toBe('http.https://github.com/.extraheader');
+    expect(env.GIT_CONFIG_VALUE_0).not.toContain('tok123456');
+    expect(authEnv('/local/path', 'tok123456')).toEqual({});
+  });
+});

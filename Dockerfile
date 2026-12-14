@@ -1,0 +1,51 @@
+# syntax=docker/dockerfile:1
+# Werkbank server with the built web app and the embedded runner (PLAN 15).
+# Debian (glibc) so that the prebuilt native modules (better-sqlite3, argon2) work.
+ARG NODE_IMAGE=node:22-bookworm-slim
+
+FROM ${NODE_IMAGE} AS base
+WORKDIR /app
+# Keep in sync with "packageManager" in package.json.
+RUN npm install --global pnpm@12.29.0
+
+# Fills the pnpm store from the lockfile alone, so source changes do not download again and new
+# workspace packages need no change here.
+FROM base AS store
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+RUN pnpm fetch --frozen-lockfile
+
+FROM store AS build
+COPY . .
+RUN pnpm install --offline --frozen-lockfile && pnpm build
+
+# Production dependencies of the server, the built-in plugins and the workspace packages they use.
+# `pnpm fetch` also unpacks development packages into node_modules/.pnpm, so that goes first.
+FROM store AS prod
+COPY . .
+RUN rm -rf node_modules && pnpm install --offline --frozen-lockfile --prod --filter "@werkbank/server..." --filter "./plugins/*..."
+
+FROM ${NODE_IMAGE} AS runtime
+ARG WERKBANK_VERSION
+ARG WERKBANK_REVISION
+LABEL org.opencontainers.image.version=${WERKBANK_VERSION} \
+      org.opencontainers.image.revision=${WERKBANK_REVISION}
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends ca-certificates git openssh-client tini \
+  && rm -rf /var/lib/apt/lists/* \
+  && mkdir /data && chown node:node /data
+WORKDIR /app
+COPY --from=prod /app ./
+COPY --from=build /app/apps/web/dist ./apps/web/dist
+ENV NODE_ENV=production \
+  WERKBANK_REVISION=${WERKBANK_REVISION} \
+  WERKBANK_HOST=0.0.0.0 \
+  WERKBANK_PORT=4317 \
+  WERKBANK_DATA=/data
+USER node
+VOLUME ["/data"]
+EXPOSE 4317
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --start-interval=2s --retries=3 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.WERKBANK_PORT+'/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+# tini reaps the processes that agent runs leave behind.
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "apps/server/src/main.ts", "serve"]

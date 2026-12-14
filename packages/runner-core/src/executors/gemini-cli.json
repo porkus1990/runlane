@@ -1,0 +1,121 @@
+{
+  "id": "gemini-cli",
+  "label": "Gemini CLI",
+  "command": "gemini",
+  "opt_in": { "env": "WERKBANK_GEMINI_YOLO" },
+  "args": [
+    "--output-format",
+    "stream-json",
+    "--approval-mode",
+    "yolo",
+    "--skip-trust",
+    "{{model_args}}",
+    "{{resume_args}}"
+  ],
+  "model_args": ["--model", "{{model}}"],
+  "resume_args": ["--resume", "{{session}}"],
+  "output": "jsonl",
+  "rules": [
+    {
+      "emit": "session",
+      "when": {
+        "type": "init"
+      },
+      "id": "session_id"
+    },
+    {
+      "emit": "message",
+      "when": {
+        "type": "message",
+        "role": "assistant"
+      },
+      "text": "content",
+      "delta": true
+    },
+    {
+      "emit": "tool_call",
+      "when": {
+        "type": "tool_use"
+      },
+      "id": "tool_id",
+      "name": "tool_name",
+      "input": "parameters"
+    },
+    {
+      "emit": "tool_result",
+      "when": {
+        "type": "tool_result"
+      },
+      "id": "tool_id",
+      "output": "output|error.message",
+      "failed_when": {
+        "status": "error"
+      }
+    },
+    {
+      "emit": "error",
+      "when": {
+        "type": "error"
+      },
+      "text": "message"
+    },
+    {
+      "emit": "usage",
+      "when": {
+        "type": "result"
+      },
+      "input_tokens": "stats.input",
+      "output_tokens": "stats.output_tokens",
+      "cache_read_tokens": "stats.cached",
+      "duration_ms": "stats.duration_ms"
+    },
+    {
+      "emit": "done",
+      "when": {
+        "type": "result",
+        "status": "success"
+      }
+    },
+    {
+      "emit": "error",
+      "when": {
+        "type": "result",
+        "status": "error"
+      },
+      "text": "error.message",
+      "fatal": true
+    }
+  ],
+  "require_done": true,
+  "exit_reasons": {
+    "41": "auth_required",
+    "42": "input_error",
+    "53": "max_turns"
+  },
+  "mcp": {
+    "format": "settings-file",
+    "file": ".gemini/settings.json",
+    "env": {
+      "GEMINI_CLI_TRUST_WORKSPACE": "true"
+    }
+  },
+  "auth": {
+    "env": ["GEMINI_API_KEY", "GOOGLE_API_KEY"]
+  },
+  "models": {
+    "command": ["--list-models"],
+    "pattern": "^([a-z][a-z0-9.-]*) \\("
+  },
+  "sources": [
+    "gemini --help (0.73.0)",
+    "https://geminicli.com/docs/cli/headless/",
+    "https://geminicli.com/docs/tools/mcp-server/",
+    "https://geminicli.com/docs/reference/configuration/"
+  ],
+  "unverified": [
+    "Alles gegen ein lokales Fake-Modell geprüft, nicht gegen die echte Gemini-API.",
+    "Anmeldung per Google-Konto wird nicht erkannt (angemeldet = unbekannt).",
+    "--list-models nur mit API-Key geprüft.",
+    "MCP über HTTP (httpUrl)."
+  ]
+}

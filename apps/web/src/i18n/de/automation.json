@@ -1,0 +1,15 @@
+{
+  "title": "Automatik und Limits",
+  "pause": "Automatik pausieren (Not-Aus)",
+  "pauseHint": "Laufende Läufe arbeiten zu Ende; neue starten erst wieder, wenn die Pause aufgehoben ist.",
+  "pausedNow": "Die Automatik ist pausiert. Neue Läufe bleiben in der Warteschlange.",
+  "budget": "Tagesbudget (USD)",
+  "budgetHint": "Leer: keine Grenze.",
+  "parallel": "Gleichzeitige Läufe",
+  "perCard": "Läufe je Karte und Tag",
+  "save": "Limits speichern",
+  "saved": "Gespeichert.",
+  "spent": "Heute verbraucht: {{amount}}",
+  "warning": "Mindestens 80 % des Tagesbudgets sind verbraucht.",
+  "exhausted": "Das Tagesbudget ist verbraucht. Neue Läufe warten bis morgen."
+}

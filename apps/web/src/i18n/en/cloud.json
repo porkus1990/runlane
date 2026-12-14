@@ -1,0 +1,32 @@
+{
+  "title": "Cloud execution (GitHub Actions)",
+  "intro": "Cards assigned to “cloud-github” run in GitHub Actions in the repository. Runlane starts and tracks the run and opens the pull request.",
+  "costs": "Costs: each run consumes GitHub Actions minutes (private repositories are billed after their free allowance) and Claude usage through your API key or subscription. Your Claude secret is stored as a GitHub repository secret.",
+  "enable": "Enable cloud execution",
+  "steps": {
+    "secret": "In GitHub, open the repository's Settings → Secrets and variables → Actions and add exactly one secret: ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN (from “claude setup-token”).",
+    "token": "The GitHub token also needs “Actions: Read and write” permission.",
+    "workflow": "Add the workflow file below to the default branch at {{path}}.",
+    "protection": "Protect the default branch with a rule requiring pull requests.",
+    "card": "Choose “cloud-github” as the card executor."
+  },
+  "workflow": "Show workflow file",
+  "copy": "Copy",
+  "copied": "Copied",
+  "check": {
+    "project": "Check a project's repository",
+    "choose": "Select project",
+    "run": "Check",
+    "workflowFound": "Workflow file found in {{repo}}.",
+    "workflowMissing": "The workflow file is missing in {{repo}}.",
+    "protected": "“{{branch}}” is protected.",
+    "unprotected": "Warning: “{{branch}}” is unprotected.",
+    "unknown": "Could not check protection for “{{branch}}”."
+  },
+  "errors": {
+    "busy": "Cloud runs are still active.",
+    "github": "GitHub denied the check. Review the token's permissions for Actions, Contents and Metadata.",
+    "no_github_repo": "The project has no GitHub repository.",
+    "no_connection": "No GitHub connection for this repository."
+  }
+}

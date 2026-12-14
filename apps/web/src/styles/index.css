@@ -1,0 +1,151 @@
+@import 'tailwindcss';
+
+/* Design tokens. Components use only these colour names (bg-surface, text-muted, …). */
+:root {
+  --bg: #f6f5f2;
+  --surface: #ffffff;
+  --surface-2: #edebe6;
+  --border: #dcd9d1;
+  --text: #1d1c1a;
+  --muted: #66625a;
+  --accent: #9a5b08;
+  --accent-text: #ffffff;
+  --danger: #b3261e;
+  --success: #24713a;
+  --warning: #8a6100;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161514;
+    --surface: #201f1d;
+    --surface-2: #2b2926;
+    --border: #3a3733;
+    --text: #edebe6;
+    --muted: #a5a096;
+    --accent: #f2a53c;
+    --accent-text: #1d1c1a;
+    --danger: #ff8a80;
+    --success: #7fd094;
+    --warning: #e9bd55;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --radius-control: 0.5rem;
+  --radius-panel: 0.75rem;
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-text min-h-dvh antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Rendered Markdown (card texts and comments). */
+@layer components {
+  .markdown {
+    @apply flex flex-col gap-2 break-words;
+  }
+  .markdown :is(h1, h2, h3, h4) {
+    @apply font-semibold;
+  }
+  .markdown h1 {
+    @apply text-xl;
+  }
+  .markdown h2 {
+    @apply text-lg;
+  }
+  .markdown ul {
+    @apply list-disc pl-5;
+  }
+  .markdown ol {
+    @apply list-decimal pl-5;
+  }
+  .markdown li.task-list-item {
+    @apply -ml-5 list-none;
+  }
+  .markdown a {
+    @apply text-accent underline;
+  }
+  .markdown code {
+    @apply bg-surface-2 rounded px-1 font-mono text-[0.9em];
+  }
+  .markdown pre {
+    @apply bg-surface-2 rounded-control overflow-x-auto p-3;
+  }
+  .markdown pre code {
+    @apply p-0;
+  }
+  .markdown blockquote {
+    @apply border-border text-muted border-l-4 pl-3;
+  }
+  .markdown table {
+    @apply block overflow-x-auto;
+  }
+  .markdown :is(th, td) {
+    @apply border-border border px-2 py-1 text-left;
+  }
+}
+
+:root {
+  --brand: #ffb448;
+  --attention: color-mix(in srgb, var(--brand) 23%, var(--surface));
+}
+@layer components {
+  .tool {
+    @apply flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-control border border-border bg-surface px-2 font-semibold hover:bg-surface-2 sm:px-3 disabled:opacity-50;
+  }
+}
+.brand {
+  background: var(--brand);
+  color: #271c0c;
+  border-color: #eea63c;
+}
+.brand:hover {
+  background: #ffc36a;
+}
+.lane-dot {
+  background: #90948f;
+}
+.lane[data-role='todo'] .lane-dot,
+.lane[data-role='ready'] .lane-dot {
+  background: #5081c8;
+}
+.lane[data-role='running'] .lane-dot {
+  background: #31847e;
+}
+.lane[data-role='review'] .lane-dot {
+  background: #93734c;
+}
+.lane[data-role='done'] .lane-dot {
+  background: #468746;
+}
+.lane[data-role='waiting'] {
+  background: var(--attention);
+}
+.lane[data-role='waiting'] h2 {
+  color: var(--accent);
+}
+.lane[data-role='waiting'] .lane-dot {
+  background: #dc8000;
+}
+.lane[data-role='waiting'] li > div {
+  border-color: color-mix(in srgb, var(--brand) 60%, var(--border));
+}

@@ -1,0 +1,54 @@
+/** The embedded runner (PLAN 3): the same runner code, connected in-process. */
+import type { FastifyInstance } from 'fastify';
+import {
+  connectionPair,
+  createExecutors,
+  createPublishStep,
+  RunnerAgent,
+  type RunnerOptions,
+} from '@werkbank/runner-core';
+import { createAgentSdkExecutor } from '../executors/agent-sdk.ts';
+import { runnerHub } from './hub.ts';
+
+export async function startEmbeddedRunner(
+  app: FastifyInstance,
+  options: Partial<RunnerOptions> = {},
+): Promise<RunnerAgent> {
+  const hub = runnerHub(app.ctx);
+  const runner = new RunnerAgent({
+    connect: async () => {
+      const [serverSide, runnerSide] = connectionPair();
+      hub.accept(serverSide, { kind: 'embedded' });
+      // Read when needed: the server may start listening after the runner connected.
+      return Object.defineProperty(runnerSide, 'serverUrl', { get: () => localUrl(app) });
+    },
+    executors: [
+      ...createExecutors({
+        fake: process.env.WERKBANK_FAKE_EXECUTOR === '1',
+        dataDir: app.ctx.config.dataDir,
+      }),
+      // In the server process (PLAN 6.4): the SDK brings a native program, so it is not part of the
+      // runner bundle.
+      createAgentSdkExecutor({ dataDir: app.ctx.config.dataDir }),
+    ],
+    dataDir: app.ctx.config.dataDir,
+    limits: { max_parallel: 2, resources: {} },
+    afterRun: createPublishStep({ serverUrl: app.ctx.config.publicUrl }),
+    log: (level, message) => app.log[level](`Eingebauter Runner: ${message}`),
+    ...options,
+  });
+  await runner.start();
+  return runner;
+}
+
+/** How the embedded runner reaches its own server over HTTP. */
+function localUrl(app: FastifyInstance): string {
+  const address = app.server.address();
+  if (!address || typeof address === 'string') return app.ctx.config.publicUrl;
+  const host = ['0.0.0.0', '::'].includes(address.address)
+    ? '127.0.0.1'
+    : address.family === 'IPv6'
+      ? `[${address.address}]`
+      : address.address;
+  return `http://${host}:${address.port}`;
+}

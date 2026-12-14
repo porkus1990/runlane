@@ -1,0 +1,43 @@
+# Server with a public domain: Caddy terminates TLS (docs/betrieb.md).
+name: werkbank
+
+services:
+  werkbank:
+    build: .
+    image: werkbank:local
+    restart: unless-stopped
+    environment:
+      WERKBANK_PUBLIC_URL: https://${WERKBANK_DOMAIN:?WERKBANK_DOMAIN fehlt}
+      WERKBANK_MASTER_KEY: ${WERKBANK_MASTER_KEY:-}
+      # Caddy is the only way in (no published port) and has a private address: rate limits count
+      # per client, not for everybody together.
+      WERKBANK_TRUST_PROXY: ${WERKBANK_TRUST_PROXY:-uniquelocal}
+      WERKBANK_BACKUP: ${WERKBANK_BACKUP:-1}
+      WERKBANK_LOG_LEVEL: ${WERKBANK_LOG_LEVEL:-}
+      WERKBANK_OWNER_EMAIL: ${WERKBANK_OWNER_EMAIL:-}
+      WERKBANK_OWNER_PASSWORD: ${WERKBANK_OWNER_PASSWORD:-}
+      WERKBANK_EMBEDDED_RUNNER: ${WERKBANK_EMBEDDED_RUNNER:-1}
+    volumes:
+      - data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      werkbank:
+        condition: service_healthy
+    ports:
+      - '${CADDY_HTTP_PORT:-80}:80'
+      - '${CADDY_HTTPS_PORT:-443}:443'
+      - '${CADDY_HTTPS_PORT:-443}:443/udp'
+    environment:
+      WERKBANK_DOMAIN: ${WERKBANK_DOMAIN:?WERKBANK_DOMAIN fehlt}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

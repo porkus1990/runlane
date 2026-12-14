@@ -1,0 +1,18 @@
+{
+  "session": "Deine Sitzung ist abgelaufen.",
+  "access": "Für diese Aktion brauchst du eine Besitzer-Anmeldung.",
+  "network": "Runlane ist gerade unerreichbar. Prüfe die Verbindung und anschließend den aktuellen Stand.",
+  "review": "Der Pull Request hat sich geändert. Aktualisiere den Status und prüfe die Änderungen erneut.",
+  "runner": "Der Runner ist offline.",
+  "limit": "Die Karte hat ihr Tageslimit erreicht.",
+  "card": "Prüfe Beschreibung, Repository und Abhängigkeiten der Karte.",
+  "unknown": "Die Aktion konnte nicht bestätigt werden. Prüfe den aktuellen Stand.",
+  "retry": "Erneut laden",
+  "details": "Technische Details",
+  "action": {
+    "session": "Anmelden",
+    "runner": "Agenten öffnen",
+    "limit": "Laufgrenzen öffnen",
+    "unknown": "Systemdiagnose öffnen"
+  }
+}

@@ -1,0 +1,29 @@
+/** AP 3.5: notification settings, on a phone-sized screen. */
+import { expect, test } from '@playwright/test';
+import { signedIn } from './support/owner.ts';
+
+test.use({ storageState: signedIn, viewport: { width: 360, height: 780 } });
+
+test('ntfy is configured, saved and the service worker is served', async ({ page }) => {
+  await page.goto('/settings');
+  const section = page.locator('form', { has: page.getByText('Wobei benachrichtigen?') });
+  await section.getByLabel('Über ntfy senden').check();
+  await section.getByLabel('ntfy-Server').fill('http://localhost:1');
+  await section.getByLabel('Thema').fill('werkbank-e2e');
+  await section.getByRole('button', { name: 'Benachrichtigungen speichern' }).click();
+  await expect(section.getByText('Gespeichert.', { exact: true })).toBeVisible();
+
+  await section.getByRole('button', { name: 'Testnachricht senden' }).click();
+  await expect(section.getByText('Der Server ist nicht erreichbar.')).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+
+  // Switched off again: other specs share the server.
+  await section.getByLabel('Über ntfy senden').uncheck();
+  await section.getByRole('button', { name: 'Benachrichtigungen speichern' }).click();
+
+  const worker = await page.request.get('/sw.js');
+  expect(worker.headers()['content-type']).toContain('javascript');
+});

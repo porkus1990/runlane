@@ -1,0 +1,34 @@
+name: Alpha release dry run
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - run: node deploy/alpha/release-check.mjs --self-test
+      - name: Package locally and verify hashes
+        run: deploy/alpha/package.sh "$RUNNER_TEMP/werkbank-alpha"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: werkbank-alpha-${{ github.sha }}
+          path: ${{ runner.temp }}/werkbank-alpha/
+          if-no-files-found: error
+          retention-days: 7

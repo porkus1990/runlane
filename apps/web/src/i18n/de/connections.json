@@ -1,0 +1,111 @@
+{
+  "title": "Verbindungen",
+  "intro": "Zugänge zu fremden Diensten. Geheimnisse werden verschlüsselt gespeichert und nur noch maskiert angezeigt.",
+  "empty": "Noch keine gespeicherten API-Zugänge.",
+  "login": {
+    "chatgpt": "ChatGPT verbunden",
+    "runner": "Runner · {{name}}",
+    "ready": "Wähle für deine Karten codex-cli. Deine ChatGPT-Anmeldung ist aktiv und du brauchst keinen API-Schlüssel.",
+    "override": "Für Codex-Läufe ist ein OpenAI-API-Schlüssel aktiviert. Er hat Vorrang vor der ChatGPT-Anmeldung und kann Kosten verursachen.",
+    "apiKey": "Codex verwendet einen API-Schlüssel",
+    "signedOut": "Codex ist bei ChatGPT abgemeldet",
+    "unknown": "Die Codex-Anmeldung konnte nicht geprüft werden.",
+    "unavailable": "Auf dem eingebauten Runner ist Codex CLI derzeit nicht verfügbar.",
+    "refresh": "Anmeldung prüfen",
+    "help": "Anmeldung mit ChatGPT einrichten"
+  },
+  "types": {
+    "github": "GitHub",
+    "anthropic": "Anthropic (API-Schlüssel)",
+    "openai": "OpenAI (API-Schlüssel)",
+    "chatgpt": "ChatGPT (Codex CLI)",
+    "github_webhook": "GitHub-Webhook",
+    "gitea": "Gitea / Forgejo",
+    "gitlab": "GitLab",
+    "gitea_webhook": "Gitea-Webhook",
+    "gitlab_webhook": "GitLab-Webhook",
+    "google": "Google"
+  },
+  "status": {
+    "unchecked": "Ungeprüft",
+    "ok": "In Ordnung",
+    "error": "Fehler"
+  },
+  "form": {
+    "add": "Verbindung hinzufügen",
+    "type": "Dienst",
+    "name": "Name",
+    "secretGithub": "Token",
+    "secretGithubHint": "Feingranulares Token (github.com → Settings → Developer settings). Rechte: Contents, Pull requests und Issues jeweils „Read and write“.",
+    "secretAnthropic": "API-Schlüssel",
+    "secretOpenaiHint": "Schlüssel von platform.openai.com/api-keys. Die API wird separat vom ChatGPT-Abo abgerechnet. Für dein Abo wähle den Dienst ChatGPT.",
+    "apiRuns": "API-Schlüssel für Codex-Läufe auf allen Runnern verwenden. Das kann API-Kosten verursachen und hat Vorrang vor der lokalen ChatGPT-Anmeldung.",
+    "checkOnly": "Nur zur Verbindungsprüfung. Codex nutzt die Anmeldung auf dem Runner.",
+    "chatLogin": "Öffne ein Terminal auf dem Rechner, auf dem der Runner läuft. Melde dich dort als derselbe Benutzer wie der Runner bei Codex mit ChatGPT an. Wenn du bereits angemeldet bist, genügt der zweite Befehl.",
+    "chatHelp": "Anleitung zur Codex-Anmeldung öffnen",
+    "codexHosts": "Weitere Runner mit Codex CLI – {{names}}. Die Anmeldung lässt sich nur direkt auf diesen Rechnern prüfen.",
+    "noCodex": "Bisher meldet kein Runner Codex CLI. Installiere Codex auf dem gewünschten Runner und starte den Runner neu.",
+    "secretAnthropicHint": "Aus der Claude Console. Abo-Token von claude.ai werden nicht angenommen.",
+    "repository": "Test-Repository (optional)",
+    "repositoryHint": "„besitzer/name“, auf dem die Rechte geprüft werden. Leer: das zuletzt genutzte private Repository.",
+    "createRepos": "Darf neue Repositories anlegen (braucht „Administration: Read and write“)",
+    "save": "Speichern",
+    "newSecret": "Neues Geheimnis",
+    "secretGiteaHint": "Zugangs-Token (Einstellungen → Anwendungen). Rechte: „user“ lesen, „repository“ und „issue“ lesen und schreiben.",
+    "secretGitlabHint": "Zugriffs-Token mit dem Geltungsbereich „api“ (Einstellungen → Zugriffstoken).",
+    "baseUrl": "Server-Adresse",
+    "baseUrlHint": "Zum Beispiel https://git.example.org. Ohne https nur für localhost. Das Token wird nur an diese Adresse geschickt.",
+    "repositoryHostedHint": "„besitzer/name“ (GitLab auch „gruppe/untergruppe/name“), auf dem der Zugriff geprüft wird."
+  },
+  "actions": {
+    "check": "Prüfen",
+    "checking": "Wird geprüft …",
+    "replace": "Geheimnis ersetzen",
+    "cancel": "Abbrechen",
+    "delete": "Löschen",
+    "confirmDelete": "Verbindung „{{name}}“ und ihr Geheimnis löschen?"
+  },
+  "check": {
+    "models": "OpenAI-Modellliste erreichbar. Die Berechtigung für einzelne Modelle kann abweichen.",
+    "ok": "Zugang geprüft, alle nötigen Rechte vorhanden.",
+    "missing_permissions": "Dem Token fehlen Rechte:",
+    "invalid_token": "Der Dienst lehnt das Geheimnis ab (ungültig oder abgelaufen).",
+    "forbidden": "Das Geheimnis ist gültig, hat aber keinen Zugriff.",
+    "repository_not_found": "Das Token hat keinen Zugriff auf {{repository}}.",
+    "no_repository": "Das Token sieht kein Repository. Gib eines für das Token frei.",
+    "rate_limited": "Der Dienst hat die Anfragen gedrosselt. Bitte später erneut prüfen.",
+    "unreachable": "Der Dienst ist nicht erreichbar.",
+    "unexpected": "Unerwartete Antwort des Dienstes (HTTP {{status}}).",
+    "repository": "Geprüft an {{repository}}.",
+    "missing": "{{permission}}: „{{needed}}“ nötig, vorhanden: {{granted}}",
+    "access": {
+      "none": "nichts",
+      "read": "Read-only",
+      "write": "Read and write"
+    },
+    "warnings": {
+      "classic_token": "Das ist kein feingranulares Token. Ein feingranulares Token gibt Runlane weniger Rechte.",
+      "public_repository": "Geprüft an einem öffentlichen Repository: Lesen ist dort auch ohne Recht möglich."
+    }
+  },
+  "permissions": {
+    "metadata": "Metadata",
+    "contents": "Contents",
+    "pull_requests": "Pull requests",
+    "issues": "Issues",
+    "administration": "Administration",
+    "user": "user",
+    "repository": "repository",
+    "issue": "issue",
+    "api": "api"
+  },
+  "errors": {
+    "invalid_repository": "Das Repository muss als „besitzer/name“ angegeben werden.",
+    "claude_token": "Abo-Token von claude.ai speichert Runlane nicht. Nutze einen API-Schlüssel oder melde Claude Code auf dem Runner an.",
+    "decrypt_failed": "Das Geheimnis lässt sich nicht entschlüsseln. Stimmt der Tresor-Schlüssel?",
+    "no_secret": "Für diese Verbindung fehlt das Geheimnis.",
+    "no_check": "Für diesen Verbindungstyp gibt es noch keine Prüfung.",
+    "invalid_base_url": "Die Server-Adresse muss mit https:// beginnen (http:// nur für localhost) und darf weder Zugangsdaten noch „?“ oder „#“ enthalten.",
+    "base_url_needs_secret": "Für eine neue Server-Adresse muss auch das Token neu eingegeben werden."
+  }
+}

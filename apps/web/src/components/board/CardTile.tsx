@@ -1,0 +1,129 @@
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Icon } from '../Icon.tsx';
+import { QuickActions } from './QuickActions.tsx';
+import { memo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ApiCard } from '../../board/types.ts';
+import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
+
+const KIND_ICONS = {
+  code: <Icon name="code" />,
+  new_project: '✚',
+  action: '➤',
+  research: '🔍',
+  plugin_build: '🧩',
+  custom: '◆',
+} as const;
+
+const CHECK_STYLES = {
+  none: 'text-muted',
+  pending: 'text-warning',
+  success: 'text-success',
+  failure: 'text-danger',
+} as const;
+
+/** The content of a card; also used as the copy that follows the pointer while dragging. */
+export function CardFace({ card, blocked }: { card: ApiCard; blocked: boolean }) {
+  const { t } = useTranslation('board');
+  return (
+    <>
+      <span className="flex flex-wrap items-center gap-x-2 pr-6 text-xs text-muted">
+        <span role="img" aria-label={t(`kind.${card.kind}`)} title={t(`kind.${card.kind}`)}>
+          {KIND_ICONS[card.kind]}
+        </span>
+        <span className="font-mono">{card.ref}</span>
+        {card.priority !== 'mittel' && (
+          <span className={card.priority === 'hoch' ? 'font-semibold text-danger' : ''}>
+            {t(`priority.${card.priority}`)}
+          </span>
+        )}
+        {card.assignee?.startsWith('agent:') && <span>{t('card.agent')}</span>}
+        {card.schedule && (
+          <span role="img" aria-label={t('card.scheduled')} title={t('card.scheduled')}>
+            ⏱
+          </span>
+        )}
+        {blocked && <span className="text-warning">{t('card.blocked')}</span>}
+        {card.pr && (
+          <span className={CHECK_STYLES[card.pr.checks]}>
+            {t('card.pr', { number: card.pr.number, checks: t(`checks.${card.pr.checks}`) })}
+          </span>
+        )}
+      </span>
+      <span className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
+        {card.title}
+      </span>
+      <BoardRunStatus projectId={card.project_id} cardId={card.id} />
+      {card.labels.length > 0 && (
+        <span className="flex flex-wrap gap-1">
+          {card.labels.map((label) => (
+            <span key={label} className="rounded-full bg-surface-2 px-2 text-xs">
+              {label}
+            </span>
+          ))}
+        </span>
+      )}
+    </>
+  );
+}
+
+export const CARD_CLASS =
+  'flex flex-col gap-2 rounded-control border border-border bg-surface p-3 text-left shadow-xs select-none';
+
+export const CardTile = memo(function CardTile({
+  card,
+  blocked,
+  onOpen,
+}: {
+  card: ApiCard;
+  blocked: boolean;
+  onOpen: (ref: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [quick, setQuick] = useState(false);
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: card.id,
+    data: { type: 'card' },
+  });
+  return (
+    // Long lists stay fast: cards outside the view are not laid out.
+    <li className="relative [contain-intrinsic-size:auto_5rem] [content-visibility:auto]">
+      <div
+        ref={setNodeRef}
+        {...attributes}
+        {...listeners}
+        style={{ transform: CSS.Translate.toString(transform), transition }}
+        className={`${CARD_CLASS} cursor-pointer hover:border-accent ${isDragging ? 'opacity-40' : ''}`}
+        onClick={() => onOpen(card.ref)}
+        onKeyDown={(event) => {
+          // Space picks the card up (dnd-kit), Enter opens it.
+          if (event.key === 'Enter' && !isDragging) {
+            event.preventDefault();
+            onOpen(card.ref);
+          } else listeners?.['onKeyDown']?.(event);
+        }}
+      >
+        <CardFace card={card} blocked={blocked} />
+      </div>
+      <button
+        type="button"
+        className="absolute right-0 top-0 grid size-10 place-items-center rounded-control text-muted hover:bg-surface-2"
+        aria-label={card.ref + ' · ' + t('card:quick.title')}
+        onClick={() => setQuick(true)}
+      >
+        <Icon name="more" />
+      </button>
+      {quick && (
+        <QuickActions
+          card={card}
+          close={() => setQuick(false)}
+          open={() => {
+            setQuick(false);
+            onOpen(card.ref);
+          }}
+        />
+      )}
+    </li>
+  );
+});

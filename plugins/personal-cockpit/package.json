@@ -1,0 +1,9 @@
+{
+  "name": "@werkbank/plugin-personal-cockpit",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

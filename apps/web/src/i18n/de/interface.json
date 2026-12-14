@@ -1,0 +1,5 @@
+{
+  "searchShortcut": "Strg K",
+  "errorWithCode": "Das hat nicht geklappt ({{code}}).",
+  "unknownActor": "Unbekannt"
+}

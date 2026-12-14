@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { baseShape, idSchema, timestampSchema } from '../common.ts';
+
+export const RUNNER_KINDS = ['embedded', 'remote', 'cloud'] as const;
+export const RUNNER_STATUSES = ['online', 'offline', 'busy'] as const;
+
+export const runnerCapabilitiesSchema = z.object({
+  executors: z.array(z.string()),
+  os: z.string(),
+  /** Available programs, e.g. `git`, `gh`, `herdr`, `tmux`, `docker`, `flutter`. */
+  tools: z.array(z.string()),
+  labels: z.array(z.string()),
+});
+export type RunnerCapabilities = z.infer<typeof runnerCapabilitiesSchema>;
+
+export const runnerLimitsSchema = z.object({
+  max_parallel: z.number().int().positive(),
+  /** Semaphores, e.g. `{ "flutter-build": 1 }`. */
+  resources: z.record(z.string(), z.number().int().positive()),
+});
+export type RunnerLimits = z.infer<typeof runnerLimitsSchema>;
+
+export const runnerSchema = z.object({
+  ...baseShape,
+  name: z.string().min(1),
+  kind: z.enum(RUNNER_KINDS),
+  token_id: idSchema.nullable(),
+  capabilities: runnerCapabilitiesSchema,
+  limits: runnerLimitsSchema,
+  status: z.enum(RUNNER_STATUSES),
+  last_seen_at: timestampSchema.nullable(),
+  version: z.string().nullable(),
+});
+export type Runner = z.infer<typeof runnerSchema>;

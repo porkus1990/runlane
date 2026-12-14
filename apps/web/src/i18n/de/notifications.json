@@ -1,0 +1,61 @@
+{
+  "title": "Benachrichtigungen",
+  "intro": "Meldet sich, wenn etwas auf dich wartet, fertig ist oder fehlschlägt. Die Nachricht nennt nur Karte und Titel. Links zeigen auf {{url}} (einstellbar mit WERKBANK_PUBLIC_URL).",
+  "events": {
+    "title": "Wobei benachrichtigen?",
+    "waiting": "Wartet auf Freigabe oder Rückfrage",
+    "done": "Lauf fertig",
+    "failed": "Lauf fehlgeschlagen"
+  },
+  "push": {
+    "title": "Push auf diese Geräte",
+    "hint": "Antippen öffnet die Freigabe oder den Lauf. Auf iPhone und iPad zuerst die Seite zum Home-Bildschirm hinzufügen.",
+    "unsupported": "Dieser Browser kann hier keine Push-Nachrichten empfangen. Nötig ist https (oder localhost).",
+    "add": "Auf diesem Gerät aktivieren",
+    "denied": "Der Browser hat Benachrichtigungen nicht erlaubt.",
+    "this": "dieses Gerät",
+    "remove": "Entfernen"
+  },
+  "ntfy": {
+    "title": "ntfy",
+    "enabled": "Über ntfy senden",
+    "url": "ntfy-Server",
+    "topic": "Thema",
+    "topicHint": "Bei öffentlichen Servern ein schwer zu erratender Name: wer ihn kennt, liest mit.",
+    "token": "Zugriffstoken",
+    "tokenHint": "Nur nötig, wenn der Server eine Anmeldung verlangt."
+  },
+  "email": {
+    "title": "E-Mail",
+    "enabled": "Per E-Mail senden",
+    "host": "SMTP-Server",
+    "port": "Port",
+    "security": "Verschlüsselung",
+    "securities": {
+      "starttls": "STARTTLS (meist Port 587)",
+      "tls": "TLS (meist Port 465)",
+      "none": "Keine (nur Mailserver auf diesem Rechner)"
+    },
+    "user": "Benutzername",
+    "password": "Passwort",
+    "from": "Absender",
+    "to": "Empfänger"
+  },
+  "stored": "Gespeichert. Leer lassen, um es zu behalten.",
+  "save": "Benachrichtigungen speichern",
+  "saved": "Gespeichert.",
+  "test": {
+    "send": "Testnachricht senden",
+    "ok": "gesendet",
+    "none": "Noch kein Weg eingerichtet."
+  },
+  "channel": { "push": "Push", "ntfy": "ntfy", "email": "E-Mail" },
+  "errors": {
+    "invalid_url": "Die Server-Adresse muss mit https:// beginnen (http:// nur für localhost).",
+    "no_topic": "Für ntfy fehlt das Thema.",
+    "email_incomplete": "Für E-Mail fehlen Server, Absender oder Empfänger.",
+    "secret_needed": "Für einen neuen Server müssen Token bzw. Passwort neu eingegeben werden.",
+    "invalid_endpoint": "Die Adresse des Push-Dienstes ist nicht zulässig.",
+    "too_many_devices": "Zu viele Geräte angemeldet."
+  }
+}

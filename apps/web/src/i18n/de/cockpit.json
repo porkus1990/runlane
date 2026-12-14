@@ -1,0 +1,26 @@
+{
+  "title": "Import aus dem Personal Cockpit",
+  "intro": "Wähle die Dateien aus board/projects/ deines Cockpit-Repos. Vor der Übernahme siehst du eine Vorschau. Importierte Karten starten nie von selbst.",
+  "disabled": "Aktiviere zuerst das Plugin „Personal Cockpit“ im Abschnitt Plugins.",
+  "files": "Board-Dateien (JSON)",
+  "new": "neues Projekt",
+  "existing": "vorhandenes Projekt",
+  "archived": "Projekt ist archiviert, wird übersprungen",
+  "count": "{{fresh}} neu, {{known}} schon vorhanden",
+  "select": "Projekt {{name}} übernehmen",
+  "show": "Karten zeigen",
+  "exists": "schon vorhanden",
+  "ignored": "Nicht gelesen: {{names}}",
+  "nothing": "In den Dateien ist kein Board.",
+  "apply": "{{count}} Karten übernehmen",
+  "done": "{{cards}} Karten übernommen, {{projects}} Projekte angelegt, {{skipped}} übersprungen.",
+  "role": {
+    "backlog": "Ideen",
+    "todo": "Bereit",
+    "waiting": "Wartet auf dich",
+    "done": "Erledigt"
+  },
+  "errors": {
+    "disabled": "Das Plugin „Personal Cockpit“ ist nicht aktiv."
+  }
+}

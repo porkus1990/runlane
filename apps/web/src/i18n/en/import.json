@@ -1,0 +1,112 @@
+{
+  "nav": "Import",
+  "title": "Import projects",
+  "open": "Pending imports",
+  "later": "Continue later",
+  "discard": "Discard import",
+  "source": {
+    "title": "Source",
+    "github": "GitHub account",
+    "list": "Paste a list",
+    "folders": "Local folders",
+    "connection": "Connection",
+    "noConnection": "Add a GitHub connection in Settings first.",
+    "loading": "Loading repositories…",
+    "selectVisible_one": "Select visible repository ({{count}})",
+    "selectVisible_other": "Select all visible ({{count}})",
+    "archived": "Archived",
+    "imported": "Already in “{{name}}”",
+    "none": "No repositories.",
+    "listLabel": "One repository per line (owner/name or GitHub URL)",
+    "check": "Check list",
+    "entry": {
+      "unsupported": "“{{entry}}” is unsupported. Use local folders for providers other than GitHub.",
+      "not_found": "“{{entry}}” was not found."
+    },
+    "runner": "Runner",
+    "scan": "Browse folders",
+    "root": "Projects directory: {{root}}",
+    "selected": "Selected",
+    "remove": "Remove {{name}}",
+    "next_one": "Continue with {{count}} repository",
+    "next_other": "Continue with {{count}} repositories"
+  },
+  "filter": {
+    "search": "Search",
+    "owner": "Owner",
+    "language": "Language",
+    "active": "Last active",
+    "all": "All",
+    "days_one": "Last day",
+    "days_other": "Last {{count}} days",
+    "archived": "Show archived"
+  },
+  "groups": {
+    "title": "Grouping",
+    "text": "Each group becomes one project. You can change the name-based suggestion.",
+    "existing": "Adds to an existing project",
+    "project": "Project for {{name}}",
+    "own": "Separate project",
+    "analyze": "Start analysis",
+    "suggest": "Let an agent group repositories"
+  },
+  "agent": {
+    "executor": "Agent",
+    "hint": "Agent instructions (optional)",
+    "note": "The agent uses a small model with read-only access. Each repository uses one run."
+  },
+  "progress": {
+    "title": "Analysis",
+    "grouping": "Grouping",
+    "status": {
+      "queued": "Waiting",
+      "running": "Running",
+      "done": "Done",
+      "failed": "Failed"
+    },
+    "noRunner": "No matching runner is connected.",
+    "cost": "Cost: {{cost}} USD"
+  },
+  "preview": {
+    "include": "Import “{{name}}”",
+    "existing": "This project already exists. Only new cards and repositories will be added.",
+    "name": "Name",
+    "slug": "Project key",
+    "columns": "Columns",
+    "column": "Column {{number}}",
+    "cards_one": "{{count}} new card",
+    "cards_other": "{{count}} new cards",
+    "known_one": "{{count}} card already exists.",
+    "known_other": "{{count}} cards already exist.",
+    "rules": "Project rules (included in each run)",
+    "commandNote": "The runner executes commands on its machine. Import commands only after reviewing them.",
+    "testCommand": "Test command",
+    "setupCommand": "Setup command",
+    "useCommand": "Import {{label}}",
+    "kind": "Type for “{{title}}”",
+    "kindNote": "Code can change files and run commands. Action uses tools for email, calendar and other plugins. Research does not modify the repository.",
+    "linkIssues": "Link cards to their GitHub issues",
+    "apply": "Import",
+    "retry": "Retry failed analyses",
+    "back": "Back to grouping"
+  },
+  "done": {
+    "title": "Imported",
+    "open": "Open board “{{name}}”"
+  },
+  "errors": {
+    "not_github": "This is not a GitHub connection.",
+    "too_many": "Select up to 100 repositories at a time.",
+    "runner_offline": "The runner did not respond.",
+    "no_root": "Set the WERKBANK_PROJECTS_ROOT environment variable on the runner before browsing folders.",
+    "invalid_repo": "Invalid repository.",
+    "invalid_groups": "Invalid grouping.",
+    "busy": "An analysis is already running.",
+    "executor": "This agent cannot run in read-only mode.",
+    "already_applied": "Already imported.",
+    "project_gone": "The project no longer exists.",
+    "no_column": "The board has no column for new cards.",
+    "scan_failed": "Could not read the runner's projects directory.",
+    "provider": "GitHub did not respond or rejected the request. Check the connection."
+  }
+}

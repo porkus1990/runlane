@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+  - plugins/*
+allowBuilds:
+  esbuild: true
+overrides:
+  # GHSA-67mh-4wv8-2f99: drizzle-kit still pulls an old esbuild through @esbuild-kit.
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0

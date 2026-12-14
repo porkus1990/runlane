@@ -1,0 +1,148 @@
+{
+  "status": {
+    "queued": "Queued",
+    "claimed": "Starting",
+    "preparing": "Preparing",
+    "running": "Running",
+    "awaiting_approval": "Waiting for approval",
+    "needs_input": "Waiting for an answer",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "cancelled": "Canceled",
+    "timed_out": "Timed out"
+  },
+  "reason": {
+    "runner_lost": "The runner became unreachable.",
+    "runner_stopped": "The runner shut down.",
+    "budget_exceeded": "The cost limit was reached.",
+    "timed_out": "The time limit was reached.",
+    "prepare_failed": "Preparation failed.",
+    "executor_error": "The executor reported an error.",
+    "secret_unavailable": "The repository credentials are missing.",
+    "not_completed": "The agent did not complete the task."
+  },
+  "list": {
+    "title": "Runs",
+    "empty": "No runs yet.",
+    "attempt": "Run {{attempt}}",
+    "open": "View",
+    "answerBelow": "Question pending. Use the reply field below.",
+    "start": "Start run",
+    "waitingFor": "Starts after {{refs}} is done."
+  },
+  "pr": {
+    "title": "PR #{{number}} ({{state}}, {{checks}})",
+    "state": {
+      "open": "Open",
+      "merged": "Merged",
+      "closed": "Closed"
+    },
+    "refresh": "Refresh PR status",
+    "merge": "Merge",
+    "loading": "Checking PR…",
+    "merged": "PR merged",
+    "confirm": "Merge PR #{{number}} on GitHub?",
+    "method": "Merge method",
+    "methods": {
+      "merge": "Merge commit",
+      "squash": "Squash",
+      "rebase": "Rebase"
+    },
+    "noChecks": "No checks are visible. They may be missing or inaccessible to this connection.",
+    "submit": "Merge now",
+    "cancel": "Cancel",
+    "recheck": "Recheck",
+    "merging": "Merging…"
+  },
+  "view": {
+    "back": "Back to {{ref}}",
+    "title": "Run {{attempt}} · {{title}}",
+    "prompt": "Agent task"
+  },
+  "facts": {
+    "cost": "Cost",
+    "tokens": "Tokens",
+    "tokenSplit": "{{input}} in, {{output}} out",
+    "started": "Started",
+    "duration": "Duration",
+    "executor": "Executor",
+    "model": "Model",
+    "auto": "Automatic",
+    "runner": "Runner",
+    "branch": "Branch"
+  },
+  "result": {
+    "notCompleted": "Incomplete: {{missing}}",
+    "title": "Result",
+    "pr": "Open pull request",
+    "testsPassed": "Tests passed",
+    "testsFailed": "Tests failed",
+    "files_one": "{{count}} changed file",
+    "files_other": "{{count}} changed files",
+    "open": "Open items"
+  },
+  "events": {
+    "title": "Log",
+    "empty": "No events yet."
+  },
+  "role": {
+    "assistant": "Agent",
+    "user": "You",
+    "system": "System"
+  },
+  "tool": {
+    "input": "Input",
+    "output": "Result",
+    "failed": "Error"
+  },
+  "note": {
+    "approval": "Approval: {{name}}",
+    "artifact": "File: {{name}}"
+  },
+  "approval": {
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Denied",
+    "expired": "Expired"
+  },
+  "answer": {
+    "title": "Agent question",
+    "label": "Reply to agent",
+    "send": "Reply"
+  },
+  "rework": {
+    "label": "What needs to change?",
+    "send": "Start revision"
+  },
+  "actions": {
+    "cancel": "Cancel run",
+    "confirmCancel": "Cancel this run?",
+    "retry": "Retry",
+    "rework": "Revise"
+  },
+  "terminal": {
+    "title": "Open in terminal",
+    "command": "Run this on the runner machine:"
+  },
+  "approvalHint": "The agent is waiting for approval.",
+  "paused": "Automation is paused in Settings.",
+  "budgetExhausted": "The daily budget has been used up.",
+  "errors": {
+    "active": "A run is already active for this card.",
+    "blocked_by": "The card is still waiting for other cards.",
+    "daily_limit": "This card has reached its daily run limit.",
+    "not_active": "The run has already ended.",
+    "not_finished": "This run cannot be retried.",
+    "not_ready": "The card is incomplete.",
+    "not_waiting": "This run is not waiting for an answer.",
+    "runner_offline": "The runner is currently disconnected."
+  },
+  "control": {
+    "interrupt": "Interrupt",
+    "confirm": "Stop the run and move the card to “Waiting for you”? Continuing starts a new run with your instructions. The session can only be resumed if the runner saved it.",
+    "resume": "Continue with instructions",
+    "note": "How should the agent continue?",
+    "start": "Continue run",
+    "summary": "{{messages}} messages · {{tools}} tool calls · {{errors}} tool errors"
+  }
+}

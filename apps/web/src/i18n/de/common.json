@@ -1,0 +1,27 @@
+{
+  "appName": "Runlane",
+  "language": "Sprache",
+  "loading": "Lädt …",
+  "nav": {
+    "label": "Hauptnavigation",
+    "logout": "Abmelden"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "back": "Zur Startseite"
+  },
+  "failure": {
+    "title": "Das hat nicht geklappt",
+    "retry": "Erneut versuchen"
+  },
+  "errors": {
+    "network": "Der Server ist nicht erreichbar.",
+    "unknown": "Unbekannter Fehler.",
+    "validation": "Bitte prüfe deine Eingaben.",
+    "bad_request": "Ungültige Anfrage.",
+    "not_found": "Nicht gefunden.",
+    "rate_limited": "Zu viele Versuche. Bitte warte eine Minute.",
+    "internal": "Im Server ist ein Fehler aufgetreten."
+  },
+  "close": "Schließen"
+}

@@ -1,0 +1,38 @@
+{
+  "title": "Runners",
+  "empty": "No runners have registered.",
+  "outdated": "Outdated. Update to version {{version}}.",
+  "executors": "Executors",
+  "tools": "Tools",
+  "labels": "Labels",
+  "maxParallel": "Concurrency",
+  "version": "Version",
+  "seen": "Last seen",
+  "kind": {
+    "embedded": "Embedded",
+    "remote": "Separate machine",
+    "cloud": "Cloud"
+  },
+  "status": {
+    "online": "Online",
+    "busy": "Busy",
+    "offline": "Offline"
+  },
+  "add": {
+    "title": "Connect another machine",
+    "hint": "Each runner needs its own token. Build the runner in the Runlane directory (apps/runner/dist/werkbank-runner.mjs), then copy it to the other machine and install it there (Linux or WSL with Node 22.18 or later).",
+    "name": "Runner name",
+    "create": "Generate token",
+    "once": "This token is shown only once.",
+    "build": "Build command",
+    "command": "Install command",
+    "token": "Token"
+  },
+  "copy": "Copy {{label}}",
+  "copied": "Copied",
+  "revoke": "Revoke token “{{name}}”",
+  "confirmRevoke": "Revoke token “{{name}}”? The runner will be disconnected.",
+  "errors": {
+    "token_required": "Runners need an API token with the “runner” permission."
+  }
+}

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Runlane · Public Alpha</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="player.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="en.html">Runlane</a>
+      <nav>
+        <a href="#workflow">Workflow</a><a href="#requirements">Requirements</a
+        ><a href="#limits">Limits</a><a href="index.html">Deutsch</a>
+      </nav>
+    </header>
+    <main>
+      <p class="eyebrow">PUBLIC ALPHA · SIMULATION</p>
+      <h1>Trusted projects with AI agents.</h1>
+      <p class="lead">
+        Runlane connects board, questions, runners and review in one local workflow. The demo uses
+        example data only.
+      </p>
+      <p>
+        <a class="button" href="../../README.en.md">Start locally</a>
+        <a class="button secondary" href="#workflow">See the workflow</a>
+      </p>
+      <picture class="overview">
+        <source media="(max-width: 650px)" srcset="../../docs/media/alpha/en/overview-390.png" />
+        <img
+          src="../../docs/media/alpha/en/overview-1440.png"
+          alt="Runlane project overview with sample projects and runner status"
+        />
+      </picture>
+      <section id="workflow">
+        <h2>From task to review</h2>
+        <ol>
+          <li><b>Task</b><span>Create a card and describe the goal.</span></li>
+          <li><b>Agent</b><span>A runner works in its own workspace.</span></li>
+          <li><b>Question</b><span>Choose an answer and consciously continue.</span></li>
+          <li>
+            <b>Checks</b><span>Review the diff and tests; the demo completion is simulated.</span>
+          </li>
+        </ol>
+      </section>
+      <section id="requirements">
+        <h2>Requirements</h2>
+        <p>
+          Docker Compose 2.20 or newer for the local server. Real code runs require a configured
+          runner, an agent CLI and an accessible repository.
+        </p>
+      </section>
+      <section id="limits">
+        <h2>Alpha limits</h2>
+        <p>
+          The demo runs no agents, sends no provider requests and creates no real pull request.
+          GitHub, native Windows and macOS paths remain limited until separately accepted.
+        </p>
+      </section>
+      <section class="media" id="demo">
+        <h2>Demo</h2>
+        <img
+          src="poster.svg"
+          width="1200"
+          height="675"
+          alt="Illustration of the simulated RAD-7 card in the Radatlas sample project"
+        />
+        <video
+          controls
+          playsinline
+          preload="metadata"
+          data-src="demo.webm"
+          poster="poster.svg"
+          aria-label="Runlane demo (simulation)"
+          hidden
+        >
+          <track kind="captions" src="demo.de.vtt" srclang="de" label="Deutsch" />
+          <track kind="captions" src="demo.en.vtt" srclang="en" label="English" default />
+        </video>
+        <p><a href="transcript.en.html">Read the transcript</a></p>
+        <p>
+          <a href="../../docs/en/operations.md">Operations guide</a> ·
+          <a href="../../docs/en/security.md">Security</a> ·
+          <a href="../../docs/alpha-status.md">Capabilities and evidence</a>
+        </p>
+      </section>
+    </main>
+    <footer>Runlane Public Alpha · local, no trackers</footer>
+  </body>
+</html>

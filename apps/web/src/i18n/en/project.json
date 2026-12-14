@@ -1,0 +1,31 @@
+{
+  "button": "Settings",
+  "title": "Project settings",
+  "repos": "Repositories",
+  "noRepos": "No repository linked yet.",
+  "providers": {
+    "github": "GitHub",
+    "gitea": "Gitea / Forgejo",
+    "gitlab": "GitLab",
+    "local": "Local folder"
+  },
+  "primary": "Primary repository",
+  "makePrimary": "Set as primary repository",
+  "unlink": "Unlink",
+  "repo": {
+    "provider": "Provider",
+    "owner": "Owner",
+    "name": "Name",
+    "default_branch": "Default branch",
+    "connection_id": "Connection",
+    "local_path": "Folder on the runner"
+  },
+  "onlyConnection": "The only connection for this provider",
+  "link": "Link repository",
+  "commands": "Commands",
+  "commandsHint": "Commands run with the runner's permissions. Enter only commands you would run yourself.",
+  "setupCommand": "Setup before the run",
+  "testCommand": "Tests after the run",
+  "saveCommands": "Save commands",
+  "saved": "Saved."
+}

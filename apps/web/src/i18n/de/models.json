@@ -1,0 +1,27 @@
+{
+  "title": "Modelle und Auto-Regeln",
+  "intro": "Steht das Modell einer Karte auf „Automatisch wählen“, gilt die erste passende Regel. Passt keine, gilt das Standardmodell.",
+  "lastRun": "Lauf {{attempt}}: {{model}}",
+  "executorDefault": "Standard des Ausführers",
+  "select": { "inherit": "Standard", "auto": "Automatisch wählen" },
+  "rules": {
+    "title": "Regeln (von oben nach unten)",
+    "rule": "Regel {{number}}",
+    "kinds": "Kartentypen (keiner angehakt: alle)",
+    "label": "Label (leer: egal)",
+    "minChars": "Text länger als (Zeichen, leer: egal)",
+    "tier": "Modellstufe",
+    "add": "Regel hinzufügen",
+    "remove": "Regel {{number}} entfernen",
+    "up": "Regel {{number}} nach oben"
+  },
+  "tier": { "small": "Klein und schnell", "default": "Standard", "strong": "Stärkstes" },
+  "executors": {
+    "title": "Modelle je Ausführer",
+    "list": "Modellnamen",
+    "listHint": "Mit Komma trennen"
+  },
+  "save": "Speichern",
+  "reset": "Auf Standard zurücksetzen",
+  "saved": "Gespeichert."
+}

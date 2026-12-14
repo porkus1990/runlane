@@ -1,0 +1,112 @@
+{
+  "nav": "Import",
+  "title": "Projekte importieren",
+  "open": "Offene Importe",
+  "later": "Später weitermachen",
+  "discard": "Import verwerfen",
+  "source": {
+    "title": "Quelle",
+    "github": "GitHub-Konto",
+    "list": "Liste einfügen",
+    "folders": "Lokale Ordner",
+    "connection": "Verbindung",
+    "noConnection": "Lege zuerst unter Einstellungen eine GitHub-Verbindung an.",
+    "loading": "Repositories werden geladen …",
+    "selectVisible_one": "Sichtbares Repository wählen ({{count}})",
+    "selectVisible_other": "Alle sichtbaren wählen ({{count}})",
+    "archived": "archiviert",
+    "imported": "schon in „{{name}}“",
+    "none": "Keine Repositories.",
+    "listLabel": "Ein Repository je Zeile (besitzer/name oder GitHub-Adresse)",
+    "check": "Liste prüfen",
+    "entry": {
+      "unsupported": "„{{entry}}“ wird nicht unterstützt (nur GitHub; anderes über lokale Ordner).",
+      "not_found": "„{{entry}}“ wurde nicht gefunden."
+    },
+    "runner": "Runner",
+    "scan": "Ordner durchsuchen",
+    "root": "Projektordner: {{root}}",
+    "selected": "Ausgewählt",
+    "remove": "{{name}} entfernen",
+    "next_one": "Weiter mit {{count}} Repository",
+    "next_other": "Weiter mit {{count}} Repositories"
+  },
+  "filter": {
+    "search": "Suchen",
+    "owner": "Besitzer",
+    "language": "Sprache",
+    "active": "Zuletzt aktiv",
+    "all": "Alle",
+    "days_one": "letzter Tag",
+    "days_other": "letzte {{count}} Tage",
+    "archived": "Archivierte zeigen"
+  },
+  "groups": {
+    "title": "Gruppierung",
+    "text": "Jede Gruppe wird ein Projekt. Vorschlag nach Namen, du kannst ihn ändern.",
+    "existing": "ergänzt ein vorhandenes Projekt",
+    "project": "Projekt für {{name}}",
+    "own": "Eigenes Projekt",
+    "analyze": "Analyse starten",
+    "suggest": "Agent gruppieren lassen"
+  },
+  "agent": {
+    "executor": "Agent",
+    "hint": "Hinweise für den Agent (optional)",
+    "note": "Der Agent liest nur, mit einem kleinen Modell. Je Repository ein Lauf."
+  },
+  "progress": {
+    "title": "Analyse",
+    "grouping": "Gruppierung",
+    "status": {
+      "queued": "wartet",
+      "running": "läuft",
+      "done": "fertig",
+      "failed": "fehlgeschlagen"
+    },
+    "noRunner": "Gerade ist kein passender Runner verbunden.",
+    "cost": "Kosten: {{cost}} USD"
+  },
+  "preview": {
+    "include": "„{{name}}“ übernehmen",
+    "existing": "Das Projekt gibt es schon: Es kommen nur neue Karten und Repositories dazu.",
+    "name": "Name",
+    "slug": "Kürzel",
+    "columns": "Spalten",
+    "column": "Spalte {{number}}",
+    "cards_one": "{{count}} neue Karte",
+    "cards_other": "{{count}} neue Karten",
+    "known_one": "{{count}} Karte ist schon vorhanden.",
+    "known_other": "{{count}} Karten sind schon vorhanden.",
+    "rules": "Projektregeln (gehen in jeden Lauf ein)",
+    "commandNote": "Befehle führt der Runner auf seinem Rechner aus. Übernimm nur, was du geprüft hast.",
+    "testCommand": "Testbefehl",
+    "setupCommand": "Einrichtungsbefehl",
+    "useCommand": "{{label}} übernehmen",
+    "kind": "Typ von „{{title}}“",
+    "kindNote": "Code darf Dateien ändern und Befehle ausführen. Aktion nur für Mail, Termin und andere Plugins, Recherche nur ohne Änderung am Repository.",
+    "linkIssues": "Karten mit ihren GitHub-Issues verknüpfen",
+    "apply": "Übernehmen",
+    "retry": "Fehlgeschlagene erneut analysieren",
+    "back": "Zur Gruppierung"
+  },
+  "done": {
+    "title": "Übernommen",
+    "open": "Board „{{name}}“ öffnen"
+  },
+  "errors": {
+    "not_github": "Die Verbindung ist keine GitHub-Verbindung.",
+    "too_many": "Höchstens 100 Repositories auf einmal.",
+    "runner_offline": "Der Runner antwortet nicht.",
+    "no_root": "Auf dem Runner ist kein Projektordner eingestellt (Umgebungsvariable WERKBANK_PROJECTS_ROOT).",
+    "invalid_repo": "Ungültiges Repository.",
+    "invalid_groups": "Ungültige Gruppierung.",
+    "busy": "Es läuft schon eine Analyse.",
+    "executor": "Dieser Agent kann nicht nur lesend arbeiten.",
+    "already_applied": "Schon übernommen.",
+    "project_gone": "Das Projekt gibt es nicht mehr.",
+    "no_column": "Das Board hat keine Spalte für neue Karten.",
+    "scan_failed": "Der Projektordner auf dem Runner konnte nicht gelesen werden.",
+    "provider": "GitHub hat die Anfrage nicht beantwortet oder abgelehnt. Prüfe die Verbindung."
+  }
+}

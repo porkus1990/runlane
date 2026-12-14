@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:09.000
+Simulation. RAD-7 in the Radatlas sample project.
+The task is to improve the elevation profile.
+
+00:00:09.000 --> 00:00:18.000
+An agent works on the card in the example run.
+
+00:00:18.000 --> 00:00:27.000
+The agent asks which unit to use on the elevation axis.
+The options are metres and feet.
+
+00:00:27.000 --> 00:00:36.000
+The answer is metres. The run continues.
+
+00:00:36.000 --> 00:00:48.000
+The example diff shows the switch to metres.
+The simulated check passes. Pull request #42 appears.
+
+00:00:48.000 --> 00:01:15.000
+The simulated merge completes the card.

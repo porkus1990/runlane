@@ -1,0 +1,56 @@
+{
+  "title": "Setup",
+  "steps": "Setup steps",
+  "next": "Next",
+  "skip": "Skip",
+  "leave": "Exit setup",
+  "open": "Open setup wizard",
+  "owner": {
+    "title": "Owner",
+    "done": "Account created for {{name}} ({{email}}).",
+    "text": "You can skip the next steps and complete them later in Settings."
+  },
+  "connection": {
+    "title": "Connection",
+    "text": "To open pull requests, Runlane needs a token from your Git provider. An Anthropic API key is needed only for API-billed runs. You can also use Claude signed in on the runner.",
+    "help": "What permissions does the GitHub token need?",
+    "helpClaude": "How do I sign in to Claude?",
+    "helpCodex": "How do I sign in to Codex?"
+  },
+  "runner": {
+    "title": "Runner",
+    "text": "Choose Claude Code or Codex on the runner host. If Docker has no agent CLI, connect a separate runner.",
+    "help": "Set up a runner"
+  },
+  "project": {
+    "title": "First project",
+    "text": "A project is a board. Code cards only start when the project has a repository.",
+    "name": "Name",
+    "slug": "Project key",
+    "slugHint": "Starts each card ID, for example DEMO-1.",
+    "connection": "Connection",
+    "repository": "Repository (optional)",
+    "repositoryHint": "“owner/name”",
+    "branch": "Default branch",
+    "noConnection": "Without a connection, the project is created without a repository.",
+    "submit": "Create project",
+    "retry": "Retry linking the repository",
+    "localPath": "Repository path on the runner",
+    "localHint": "Use an absolute path as seen by the runner."
+  },
+  "choice": {
+    "title": "How would you like to start?",
+    "demo": "Try the demo",
+    "local": "Local Git repository"
+  },
+  "verify": {
+    "title": "Check setup",
+    "project": "Project",
+    "noProject": "No projects available",
+    "repoLinked": "Repository linked",
+    "repoMissing": "No repository is linked. Add one in the project settings.",
+    "localAccess": "The path is saved. The runner checks it during the first run.",
+    "githubChecked": "GitHub connection verified. Confirm access to this repository during the first run.",
+    "githubUnchecked": "Check the GitHub connection in Settings."
+  }
+}

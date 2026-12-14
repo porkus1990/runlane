@@ -1,0 +1,24 @@
+{
+  "title": "New project",
+  "name": "Project name",
+  "nameHint": "The repository name can contain letters, numbers, periods, underscores and hyphens.",
+  "connection": "Git connection",
+  "default": "Settings default",
+  "onlyOne": "The only available connection",
+  "owner": "Owner",
+  "ownerHint": "Account or organization. Leave blank for the token's account.",
+  "visibility": "Visibility",
+  "private": "Private",
+  "public": "Public",
+  "template": "Template",
+  "templates": {
+    "agent": "Agent chooses the stack",
+    "empty": "Empty (stack from the description)",
+    "repo": "Template repository"
+  },
+  "templateRepo": "Template repository",
+  "templateRepoHint": "owner/name",
+  "path": "Location on the runner",
+  "pathHint": "Under the runner's projects_root. Leave blank to use the project name.",
+  "hooksHint": "Set project folders and post-run scripts on each runner in ~/.config/werkbank/hooks.json (or WERKBANK_HOOKS_FILE). The server cannot set them."
+}

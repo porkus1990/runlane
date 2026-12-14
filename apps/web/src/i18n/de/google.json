@@ -1,0 +1,52 @@
+{
+  "title": "Google",
+  "intro": "Für Plugins wie Gmail verbindest du Runlane mit deinem Google-Konto über einen eigenen OAuth-Client. Entfernen und den Client-Schlüssel ersetzen geht unter „Verbindungen“.",
+  "redirect": {
+    "label": "Weiterleitungs-URL",
+    "hint": "Genau so bei Google unter „Autorisierte Weiterleitungs-URIs“ eintragen. Google erlaubt https und http://localhost, aber keine IP-Adressen; die Adresse kommt aus WERKBANK_PUBLIC_URL.",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
+  },
+  "help": {
+    "title": "Anleitung: eigenen Google-Client anlegen",
+    "project": "Auf console.cloud.google.com ein Projekt anlegen (oder ein vorhandenes wählen).",
+    "api": "Unter „APIs & Dienste → Bibliothek“ die benötigte API aktivieren, für das Gmail-Plugin die „Gmail API“.",
+    "consent": "Unter „Google Auth Platform“ den Zustimmungsbildschirm einrichten (App-Name, E-Mail, Zielgruppe „Extern“) und unter „Datenzugriff“ die unten genannten Rechte hinzufügen.",
+    "client": "Unter „Clients“ einen OAuth-Client vom Typ „Webanwendung“ anlegen, die Weiterleitungs-URL von oben eintragen und Client-ID und Client-Schlüssel unten einfügen.",
+    "publish": "Steht die App auf „Testen“, trage dein Konto als Testnutzer ein. Die Anmeldung läuft dann nach 7 Tagen ab; „App veröffentlichen“ (In Produktion) verhindert das. Für die eigene Nutzung zeigt Google dabei eine Warnung „Nicht überprüfte App“.",
+    "connect": "Gmail-Plugin unter „Plugins“ aktivieren, dann hier „Verbinden“ drücken und alle Rechte ankreuzen."
+  },
+  "scopes": {
+    "title": "Die aktiven Plugins brauchen diese Rechte:",
+    "none": "Noch kein aktives Plugin braucht Google. Aktiviere zuerst eines unter „Plugins“."
+  },
+  "form": {
+    "add": "Google-Client anlegen",
+    "name": "Bezeichnung",
+    "clientId": "Client-ID",
+    "clientSecret": "Client-Schlüssel"
+  },
+  "state": {
+    "open": "Noch nicht verbunden",
+    "ok": "Verbunden",
+    "error": "Fehler – neu verbinden",
+    "missing": "Es fehlen Rechte für aktive Plugins. Bitte erneut verbinden."
+  },
+  "actions": { "connect": "Verbinden", "reconnect": "Neu verbinden", "check": "Prüfen" },
+  "outcome": {
+    "ok": "Google ist verbunden.",
+    "denied": "Die Anmeldung wurde bei Google abgebrochen.",
+    "expired": "Die Anmeldung ist abgelaufen oder gehört zu einer anderen Sitzung. Bitte erneut verbinden.",
+    "failed": "Die Anmeldung ist fehlgeschlagen. Prüfe Client-ID, Client-Schlüssel und Weiterleitungs-URL.",
+    "missing_scopes": "Verbunden, aber nicht alle Rechte wurden erteilt. Bitte erneut verbinden und alle ankreuzen."
+  },
+  "errors": {
+    "no_client_id": "Für diese Verbindung fehlt die Client-ID.",
+    "no_scopes": "Aktiviere zuerst ein Plugin, das Google braucht (z. B. Gmail).",
+    "not_connected": "Google ist noch nicht verbunden.",
+    "invalid_grant": "Google hat die Anmeldung zurückgezogen oder sie ist abgelaufen. Bitte neu verbinden.",
+    "invalid_client": "Google lehnt Client-ID oder Client-Schlüssel ab.",
+    "unreachable": "Google ist nicht erreichbar.",
+    "failed": "Google meldet einen Fehler."
+  }
+}

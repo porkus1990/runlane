@@ -1,0 +1,73 @@
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { isFinalStatus } from '@werkbank/shared';
+import { boardQuery, useMoveCard } from '../../board/api.ts';
+import type { ApiCard } from '../../board/types.ts';
+import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
+import { Dialog } from '../Dialog.tsx';
+import { Button } from '../Button.tsx';
+import { Select } from '../Select.tsx';
+import { RunActions } from '../run/RunActions.tsx';
+import { errorText } from '../../lib/api.ts';
+export function QuickActions({
+  card,
+  close,
+  open,
+}: {
+  card: ApiCard;
+  close: () => void;
+  open: () => void;
+}) {
+  const { t } = useTranslation('card');
+  const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
+  const board = useQuery(boardQuery(slug));
+  const move = useMoveCard(slug);
+  const runs = useQuery(cardRunsQuery(card.ref));
+  const latest = runs.data?.runs.at(-1);
+  const start = useRunAction();
+  const error = move.error ?? start.error ?? runs.error ?? board.error;
+  return (
+    <Dialog title={card.title} onClose={close}>
+      <Button onClick={open}>{t('quick.open')}</Button>
+      <Select
+        label={t('column')}
+        value={card.column_id}
+        disabled={move.isPending}
+        onChange={(e) => {
+          const column_id = e.target.value;
+          if (
+            board.data?.columns.find((c) => c.id === column_id)?.trigger?.on_enter ===
+              'start_run' &&
+            !confirm(t('quick.trigger'))
+          )
+            return;
+          move.mutate(
+            { card, target: { column_id, before_id: null, after_id: null } },
+            { onSuccess: close },
+          );
+        }}
+      >
+        {board.data?.columns.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </Select>
+      {latest && <RunActions key={latest.id} run={latest} onStarted={close} />}
+      {runs.data && (!latest || isFinalStatus(latest.status)) && (
+        <Button
+          variant="secondary"
+          disabled={start.isPending}
+          onClick={() => start.mutate({ type: 'start', cardRef: card.ref }, { onSuccess: close })}
+        >
+          {t('runs:list.start')}
+        </Button>
+      )}
+      {error && (
+        <p role="alert" className="text-danger">
+          {errorText(t, error)}
+        </p>
+      )}
+    </Dialog>
+  );
+}

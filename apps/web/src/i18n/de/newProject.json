@@ -1,0 +1,24 @@
+{
+  "title": "Neues Projekt",
+  "name": "Projektname",
+  "nameHint": "So heißt das Repository: Buchstaben, Ziffern, . _ -",
+  "connection": "Git-Verbindung",
+  "default": "Standard aus den Einstellungen",
+  "onlyOne": "Die einzige vorhandene",
+  "owner": "Besitzer",
+  "ownerHint": "Konto oder Organisation; leer: Konto des Tokens",
+  "visibility": "Sichtbarkeit",
+  "private": "Privat",
+  "public": "Öffentlich",
+  "template": "Vorlage",
+  "templates": {
+    "agent": "Agent entscheidet den Stack",
+    "empty": "Leer (Stack aus der Beschreibung)",
+    "repo": "Vorlagen-Repository"
+  },
+  "templateRepo": "Vorlagen-Repository",
+  "templateRepoHint": "besitzer/name",
+  "path": "Ort auf dem Runner",
+  "pathHint": "Unter projects_root des Runners; leer: Projektname",
+  "hooksHint": "Projektordner und Nachlauf-Skripte stellst du auf jedem Runner selbst ein, in ~/.config/werkbank/hooks.json (oder WERKBANK_HOOKS_FILE). Der Server kann sie nicht setzen."
+}

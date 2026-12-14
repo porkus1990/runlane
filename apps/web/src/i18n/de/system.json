@@ -1,0 +1,53 @@
+{
+  "title": "Systemdiagnose",
+  "open": "Systemdiagnose öffnen",
+  "refresh": "Erneut prüfen",
+  "unknown": "Unbekannt",
+  "checked": "Geprüft am {{time}}",
+  "installation": "Installation und Daten",
+  "version": "Runlane-Version",
+  "node": "Node.js",
+  "platform": "Plattform",
+  "db": "Datenbank",
+  "git": "Git auf dem Server",
+  "space": "Freier Speicher",
+  "backup": "Sicherungsstatus",
+  "lastBackup": "Letzte Sicherung",
+  "agents": "Ausführer und Runner",
+  "reachability": "{{online}} online · {{busy}} beschäftigt · {{offline}} offline",
+  "openAgents": "Agenten verwalten",
+  "runs": "Abgeschlossene Läufe der letzten 24 Stunden",
+  "report": "Diagnosebericht",
+  "reportHint": "Prüfe die enthaltenen Werte vor dem Speichern. Der Bericht bleibt auf deinem Gerät.",
+  "preview": "Bericht anzeigen",
+  "download": "Bericht herunterladen",
+  "state": {
+    "ok": "In Ordnung",
+    "error": "Fehler",
+    "unknown": "Unbekannt",
+    "stale": "Veraltet",
+    "disabled": "Deaktiviert"
+  },
+  "login": {
+    "chatgpt": "ChatGPT angemeldet",
+    "apiKey": "API-Schlüssel aktiv",
+    "connected": "CLI angemeldet",
+    "signedOut": "CLI abgemeldet",
+    "unknown": "Anmeldung nicht geprüft",
+    "unavailable": "Lokale Anmeldung nicht verfügbar"
+  },
+  "notice": {
+    "db_error": "Datenbankprüfung wiederholen.",
+    "git_missing": "Git auf dem Server prüfen.",
+    "storage_low": "Speicher auf dem Datenlaufwerk freigeben.",
+    "storage_unknown": "Freier Speicher konnte nicht ermittelt werden.",
+    "backup_missing": "Erste Sicherung erstellen.",
+    "backup_stale": "Die letzte Sicherung ist älter als 36 Stunden.",
+    "backup_invalid": "Sicherung nach Betriebsanleitung überprüfen.",
+    "runner_offline": "Runner unter Agenten prüfen.",
+    "cli_missing": "Agent-CLI auf einem Runner installieren.",
+    "login_unknown": "Anmeldung auf dem Runner prüfen.",
+    "login_required": "Auf dem Runner bei der CLI anmelden.",
+    "partial": "Einige Werte fehlen. Prüfe den Status erneut."
+  }
+}

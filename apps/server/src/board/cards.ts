@@ -1,0 +1,212 @@
+/**
+ * Card service. Every change of a card goes through these functions, so that history
+ * (`card_events`) and live updates stay complete; runs, scheduler and imports use them too.
+ */
+import { createRepositories, type Repositories } from '@werkbank/db';
+import type {
+  Actor,
+  Card,
+  CardComment,
+  CardCreate,
+  CardMove,
+  CardUpdate,
+  CommentCreate,
+  JsonRecord,
+  Project,
+} from '@werkbank/shared';
+import { cardCreateSchema, cardMoveSchema, commentCreateSchema } from '@werkbank/shared';
+import type { AppContext } from '../context.ts';
+import { AppError } from '../errors.ts';
+import { checkSchedule } from '../schedule/cron.ts';
+import { apiCard, findCard, sortFor, type ApiCard } from './common.ts';
+import type { Position } from './schemas.ts';
+
+/** Why a card changed its column; automation must ignore `column_deleted`. */
+export type MoveReason = 'move' | 'column_deleted';
+
+function transaction<T>(ctx: AppContext, work: (repos: Repositories) => T): T {
+  return ctx.db.transaction((tx) => work(createRepositories(tx)));
+}
+
+function publish(ctx: AppContext, type: string, project_id: string, data: unknown): void {
+  ctx.events.publish({ type, project_id, data });
+}
+
+function columnOfProject(repos: Repositories, columnId: string, projectId: string) {
+  const column = repos.columns.get(columnId);
+  if (!column || column.project_id !== projectId) {
+    throw new AppError(400, 'board.unknown_column', 'Diese Spalte gehört nicht zum Projekt.');
+  }
+  return column;
+}
+
+/** Dependencies must be other cards of the same project and must not form a cycle. */
+function checkDependencies(
+  repos: Repositories,
+  projectId: string,
+  cardId: string | null,
+  dependsOn: string[],
+): string[] {
+  const unique = [...new Set(dependsOn)];
+  for (const id of unique) {
+    const other = repos.cards.get(id);
+    if (!other || other.project_id !== projectId || id === cardId) {
+      throw new AppError(400, 'board.invalid_dependency', 'Ungültige Abhängigkeit.');
+    }
+  }
+  const seen = new Set<string>();
+  const queue = [...unique];
+  while (cardId !== null && queue.length > 0) {
+    const id = queue.pop()!;
+    if (id === cardId) {
+      throw new AppError(409, 'board.dependency_cycle', 'Die Karten würden aufeinander warten.');
+    }
+    if (seen.has(id)) continue;
+    seen.add(id);
+    queue.push(...(repos.cards.get(id)?.depends_on ?? []));
+  }
+  return unique;
+}
+
+export function createCard(
+  ctx: AppContext,
+  project: Project,
+  input: CardCreate & Partial<Position>,
+  actor: Actor,
+): ApiCard {
+  const { after_id = null, before_id = null, ...rest } = input;
+  const values = cardCreateSchema.parse(rest);
+  if (values.schedule) checkSchedule(values.schedule);
+  const card = transaction(ctx, (repos) => {
+    columnOfProject(repos, values.column_id, project.id);
+    const depends_on = checkDependencies(repos, project.id, null, values.depends_on);
+    const positioned = after_id !== null || before_id !== null;
+    const sort = positioned
+      ? sortFor(repos.cards.listByColumn(values.column_id), { after_id, before_id })
+      : undefined;
+    const created = repos.cards.create({
+      ...values,
+      depends_on,
+      project_id: project.id,
+      ...(sort === undefined ? {} : { sort }),
+    });
+    repos.cardEvents.create({
+      card_id: created.id,
+      type: 'created',
+      actor,
+      payload: { column_id: created.column_id },
+    });
+    return created;
+  });
+  const result = apiCard(project, card);
+  publish(ctx, 'card.created', project.id, { card: result, actor });
+  return result;
+}
+
+/**
+ * Moves a card within its project (PLAN 7). Publishes `card.moved` with
+ * `{ card, from_column_id, to_column_id, actor, reason }`, also for a new position in the same
+ * column (`from_column_id === to_column_id`). Column triggers hook in with `onCardEntered`.
+ */
+export function moveCard(
+  ctx: AppContext,
+  cardId: string,
+  input: CardMove,
+  actor: Actor,
+  reason: MoveReason = 'move',
+): ApiCard {
+  const target = cardMoveSchema.parse(input);
+  const { card, project } = findCard(ctx, cardId);
+  if (card.archived) {
+    throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
+  }
+  const moved = transaction(ctx, (repos) => {
+    const to = columnOfProject(repos, target.column_id, project.id);
+    const siblings = repos.cards.listByColumn(to.id).filter((c) => c.id !== card.id);
+    const updated = repos.cards.update(card.id, {
+      column_id: to.id,
+      sort: sortFor(siblings, target),
+    })!;
+    // Reordering inside a column is not worth a history entry.
+    if (to.id !== card.column_id) {
+      const from = repos.columns.get(card.column_id)!;
+      repos.cardEvents.create({
+        card_id: card.id,
+        type: 'moved',
+        actor,
+        payload: {
+          from_column_id: from.id,
+          from_column_name: from.name,
+          to_column_id: to.id,
+          to_column_name: to.name,
+          reason,
+        },
+      });
+    }
+    return updated;
+  });
+  const result = apiCard(project, moved);
+  publish(ctx, 'card.moved', project.id, {
+    card: result,
+    from_column_id: card.column_id,
+    to_column_id: moved.column_id,
+    actor,
+    reason,
+  });
+  return result;
+}
+
+/** Changes fields of a card; `archived` archives or restores it. The column changes via `moveCard`. */
+export function updateCard(
+  ctx: AppContext,
+  cardId: string,
+  patch: CardUpdate,
+  actor: Actor,
+): ApiCard {
+  const { card, project } = findCard(ctx, cardId);
+  const changed = Object.entries(patch).filter(
+    ([key, value]) =>
+      value !== undefined && JSON.stringify(value) !== JSON.stringify(card[key as keyof Card]),
+  );
+  if (changed.length === 0) return apiCard(project, card);
+
+  const values = Object.fromEntries(changed) as CardUpdate;
+  if (values.schedule) checkSchedule(values.schedule);
+  const fields = changed.map(([key]) => key).filter((key) => key !== 'archived');
+  const updated = transaction(ctx, (repos) => {
+    if (values.depends_on) {
+      values.depends_on = checkDependencies(repos, project.id, card.id, values.depends_on);
+    }
+    // A restored card goes to the end of its column; its old position may be taken by now.
+    const sort =
+      values.archived === false
+        ? sortFor(repos.cards.listByColumn(card.column_id), { after_id: null, before_id: null })
+        : undefined;
+    const row = repos.cards.update(card.id, {
+      ...(values as Partial<Card>),
+      ...(sort === undefined ? {} : { sort }),
+    })!;
+    const event = (type: string, payload: JsonRecord = {}) =>
+      repos.cardEvents.create({ card_id: card.id, type, actor, payload });
+    if (fields.length > 0) event('updated', { fields });
+    if (values.archived !== undefined) event(values.archived ? 'archived' : 'restored');
+    return row;
+  });
+  const result = apiCard(project, updated);
+  publish(ctx, 'card.updated', project.id, { card: result, actor });
+  return result;
+}
+
+/** Publishes `card.commented` with `{ card_id, comment, actor }`; `actor` is also the author. */
+export function addComment(
+  ctx: AppContext,
+  cardId: string,
+  input: CommentCreate,
+  actor: Actor,
+): CardComment {
+  const values = commentCreateSchema.parse(input);
+  const { card, project } = findCard(ctx, cardId);
+  const comment = ctx.repos.cardComments.create({ ...values, card_id: card.id, author: actor });
+  publish(ctx, 'card.commented', project.id, { card_id: card.id, comment, actor });
+  return comment;
+}

@@ -1,0 +1,30 @@
+/** Whether a card may start (PLAN 7.1). */
+import type { Card } from '@werkbank/shared';
+import { cardRef } from '../board/common.ts';
+import type { AppContext } from '../context.ts';
+import { missingForNewProject } from '../new-project/fields.ts';
+
+export function primaryRepo(ctx: AppContext, projectId: string) {
+  const repos = ctx.repos.projectRepos.listByProject(projectId);
+  return repos.find((repo) => repo.primary) ?? repos[0] ?? null;
+}
+
+/** German names of what is missing; empty if the card is complete. */
+export function missingFields(ctx: AppContext, card: Card): string[] {
+  const missing: string[] = [];
+  if (card.title.trim() === '') missing.push('Titel');
+  if (card.body.trim() === '') missing.push('Text');
+  if (card.kind === 'code' && !primaryRepo(ctx, card.project_id)) missing.push('Repository');
+  if (card.kind === 'new_project') missing.push(...missingForNewProject(ctx, card));
+  return missing;
+}
+
+/** References of the cards this one still waits for; done means a column with role `done`. */
+export function openDependencies(ctx: AppContext, card: Card): string[] {
+  const project = ctx.repos.projects.get(card.project_id)!;
+  return card.depends_on.flatMap((id) => {
+    const other = ctx.repos.cards.get(id);
+    if (!other || ctx.repos.columns.get(other.column_id)?.role === 'done') return [];
+    return [cardRef(project, other)];
+  });
+}

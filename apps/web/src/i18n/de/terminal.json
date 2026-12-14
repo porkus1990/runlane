@@ -1,0 +1,19 @@
+{
+  "title": "Web-Terminal",
+  "screen": "Terminal-Anzeige",
+  "takeover": "Übernehmen",
+  "release": "Zurückgeben",
+  "connecting": "Verbindung wird aufgebaut …",
+  "waiting": "Das Terminal ist noch nicht offen.",
+  "view": "Nur Anzeige. Zum Eingreifen den Lauf übernehmen.",
+  "held": "Übernommen: Der Lauf bleibt offen, bis du ihn zurückgibst oder abbrichst.",
+  "input": "Nachricht an Claude Code",
+  "send": "Ins Terminal senden",
+  "keys": {
+    "label": "Tasten",
+    "up": "↑",
+    "down": "↓",
+    "enter": "Eingabetaste",
+    "escape": "Esc"
+  }
+}

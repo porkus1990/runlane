@@ -1,0 +1,18 @@
+{
+  "session": "Your session has expired.",
+  "access": "This action requires an owner session.",
+  "network": "Runlane is unreachable. Check the connection and then the current state.",
+  "review": "The pull request changed. Refresh its status and review the changes again.",
+  "runner": "The runner is offline.",
+  "limit": "The card has reached its daily limit.",
+  "card": "Check the card description, repository and dependencies.",
+  "unknown": "The action could not be confirmed. Check the current state.",
+  "retry": "Reload",
+  "details": "Technical details",
+  "action": {
+    "session": "Sign in",
+    "runner": "Open Agents",
+    "limit": "Open run limits",
+    "unknown": "Open diagnostics"
+  }
+}

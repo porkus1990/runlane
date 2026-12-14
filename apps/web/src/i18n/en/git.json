@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "pr_changed": "The pull request or its checks changed. Refresh its status and review the changes again.",
+    "no_connection": "There is no unique GitHub connection for this repository.",
+    "merge_busy": "The merge is already in progress.",
+    "merge_access": "GitHub denied access. Check the connection and write access to repository contents.",
+    "merge_rejected": "GitHub rejected the merge. Check conflicts, draft status, approvals, and merge method.",
+    "merge_unknown": "GitHub did not confirm the merge. Refresh the PR status before trying again.",
+    "no_webhook": "This connection has no webhook.",
+    "bad_signature": "The webhook signature is invalid."
+  }
+}

@@ -1,0 +1,166 @@
+/** Queries and mutations of the board. Changes of others arrive via SSE, see `live.ts`. */
+import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type {
+  CardCreate,
+  CardUpdate,
+  ColumnCreate,
+  ColumnUpdate,
+  CommentCreate,
+  ProjectCreate,
+} from '@werkbank/shared';
+import { api, ApiRequestError } from '../lib/api.ts';
+import { applyMove, type MoveTarget } from './move.ts';
+import type { ApiCard, BoardData, CardDetail, ProjectSummary } from './types.ts';
+
+export const projectsQuery = queryOptions({
+  queryKey: ['projects'],
+  queryFn: () => api<{ projects: ProjectSummary[] }>('/projects').then((r) => r.projects),
+});
+
+/** Cards of all projects that wait for the owner. */
+export const waitingQuery = queryOptions({
+  queryKey: ['projects', 'waiting'],
+  queryFn: () => api<{ cards: ApiCard[] }>('/cards?role=waiting').then((r) => r.cards),
+});
+
+export const boardQuery = (slug: string) =>
+  queryOptions({
+    queryKey: ['board', slug],
+    queryFn: () => api<BoardData>(`/projects/${encodeURIComponent(slug)}/board`),
+  });
+
+export const cardQuery = (ref: string) =>
+  queryOptions({
+    queryKey: ['card', ref.toUpperCase()],
+    queryFn: () => api<CardDetail>(`/cards/${encodeURIComponent(ref)}`),
+  });
+
+export function useCreateProject() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ProjectCreate) => api('/projects', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: projectsQuery.queryKey }),
+  });
+}
+
+/** Puts a changed card into every cache that shows it, so the UI does not wait for a refetch. */
+function patchCaches(client: QueryClient, ref: string, change: (card: ApiCard) => ApiCard) {
+  client.setQueriesData<BoardData>({ queryKey: ['board'] }, (board) =>
+    board
+      ? { ...board, cards: board.cards.map((c) => (c.ref === ref ? change(c) : c)) }
+      : undefined,
+  );
+  client.setQueryData<CardDetail>(cardQuery(ref).queryKey, (detail) =>
+    detail ? { ...detail, card: change(detail.card) } : undefined,
+  );
+}
+
+const refresh = (client: QueryClient) =>
+  Promise.all(
+    [['board'], ['card'], ['projects']].map((queryKey) => client.invalidateQueries({ queryKey })),
+  );
+
+export function useUpdateCard(ref: string) {
+  const client = useQueryClient();
+  return useMutation({
+    // Changes of one card are sent one after the other.
+    scope: { id: `card:${ref}` },
+    // A short gap in the network (phone) must not cost the typed text.
+    retry: (count, error) => count < 3 && error instanceof ApiRequestError && error.status === 0,
+    mutationFn: (patch: CardUpdate) => api(`/cards/${ref}`, { method: 'PATCH', body: patch }),
+    onMutate: (patch) => patchCaches(client, ref, (card) => ({ ...card, ...patch }) as ApiCard),
+    onSettled: () => refresh(client),
+  });
+}
+
+/** Changes single agent settings; the server merges them into the stored ones. */
+export function useUpdateAgentConfig(ref: string) {
+  const client = useQueryClient();
+  return useMutation({
+    scope: { id: `card:${ref}` },
+    retry: (count, error) => count < 3 && error instanceof ApiRequestError && error.status === 0,
+    mutationFn: (patch: Record<string, unknown>) =>
+      api(`/cards/${ref}/agent-config`, { method: 'PATCH', body: patch }),
+    onSettled: () => refresh(client),
+  });
+}
+
+export function useMoveCard(slug: string) {
+  const client = useQueryClient();
+  return useMutation({
+    scope: { id: `board:${slug}` },
+    mutationFn: ({ card, target }: { card: ApiCard; target: MoveTarget }) =>
+      api(`/cards/${card.ref}/move`, { method: 'POST', body: target }),
+    // Not async: the card has to be at its new place in the same frame in which the drag ends.
+    onMutate: ({ card, target }) => {
+      const { queryKey } = boardQuery(slug);
+      void client.cancelQueries({ queryKey });
+      client.setQueryData<BoardData>(queryKey, (board) =>
+        board ? { ...board, cards: applyMove(board.cards, card.id, target) } : undefined,
+      );
+    },
+    onSettled: () => refresh(client),
+  });
+}
+
+export function useCreateCard(slug: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CardCreate) =>
+      api<{ card: ApiCard }>(`/projects/${slug}/cards`, { method: 'POST', body }),
+    onSettled: () => refresh(client),
+  });
+}
+
+export function useAddComment(ref: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CommentCreate) => api(`/cards/${ref}/comments`, { method: 'POST', body }),
+    onSuccess: () => refresh(client),
+  });
+}
+
+export type ColumnChange =
+  | { type: 'create'; input: ColumnCreate }
+  | { type: 'update'; id: string; patch: ColumnUpdate }
+  | { type: 'move'; id: string; after_id: string | null; before_id: string | null }
+  | { type: 'delete'; id: string; move_to: string | null };
+
+export function useColumnChange(slug: string) {
+  const client = useQueryClient();
+  return useMutation({
+    scope: { id: `board:${slug}` },
+    mutationFn: (change: ColumnChange) => {
+      switch (change.type) {
+        case 'create':
+          return api(`/projects/${slug}/columns`, { method: 'POST', body: change.input });
+        case 'update':
+          return api(`/columns/${change.id}`, { method: 'PATCH', body: change.patch });
+        case 'move':
+          return api(`/columns/${change.id}/move`, {
+            method: 'POST',
+            body: { after_id: change.after_id, before_id: change.before_id },
+          });
+        case 'delete':
+          return api(`/columns/${change.id}${change.move_to ? `?move_to=${change.move_to}` : ''}`, {
+            method: 'DELETE',
+          });
+      }
+    },
+    onMutate: async (change) => {
+      if (change.type !== 'move') return;
+      const { queryKey } = boardQuery(slug);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<BoardData>(queryKey, (board) => {
+        const moved = board?.columns.find((c) => c.id === change.id);
+        if (!board || !moved) return board;
+        const rest = board.columns.filter((c) => c !== moved);
+        const after = rest.findIndex((c) => c.id === change.after_id);
+        const before = rest.findIndex((c) => c.id === change.before_id);
+        const index = after >= 0 ? after + 1 : before >= 0 ? before : rest.length;
+        return { ...board, columns: rest.toSpliced(index, 0, moved) };
+      });
+    },
+    onSettled: () => refresh(client),
+  });
+}

@@ -1,0 +1,64 @@
+# Lauf-API (AP 2.1)
+
+Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steht in `packages/shared`
+(`entities/run.ts`); Listen und Antworten auf Aktionen liefern ihn **ohne `prompt`**, nur die Detailansicht mit.
+`:id` bei Karten ist ID oder Kennung (`DEMO-3`), bei Läufen nur die ID.
+
+## Endpunkte
+
+| Methode und Pfad | Body / Query | Antwort |
+|---|---|---|
+| `GET /api/runs` | `card_id?`, `project_id?`, `status?` (mehrfach), `limit?` (50, max. 500) | `{ runs: (RunSummary & { card: { id, ref, title } })[] }`, neueste zuerst |
+| `GET /api/runs/:id` | | `{ run, card: { id, ref, title } }` |
+| `GET /api/cards/:id/runs` | | `{ runs, waiting_for: ["DEMO-1"] }` (ältester zuerst; `waiting_for`: offene Abhängigkeiten eines Auslösers) |
+| `POST /api/cards/:id/runs` | | 201 `{ run }`: von Hand starten, unabhängig von der Spalte |
+| `POST /api/runs/:id/cancel` | | `{ run }` (sofort `cancelled`) |
+| `POST /api/runs/:id/retry` | | 201 `{ run }`: neuer Versuch mit neuer Sitzung, nur nach `failed`, `cancelled`, `timed_out` |
+| `POST /api/runs/:id/rework` | `{ feedback }` | 201 `{ run }`: Nachbessern auf demselben Branch und derselben Sitzung, nur nach beendetem Lauf |
+| `POST /api/runs/:id/input` | `{ text }` | `{ run }`: Antwort auf eine Rückfrage (Status `needs_input`) |
+| `GET /api/runs/:id/events` | `after?` (-1), `limit?` (500, max. 2000) | `{ events: RunEventRecord[] }` |
+| `GET /api/runs/:id/stream` | `after?` oder Header `Last-Event-ID` | SSE: gespeicherte Ereignisse, dann live |
+| `GET /api/automation` | | `{ paused, daily_budget_usd, spent_today_usd, budget_warning, budget_exhausted, max_parallel, max_runs_per_card_per_day }` |
+| `PATCH /api/automation` | `paused?`, `daily_budget_usd?` (`null` = keins), `max_parallel?`, `max_runs_per_card_per_day?`; nur Browser-Sitzung | wie `GET` |
+
+Fehler (409, Präfix `runs.`): `active` (Karte hat schon einen Lauf), `daily_limit`, `not_ready` (`details.missing`),
+`blocked_by` (`details.waiting`), `not_active`, `not_finished`, `not_waiting`, `runner_offline`; dazu
+`board.card_archived`.
+
+## Ereignisse eines Laufs
+
+`GET /api/runs/:id/stream` sendet je Ereignis `id: <seq>` und `data: <RunEventRecord>`. `seq` steigt, ist aber
+**nicht lückenlos** (Runner-Ereignisse liegen auf Tausendern). Der Strom bleibt nach dem Ende offen; der Client
+schließt ihn, wenn er ein `status` mit Endzustand sieht. `EventSource` setzt `Last-Event-ID` selbst.
+
+`type` / `payload`: `status { status, reason? }`, `message { role, text }` (`user` = Antwort auf eine Rückfrage),
+`tool_call { call_id, tool, input }`, `tool_result { call_id, output, is_error }`, `log { level, message }`,
+`usage { cost_usd?, … }` (wie vom Executor gemeldet; maßgeblich sind die Kosten in `run.usage`),
+`approval`, `artifact`.
+
+## Globaler Strom (`GET /api/events`)
+
+| `type` | `data` |
+|---|---|
+| `run.updated` (neu, Status, Arbeitsordner, Kosten) | `{ run: RunSummary, card_ref }` |
+| `budget.warning` (einmal am Tag ab 80 %) | wie `GET /api/automation` |
+
+Kartenbewegungen und Kommentare kommen wie gewohnt als `card.moved`, `card.commented`, `card.updated`.
+
+## Verhalten
+
+- **Auslöser:** Karte betritt eine Spalte mit `on_enter: start_run`. Unvollständig (`require_ready`): Kommentar, kein
+  Lauf. Offene Abhängigkeiten: Kommentar „Wartet auf …“, Start, sobald sie erledigt sind. Zieht man die Karte in eine
+  Spalte ohne Auslöser, wird ein noch wartender (`queued`) Lauf abgebrochen.
+- **Kartenbewegung:** `claimed` → Rolle `running`; `needs_input`/`awaiting_approval` → `waiting`; Erfolg → `review`
+  (`research`/`action` ohne PR → `done`); `failed`/`timed_out` → `blocked`; Abbruch lässt die Karte stehen.
+- **Limits:** Pause und Tagesbudget halten Läufe in `queued`; `max_parallel` (2) gesamt,
+  `project.defaults.max_parallel_runs` (1), je Runner `limits.max_parallel`; je Karte 3 Läufe am Tag; je Lauf 60 min
+  und 5 USD (`card.agent_config` überschreibt).
+- **Verlorener Runner:** nach 90 s `failed` (`runner_lost`), einmal automatisch neu eingereiht.
+
+## Für Server-Module (AP 2.4, 2.5)
+
+`runService(app.ctx)` aus `apps/server/src/runs/service.ts`: `enqueue`, `get`, `openRun`, `cancel`, `rework`,
+`events`, `subscribe`. Kartenbewegung: `followRun(ctx, cardId, runId, 'done' | 'pr_opened' | …)` aus
+`runs/movement.ts`.

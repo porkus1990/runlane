@@ -1,0 +1,149 @@
+# Werkbank cloud run (executor "cloud-github"). Copy this file to .github/workflows/werkbank.yml on
+# the default branch of your repository. Setup and costs: docs/cloud.md in the Werkbank repository.
+#
+# Two jobs on purpose: the agent works with a read-only token and can never push. The second job runs
+# no agent code and pushes the finished commits to the werkbank/* branch. Werkbank opens the PR.
+# Inputs are only ever read through environment variables or `with:`, never pasted into a shell.
+name: Werkbank
+run-name: werkbank ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id: { required: true, type: string }
+      prompt: { required: true, type: string }
+      branch: { required: true, type: string }
+      base: { required: true, type: string }
+      model: { required: false, type: string, default: '' }
+      max_budget_usd: { required: false, type: string, default: '5' }
+      timeout_minutes: { required: false, type: string, default: '60' }
+      # 'false' for research cards: the agent gets no shell.
+      shell: { required: false, type: string, default: 'true' }
+
+permissions: {}
+
+concurrency:
+  group: werkbank-${{ inputs.branch }}
+  cancel-in-progress: false
+
+jobs:
+  claude:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ fromJSON(inputs.timeout_minutes) }}
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.pack.outputs.changed }}
+    steps:
+      - name: Eingaben prüfen
+        env:
+          BRANCH: ${{ inputs.branch }}
+          BASE: ${{ inputs.base }}
+          MODEL: ${{ inputs.model }}
+          BUDGET: ${{ inputs.max_budget_usd }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$BRANCH" =~ ^werkbank/[A-Za-z0-9._/-]+$ && "$BRANCH" != "$DEFAULT_BRANCH" ]]
+          git check-ref-format "refs/heads/$BRANCH"
+          [[ "$BASE" =~ ^[A-Za-z0-9._/-]+$ ]]
+          [[ -z "$MODEL" || "$MODEL" =~ ^[][A-Za-z0-9._:-]+$ ]]
+          [[ "$BUDGET" =~ ^[0-9]+([.][0-9]+)?$ ]]
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.base }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Branch vorbereiten
+        id: prepare
+        env:
+          BRANCH: ${{ inputs.branch }}
+        run: |
+          if git show-ref --verify --quiet "refs/remotes/origin/$BRANCH"; then
+            git checkout -B "$BRANCH" "refs/remotes/origin/$BRANCH"
+          else
+            git checkout -B "$BRANCH"
+          fi
+          echo "start=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          github_token: ${{ github.token }}
+          # Set exactly one of the two repository secrets.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: ${{ inputs.prompt }}
+          claude_args: |
+            --permission-mode acceptEdits
+            --allowedTools "${{ inputs.shell == 'false' && 'Read,Edit,Write,Glob,Grep,WebFetch,WebSearch' || 'Bash,Read,Edit,Write,Glob,Grep,WebFetch,WebSearch' }}"
+            --disallowedTools "${{ inputs.shell == 'false' && 'Bash' || 'Bash(git push:*)' }}"
+            --max-budget-usd ${{ inputs.max_budget_usd }}
+            ${{ inputs.model != '' && format('--model {0}', inputs.model) || '' }}
+
+      - name: Ergebnis melden
+        if: always() && steps.prepare.outcome == 'success'
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: |
+          if [ -f "$EXECUTION_FILE" ]; then
+            echo "WERKBANK_RESULT:$(jq -c '[.[] | select(.type == "result")] | last // {}
+              | {summary: ((.result // "")[0:6000]), cost_usd: .total_cost_usd, duration_ms,
+                 input_tokens: .usage.input_tokens, output_tokens: .usage.output_tokens,
+                 cache_read_tokens: .usage.cache_read_input_tokens,
+                 cache_write_tokens: .usage.cache_creation_input_tokens}' "$EXECUTION_FILE" | base64 -w0)"
+          fi
+
+      - name: Änderungen verpacken
+        id: pack
+        env:
+          START: ${{ steps.prepare.outputs.start }}
+        run: |
+          git -c core.hooksPath=/dev/null add -A
+          if ! git diff --cached --quiet; then
+            git -c core.hooksPath=/dev/null -c user.name="Claude (Werkbank)" \
+              -c user.email="noreply@anthropic.com" commit -qm "Werkbank: offene Änderungen"
+          fi
+          if [ "$(git rev-parse HEAD)" != "$START" ]; then
+            git bundle create "$RUNNER_TEMP/werkbank.bundle" "$START..HEAD"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.pack.outputs.changed == 'true'
+        with:
+          name: werkbank-bundle
+          path: ${{ runner.temp }}/werkbank.bundle
+          retention-days: 1
+
+  publish:
+    needs: claude
+    if: needs.claude.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.base }}
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: werkbank-bundle
+          path: ${{ runner.temp }}
+
+      - name: Branch pushen
+        env:
+          BRANCH: ${{ inputs.branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          [[ "$BRANCH" =~ ^werkbank/[A-Za-z0-9._/-]+$ && "$BRANCH" != "$DEFAULT_BRANCH" ]]
+          # The branch may exist already; its commits are needed to apply the bundle.
+          git fetch origin "$BRANCH" || true
+          git fetch "$RUNNER_TEMP/werkbank.bundle" HEAD
+          # No force: a branch that moved in the meantime is not overwritten.
+          git push origin "FETCH_HEAD:refs/heads/$BRANCH"

@@ -1,0 +1,5 @@
+{
+  "nav": "Einstellungen",
+  "title": "Einstellungen",
+  "account": { "title": "Konto", "signedInAs": "Angemeldet als {{name}} ({{email}})." }
+}

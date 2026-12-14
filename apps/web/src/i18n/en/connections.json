@@ -1,0 +1,111 @@
+{
+  "title": "Connections",
+  "intro": "Credentials for external services. Secrets are encrypted at rest and shown only in masked form.",
+  "empty": "No saved API credentials yet.",
+  "login": {
+    "chatgpt": "ChatGPT connected",
+    "runner": "Runner · {{name}}",
+    "ready": "Choose codex-cli for your cards. Your ChatGPT sign-in is active and requires no API key.",
+    "override": "An OpenAI API key is enabled for Codex runs. It overrides your ChatGPT sign-in and may incur costs.",
+    "apiKey": "Codex uses an API key",
+    "signedOut": "Codex is signed out of ChatGPT",
+    "unknown": "The Codex sign-in could not be checked.",
+    "unavailable": "Codex CLI is currently unavailable on the embedded runner.",
+    "refresh": "Check sign-in",
+    "help": "Set up ChatGPT sign-in"
+  },
+  "types": {
+    "github": "GitHub",
+    "anthropic": "Anthropic (API key)",
+    "openai": "OpenAI (API key)",
+    "chatgpt": "ChatGPT (Codex CLI)",
+    "github_webhook": "GitHub webhook",
+    "gitea": "Gitea / Forgejo",
+    "gitlab": "GitLab",
+    "gitea_webhook": "Gitea webhook",
+    "gitlab_webhook": "GitLab webhook",
+    "google": "Google"
+  },
+  "status": {
+    "unchecked": "Unchecked",
+    "ok": "OK",
+    "error": "Error"
+  },
+  "form": {
+    "add": "Add connection",
+    "type": "Service",
+    "name": "Name",
+    "secretGithub": "Token",
+    "secretGithubHint": "Fine-grained token (github.com → Settings → Developer settings). Grant “Read and write” for Contents, Pull requests and Issues.",
+    "secretAnthropic": "API key",
+    "secretOpenaiHint": "Use a key from platform.openai.com/api-keys. API usage is billed separately from ChatGPT subscriptions. Select ChatGPT to use your subscription.",
+    "apiRuns": "Use the API key for Codex runs on all runners. This may incur API charges and overrides local ChatGPT sign-in.",
+    "checkOnly": "Used only to check the connection. Codex uses the sign-in on the runner.",
+    "chatLogin": "Open a terminal on the runner machine. As the user that runs the runner, sign in to Codex with ChatGPT. If already signed in, run the second command.",
+    "chatHelp": "Open the Codex sign-in guide",
+    "codexHosts": "Other runners with Codex CLI · {{names}}. Check sign-in directly on those machines.",
+    "noCodex": "No runner reports Codex CLI yet. Install Codex on the runner you want to use, then restart it.",
+    "secretAnthropicHint": "Get a key from the Claude Console. Subscription tokens from claude.ai are not accepted.",
+    "repository": "Test repository (optional)",
+    "repositoryHint": "“owner/name” where permissions are checked. If blank, uses the last private repository accessed.",
+    "createRepos": "Allow creating repositories (requires “Administration: Read and write”)",
+    "save": "Save",
+    "newSecret": "New secret",
+    "secretGiteaHint": "Access token (Settings → Applications). Grant read for “user” and read/write for “repository” and “issue”.",
+    "secretGitlabHint": "Access token with the “api” scope (Settings → Access tokens).",
+    "baseUrl": "Server URL",
+    "baseUrlHint": "For example, https://git.example.org. HTTP is allowed only for localhost. The token is sent only to this address.",
+    "repositoryHostedHint": "“owner/name” (GitLab also accepts “group/subgroup/name”) where access is checked."
+  },
+  "actions": {
+    "check": "Check",
+    "checking": "Checking…",
+    "replace": "Replace secret",
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "confirmDelete": "Delete the connection “{{name}}” and its secret?"
+  },
+  "check": {
+    "models": "The OpenAI model list is reachable. Access to individual models may vary.",
+    "ok": "Connection verified with all required permissions.",
+    "missing_permissions": "The token is missing permissions:",
+    "invalid_token": "The service rejected the secret because it is invalid or expired.",
+    "forbidden": "The secret is valid but has no access.",
+    "repository_not_found": "The token cannot access {{repository}}.",
+    "no_repository": "The token cannot see any repositories. Grant it access to one.",
+    "rate_limited": "The service rate-limited the requests. Try again later.",
+    "unreachable": "The service is unreachable.",
+    "unexpected": "Unexpected response from the service (HTTP {{status}}).",
+    "repository": "Checked against {{repository}}.",
+    "missing": "{{permission}} requires “{{needed}}”. Granted: {{granted}}.",
+    "access": {
+      "none": "None",
+      "read": "Read-only",
+      "write": "Read and write"
+    },
+    "warnings": {
+      "classic_token": "This is a classic token. A fine-grained token gives Runlane fewer permissions.",
+      "public_repository": "Checked on a public repository. Public repositories can be read without this permission."
+    }
+  },
+  "permissions": {
+    "metadata": "Metadata",
+    "contents": "Contents",
+    "pull_requests": "Pull requests",
+    "issues": "Issues",
+    "administration": "Administration",
+    "user": "user",
+    "repository": "repository",
+    "issue": "issue",
+    "api": "api"
+  },
+  "errors": {
+    "invalid_repository": "Use “owner/name” for the repository.",
+    "claude_token": "Runlane does not store subscription tokens from claude.ai. Use an API key or sign in to Claude Code on the runner.",
+    "decrypt_failed": "The secret could not be decrypted. Check the vault key.",
+    "no_secret": "This connection has no secret.",
+    "no_check": "Checks are not available for this connection type yet.",
+    "invalid_base_url": "The server URL must start with https:// (http:// is allowed only for localhost) and cannot contain credentials, “?” or “#”.",
+    "base_url_needs_secret": "Re-enter the token when changing the server URL."
+  }
+}

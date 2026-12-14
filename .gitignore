@@ -1,0 +1,26 @@
+node_modules/
+dist/
+build/
+coverage/
+test-results/
+playwright-report/
+data/
+.env*
+!.env.example
+*.log
+.gradle/
+.dart_tool/
+*.jks
+*.keystore
+key.properties
+local.properties
+
+# Local keys and database files
+master.key
+*.pem
+*.key
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm

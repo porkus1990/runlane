@@ -1,0 +1,123 @@
+{
+  "create": "New card",
+  "addCard": "Add card",
+  "previous": "Previous column",
+  "next": "Next column",
+  "position": "{{index}} of {{count}}",
+  "choose": "Select column",
+  "options": "Project options",
+  "errors": {
+    "slug_taken": "This project key is already in use.",
+    "project_not_archived": "Archive the project before deleting it.",
+    "unknown_connection": "This connection does not exist.",
+    "repo_exists": "This repository is already linked to the project.",
+    "unknown_column": "This column does not belong to the project.",
+    "last_column": "You cannot delete the last column.",
+    "column_not_empty": "This column still contains cards.",
+    "invalid_neighbor": "The board changed. Move the card again.",
+    "card_archived": "The card is archived. Restore it first.",
+    "invalid_dependency": "A card can only wait for cards in the same project.",
+    "dependency_cycle": "This would create a circular dependency."
+  },
+  "back": "Projects",
+  "paused": "Automation paused",
+  "kind": {
+    "code": "Code",
+    "new_project": "New project",
+    "action": "Action",
+    "research": "Research",
+    "plugin_build": "Build plugin",
+    "custom": "Custom type"
+  },
+  "priority": {
+    "hoch": "High",
+    "mittel": "Medium",
+    "niedrig": "Low"
+  },
+  "role": {
+    "backlog": "Ideas",
+    "todo": "Open",
+    "ready": "Ready",
+    "running": "In progress",
+    "review": "Review",
+    "waiting": "Waiting",
+    "done": "Done",
+    "blocked": "Blocked",
+    "custom": "Custom"
+  },
+  "approval": {
+    "none": "No approvals",
+    "external": "For external actions",
+    "plan": "Approve plan",
+    "every_step": "Every step"
+  },
+  "checks": {
+    "none": "No checks",
+    "pending": "Checks running",
+    "success": "Checks passed",
+    "failure": "Checks failed"
+  },
+  "card": {
+    "agent": "Agent",
+    "scheduled": "Has a schedule",
+    "blocked": "Waiting for other cards",
+    "pr": "PR #{{number}}, {{checks}}"
+  },
+  "column": {
+    "new": "+ Column",
+    "create": "Create column",
+    "save": "Save",
+    "name": "Name",
+    "role": "Role",
+    "trigger": "Trigger on entry",
+    "limit": "Card limit (WIP)",
+    "limitHint": "Leave blank for no limit.",
+    "collapsed": "Show collapsed",
+    "left": "Move left",
+    "right": "Move right",
+    "delete": "Delete column",
+    "confirmDelete": "Delete permanently",
+    "moveTo": "Move cards to",
+    "editTitle": "Column “{{name}}”",
+    "add": "Create card in “{{name}}”",
+    "settings": "Edit column “{{name}}”",
+    "drag": "Move column “{{name}}”",
+    "expand": "Expand column “{{name}}”",
+    "starts": "Starts a run"
+  },
+  "trigger": {
+    "none": "Do nothing",
+    "start_run": "Start a run",
+    "details": "Run settings",
+    "requireReady": "Only after all dependencies are complete",
+    "onlyKinds": "Only for these card types (none selected means all)",
+    "executor": "Executor",
+    "model": "Model",
+    "approval": "Approval level",
+    "default": "Default"
+  },
+  "quickAdd": {
+    "label": "New card title",
+    "placeholder": "Title, press Enter to add"
+  },
+  "filter": {
+    "toggleSearch": "Toggle search",
+    "search": "Search cards",
+    "button": "Filters",
+    "active": "Filters ({{count}})",
+    "label": "Label",
+    "kind": "Type",
+    "status": "Status",
+    "priority": "Priority",
+    "all": "All",
+    "agentOnly": "Agent-created only",
+    "reset": "Reset"
+  },
+  "dnd": {
+    "instructions": "Press Space to pick up, arrow keys to move, Space to drop, or Escape to cancel. Press Enter to open a card.",
+    "start": "Picked up {{item}}.",
+    "over": "{{item}} is over {{target}}.",
+    "end": "Dropped {{item}}.",
+    "cancel": "Canceled moving {{item}}."
+  }
+}

@@ -1,0 +1,23 @@
+# Local use (docs/betrieb.md). The port is only reachable from this machine.
+name: werkbank
+
+services:
+  werkbank:
+    build: .
+    image: werkbank:local
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${WERKBANK_HOST_PORT:-4317}:4317'
+    environment:
+      WERKBANK_PUBLIC_URL: ${WERKBANK_PUBLIC_URL:-http://localhost:${WERKBANK_HOST_PORT:-4317}}
+      WERKBANK_MASTER_KEY: ${WERKBANK_MASTER_KEY:-}
+      WERKBANK_BACKUP: ${WERKBANK_BACKUP:-1}
+      WERKBANK_LOG_LEVEL: ${WERKBANK_LOG_LEVEL:-}
+      WERKBANK_OWNER_EMAIL: ${WERKBANK_OWNER_EMAIL:-}
+      WERKBANK_OWNER_PASSWORD: ${WERKBANK_OWNER_PASSWORD:-}
+      WERKBANK_EMBEDDED_RUNNER: ${WERKBANK_EMBEDDED_RUNNER:-1}
+    volumes:
+      - data:/data
+
+volumes:
+  data:

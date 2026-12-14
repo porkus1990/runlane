@@ -1,0 +1,32 @@
+{
+  "title": "Cloud-Ausführung (GitHub Actions)",
+  "intro": "Karten mit dem Agent „cloud-github“ laufen nicht auf deinem Rechner, sondern als GitHub-Actions-Lauf im Repository. Runlane startet den Lauf, verfolgt ihn und öffnet den Pull Request.",
+  "costs": "Achtung, Kosten: Jeder Lauf verbraucht GitHub-Actions-Minuten (bei privaten Repositories nach dem Freikontingent kostenpflichtig) und Claude-Nutzung über deinen API-Schlüssel oder dein Abo. Runlane speichert kein Claude-Geheimnis, es liegt nur als Repository-Secret bei GitHub.",
+  "enable": "Cloud-Ausführung einschalten",
+  "steps": {
+    "secret": "Bei GitHub im Repository unter Settings, Secrets and variables, Actions genau eines anlegen: ANTHROPIC_API_KEY oder CLAUDE_CODE_OAUTH_TOKEN (aus „claude setup-token“).",
+    "token": "Das GitHub-Token der Verbindung braucht zusätzlich die Berechtigung „Actions: Read and write“.",
+    "workflow": "Die Workflow-Datei unten als {{path}} auf den Standard-Branch legen.",
+    "protection": "Den Standard-Branch mit einer Regel schützen, die Pull Requests verlangt.",
+    "card": "An der Karte als Executor „cloud-github“ eintragen."
+  },
+  "workflow": "Workflow-Datei anzeigen",
+  "copy": "Kopieren",
+  "copied": "Kopiert",
+  "check": {
+    "project": "Repository eines Projekts prüfen",
+    "choose": "Projekt wählen",
+    "run": "Prüfen",
+    "workflowFound": "Workflow-Datei in {{repo}} gefunden.",
+    "workflowMissing": "In {{repo}} fehlt die Workflow-Datei.",
+    "protected": "„{{branch}}“ ist geschützt.",
+    "unprotected": "Warnung: „{{branch}}“ ist nicht geschützt.",
+    "unknown": "Der Schutz von „{{branch}}“ ließ sich nicht prüfen."
+  },
+  "errors": {
+    "busy": "Es laufen noch Cloud-Läufe.",
+    "github": "GitHub hat die Prüfung abgelehnt. Prüfe die Rechte des Tokens (Actions, Contents, Metadata).",
+    "no_github_repo": "Das Projekt hat kein GitHub-Repository.",
+    "no_connection": "Keine GitHub-Verbindung für das Repository."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Updates",
+  "installed": "Installed {{version}} · Channel {{channel}}",
+  "latest": "Latest known version {{version}}",
+  "checked": "Checked {{time}}",
+  "lastSuccess": "Last successful check {{time}}",
+  "notes": "Release notes",
+  "check": "Check for updates",
+  "status": {
+    "disabled": "Automatic checks are off. Enable them in the server configuration.",
+    "unconfigured": "Set a valid update source in the server configuration.",
+    "current": "You are up to date.",
+    "available": "A newer version is available. Create a backup before updating.",
+    "unknown": "The update status has not been determined yet.",
+    "failed": "The update source could not be reached."
+  }
+}

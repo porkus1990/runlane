@@ -1,0 +1,10 @@
+node_modules
+dist
+data
+coverage
+test-results
+playwright-report
+pnpm-lock.yaml
+packages/db/drizzle
+.claude
+*.md

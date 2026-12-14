@@ -1,0 +1,17 @@
+{
+  "title": "Aktualisierungen",
+  "installed": "Installiert {{version}} · Kanal {{channel}}",
+  "latest": "Letzter bekannter Stand {{version}}",
+  "checked": "Geprüft am {{time}}",
+  "lastSuccess": "Letzte erfolgreiche Prüfung am {{time}}",
+  "notes": "Versionshinweise",
+  "check": "Auf Updates prüfen",
+  "status": {
+    "disabled": "Automatische Prüfung aus. Aktiviere sie in der Serverkonfiguration.",
+    "unconfigured": "In der Serverkonfiguration fehlt eine gültige Update-Quelle.",
+    "current": "Du bist auf dem aktuellen Stand.",
+    "available": "Eine neuere Version ist verfügbar. Erstelle vor dem Update eine Sicherung.",
+    "unknown": "Der Stand konnte noch nicht festgestellt werden.",
+    "failed": "Die Abfrage der Update-Quelle ist fehlgeschlagen."
+  }
+}

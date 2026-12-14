@@ -1,0 +1,52 @@
+# Runlane
+
+[English](README.en.md)
+
+Runlane ist ein selbst gehostetes Kanban-Board für KI-Agenten. Du beschreibst eine Aufgabe auf einer Karte und schiebst sie nach **Umsetzung**. Ein Runner führt sie aus. Rückfragen beantwortest du direkt auf der Karte. Bei Code-Aufgaben prüfst du das Ergebnis auf einem eigenen Branch oder in einem Pull Request.
+
+**Alpha für vertrauenswürdige Projekte.** Der eingebaute Runner teilt sich die Systemrechte mit dem Server. Lies vor dem ersten Agentenlauf die [Sicherheitshinweise](SECURITY.md).
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/alpha/de/overview-390.png">
+  <img src="docs/media/alpha/de/overview-1440.png" alt="Runlane-Projektübersicht mit synthetischen Beispieldaten für Radatlas">
+</picture>
+
+[Produktseite und Demo-Rundgang](site/alpha/index.html)
+
+Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `WERKBANK_*` und den Compose-Dienst `werkbank`.
+
+## Lokal starten
+
+Du brauchst Docker mit Compose ab 2.20. Führe im Projektordner diese Befehle aus.
+
+```sh
+docker compose up -d --build
+docker compose logs werkbank
+```
+
+1. Öffne den Einrichtungslink aus dem lokalen Log und erstelle dein Besitzerkonto. Behandle den Link vertraulich.
+2. Öffne [Runlane](http://localhost:4317) und öffne die Demo aus der Projektübersicht. Für den ersten echten Lauf legst du ein Projekt an.
+3. Für einen Code-Lauf brauchst du einen [Runner mit angemeldeter Agent-CLI](docs/betrieb.md), ein Repository und für Pull Requests die passende Git-Verbindung. Das Standard-Image enthält keine Agent-CLI.
+4. Lege eine Code-Karte mit Titel und Beschreibung an. Schiebe sie nach **Umsetzung**. Unter **Läufe** siehst du den Fortschritt.
+
+Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalten. Hinweise zu Backups und zur Wiederherstellung stehen im [Betriebshandbuch](docs/betrieb.md).
+
+## Welcher Kartentyp passt?
+
+| Typ | Beispiel | Ausführung |
+| --- | --- | --- |
+| Code | Einen Fehler beheben und Tests ausführen | Auf einem eigenen Git-Worktree mit Shell |
+| Recherche | Zwei Ansätze anhand verfügbarer Quellen vergleichen | Ohne Shell, mit den erlaubten Werkzeugen |
+| Aktion | Mit dem Gmail-Plugin einen Entwurf erstellen | Ohne Shell, mit konfigurierten Werkzeugen und Freigaben |
+
+## Weiterführende Informationen
+
+- [Installation, Remote-Runner und Backups](docs/betrieb.md)
+- [Sicherheitsmodell und Grenzen](docs/sicherheit.md)
+- [Plugins entwickeln](docs/PLUGINS.md)
+- [Zur Entwicklung beitragen](CONTRIBUTING.md)
+- [Funktionsstand und Nachweise](docs/alpha-status.md)
+- [Fehlerhilfe](docs/fehlerhilfe.md) und [Upgrade mit Rückweg](docs/upgrade.md)
+- [Änderungen](CHANGELOG.md)
+
+Runlane steht unter der [MIT-Lizenz](LICENSE).

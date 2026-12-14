@@ -1,0 +1,19 @@
+{
+  "button": "Issues",
+  "title": "Sync issues",
+  "mode": "GitHub issues",
+  "modes": {
+    "off": "Off",
+    "import": "Import issues as cards",
+    "two_way": "Sync both ways"
+  },
+  "hints": {
+    "off": "Issues and cards remain separate.",
+    "import": "Open and new issues are imported as cards once.",
+    "two_way": "Titles, descriptions, statuses and comments sync for linked cards. Comments from Runlane are then visible on GitHub."
+  },
+  "untrusted": "Imported cards never start runs automatically. Review the content before sending it to an agent.",
+  "sync": "Sync now",
+  "syncing": "Syncing…",
+  "imported": "Created {{count}} cards."
+}

@@ -1,0 +1,111 @@
+/**
+ * How a request is shown. Whatever a renderer does not show in its own place ends up in "more
+ * fields": a decision covers the whole call, so nothing of it may stay invisible.
+ */
+export type Kind = 'email' | 'event' | 'diff' | 'text' | 'json';
+
+export interface Field {
+  /** Translation key under `field.`. */
+  label: string;
+  /** Key in the input. */
+  key: string;
+}
+
+export interface Preview {
+  kind: Kind;
+  fields: (Field & { value: string })[];
+  /** Mail text, description, diff or plan. */
+  body: { key: string; value: string } | null;
+  rest: Record<string, unknown>;
+}
+
+const LAYOUT: Record<'email' | 'event', { fields: Record<string, string[]>; body: string[] }> = {
+  email: {
+    fields: {
+      from: ['from'],
+      to: ['to', 'recipient', 'recipients'],
+      cc: ['cc'],
+      bcc: ['bcc'],
+      subject: ['subject'],
+    },
+    body: ['body', 'text', 'message'],
+  },
+  event: {
+    fields: {
+      title: ['title', 'summary'],
+      start: ['start'],
+      end: ['end'],
+      location: ['location'],
+      attendees: ['attendees'],
+    },
+    body: ['description'],
+  },
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isText = (value: unknown): value is string | number | (string | number)[] =>
+  typeof value === 'string' ||
+  typeof value === 'number' ||
+  (Array.isArray(value) && value.every((v) => typeof v === 'string' || typeof v === 'number'));
+
+const show = (value: string | number | (string | number)[]) =>
+  Array.isArray(value) ? value.join(', ') : String(value);
+
+export function preview(request: Record<string, unknown>): Preview {
+  const format = String(request.preview ?? 'json');
+  // A plugin call has `input`; a request of the agent has `text` and `details`.
+  const isCall = typeof request.tool === 'string';
+  const source = isCall ? request.input : request.details;
+  const rest: Record<string, unknown> = isRecord(source) ? { ...source } : {};
+  const take = (keys: string[]) => {
+    const key = keys.find((k) => Object.hasOwn(rest, k) && isText(rest[k]));
+    if (key === undefined) return null;
+    const value = show(rest[key] as string);
+    delete rest[key];
+    return { key, value };
+  };
+  const result: Preview = { kind: 'json', fields: [], body: null, rest };
+
+  if (format === 'email' || format === 'event') {
+    result.kind = format;
+    const layout = LAYOUT[format];
+    for (const [label, keys] of Object.entries(layout.fields)) {
+      const found = take(keys);
+      if (found) result.fields.push({ label, ...found });
+    }
+    result.body = take(layout.body);
+  } else if (format === 'diff') {
+    result.body = take(['diff', 'patch']);
+    if (result.body) result.kind = 'diff';
+  }
+  if (!isCall && typeof request.text === 'string' && request.text) {
+    // The agent's own words: the plan, or what it says about the diff.
+    if (result.body) result.fields.push({ label: 'text', key: 'text', value: request.text });
+    else {
+      result.kind = 'text';
+      result.body = { key: 'text', value: request.text };
+    }
+  }
+  return result;
+}
+
+/** The input with the edited values; lists stay lists. */
+export function edited(
+  input: Record<string, unknown>,
+  values: Record<string, string>,
+): Record<string, unknown> {
+  const next = { ...input };
+  for (const [key, value] of Object.entries(values)) {
+    next[key] = Array.isArray(input[key])
+      ? value
+          .split(',')
+          .map((part) => part.trim())
+          .filter(Boolean)
+      : typeof input[key] === 'number' && value.trim() !== '' && !Number.isNaN(Number(value))
+        ? Number(value)
+        : value;
+  }
+  return next;
+}

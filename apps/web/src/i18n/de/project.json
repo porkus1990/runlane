@@ -1,0 +1,31 @@
+{
+  "button": "Einstellungen",
+  "title": "Projekt-Einstellungen",
+  "repos": "Repositories",
+  "noRepos": "Noch kein Repository verknüpft.",
+  "providers": {
+    "github": "GitHub",
+    "gitea": "Gitea / Forgejo",
+    "gitlab": "GitLab",
+    "local": "Lokaler Ordner"
+  },
+  "primary": "Haupt-Repository",
+  "makePrimary": "Als Haupt-Repository",
+  "unlink": "Verknüpfung lösen",
+  "repo": {
+    "provider": "Anbieter",
+    "owner": "Besitzer",
+    "name": "Name",
+    "default_branch": "Standard-Branch",
+    "connection_id": "Verbindung",
+    "local_path": "Ordner auf dem Runner"
+  },
+  "onlyConnection": "Die einzige Verbindung dieses Anbieters",
+  "link": "Repository verknüpfen",
+  "commands": "Befehle",
+  "commandsHint": "Laufen auf dem Runner mit dessen Rechten. Nur eintragen, was du selbst ausführen würdest.",
+  "setupCommand": "Einrichtung vor dem Lauf",
+  "testCommand": "Tests nach dem Lauf",
+  "saveCommands": "Befehle speichern",
+  "saved": "Gespeichert."
+}

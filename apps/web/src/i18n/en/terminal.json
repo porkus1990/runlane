@@ -1,0 +1,19 @@
+{
+  "title": "Web terminal",
+  "screen": "Terminal output",
+  "takeover": "Take over",
+  "release": "Release control",
+  "connecting": "Connecting…",
+  "waiting": "The terminal is not open yet.",
+  "view": "Read-only view. Take over the run to interact.",
+  "held": "You have control. The run stays open until you release control or cancel it.",
+  "input": "Message to Claude Code",
+  "send": "Send to terminal",
+  "keys": {
+    "label": "Keys",
+    "up": "↑",
+    "down": "↓",
+    "enter": "Enter",
+    "escape": "Esc"
+  }
+}

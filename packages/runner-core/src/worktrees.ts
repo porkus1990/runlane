@@ -1,0 +1,547 @@
+/**
+ * Git worktrees of code runs (PLAN 6.5 step 1). Every repository has one bare mirror under
+ * `<data>/repos`; runs work in `<data>/worktrees`. A configured `local_path` is only ever read to
+ * find out its remote: its working directory is never touched.
+ *
+ * The mirror fetches into `refs/remotes/origin/*`, so fetching never overwrites run branches.
+ * The agent can write into the mirror (config, hooks), so nothing that talks to the remote reads
+ * it: fetching and pushing happen in a throwaway repository (`withCleanRepo`).
+ * Its push URL is disabled so that an agent cannot push from a worktree; whoever pushes later
+ * passes `Workspace.remoteUrl` explicitly.
+ */
+import { existsSync, utimesSync } from 'node:fs';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve, sep } from 'node:path';
+import { createHostedProvider, githubCloneUrl, isBelow } from '@werkbank/providers';
+import type { Card, Project, ProjectRepo } from '@werkbank/shared';
+import { agentEnv } from './env.ts';
+import { exec } from './process.ts';
+
+export interface Workspace {
+  workdir: string;
+  branch: string;
+  mirror: string;
+  remoteUrl: string;
+  defaultBranch: string;
+  /** A newly created, empty repository: the run makes its first commit (PLAN 10.2). */
+  initial?: boolean;
+}
+
+export interface PrepareInput {
+  repo: ProjectRepo;
+  project: Project;
+  card: Card;
+  attempt: number;
+  runnerId: string;
+  /** Token for private HTTPS remotes; only used for fetching, never stored. */
+  token?: string | undefined;
+  /** Address of the Gitea or GitLab server the token belongs to. */
+  baseUrl?: string | undefined;
+  signal?: AbortSignal;
+}
+
+export function kebab(text: string, max = 40): string {
+  return text
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, max)
+    .replace(/^-+|-+$/g, '');
+}
+
+export function branchName(project: Project, card: Card): string {
+  const prefix = (project.defaults.branch_prefix ?? 'werkbank').replace(/\/+$/, '');
+  const title = kebab(card.title);
+  return `${prefix}/${project.slug}-${card.number}${title ? `-${title}` : ''}`;
+}
+
+/** A single path component from server data; rejects traversal. */
+function component(value: string): string {
+  const safe = value.replace(/[^A-Za-z0-9._-]/g, '-');
+  if (safe === '' || safe === '.' || safe === '..') return '_';
+  return safe;
+}
+
+export class Worktrees {
+  #dataDir: string;
+  #locks = new Map<string, Promise<unknown>>();
+  /** Worktrees of runs that are active right now. */
+  #inUse = new Set<string>();
+
+  constructor(dataDir: string) {
+    this.#dataDir = resolve(dataDir);
+  }
+
+  mirrorPath(repo: ProjectRepo): string {
+    const owner = repo.owner.split('/').map(component);
+    return join(this.#dataDir, 'repos', repo.provider, ...owner, `${component(repo.name)}.git`);
+  }
+
+  async prepare(input: PrepareInput): Promise<Workspace> {
+    // git reports resolved paths, so compare against the resolved data directory.
+    await mkdir(this.#dataDir, { recursive: true });
+    this.#dataDir = await realpath(this.#dataDir);
+    const mirror = this.mirrorPath(input.repo);
+    return this.#locked(mirror, () => this.#prepare(mirror, input));
+  }
+
+  /**
+   * A fresh repository for the first commit of a new project (PLAN 10.2 step 3), or `null` if the
+   * remote already has any ref: then the normal rules apply.
+   */
+  async prepareEmpty(input: PrepareInput): Promise<Workspace | null> {
+    const { repo, project, card, attempt, signal } = input;
+    await mkdir(join(this.#dataDir, 'worktrees'), { recursive: true });
+    this.#dataDir = await realpath(this.#dataDir);
+    const remoteUrl = await this.#remoteUrl(input);
+    const auth = authEnv(remoteUrl, tokenFor(repo, remoteUrl, input.token, input.baseUrl));
+    if (!(await isEmptyRemote(remoteUrl, auth, signal))) return null;
+    const name = `${component(project.slug.toUpperCase())}-${card.number}-${attempt}`;
+    const workdir = join(this.#dataDir, 'worktrees', name);
+    if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+    const branch = repo.default_branch;
+    await this.#git(this.#dataDir, ['init', '--quiet', `--initial-branch=${branch}`, workdir]);
+    this.#inUse.add(workdir);
+    return {
+      workdir,
+      branch,
+      mirror: join(workdir, '.git'),
+      remoteUrl,
+      defaultBranch: branch,
+      initial: true,
+    };
+  }
+
+  /** Call when the run is over; the folder stays until `remove` or `removeStale`. */
+  release(workdir: string): void {
+    this.#inUse.delete(workdir);
+    // The age for `removeStale` counts from the end of the last run.
+    try {
+      const now = new Date();
+      utimesSync(workdir, now, now);
+    } catch {
+      // Already gone.
+    }
+  }
+
+  /**
+   * Removes worktrees whose last run ended before `before` (PLAN 6.5 step 8). The branch stays in
+   * the mirror, open changes are committed to it first; whatever cannot be saved that way stays.
+   * The repository of a new project (`prepareEmpty`) is no worktree and is never removed: it may
+   * hold the only copy of its commits.
+   */
+  async removeStale(
+    before: number,
+    onError: (workdir: string, error: Error) => void = () => {},
+  ): Promise<string[]> {
+    const data = await realpath(this.#dataDir).catch(() => null);
+    if (!data) return [];
+    this.#dataDir = data;
+    const removed: string[] = [];
+    for (const mirror of await mirrorsBelow(join(data, 'repos'))) {
+      await this.#locked(mirror, async () => {
+        await this.#git(mirror, ['worktree', 'prune']);
+        const list = await this.#git(mirror, ['worktree', 'list', '--porcelain']);
+        for (const block of list.split('\n\n')) {
+          const lines = block.split('\n');
+          const workdir = lines[0]!.slice('worktree '.length);
+          // The list comes from a mirror the agent can write to: only real folders of our own.
+          if (dirname(workdir) !== join(data, 'worktrees')) continue;
+          try {
+            if ((await realpath(workdir)) !== workdir) continue;
+            if ((await stat(workdir)).mtimeMs >= before) continue;
+            // A detached HEAD has no branch that would keep its commits.
+            if (!lines.some((line) => line.startsWith('branch '))) continue;
+            if (this.#inUse.has(workdir)) continue;
+            await this.#keepChanges(workdir, 'vor dem Aufräumen');
+            await this.#git(mirror, ['worktree', 'remove', '--force', workdir]);
+            removed.push(workdir);
+          } catch (error) {
+            onError(workdir, error as Error);
+          }
+        }
+      }).catch((error: Error) => onError(mirror, error));
+    }
+    return removed;
+  }
+
+  /** Deletes a worktree (after merge or close); the branch stays in the mirror. */
+  async remove(mirror: string, workdir: string): Promise<void> {
+    this.#assertOwn(workdir);
+    await this.#locked(mirror, async () => {
+      await this.#git(mirror, ['worktree', 'remove', '--force', workdir]).catch(async () => {
+        await rm(workdir, { recursive: true, force: true });
+        await this.#git(mirror, ['worktree', 'prune']);
+      });
+    });
+  }
+
+  async #prepare(mirror: string, input: PrepareInput): Promise<Workspace> {
+    const { repo, project, card, attempt, signal } = input;
+    const remoteUrl = await this.#remoteUrl(input);
+    const auth = authEnv(remoteUrl, tokenFor(repo, remoteUrl, input.token, input.baseUrl));
+
+    if (!existsSync(join(mirror, 'HEAD'))) {
+      await mkdir(mirror, { recursive: true });
+      await this.#git(mirror, ['init', '--bare', '--quiet']);
+      await this.#git(mirror, ['remote', 'add', 'origin', remoteUrl]);
+    }
+    await this.#git(mirror, ['remote', 'set-url', 'origin', remoteUrl]);
+    await this.#git(mirror, ['config', 'remote.origin.pushurl', 'disabled://werkbank']);
+    await fetchIntoMirror(mirror, remoteUrl, auth, signal);
+    await this.#git(mirror, ['worktree', 'prune']);
+
+    const base = `refs/remotes/origin/${repo.default_branch}`;
+    if (!(await this.#exists(mirror, base))) {
+      throw new Error(`Branch „${repo.default_branch}“ fehlt im Repository.`);
+    }
+    const branch = card.branch ?? branchName(project, card);
+    if (branch === repo.default_branch) {
+      throw new Error('Läufe arbeiten nie direkt auf dem Standard-Branch.');
+    }
+    await this.#git(mirror, ['check-ref-format', '--branch', branch]);
+
+    const workdir = join(
+      this.#dataDir,
+      'worktrees',
+      `${component(project.slug.toUpperCase())}-${card.number}-${attempt}`,
+    );
+    await mkdir(join(this.#dataDir, 'worktrees'), { recursive: true });
+
+    // A branch can only be checked out once: retire the worktree of an earlier attempt.
+    const holder = await this.#worktreeOf(mirror, branch);
+    if (holder) {
+      if (this.#inUse.has(holder)) throw new Error(`Branch „${branch}“ wird gerade benutzt.`);
+      this.#assertOwn(holder);
+      await this.#keepChanges(holder, `vor Versuch ${attempt}`);
+      await this.#git(mirror, ['worktree', 'remove', '--force', holder]);
+    }
+    if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+
+    const local = `refs/heads/${branch}`;
+    const remote = `refs/remotes/origin/${branch}`;
+    const hasRemote = await this.#exists(mirror, remote);
+    if (await this.#exists(mirror, local)) {
+      // Take over commits pushed by others, but never drop local ones.
+      if (hasRemote && (await this.#isAncestor(mirror, local, remote))) {
+        await this.#git(mirror, ['update-ref', local, remote]);
+      }
+      await this.#git(mirror, ['worktree', 'add', '--quiet', workdir, branch]);
+    } else {
+      const start = hasRemote ? remote : base;
+      const args = ['worktree', 'add', '--quiet', '--no-track', '-b', branch, workdir, start];
+      await this.#git(mirror, args);
+    }
+    this.#inUse.add(workdir);
+    return { workdir, branch, mirror, remoteUrl, defaultBranch: repo.default_branch };
+  }
+
+  async #remoteUrl({ repo, runnerId, baseUrl }: PrepareInput): Promise<string> {
+    const localPath = repo.runner_paths[runnerId] ?? repo.local_path;
+    let url: string;
+    if (localPath) {
+      if (!existsSync(localPath)) throw new Error(`Lokaler Pfad ${localPath} fehlt.`);
+      const found = await exec('git', ['-C', localPath, 'remote', 'get-url', 'origin'], {
+        env: gitEnv(),
+      });
+      url = found.code === 0 ? found.stdout.trim() : await realpath(localPath);
+      // A relative remote is relative to the folder it was configured in.
+      if (url.startsWith('./') || url.startsWith('../')) url = resolve(localPath, url);
+    } else if (repo.provider === 'github') {
+      url = githubCloneUrl({ owner: component(repo.owner), name: component(repo.name) });
+    } else if ((repo.provider === 'gitea' || repo.provider === 'gitlab') && baseUrl) {
+      url = createHostedProvider(repo.provider, { token: '', baseUrl }).cloneUrl(repo);
+    } else {
+      throw new Error(
+        `Für dieses ${repo.provider}-Repository wird ein lokaler Pfad oder eine Verbindung benötigt.`,
+      );
+    }
+    if (url.startsWith('-')) throw new Error('Ungültige Repository-Adresse.');
+    return url;
+  }
+
+  async #worktreeOf(mirror: string, branch: string): Promise<string | null> {
+    const list = await this.#git(mirror, ['worktree', 'list', '--porcelain']);
+    for (const block of list.split('\n\n')) {
+      const lines = block.split('\n');
+      if (!lines.includes(`branch refs/heads/${branch}`)) continue;
+      return lines[0]!.slice('worktree '.length);
+    }
+    return null;
+  }
+
+  /** Commits leftovers of an earlier run so that removing its folder loses nothing. */
+  async #keepChanges(workdir: string, when: string): Promise<void> {
+    if ((await this.#git(workdir, ['status', '--porcelain'])) === '') return;
+    // Filters and the like from a config the agent wrote must not see the runner's secrets.
+    const env = agentEnv(process.env);
+    await this.#git(workdir, ['add', '--all'], { env });
+    await this.#git(
+      workdir,
+      [
+        '-c',
+        'user.name=Werkbank',
+        '-c',
+        'user.email=werkbank@localhost',
+        'commit',
+        '--quiet',
+        '--no-verify',
+        '-m',
+        `Werkbank: offene Änderungen ${when}`,
+      ],
+      { env },
+    );
+  }
+
+  /** Refuses to commit in or delete any folder the runner did not create. */
+  #assertOwn(path: string): void {
+    const root = join(this.#dataDir, 'worktrees') + sep;
+    if (resolve(path).startsWith(root)) return;
+    throw new Error(`Der Ordner ${path} gehört nicht zum Runner und bleibt unangetastet.`);
+  }
+
+  async #exists(mirror: string, ref: string): Promise<boolean> {
+    const found = await exec('git', ['rev-parse', '--verify', '--quiet', ref], {
+      cwd: mirror,
+      env: gitEnv(),
+    });
+    return found.code === 0;
+  }
+
+  async #isAncestor(mirror: string, a: string, b: string): Promise<boolean> {
+    const found = await exec('git', ['merge-base', '--is-ancestor', a, b], {
+      cwd: mirror,
+      env: gitEnv(),
+    });
+    return found.code === 0;
+  }
+
+  async #git(
+    cwd: string,
+    args: string[],
+    options: { env?: Record<string, string>; signal?: AbortSignal | undefined } = {},
+  ): Promise<string> {
+    const result = await exec('git', args, {
+      cwd,
+      env: options.env ? withConfig(options.env) : gitEnv(),
+      timeoutMs: 15 * 60_000,
+      ...(options.signal ? { signal: options.signal } : {}),
+    });
+    if (result.code !== 0) {
+      throw new Error(`git ${args[0]} fehlgeschlagen: ${result.stderr.trim().slice(-2000)}`);
+    }
+    return result.stdout.trim();
+  }
+
+  async #locked<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.#locks.get(key) ?? Promise.resolve();
+    const next = previous.then(task, task);
+    this.#locks.set(
+      key,
+      next.catch(() => {}),
+    );
+    return next;
+  }
+}
+
+/** The bare mirrors (`*.git` folders) below `repos/`, at any depth of the owner path. */
+async function mirrorsBelow(dir: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const entry of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory()) continue;
+    const path = join(dir, entry.name);
+    if (entry.name.endsWith('.git') && existsSync(join(path, 'HEAD'))) found.push(path);
+    else found.push(...(await mirrorsBelow(path)));
+  }
+  return found;
+}
+
+export async function isEmptyRemote(
+  url: string,
+  auth: Record<string, string>,
+  signal: AbortSignal | undefined,
+): Promise<boolean> {
+  return withCleanRepo(async (clean) => {
+    const found = await exec('git', ['ls-remote', '--', url], {
+      cwd: clean,
+      env: gitEnv(auth),
+      timeoutMs: 5 * 60_000,
+      ...(signal ? { signal } : {}),
+    });
+    if (found.code !== 0) {
+      throw new Error(`git ls-remote fehlgeschlagen: ${found.stderr.trim().slice(-2000)}`);
+    }
+    return found.stdout.trim() === '';
+  });
+}
+
+/** A token never leaves for another server, whatever the remote of a local clone says. */
+export function tokenFor(
+  repo: ProjectRepo,
+  url: string,
+  token: string | undefined,
+  baseUrl?: string,
+): string | undefined {
+  if (repo.provider === 'local' || !URL.canParse(url)) return token;
+  const base = repo.provider === 'github' ? 'https://github.com' : baseUrl;
+  // `isBelow` also refuses plain http, except to this machine if the server is configured so.
+  return base && isBelow(base, url) ? token : undefined;
+}
+
+/**
+ * Settings for every git call of the runner, given through the environment so that they win over
+ * any repository config: no hooks, no file system monitor, no background clean-up (which would
+ * not know the refs of the mirror when it runs in a clean repository).
+ */
+const RUNNER_CONFIG: [string, string][] = [
+  ['core.hooksPath', '/dev/null'],
+  ['core.fsmonitor', 'false'],
+  ['gc.auto', '0'],
+  ['maintenance.auto', 'false'],
+];
+
+/** Appends `RUNNER_CONFIG` to the `GIT_CONFIG_*` entries of an environment. */
+function withConfig<T extends Record<string, string | undefined>>(env: T): T {
+  const result: Record<string, string | undefined> = { ...env };
+  let count = Number(env.GIT_CONFIG_COUNT ?? 0);
+  for (const [key, value] of RUNNER_CONFIG) {
+    result[`GIT_CONFIG_KEY_${count}`] = key;
+    result[`GIT_CONFIG_VALUE_${count}`] = value;
+    count++;
+  }
+  result.GIT_CONFIG_COUNT = String(count);
+  return result as T;
+}
+
+/**
+ * The runner's environment without variables that would redirect git to another repository and
+ * without Werkbank secrets.
+ */
+export function gitEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...process.env };
+  for (const key of Object.keys(env)) {
+    if (
+      /^(WERKBANK_|GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|NAMESPACE|CONFIG_))/.test(
+        key,
+      )
+    ) {
+      delete env[key];
+    }
+  }
+  return withConfig({
+    ...env,
+    GIT_TERMINAL_PROMPT: '0',
+    // No `ext::` or other remote helpers from repository data.
+    GIT_ALLOW_PROTOCOL: 'file:git:http:https:ssh',
+    ...extra,
+  });
+}
+
+/**
+ * Passes the token through the environment (`GIT_CONFIG_COUNT`, see `git help config`), so it
+ * appears neither in the process list nor in any config file, and only for this host. Neither the
+ * user's global config (which the agent could have changed) nor credential helpers apply then.
+ */
+export function authEnv(url: string, token: string | undefined): Record<string, string> {
+  if (!token || !/^https?:\/\//.test(url)) return {};
+  const basic = Buffer.from(`x-access-token:${token}`).toString('base64');
+  return {
+    GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_COUNT: '3',
+    GIT_CONFIG_KEY_0: `http.${new URL(url).origin}/.extraheader`,
+    GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
+    GIT_CONFIG_KEY_1: 'credential.helper',
+    GIT_CONFIG_VALUE_1: '',
+    // A redirect would take the header to wherever it points.
+    GIT_CONFIG_KEY_2: 'http.followRedirects',
+    GIT_CONFIG_VALUE_2: 'false',
+  };
+}
+
+/**
+ * Runs `task` in a new bare repository with a pristine config. Network operations happen there, so
+ * that no `url.insteadOf`, proxy, TLS setting or hook in the mirror can redirect or observe them.
+ */
+export async function withCleanRepo<T>(task: (dir: string) => Promise<T>): Promise<T> {
+  const dir = await mkdtemp(join(tmpdir(), 'wb-git-'));
+  try {
+    const made = await exec('git', ['init', '--bare', '--quiet'], { cwd: dir, env: gitEnv() });
+    if (made.code !== 0) throw new Error(`git init fehlgeschlagen: ${made.stderr.trim()}`);
+    return await task(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * `git fetch --prune` of the remote's branches into `refs/remotes/origin/*` of the mirror: the
+ * objects are written straight into the mirror, the refs are copied there and back by hand.
+ */
+async function fetchIntoMirror(
+  mirror: string,
+  url: string,
+  auth: Record<string, string>,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  await withCleanRepo(async (clean) => {
+    const env = gitEnv({ ...auth });
+    const run = async (cwd: string, args: string[], extra: Record<string, string> = {}) => {
+      const result = await exec('git', args, {
+        cwd,
+        env: { ...env, ...extra },
+        timeoutMs: 15 * 60_000,
+        ...(signal ? { signal } : {}),
+      });
+      if (result.code !== 0) {
+        throw new Error(`git ${args[0]} fehlgeschlagen: ${result.stderr.trim().slice(-2000)}`);
+      }
+    };
+    const objects = { GIT_OBJECT_DIRECTORY: join(mirror, 'objects') };
+    const before = await listRefs(mirror);
+    const packed = [...before].map(([ref, sha]) => `${sha} ${ref}\n`).join('');
+    await writeFile(join(clean, 'packed-refs'), packed);
+    await run(
+      clean,
+      [
+        'fetch',
+        '--prune',
+        '--quiet',
+        '--no-tags',
+        '--',
+        url,
+        '+refs/heads/*:refs/remotes/origin/*',
+      ],
+      objects,
+    );
+    const after = await listRefs(clean, objects);
+    for (const [ref, sha] of after) {
+      if (before.get(ref) !== sha) await run(mirror, ['update-ref', ref, sha]);
+    }
+    for (const ref of before.keys()) {
+      if (!after.has(ref)) await run(mirror, ['update-ref', '-d', ref]);
+    }
+  });
+}
+
+/** Remote-tracking refs with their commits, read from the files (command output is capped). */
+async function listRefs(
+  repo: string,
+  extra: Record<string, string> = {},
+): Promise<Map<string, string>> {
+  const env = gitEnv(extra);
+  const packed = await exec('git', ['pack-refs', '--all', '--no-prune'], { cwd: repo, env });
+  if (packed.code !== 0) throw new Error(`git pack-refs fehlgeschlagen: ${packed.stderr.trim()}`);
+  const refs = new Map<string, string>();
+  const file = await readFile(join(repo, 'packed-refs'), 'utf8').catch(() => '');
+  for (const line of file.split('\n')) {
+    const [sha, ref] = line.split(' ');
+    if (sha && ref?.startsWith('refs/remotes/origin/')) refs.set(ref, sha);
+  }
+  return refs;
+}

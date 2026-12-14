@@ -1,0 +1,148 @@
+{
+  "status": {
+    "queued": "In der Warteschlange",
+    "claimed": "Wird gestartet",
+    "preparing": "Wird vorbereitet",
+    "running": "Läuft",
+    "awaiting_approval": "Wartet auf Freigabe",
+    "needs_input": "Wartet auf Antwort",
+    "succeeded": "Erfolgreich",
+    "failed": "Fehlgeschlagen",
+    "cancelled": "Abgebrochen",
+    "timed_out": "Zeitlimit erreicht"
+  },
+  "reason": {
+    "runner_lost": "Der Runner war nicht mehr erreichbar.",
+    "runner_stopped": "Der Runner wurde beendet.",
+    "budget_exceeded": "Die Kostengrenze wurde erreicht.",
+    "timed_out": "Das Zeitlimit wurde erreicht.",
+    "prepare_failed": "Die Vorbereitung ist gescheitert.",
+    "executor_error": "Der Ausführer hat einen Fehler gemeldet.",
+    "secret_unavailable": "Das Zugangsgeheimnis des Repos fehlt.",
+    "not_completed": "Der Agent hat die Aufgabe nicht erledigt."
+  },
+  "list": {
+    "title": "Läufe",
+    "empty": "Noch keine Läufe.",
+    "attempt": "Lauf {{attempt}}",
+    "open": "Ansehen",
+    "answerBelow": "Rückfrage: im Antwortfeld unten antworten.",
+    "start": "Lauf starten",
+    "waitingFor": "Startet, sobald {{refs}} erledigt ist."
+  },
+  "pr": {
+    "title": "PR #{{number}} ({{state}}, {{checks}})",
+    "state": {
+      "open": "offen",
+      "merged": "gemergt",
+      "closed": "geschlossen"
+    },
+    "refresh": "PR-Status aktualisieren",
+    "merge": "Mergen",
+    "loading": "PR wird geprüft …",
+    "merged": "PR gemergt",
+    "confirm": "PR #{{number}} auf GitHub mergen?",
+    "method": "Merge-Methode",
+    "methods": {
+      "merge": "Merge-Commit",
+      "squash": "Squash",
+      "rebase": "Rebase"
+    },
+    "noChecks": "Keine Checks sichtbar. Sie fehlen oder sind für die Verbindung nicht lesbar.",
+    "submit": "Jetzt mergen",
+    "cancel": "Abbrechen",
+    "recheck": "Erneut prüfen",
+    "merging": "Merge läuft …"
+  },
+  "view": {
+    "back": "Zurück zu {{ref}}",
+    "title": "Lauf {{attempt}}: {{title}}",
+    "prompt": "Auftrag an den Agent"
+  },
+  "facts": {
+    "cost": "Kosten",
+    "tokens": "Tokens",
+    "tokenSplit": "{{input}} ein, {{output}} aus",
+    "started": "Gestartet",
+    "duration": "Dauer",
+    "executor": "Ausführer",
+    "model": "Modell",
+    "auto": "Automatisch",
+    "runner": "Runner",
+    "branch": "Branch"
+  },
+  "result": {
+    "notCompleted": "Nicht erledigt: {{missing}}",
+    "title": "Ergebnis",
+    "pr": "Pull Request öffnen",
+    "testsPassed": "Tests erfolgreich",
+    "testsFailed": "Tests fehlgeschlagen",
+    "files_one": "{{count}} geänderte Datei",
+    "files_other": "{{count}} geänderte Dateien",
+    "open": "Offene Punkte"
+  },
+  "events": {
+    "title": "Protokoll",
+    "empty": "Noch keine Ereignisse."
+  },
+  "role": {
+    "assistant": "Agent",
+    "user": "Du",
+    "system": "System"
+  },
+  "tool": {
+    "input": "Eingabe",
+    "output": "Ergebnis",
+    "failed": "Fehler"
+  },
+  "note": {
+    "approval": "Freigabe: {{name}}",
+    "artifact": "Datei: {{name}}"
+  },
+  "approval": {
+    "pending": "offen",
+    "approved": "erteilt",
+    "rejected": "abgelehnt",
+    "expired": "abgelaufen"
+  },
+  "answer": {
+    "title": "Rückfrage des Agents",
+    "label": "Antwort an den Agent",
+    "send": "Antworten"
+  },
+  "rework": {
+    "label": "Was soll geändert werden?",
+    "send": "Nachbessern starten"
+  },
+  "actions": {
+    "cancel": "Lauf abbrechen",
+    "confirmCancel": "Diesen Lauf abbrechen?",
+    "retry": "Erneut versuchen",
+    "rework": "Nachbessern"
+  },
+  "terminal": {
+    "title": "Im Terminal öffnen",
+    "command": "Auf dem Rechner des Runners ausführen:"
+  },
+  "approvalHint": "Der Agent wartet auf eine Freigabe.",
+  "paused": "Die Automatik ist pausiert (Einstellungen).",
+  "budgetExhausted": "Das Tagesbudget ist verbraucht.",
+  "errors": {
+    "active": "Für diese Karte läuft schon ein Lauf.",
+    "blocked_by": "Die Karte wartet noch auf andere Karten.",
+    "daily_limit": "Für diese Karte sind heute schon alle Läufe verbraucht.",
+    "not_active": "Der Lauf ist schon beendet.",
+    "not_finished": "Dieser Lauf kann nicht wiederholt werden.",
+    "not_ready": "Die Karte ist unvollständig.",
+    "not_waiting": "Der Lauf wartet nicht auf eine Antwort.",
+    "runner_offline": "Der Runner ist gerade nicht verbunden."
+  },
+  "control": {
+    "interrupt": "Unterbrechen",
+    "confirm": "Lauf stoppen und die Karte auf „Wartet auf dich“ setzen? Fortsetzen startet einen neuen Lauf mit deinen Anweisungen. Eine Sitzung kann nur übernommen werden, wenn der Runner sie gespeichert hat.",
+    "resume": "Mit Anweisung fortsetzen",
+    "note": "Wie soll der Agent weiterarbeiten?",
+    "start": "Fortsetzung starten",
+    "summary": "{{messages}} Nachrichten · {{tools}} Werkzeugaufrufe · {{errors}} Werkzeugfehler"
+  }
+}

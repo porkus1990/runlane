@@ -1,0 +1,26 @@
+{
+  "title": "Import from Personal Cockpit",
+  "intro": "Choose files from board/projects/ in your Cockpit repository. You can preview them before importing. Imported cards never start automatically.",
+  "disabled": "First enable the “Personal Cockpit” plugin in Plugins.",
+  "files": "Board files (JSON)",
+  "new": "New project",
+  "existing": "Existing project",
+  "archived": "Archived project, will be skipped",
+  "count": "{{fresh}} new, {{known}} already present",
+  "select": "Import project {{name}}",
+  "show": "Show cards",
+  "exists": "Already present",
+  "ignored": "Could not read: {{names}}",
+  "nothing": "No board found in the files.",
+  "apply": "Import {{count}} cards",
+  "done": "Imported {{cards}} cards and created {{projects}} projects. Skipped {{skipped}}.",
+  "role": {
+    "backlog": "Ideas",
+    "todo": "Ready",
+    "waiting": "Waiting for you",
+    "done": "Done"
+  },
+  "errors": {
+    "disabled": "The “Personal Cockpit” plugin is disabled."
+  }
+}

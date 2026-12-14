@@ -1,0 +1,56 @@
+{
+  "title": "Einrichtung",
+  "steps": "Schritte der Einrichtung",
+  "next": "Weiter",
+  "skip": "Überspringen",
+  "leave": "Einrichtung beenden",
+  "open": "Einrichtungsassistent öffnen",
+  "owner": {
+    "title": "Besitzer",
+    "done": "Konto angelegt: {{name}} ({{email}}).",
+    "text": "Die nächsten Schritte kannst du überspringen und später in den Einstellungen nachholen."
+  },
+  "connection": {
+    "title": "Verbindung",
+    "text": "Für Pull Requests braucht Runlane ein Token deines Git-Anbieters. Ein Anthropic-API-Schlüssel ist nur nötig, wenn Läufe über die API abgerechnet werden sollen; mit einem angemeldeten claude auf dem Runner geht es ohne.",
+    "help": "Welche Rechte braucht das GitHub-Token?",
+    "helpClaude": "Wie melde ich Claude an?",
+    "helpCodex": "Wie melde ich Codex an?"
+  },
+  "runner": {
+    "title": "Runner",
+    "text": "Wähle Claude Code oder Codex auf dem Rechner des Runners. Für Docker ohne Agent-CLI kannst du einen getrennten Runner verbinden.",
+    "help": "Runner einrichten"
+  },
+  "project": {
+    "title": "Erstes Projekt",
+    "text": "Ein Projekt ist ein Board. Code-Karten starten nur, wenn das Projekt ein Repository hat.",
+    "name": "Name",
+    "slug": "Kürzel",
+    "slugHint": "Beginnt die Kartenkennung, z. B. DEMO-1.",
+    "connection": "Verbindung",
+    "repository": "Repository (optional)",
+    "repositoryHint": "„besitzer/name“",
+    "branch": "Standard-Branch",
+    "noConnection": "Ohne Verbindung wird das Projekt ohne Repository angelegt.",
+    "submit": "Projekt anlegen",
+    "retry": "Repository erneut verknüpfen",
+    "localPath": "Repository-Pfad auf dem Runner",
+    "localHint": "Verwende einen absoluten Pfad aus Sicht des Runners."
+  },
+  "choice": {
+    "title": "Wie möchtest du starten?",
+    "demo": "Demo ausprobieren",
+    "local": "Lokales Git-Repository"
+  },
+  "verify": {
+    "title": "Einrichtung prüfen",
+    "project": "Projekt",
+    "noProject": "Kein Projekt vorhanden",
+    "repoLinked": "Repository verknüpft",
+    "repoMissing": "Repository fehlt. Du kannst es in den Projekteinstellungen verknüpfen.",
+    "localAccess": "Der Pfad wurde gespeichert. Der Runner prüft ihn beim ersten Lauf.",
+    "githubChecked": "GitHub-Verbindung geprüft. Zugriff auf dieses Repository beim ersten Lauf bestätigen.",
+    "githubUnchecked": "GitHub-Verbindung in den Einstellungen prüfen."
+  }
+}

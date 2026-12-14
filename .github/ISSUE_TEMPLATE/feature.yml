@@ -1,0 +1,15 @@
+name: Feature request
+description: Propose an improvement to Runlane
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal and proposed behavior
+      description: Describe the workflow and how to verify the improvement.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Version, environment and current steps
+      description: Include relevant browser, runner or executor details. Use fictional examples and omit credentials, private URLs and raw logs.

@@ -1,0 +1,9 @@
+{
+  "title": "Zeitplan",
+  "catchUp": "Verpasste Termine einmal nachholen",
+  "catchUpHint": "War die Runlane zum Termin aus, startet die Karte beim nächsten Start einmal. Ausgeschaltet wird der Termin nur vermerkt.",
+  "errors": {
+    "invalid": "Der Zeitplan ist ungültig. Cron-Ausdruck, Zeitzone und Zeitpunkt prüfen; er darf nicht in der Vergangenheit liegen.",
+    "not_understood": "Das habe ich nicht verstanden. Beispiel: „jeden Montag um 8“."
+  }
+}

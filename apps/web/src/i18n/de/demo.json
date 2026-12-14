@@ -1,0 +1,34 @@
+{
+  "simulation": "Simulation · keine echten Daten",
+  "title": "Runlane-Demo",
+  "back": "Zur Übersicht",
+  "cardTitle": "Höhenprofil verbessern",
+  "diff": "Achse auf {{unit}} umgestellt",
+  "steps": "Demo-Schritte",
+  "reset": "Zurücksetzen",
+  "answer": "Antwort: {{unit}}",
+  "pullRequest": "Simulierter Pull Request #{{number}}",
+  "status": {
+    "ready": "Start",
+    "running": "Umsetzung",
+    "waiting": "Rückfrage",
+    "resumed": "Prüfung",
+    "review": "Review",
+    "done": "Erledigt"
+  },
+  "description": {
+    "ready": "Spiele durch, wie aus einer Karte ein Pull Request wird.",
+    "running": "Die Karte wird lokal bearbeitet.",
+    "waiting": "Welche Einheit soll die Achse verwenden?",
+    "resumed": "Prüfung und Beispieldifferenz sind bereit.",
+    "review": "Die Prüfung war erfolgreich. Der Merge ist simuliert.",
+    "done": "Erledigt — ein echtes Projekt kannst du später anlegen."
+  },
+  "action": {
+    "START": "Beispiellauf starten",
+    "ASK": "Rückfrage anzeigen",
+    "FINISH": "Prüfung anzeigen",
+    "MERGE": "Simulierten Merge abschließen"
+  },
+  "unit": { "m": "Meter (m)", "ft": "Fuß (ft)" }
+}

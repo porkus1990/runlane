@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Runlane · Public Alpha</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="player.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="index.html">Runlane</a>
+      <nav>
+        <a href="#workflow">Ablauf</a><a href="#requirements">Voraussetzungen</a
+        ><a href="#limits">Grenzen</a><a href="en.html" lang="en">English</a>
+      </nav>
+    </header>
+    <main>
+      <p class="eyebrow">PUBLIC ALPHA · SIMULATION</p>
+      <h1>Vertrauenswürdige Projekte mit KI-Agenten umsetzen.</h1>
+      <p class="lead">
+        Runlane verbindet Board, Rückfragen, Runner und Review in einem lokalen Arbeitsablauf. Die
+        Demo arbeitet ausschließlich mit Beispieldaten.
+      </p>
+      <p>
+        <a class="button" href="../../README.md">Lokal starten</a>
+        <a class="button secondary" href="#workflow">Ablauf ansehen</a>
+      </p>
+      <picture class="overview">
+        <source media="(max-width: 650px)" srcset="../../docs/media/alpha/de/overview-390.png" />
+        <img
+          src="../../docs/media/alpha/de/overview-1440.png"
+          alt="Runlane-Projektübersicht mit synthetischen Projekten und Runner-Status"
+        />
+      </picture>
+      <section id="workflow">
+        <h2>Vom Auftrag zum Review</h2>
+        <ol>
+          <li><b>Aufgabe</b><span>Karte im Projekt anlegen und Ziel beschreiben.</span></li>
+          <li>
+            <b>Agent</b><span>Ein Runner bearbeitet die Karte im eigenen Arbeitsbereich.</span>
+          </li>
+          <li><b>Rückfrage</b><span>Antwort auswählen und den Lauf bewusst fortsetzen.</span></li>
+          <li>
+            <b>Prüfung</b><span>Diff und Tests ansehen; der Abschluss der Demo ist simuliert.</span>
+          </li>
+        </ol>
+      </section>
+      <section id="requirements">
+        <h2>Voraussetzungen</h2>
+        <p>
+          Docker Compose 2.20 oder neuer für den lokalen Server. Für echte Code-Läufe brauchst du
+          einen eingerichteten Runner, eine Agent-CLI und ein erreichbares Repository.
+        </p>
+      </section>
+      <section id="limits">
+        <h2>Grenzen der Alpha</h2>
+        <p>
+          Die Demo führt keine Agenten aus, sendet keine Provideranfragen und erstellt keinen echten
+          Pull Request. GitHub, native Windows- und macOS-Pfade bleiben bis zur jeweiligen Abnahme
+          eingeschränkt.
+        </p>
+      </section>
+      <section class="media" id="demo">
+        <h2>Demo</h2>
+        <img
+          src="poster.svg"
+          width="1200"
+          height="675"
+          alt="Illustration der simulierten Karte RAD-7 im Beispielprojekt Radatlas"
+        />
+        <video
+          controls
+          playsinline
+          preload="metadata"
+          data-src="demo.webm"
+          poster="poster.svg"
+          aria-label="Runlane-Demo (Simulation)"
+          hidden
+        >
+          <track kind="captions" src="demo.de.vtt" srclang="de" label="Deutsch" default />
+          <track kind="captions" src="demo.en.vtt" srclang="en" label="English" />
+        </video>
+        <p><a href="transcript.de.html">Transkript lesen</a></p>
+        <p>
+          <a href="../../docs/betrieb.md">Betriebshandbuch</a> ·
+          <a href="../../docs/sicherheit.md">Sicherheit</a> ·
+          <a href="../../docs/alpha-status.md">Funktionsstand und Nachweise</a>
+        </p>
+      </section>
+    </main>
+    <footer>Runlane Public Alpha · lokal, ohne Tracker</footer>
+  </body>
+</html>

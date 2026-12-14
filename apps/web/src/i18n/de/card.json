@@ -1,0 +1,178 @@
+{
+  "title": "Titel",
+  "column": "Spalte",
+  "priority": "Priorität",
+  "kind": "Typ",
+  "kindUnavailable": "{{id}} (Plugin nicht aktiv)",
+  "kindHint": {
+    "code": "Code: Shell ja, Dateien ja (lesen und ändern im Repository).",
+    "action": "Aktion: Shell nein, Dateien nein. Nur die freigegebenen Werkzeuge (z. B. Mail, Termin).",
+    "research": "Recherche: Shell nein. Dateien nur mit Repository; ohne Repository nur Lesen im Web.",
+    "new_project": "Neues Projekt: erst ein Plan ohne Shell und Dateien, nach der Freigabe Shell und Dateien ja.",
+    "plugin_build": "Plugin bauen: mit Repository Shell und Dateien ja, ohne beides nein.",
+    "custom": "Eigener Typ: mit Repository Shell und Dateien ja, ohne beides nein."
+  },
+  "assignee": "Zuständig",
+  "nobody": "Niemand",
+  "me": "Ich",
+  "labels": "Labels",
+  "labelsHint": "web, api",
+  "due": "Fällig",
+  "body": "Beschreibung",
+  "acceptance": "Akzeptanzkriterien",
+  "archive": "Karte archivieren",
+  "restore": "Wiederherstellen",
+  "archived": "Diese Karte ist archiviert.",
+  "editor": {
+    "edit": "{{field}} bearbeiten",
+    "preview": "Vorschau",
+    "toolbar": "Formatierung",
+    "empty": "Noch nichts eingetragen.",
+    "bold": "Fett",
+    "italic": "Kursiv",
+    "code": "Code",
+    "link": "Link",
+    "list": "Aufzählung",
+    "task": "Checkliste"
+  },
+  "agent": {
+    "title": "Agent-Einstellungen",
+    "executor": "Ausführer",
+    "executorHint": "Hier wurde eine Modellliste gespeichert. Wähle einen Ausführer und danach das passende Modell.",
+    "invalid": "Ausführer wählen",
+    "other": "Auf keinem aktiven Runner gemeldet",
+    "names": {
+      "claude-code": "Claude Code",
+      "codex-cli": "Codex CLI (OpenAI)",
+      "agent-sdk": "Claude Agent SDK (API)"
+    },
+    "model": "Modell",
+    "approval": "Freigabestufe",
+    "default": "Standard",
+    "tools": "Werkzeuge",
+    "toolsHint": "z. B. gmail.send; mit Komma trennen",
+    "runner": "Runner",
+    "runnerLabels": "Runner-Labels",
+    "commaHint": "Mit Komma trennen",
+    "maxRuntime": "Höchstlaufzeit (Minuten)",
+    "maxCost": "Kostengrenze (USD)",
+    "autoRunner": "Automatisch zuweisen",
+    "unsupported": "Ausführer fehlt",
+    "profile": "Agentenprofil",
+    "review": "Prüfbericht nach erfolgreichem Code-Lauf",
+    "profiles": {
+      "developer": "Entwicklung",
+      "reviewer": "Review",
+      "designer": "Design",
+      "tester": "Tests"
+    },
+    "noReview": "Aus",
+    "reviewCost": "Ein zusätzlicher Recherche-Lauf erhält Aufgabe und Ergebnisbericht. Dabei können Kosten entstehen."
+  },
+  "schedule": {
+    "title": "Zeitplan",
+    "mode": "Ausführen",
+    "none": "Nicht geplant",
+    "at": "Einmalig",
+    "cron": "Wiederkehrend",
+    "time": "Zeitpunkt",
+    "expression": "Cron-Ausdruck",
+    "expressionHint": "Minute Stunde Tag Monat Wochentag, z. B. 0 8 * * 1",
+    "timezone": "Zeitzone",
+    "until": "Endet am (optional)",
+    "save": "Zeitplan speichern",
+    "text": "In Worten",
+    "sentence": "Wann soll die Karte laufen?",
+    "sentenceHint": "z. B. jeden Montag um 8, werktags um 9:30, morgen um 14 Uhr",
+    "understand": "Verstehen",
+    "confirmation": "So verstanden",
+    "accept": "Übernehmen",
+    "stored": "Gespeicherter Zeitplan",
+    "template": "Diese Karte ist die Vorlage: Jeder Termin erzeugt eine neue Karte, die läuft.",
+    "waits": "Die Karte startet zum Termin, nicht schon beim Verschieben.",
+    "next": "Nächste Termine",
+    "on": "Termin",
+    "over": "Keine weiteren Termine.",
+    "ends": "endet am {{date}}"
+  },
+  "depends": {
+    "title": "Abhängigkeiten",
+    "add": "Wartet auf",
+    "choose": "Karte wählen …",
+    "remove": "Abhängigkeit von {{ref}} entfernen",
+    "done": "erledigt",
+    "open": "offen",
+    "dependents": "Darauf warten"
+  },
+  "comment": {
+    "question": "Rückfrage des Agenten",
+    "write": "Antwort schreiben",
+    "run": "Lauf ansehen",
+    "title": "Kommentare ({{count}})",
+    "new": "Kommentar schreiben",
+    "answer": "Rückfrage beantworten",
+    "send": "Senden",
+    "kind": {
+      "question": "Rückfrage",
+      "answer": "Antwort",
+      "plan": "Plan",
+      "summary": "Zusammenfassung"
+    }
+  },
+  "actor": {
+    "user": "Du",
+    "token": "API",
+    "agent": "Agent",
+    "system": "Runlane"
+  },
+  "history": {
+    "title": "Verlauf",
+    "created": "angelegt",
+    "moved": "von „{{from}}“ nach „{{to}}“ verschoben",
+    "updated": "geändert",
+    "archived": "archiviert",
+    "restored": "wiederhergestellt",
+    "run_queued": "Lauf eingereiht",
+    "schedule_fired": "Termin erreicht",
+    "schedule_missed": "Termin verpasst",
+    "schedule_child": "Karte {{ref}} für den Termin angelegt",
+    "schedule_from": "durch den Zeitplan von {{ref}} angelegt",
+    "issue_conflict": "Konflikt mit dem Issue ({{field}}): Die neuere Änderung aus {{winner}} gilt",
+    "bothVersions": "Beide Fassungen",
+    "field": {
+      "title": "Titel",
+      "body": "Text",
+      "state": "Status"
+    }
+  },
+  "quick": {
+    "title": "Schnellaktionen",
+    "open": "Karte öffnen",
+    "trigger": "Diese Spalte kann einen Lauf starten. Karte verschieben?"
+  },
+  "example": {
+    "code": "Dateien ändern und testen",
+    "research": "Quellen vergleichen",
+    "action": "Mail oder Termin vorbereiten"
+  },
+  "review": {
+    "title": "Änderungen prüfen",
+    "files_one": "{{count}} Datei",
+    "files_other": "{{count}} Dateien",
+    "binary": "Kein Textvergleich verfügbar.",
+    "limit": "GitHub kann große Änderungen kürzen oder auslassen.",
+    "comment": "Kommentar zum Pull Request",
+    "post": "Auf GitHub kommentieren",
+    "sent": "Kommentar veröffentlicht."
+  },
+  "split": {
+    "title": "In Teilaufgaben zerlegen",
+    "suggest": "Vorschlag aus Checklisten erstellen",
+    "hint": "Eine Aufgabe pro Zeile, maximal 30 mit je 300 Zeichen. Neue Karten landen in „{{name}}“ und starten nicht automatisch.",
+    "chain": "Jede Karte wartet auf die vorherige",
+    "create": "Karten anlegen ({{count}})",
+    "plan": "Anforderungen klären",
+    "build": "Umsetzen",
+    "check": "Ergebnis prüfen"
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "title": "Title",
+  "column": "Column",
+  "priority": "Priority",
+  "kind": "Type",
+  "kindUnavailable": "{{id}} (plugin inactive)",
+  "kindHint": {
+    "code": "Code: shell access and permission to read and modify files in the repository.",
+    "action": "Action: uses approved tools such as email or calendar, without shell or file access.",
+    "research": "Research: web reading without a repository. File access requires a repository. Shell access is disabled.",
+    "new_project": "New project: plan first without shell or file access. Approval enables both.",
+    "plugin_build": "Build plugin: shell and file access require a repository.",
+    "custom": "Custom type: shell and file access require a repository."
+  },
+  "assignee": "Assigned to",
+  "nobody": "Nobody",
+  "me": "Me",
+  "labels": "Labels",
+  "labelsHint": "web, api",
+  "due": "Due",
+  "body": "Description",
+  "acceptance": "Acceptance criteria",
+  "archive": "Archive card",
+  "restore": "Restore",
+  "archived": "This card is archived.",
+  "editor": {
+    "edit": "Edit {{field}}",
+    "preview": "Preview",
+    "toolbar": "Formatting",
+    "empty": "Nothing entered yet.",
+    "bold": "Bold",
+    "italic": "Italic",
+    "code": "Code",
+    "link": "Link",
+    "list": "Bullet list",
+    "task": "Checklist"
+  },
+  "agent": {
+    "title": "Agent settings",
+    "executor": "Executor",
+    "executorHint": "A model list was saved here. Select an executor, then choose the model.",
+    "invalid": "Select executor",
+    "other": "Unavailable on all active runners",
+    "names": {
+      "claude-code": "Claude Code",
+      "codex-cli": "Codex CLI (OpenAI)",
+      "agent-sdk": "Claude Agent SDK (API)"
+    },
+    "model": "Model",
+    "approval": "Approval level",
+    "default": "Default",
+    "tools": "Tools",
+    "toolsHint": "For example gmail.send. Separate entries with commas.",
+    "runner": "Runner",
+    "runnerLabels": "Runner labels",
+    "commaHint": "Separate with commas",
+    "maxRuntime": "Time limit (minutes)",
+    "maxCost": "Cost limit (USD)",
+    "autoRunner": "Assign automatically",
+    "unsupported": "Executor missing",
+    "profile": "Agent profile",
+    "review": "Review report after a successful code run",
+    "profiles": {
+      "developer": "Development",
+      "reviewer": "Review",
+      "designer": "Design",
+      "tester": "Tests"
+    },
+    "noReview": "Off",
+    "reviewCost": "A separate research run receives the task and result report. This may incur costs."
+  },
+  "schedule": {
+    "title": "Schedule",
+    "mode": "Run",
+    "none": "Unscheduled",
+    "at": "Once",
+    "cron": "Recurring",
+    "time": "Date and time",
+    "expression": "Cron expression",
+    "expressionHint": "Minute hour day month weekday, e.g. 0 8 * * 1",
+    "timezone": "Time zone",
+    "until": "Ends on (optional)",
+    "save": "Save schedule",
+    "text": "In words",
+    "sentence": "When should the card run?",
+    "sentenceHint": "German phrases only, for example “jeden Montag um 8”. Use a date or cron for other languages.",
+    "understand": "Interpret",
+    "confirmation": "Interpreted schedule",
+    "accept": "Apply",
+    "stored": "Saved schedule",
+    "template": "This card is the template. Each scheduled time creates a new card and runs it.",
+    "waits": "The card starts at the scheduled time. Moving it between columns does not start it.",
+    "next": "Upcoming times",
+    "on": "Scheduled time",
+    "over": "No more scheduled times.",
+    "ends": "ends on {{date}}"
+  },
+  "depends": {
+    "title": "Dependencies",
+    "add": "Waiting for",
+    "choose": "Select a card…",
+    "remove": "Remove dependency on {{ref}}",
+    "done": "done",
+    "open": "open",
+    "dependents": "Wait for this card"
+  },
+  "comment": {
+    "question": "Agent question",
+    "write": "Write reply",
+    "run": "View run",
+    "title": "Comments ({{count}})",
+    "new": "Write a comment",
+    "answer": "Answer question",
+    "send": "Send",
+    "kind": {
+      "question": "Question",
+      "answer": "Answer",
+      "plan": "Plan",
+      "summary": "Summary"
+    }
+  },
+  "actor": {
+    "user": "You",
+    "token": "API",
+    "agent": "Agent",
+    "system": "Runlane"
+  },
+  "history": {
+    "title": "History",
+    "created": "created",
+    "moved": "moved from “{{from}}” to “{{to}}”",
+    "updated": "updated",
+    "archived": "archived",
+    "restored": "restored",
+    "run_queued": "run queued",
+    "schedule_fired": "scheduled time reached",
+    "schedule_missed": "scheduled time missed",
+    "schedule_child": "created card {{ref}} for the scheduled time",
+    "schedule_from": "created by the schedule on {{ref}}",
+    "issue_conflict": "Issue conflict ({{field}}): the newer change from {{winner}} takes precedence",
+    "bothVersions": "Both versions",
+    "field": {
+      "title": "Title",
+      "body": "Text",
+      "state": "Status"
+    }
+  },
+  "quick": {
+    "title": "Quick actions",
+    "open": "Open card",
+    "trigger": "This column can start a run. Move the card?"
+  },
+  "example": {
+    "code": "Edit files and test",
+    "research": "Compare sources",
+    "action": "Prepare an email or event"
+  },
+  "review": {
+    "title": "Review changes",
+    "files_one": "{{count}} file",
+    "files_other": "{{count}} files",
+    "binary": "No text diff available.",
+    "limit": "GitHub may truncate or omit large changes.",
+    "comment": "Pull request comment",
+    "post": "Comment on GitHub",
+    "sent": "Comment posted."
+  },
+  "split": {
+    "title": "Split into tasks",
+    "suggest": "Suggest tasks from checklists",
+    "hint": "Enter one task per line, up to 30 tasks and 300 characters per task. New cards go to “{{name}}” and will not start automatically.",
+    "chain": "Make each card wait for the previous one",
+    "create": "Create cards ({{count}})",
+    "plan": "Clarify requirements",
+    "build": "Implement",
+    "check": "Review the result"
+  }
+}

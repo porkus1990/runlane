@@ -1,0 +1,1385 @@
+/**
+ * The run service (AP 2.1): queue (`jobs`), state machine (PLAN 5.6), limits (PLAN 6.9) and the
+ * server side of the runner protocol (`Dispatcher`). Every run owns one `run` job from queueing
+ * until its end; while a runner works on it the job's lease is renewed, an expired lease fails the
+ * run. Other modules get the service with `runService(app.ctx)`.
+ */
+import { createRepositories } from '@werkbank/db';
+import { callHash, GATEWAY_SERVER_NAME, type GatewayConfig } from '@werkbank/mcp-gateway';
+import { buildPrompt } from '@werkbank/prompts';
+import {
+  canTransition,
+  isFinalStatus,
+  RUN_STATUSES,
+  type Actor,
+  type Approval,
+  type ApprovalLevel,
+  type Card,
+  type JsonRecord,
+  type Project,
+  type Run,
+  type RunEventData,
+  type RunEventRecord,
+  type Runner,
+  type RunResult,
+  type RunStatus,
+} from '@werkbank/shared';
+import {
+  announce,
+  approvalLevel,
+  approvalsOfChain,
+  approvalsOfRun,
+  CONTINUED,
+  planApproved,
+  ttlHours,
+} from '../approvals/store.ts';
+import { builtinToolsFor } from '@werkbank/runner-core/restricted';
+import { addComment, createCard } from '../board/cards.ts';
+import { apiCard, cardRef } from '../board/common.ts';
+import type { AppContext } from '../context.ts';
+import { AppError, notFound } from '../errors.ts';
+import { issueRunToken } from '../mcp/access.ts';
+import { resourceLocks } from '../mcp/resources.ts';
+import { pluginHost } from '../plugins/host.ts';
+import { pluginRuntime, pluginService, type RunPlugins } from '../plugins/runtime.ts';
+import type {
+  Assignment,
+  Dispatcher,
+  RunArtifactMessage,
+  RunEventMessage,
+  RunFinishedMessage,
+  RunWorkspaceMessage,
+} from '../runners/dispatcher.ts';
+import { runnerHub } from '../runners/hub.ts';
+import { chooseModel } from './model-auto.ts';
+import { gitService } from '../git/service.ts';
+import {
+  createProject,
+  createRepoRequest,
+  finishProject,
+  newProjectMarker,
+  newProjectPrompt,
+} from '../new-project/service.ts';
+import { missingForNewProject } from '../new-project/fields.ts';
+import { newProjectPhase, runRepo } from '../new-project/state.ts';
+import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
+import {
+  automationState,
+  dayKey,
+  DEFAULT_MAX_COST_USD,
+  DEFAULT_MAX_RUNTIME_MIN,
+  maxRunsPerCard,
+} from './settings.ts';
+
+/** Matches the time after which the hub gives up a silent runner (PLAN 5.6). */
+export const LEASE_MS = 90_000;
+/**
+ * Runner event `n` is stored as `(n + 1) * SEQ_STEP`; events of the server take the numbers in
+ * between, so the order is kept and repeats of the runner are recognised.
+ */
+const SEQ_STEP = 1000;
+export const ACTIVE_STATUSES = RUN_STATUSES.filter((s) => s !== 'queued' && !isFinalStatus(s));
+const OPEN_STATUSES = RUN_STATUSES.filter((s) => !isFinalStatus(s));
+/** `reason` of the status event of a question asked with `werkbank.ask_user`. */
+const ASKED = 'ask_user';
+/** `exit_reason` of a run whose question was answered; the next run continues it. */
+const ANSWERED = 'answered';
+/** `exit_reason` of a run whose approval was decided; the next run continues it. */
+const DECIDED = 'decided';
+/** `exit_reason` of a run whose agent reported that the task was not carried out. */
+const NOT_COMPLETED = 'not_completed';
+/** Kinds that only count as done if the agent said so: nothing else shows what happened. */
+const CONFIRMED_KINDS = ['action', 'research'];
+/** Executors that can take tools away from the agent, as `plan` and `every_step` need. */
+const RESTRICTABLE = ['claude-code', 'agent-sdk', 'fake'];
+/** Name of the Werkbank server in the MCP configuration of a run. */
+export const MCP_SERVER_NAME = 'werkbank';
+/** Relative: the runner prefixes the address under which it reaches the server. */
+export const MCP_PATH = '/api/mcp';
+/** The approval gate over HTTP, for the run token. */
+export const GATE_PATH = `${MCP_PATH}/gateway`;
+/** The plugin gateway of the run (`modules/mcp.ts`). */
+export const PLUGINS_PATH = `${MCP_PATH}/plugins`;
+/** Kinds whose agents work with mail, calendars and web pages, not with a shell (AP 6.7a). */
+const NO_SHELL_KINDS = ['action', 'research'];
+/**
+ * Per-server `timeout` of Claude Code (https://code.claude.com/docs/en/mcp): above 60 s it also
+ * raises the limit for the first response of an HTTP request.
+ */
+const MCP_TIMEOUT_MS = 600_000;
+
+export interface ApprovalInput {
+  kind: Approval['kind'];
+  title: string;
+  /** What is shown to the human; `hash` binds the decision to it. */
+  request: JsonRecord;
+  /** Text for the card. */
+  text: string;
+}
+
+export type RunSummary = Omit<Run, 'prompt'>;
+export const runSummary = ({ prompt: _prompt, ...run }: Run): RunSummary => run;
+
+export interface EnqueueOptions {
+  actor: Actor;
+  /** Run this one continues: rework (with `feedback`) or retry. */
+  parent?: Run | null;
+  feedback?: string;
+  /** Set for the run that continues one with an answered question. */
+  answer?: { question: string; answer: string };
+  /** Set for the run that continues one after a decision on an approval. */
+  approval?: Approval;
+  /** Level of the run that is continued. */
+  level?: ApprovalLevel;
+  /** Settings of the column that triggered the run. */
+  trigger?: {
+    executor?: string | undefined;
+    model?: string | undefined;
+    approval_level?: ApprovalLevel | undefined;
+  } | null;
+}
+
+type EventListener = (event: RunEventRecord) => void;
+
+/** An MCP server of this process as the agent reaches it. */
+const endpoint = (url: string, token: string): JsonRecord => ({
+  type: 'http',
+  url,
+  headers: { Authorization: `Bearer ${token}` },
+  timeout: MCP_TIMEOUT_MS,
+});
+
+export class RunService implements Dispatcher {
+  #ctx: AppContext;
+  #listeners = new Map<string, Set<EventListener>>();
+  #budgetWarned = '';
+  #creating = new Set<string>();
+  /** Called whenever a run ends. */
+  onRunEnded: (run: Run) => void = () => {};
+  log: (message: string) => void = () => {};
+
+  constructor(ctx: AppContext) {
+    this.#ctx = ctx;
+  }
+
+  // Queue
+
+  /** The queued or working run of a card, if any. */
+  openRun(cardId: string): Run | undefined {
+    return this.#ctx.repos.runs.listByCard(cardId).find((run) => !isFinalStatus(run.status));
+  }
+
+  get(runId: string): Run {
+    const run = this.#ctx.repos.runs.get(runId);
+    if (!run) throw notFound();
+    return run;
+  }
+
+  /** Creates a queued run with its job and offers it to the runners. */
+  enqueue(cardId: string, options: EnqueueOptions): Run {
+    const ctx = this.#ctx;
+    const card = ctx.repos.cards.get(cardId);
+    if (!card) throw notFound();
+    const project = ctx.repos.projects.get(card.project_id)!;
+    if (card.archived || project.archived) {
+      throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
+    }
+    if (this.openRun(card.id)) {
+      throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
+    }
+    const earlier = ctx.repos.runs.listByCard(card.id);
+    const zone = ctx.repos.settings.getValue('timezone');
+    const today = dayKey(new Date(), zone);
+    const limit = maxRunsPerCard(ctx);
+    // Answering a question is not a new attempt that could loop on its own.
+    const counted = earlier.filter(
+      (r) =>
+        dayKey(new Date(r.created_at), zone) === today &&
+        !(
+          r.parent_run_id &&
+          CONTINUED.includes(ctx.repos.runs.get(r.parent_run_id)?.exit_reason ?? '')
+        ),
+    );
+    if (!options.answer && !options.approval && counted.length >= limit) {
+      throw new AppError(
+        409,
+        'runs.daily_limit',
+        `Für diese Karte sind heute schon ${limit} Läufe gestartet worden.`,
+        { limit },
+      );
+    }
+
+    const { parent = null, feedback, answer, approval, trigger } = options;
+    const level = options.level ?? approvalLevel(card, project, trigger?.approval_level);
+    const config = card.agent_config;
+    const model =
+      config.model ??
+      trigger?.model ??
+      project.defaults.model ??
+      ctx.repos.settings.getValue('default_model');
+    const executor =
+      config.executor ??
+      trigger?.executor ??
+      project.defaults.executor ??
+      this.#fallback(parent, card);
+    // Rework, answers and decisions continue the agent's session. Skipping to a new
+    // project skeleton or explicitly retrying starts a new session.
+    const resumeSession =
+      (feedback !== undefined || answer || approval) && approval?.kind !== 'create_repo';
+    const run = ctx.repos.runs.create({
+      card_id: card.id,
+      attempt: (earlier.at(-1)?.attempt ?? 0) + 1,
+      executor,
+      model: model === 'auto' ? chooseModel(ctx, card, executor) : model,
+      prompt: this.#prompt(card, project, level, parent, feedback, answer, approval),
+      session_ref: resumeSession ? (parent?.session_ref ?? null) : null,
+      parent_run_id: parent?.id ?? null,
+    });
+    ctx.repos.jobs.create({
+      type: 'run',
+      run_id: run.id,
+      run_at: new Date().toISOString(),
+      payload: { approval_level: level, ...(resumeSession && { resume_session: true }) },
+    });
+    ctx.repos.cardEvents.create({
+      card_id: card.id,
+      type: 'run_queued',
+      actor: options.actor,
+      payload: { run_id: run.id, attempt: run.attempt },
+    });
+    this.#publish(run);
+    runnerHub(ctx).wake();
+    return run;
+  }
+
+  /** "Erneut": a fresh run after one that did not succeed. */
+  retry(runId: string, actor: Actor): Run {
+    const parent = this.get(runId);
+    if (!['failed', 'cancelled', 'timed_out'].includes(parent.status)) {
+      throw new AppError(409, 'runs.not_finished', 'Dieser Lauf kann nicht wiederholt werden.');
+    }
+    return this.enqueue(parent.card_id, { actor, parent });
+  }
+
+  /** "Nachbessern": continues on the same branch and session with the given feedback. */
+  rework(runId: string, feedback: string, actor: Actor): Run {
+    const parent = this.get(runId);
+    if (!isFinalStatus(parent.status)) {
+      throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
+    }
+    const run = this.enqueue(parent.card_id, { actor, parent, feedback });
+    addComment(this.#ctx, parent.card_id, { body: feedback, kind: 'comment' }, actor);
+    return run;
+  }
+
+  interrupt(runId: string, actor: Actor): Run {
+    const run = this.get(runId);
+    if (run.status !== 'running')
+      throw new AppError(409, 'runs.not_active', 'Der Lauf ist nicht aktiv.');
+    this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
+    const stopped = this.#end(run, 'cancelled', 'interrupted', false);
+    runnerHub(this.#ctx).cancel(run.id);
+    followRun(this.#ctx, run.card_id, run.id, 'waiting');
+    return stopped;
+  }
+
+  cancel(runId: string, actor: Actor): Run {
+    const run = this.get(runId);
+    if (isFinalStatus(run.status)) {
+      throw new AppError(409, 'runs.not_active', 'Der Lauf ist schon beendet.');
+    }
+    this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
+    const cancelled = this.#end(run, 'cancelled', 'cancelled');
+    runnerHub(this.#ctx).cancel(run.id);
+    return cancelled;
+  }
+
+  /** Answer to a question of the agent. */
+  answer(runId: string, text: string, actor: Actor): Run {
+    const run = this.get(runId);
+    if (run.status !== 'needs_input') {
+      throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
+    }
+    const clean = this.#ctx.redactor.redact(text);
+    if (this.#openQuestion(run.id)) return this.#answerQuestion(run, clean, actor);
+    if (!runnerHub(this.#ctx).input(run.id, clean)) {
+      throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
+    }
+    this.#store(run, { type: 'message', payload: { role: 'user', text: clean } });
+    addComment(this.#ctx, run.card_id, { body: clean, kind: 'answer' }, actor);
+    return run;
+  }
+
+  // Werkzeuge of the agent (MCP, AP 2.4)
+
+  /**
+   * Puts the question on the card and waits for the answer. The agent ends its turn afterwards;
+   * the answer starts a run that continues the session (D-95).
+   */
+  askUser(runId: string, question: string): void {
+    const run = this.get(runId);
+    if (this.#openQuestion(run.id)) {
+      throw new AppError(409, 'runs.active', 'Es ist schon eine Rückfrage offen.');
+    }
+    const body = this.#ctx.redactor.redact(question);
+    addComment(this.#ctx, run.card_id, { body, kind: 'question' }, runActor(run.id));
+    this.#store(run, { type: 'status', payload: { status: 'needs_input', reason: ASKED } });
+    this.#advance(run, 'needs_input', body);
+  }
+
+  hasOpenQuestion(runId: string): boolean {
+    return this.#openQuestion(runId);
+  }
+
+  /** The level a working run was queued with. */
+  levelOf(run: Run): ApprovalLevel {
+    const stored = this.#ctx.repos.jobs.findByRun(run.id)?.payload.approval_level;
+    if (stored) return stored as ApprovalLevel;
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    return approvalLevel(card, this.#ctx.repos.projects.get(card.project_id)!);
+  }
+
+  /**
+   * Creates the approval (or returns the pending one) and lets the run wait for it. The agent ends
+   * its turn; the decision starts a run that continues the session, so waiting costs no runtime.
+   */
+  requestApproval(runId: string, input: ApprovalInput): Approval {
+    const ctx = this.#ctx;
+    const run = this.get(runId);
+    const pending = ctx.repos.approvals.listPending().find((a) => a.run_id === run.id);
+    if (pending) return pending;
+    // While a new project is planned, whatever is asked for becomes the gate before the
+    // repository is created, with what would be created put together by the server.
+    const card = ctx.repos.cards.get(run.card_id)!;
+    const gate =
+      (input.kind === 'plan' || input.kind === 'create_repo') &&
+      newProjectPhase(ctx, card) === 'plan';
+    const text = typeof input.request.text === 'string' ? input.request.text : input.text;
+    const clean = ctx.redactor.redactDeep(gate ? createRepoRequest(ctx, card, text) : input);
+    // Kept for the run that continues: the job, and with it a column's level, is gone by then.
+    clean.request.level = this.levelOf(run);
+    const approval = ctx.repos.approvals.create({
+      run_id: run.id,
+      card_id: run.card_id,
+      kind: clean.kind,
+      request: { ...clean.request, title: clean.title },
+      status: 'pending',
+      expires_at: new Date(Date.now() + ttlHours(ctx) * 3_600_000).toISOString(),
+    });
+    this.#store(run, {
+      type: 'approval',
+      payload: { approval_id: approval.id, status: 'pending' },
+    });
+    addComment(
+      ctx,
+      run.card_id,
+      {
+        body: `Freigabe angefordert: ${clean.title}\n\n${clean.text}`.trim(),
+        kind: clean.kind === 'plan' || clean.kind === 'create_repo' ? 'plan' : 'comment',
+      },
+      runActor(run.id),
+    );
+    this.#advance(run, 'awaiting_approval', undefined);
+    announce(ctx, 'requested', approval);
+    return approval;
+  }
+
+  /** A human decided. A run whose agent is still ending its turn is picked up at `finished`. */
+  decided(approval: Approval, actor: Actor): void {
+    const run = this.get(approval.run_id);
+    this.#store(run, {
+      type: 'approval',
+      payload: { approval_id: approval.id, status: approval.status },
+    });
+    if (this.#parked(run)) this.#decide(run, approval, actor);
+  }
+
+  /** The request ran out: the run is paused, not failed. */
+  expired(approval: Approval): void {
+    const run = this.get(approval.run_id);
+    if (isFinalStatus(run.status)) return;
+    this.#store(run, {
+      type: 'approval',
+      payload: { approval_id: approval.id, status: 'expired' },
+    });
+    addComment(
+      this.#ctx,
+      run.card_id,
+      { body: 'Die Freigabe ist abgelaufen. Der Lauf ist pausiert.', kind: 'comment' },
+      'system',
+    );
+  }
+
+  /** "Fortsetzen" of a paused run: the agent has to ask again. */
+  resume(approval: Approval, actor: Actor): Run {
+    const run = this.get(approval.run_id);
+    if (!this.#parked(run)) {
+      throw new AppError(409, 'runs.not_waiting', 'Der Lauf ist nicht pausiert.');
+    }
+    return this.#continueAfter(run, approval, actor);
+  }
+
+  /** `report_result`: kept on the run and merged with what the runner reports at the end. */
+  report(runId: string, result: RunResult): void {
+    const run = this.get(runId);
+    this.#publish(
+      this.#ctx.repos.runs.update(run.id, { result: this.#ctx.redactor.redactDeep(result) })!,
+    );
+  }
+
+  // Dispatcher
+
+  async claim(runner: Runner): Promise<Assignment | null> {
+    const ctx = this.#ctx;
+    const state = automationState(ctx);
+    if (state.paused || state.budget_exhausted) return null;
+    const active = ctx.repos.runs.listByStatus(ACTIVE_STATUSES).filter((run) => !this.#parked(run));
+    if (active.length >= state.max_parallel) return null;
+
+    const hub = runnerHub(ctx);
+    for (const queued of ctx.repos.runs.listByStatus(['queued'])) {
+      const card = ctx.repos.cards.get(queued.card_id)!;
+      const project = ctx.repos.projects.get(card.project_id)!;
+      if (!this.#matches(runner, queued, card, project)) continue;
+      // The cancelled status is visible before the runner has released its worktree.
+      if (ctx.repos.runs.listByCard(card.id).some((run) => hub.hasAssignedRun(run.id))) continue;
+      const running = active.filter(
+        (run) => ctx.repos.cards.get(run.card_id)!.project_id === project.id,
+      );
+      if (running.length >= (project.defaults.max_parallel_runs ?? 1)) continue;
+      const level = this.levelOf(queued);
+      // A new project always only plans until its repository was approved and created.
+      const phase = newProjectPhase(ctx, card);
+      const planning =
+        phase === 'plan' || (!phase && level === 'plan' && !planApproved(ctx, queued));
+      const byLevel = planning ? 'plan' : level === 'every_step' ? level : undefined;
+
+      // The agent's session lives on the runner of the parent run.
+      const parent = queued.parent_run_id ? ctx.repos.runs.get(queued.parent_run_id) : undefined;
+      const resumeSession = ctx.repos.jobs.findByRun(queued.id)?.payload.resume_session === true;
+      // An interrupted runner can report its session ID after the follow-up was queued.
+      let session_ref = resumeSession
+        ? (parent?.session_ref ?? queued.session_ref)
+        : queued.session_ref;
+      const home = parent?.runner_id;
+      if (session_ref && home !== runner.id) {
+        if (home && hub.isConnected(home)) continue;
+        session_ref = null;
+      }
+
+      const run = ctx.repos.runs.update(queued.id, {
+        status: 'claimed',
+        runner_id: runner.id,
+        session_ref,
+      })!;
+      this.#lease(run.id, true);
+      // Prompts cannot stop an agent; an executor that cannot either does not get the run.
+      if (byLevel && !RESTRICTABLE.includes(run.executor)) {
+        this.#fail(run, 'approval_level_unsupported');
+        continue;
+      }
+      const repo = this.#repo(card);
+      if (phase === 'code' && !repo) {
+        this.#fail(run, 'new_project_repo_missing');
+        continue;
+      }
+      const unclear = phase === 'plan' ? missingForNewProject(ctx, card) : [];
+      if (unclear.length > 0) {
+        this.#fail(run, `Es fehlt ${unclear.join(', ')}.`);
+        continue;
+      }
+      let secrets: Record<string, string>;
+      let plugins: RunPlugins;
+      try {
+        plugins = this.#plugins(run, card.id, this.#pluginTools(card), level);
+        secrets = this.#secrets(run, repo, runner);
+      } catch (error) {
+        this.log(`Geheimnis für Lauf ${run.id} fehlt: ${(error as Error).message}`);
+        this.#fail(run, 'secret_unavailable');
+        continue;
+      }
+      // A shell could read the secrets out of the plugin servers (`docs/sicherheit.md`).
+      if (plugins.secretive && !RESTRICTABLE.includes(run.executor)) {
+        this.#fail(run, 'shell_lock_unsupported');
+        continue;
+      }
+      const restrict =
+        byLevel ??
+        (plugins.secretive || NO_SHELL_KINDS.includes(card.kind) ? 'no_shell' : undefined);
+      this.#publish(run);
+      followRun(ctx, card.id, run.id, 'started');
+      const maxRuntime = card.agent_config.max_runtime_min ?? DEFAULT_MAX_RUNTIME_MIN;
+      const token = issueRunToken(ctx, run.id, maxRuntime);
+      for (const message of plugins.skipped) {
+        this.#store(run, { type: 'log', payload: { level: 'warn', message } });
+      }
+      if (plugins.config) this.#preparePlugins(run.id, plugins.config);
+      return {
+        run,
+        card: ctx.repos.cards.get(card.id)!,
+        // The origin project's commands say nothing about the new repository.
+        project: phase ? { ...project, defaults: {}, rules: '' } : project,
+        repo,
+        prompt: run.prompt,
+        mcp_config: {
+          // Read and removed by the runner (`runner-core/src/mcp.ts`).
+          ...(restrict ? { werkbank_restrict: restrict } : {}),
+          ...newProjectMarker(ctx, card),
+          mcpServers: {
+            ...(plugins.config ? { [GATEWAY_SERVER_NAME]: endpoint(PLUGINS_PATH, token) } : {}),
+            [MCP_SERVER_NAME]: endpoint(MCP_PATH, token),
+          },
+        },
+        secrets,
+        limits: {
+          max_runtime_min: maxRuntime,
+          max_cost_usd: card.agent_config.max_cost_usd ?? DEFAULT_MAX_COST_USD,
+        },
+      };
+    }
+    return null;
+  }
+
+  async workspace(runnerId: string, message: RunWorkspaceMessage): Promise<void> {
+    const run = this.#own(runnerId, message.run_id);
+    if (!run) return;
+    const updated = this.#ctx.repos.runs.update(run.id, {
+      workdir: message.workdir,
+      branch: message.branch,
+    })!;
+    this.#publish(updated);
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    // A new project's branch belongs to another repository.
+    if (card.kind !== 'new_project' && message.branch && card.branch !== message.branch) {
+      const project = this.#ctx.repos.projects.get(card.project_id)!;
+      const changed = this.#ctx.repos.cards.update(card.id, { branch: message.branch })!;
+      this.#ctx.events.publish({
+        type: 'card.updated',
+        project_id: project.id,
+        data: { card: apiCard(project, changed), actor: runActor(run.id) },
+      });
+    }
+  }
+
+  async event(runnerId: string, message: RunEventMessage): Promise<void> {
+    const run = this.#own(runnerId, message.run_id);
+    if (!run) return;
+    const seq = (message.seq + 1) * SEQ_STEP;
+    if (this.#ctx.repos.runEvents.findBySeq(run.id, seq)) return;
+    const { event } = message;
+    this.#store(run, event, seq);
+    // Late events of a cancelled or lost run are kept for the transcript only.
+    if (isFinalStatus(run.status)) return;
+    this.#lease(run.id);
+    // A terminal that is now ready for an answer that came early.
+    if (event.type === 'status' && event.payload.status === 'needs_input') {
+      const early = this.#openQuestion(run.id) ? this.#dialog(run).answer : null;
+      if (early !== null) runnerHub(this.#ctx).input(run.id, early);
+    }
+    if (event.type === 'status') {
+      this.#advance(run, event.payload.status, event.payload.reason);
+    } else if (event.type === 'usage') {
+      const updated = this.#ctx.repos.runs.update(run.id, {
+        usage: { ...run.usage, ...event.payload },
+      })!;
+      this.#publish(updated);
+      this.#checkBudget();
+    }
+  }
+
+  async artifact(runnerId: string, message: RunArtifactMessage): Promise<void> {
+    const run = this.#own(runnerId, message.run_id);
+    if (!run) return;
+    this.#store(run, {
+      type: 'artifact',
+      payload: { name: message.name, sha256: message.sha256 },
+    });
+  }
+
+  async finished(runnerId: string, message: RunFinishedMessage): Promise<void> {
+    const run = this.#own(runnerId, message.run_id);
+    if (!run) return;
+    const usage = message.usage ? { ...run.usage, ...message.usage } : run.usage;
+    const reported = run.result;
+    let result = this.#ctx.redactor.redactDeep(message.result);
+    // The agent's report wins over its last message; tests and pull request come from the runner.
+    if (reported && !isFinalStatus(run.status)) {
+      const { tests, pr_url } = result ?? {};
+      // Notes of the runner (e.g. tests not run) stay next to the agent's.
+      const open_points = [
+        ...new Set([...(reported.open_points ?? []), ...(result?.open_points ?? [])]),
+      ];
+      result = {
+        ...result,
+        ...reported,
+        ...(open_points.length > 0 && { open_points }),
+        ...(tests && { tests }),
+        ...(pr_url && { pr_url }),
+      };
+    }
+    const session_ref = message.session_ref ?? run.session_ref;
+    if (isFinalStatus(run.status)) {
+      // Cancelled or given up on the server: keep what the runner still knows, above all the cost.
+      this.#publish(
+        this.#ctx.repos.runs.update(run.id, {
+          usage,
+          result: run.result ?? result,
+          session_ref,
+        })!,
+      );
+      this.#checkBudget();
+      return;
+    }
+    const updated = this.#ctx.repos.runs.update(run.id, { usage, result, session_ref })!;
+    if (message.status === 'succeeded' && this.#openQuestion(run.id)) {
+      this.#park(updated);
+      this.#checkBudget();
+      return;
+    }
+    // Waiting for a decision is no failure, also if the agent did not stop in time.
+    if (message.status === 'succeeded' || message.status === 'timed_out') {
+      // A call that was approved and executed while the agent still worked needs no new run.
+      const approval =
+        approvalsOfRun(this.#ctx, run.id)
+          .filter((a) => !a.request.used_at)
+          .at(-1) ?? (message.status === 'succeeded' ? this.#planOf(updated) : undefined);
+      if (approval) {
+        this.#parkForApproval(updated.id, approval.id);
+        this.#checkBudget();
+        return;
+      }
+    }
+    // Ending without an error says nothing about the task itself.
+    const incomplete = message.status === 'succeeded' && updated.result?.completed === false;
+    const status = incomplete ? 'failed' : message.status;
+    const exit_reason = incomplete
+      ? NOT_COMPLETED
+      : message.exit_reason && this.#ctx.redactor.redact(message.exit_reason);
+    this.#store(updated, {
+      type: 'status',
+      payload: { status, ...(exit_reason ? { reason: exit_reason } : {}) },
+    });
+    this.#end(updated, status, exit_reason);
+    this.#checkBudget();
+  }
+
+  async reconcile(runnerId: string, runningRuns: string[]): Promise<{ cancel: string[] }> {
+    for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
+      if (run.runner_id !== runnerId || runningRuns.includes(run.id)) continue;
+      if (!this.#parked(run)) this.#lose(run);
+    }
+    const cancel = runningRuns.filter((id) => {
+      const run = this.#own(runnerId, id);
+      return !run || isFinalStatus(run.status);
+    });
+    return { cancel };
+  }
+
+  async runnerLost(runnerId: string): Promise<void> {
+    for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
+      if (run.runner_id === runnerId && !this.#parked(run)) this.#lose(run);
+    }
+  }
+
+  /**
+   * Periodic care: renews the leases of runs with a connected runner and fails the others once
+   * their lease expired. A run that stays `claimed` is not renewed: the assignment got lost.
+   */
+  sweep(now = Date.now()): void {
+    const hub = runnerHub(this.#ctx);
+    const open = this.#ctx.repos.runs.listByStatus(OPEN_STATUSES);
+    for (const run of open) {
+      if (run.status === 'queued' || this.#parked(run)) continue;
+      const job = this.#ctx.repos.jobs.findByRun(run.id);
+      if (run.status !== 'claimed' && run.runner_id && hub.isConnected(run.runner_id)) {
+        this.#lease(run.id, false, now);
+      } else if (!job?.lease_until || Date.parse(job.lease_until) < now) {
+        this.#lose(run);
+      }
+    }
+    // Picks up work after a new day, a changed budget or a lifted pause.
+    hub.wake();
+  }
+
+  // Events
+
+  events(runId: string, after = -1): RunEventRecord[] {
+    return this.#ctx.repos.runEvents.listByRun(runId, after);
+  }
+
+  /** Live events of one run, for the SSE stream. */
+  subscribe(runId: string, listener: EventListener): () => void {
+    let set = this.#listeners.get(runId);
+    if (!set) this.#listeners.set(runId, (set = new Set()));
+    set.add(listener);
+    return () => {
+      set.delete(listener);
+      if (set.size === 0 && this.#listeners.get(runId) === set) this.#listeners.delete(runId);
+    };
+  }
+
+  // Internals
+
+  #store(run: Run, event: RunEventData, seq?: number): void {
+    const clean = this.#ctx.redactor.redactDeep(event);
+    const record = this.#ctx.db.transaction((tx) => {
+      const { runEvents } = createRepositories(tx);
+      return runEvents.create({
+        run_id: run.id,
+        seq: seq ?? runEvents.nextSeq(run.id),
+        type: clean.type,
+        payload: clean.payload as JsonRecord,
+      });
+    });
+    for (const listener of this.#listeners.get(run.id) ?? []) listener(record);
+  }
+
+  /** `run.updated` on the global stream; the prompt is left out. */
+  #publish(run: Run): void {
+    const card = this.#ctx.repos.cards.get(run.card_id);
+    if (!card) return;
+    const project = this.#ctx.repos.projects.get(card.project_id)!;
+    this.#ctx.events.publish({
+      type: 'run.updated',
+      project_id: project.id,
+      data: { run: runSummary(run), card_ref: cardRef(project, card) },
+    });
+  }
+
+  #own(runnerId: string, runId: string): Run | undefined {
+    const run = this.#ctx.repos.runs.get(runId);
+    return run?.runner_id === runnerId ? run : undefined;
+  }
+
+  /** Status reported by a runner while the run works; the end comes with `finished`. */
+  #advance(run: Run, to: RunStatus, reason: string | undefined): void {
+    if (isFinalStatus(to) || to === 'queued' || to === 'claimed' || to === run.status) return;
+    let current = run.status;
+    // A skipped report must not get the run stuck.
+    for (const step of ['preparing', 'running', to] as const) {
+      if (current === to) break;
+      if (step !== to && canTransition(current, to)) continue;
+      if (canTransition(current, step)) current = step;
+    }
+    if (current === run.status) return;
+    const updated = this.#ctx.repos.runs.update(run.id, {
+      status: current,
+      started_at: run.started_at ?? new Date().toISOString(),
+    })!;
+    this.#publish(updated);
+    if (current === 'needs_input') this.#question(updated, reason);
+    if (current === 'needs_input' || current === 'awaiting_approval') {
+      followRun(this.#ctx, run.card_id, run.id, 'waiting');
+    } else if (run.status === 'needs_input' || run.status === 'awaiting_approval') {
+      followRun(this.#ctx, run.card_id, run.id, 'started');
+    }
+  }
+
+  /** Puts the agent's question on the card, unless a tool already did. */
+  #question(run: Run, reason: string | undefined): void {
+    const last = this.#ctx.repos.cardComments
+      .listByCard(run.card_id)
+      .filter((c) => c.kind === 'question' || c.kind === 'answer')
+      .at(-1);
+    if (last?.kind === 'question' && last.author === runActor(run.id)) return;
+    const message = this.events(run.id)
+      .filter((e) => e.type === 'message' && e.payload.role === 'assistant')
+      .at(-1);
+    const body = reason || (message?.payload.text as string) || 'Der Agent hat eine Rückfrage.';
+    addComment(this.#ctx, run.card_id, { body, kind: 'question' }, runActor(run.id));
+  }
+
+  /** Moves a run into a final state and drops its job. */
+  #end(run: Run, status: RunStatus, exit_reason: string | null, move = true): Run {
+    let from = run.status;
+    // E.g. `finished: succeeded` while the last report was a question.
+    if (!canTransition(from, status)) {
+      for (const step of ['preparing', 'running'] as const) {
+        if (canTransition(from, step)) from = step;
+      }
+      if (!canTransition(from, status)) status = 'failed';
+    }
+    const now = new Date().toISOString();
+    const updated = this.#ctx.repos.runs.update(run.id, {
+      status,
+      exit_reason,
+      started_at: run.started_at ?? (run.status === 'queued' ? null : now),
+      finished_at: now,
+    })!;
+    this.#close(updated);
+    for (const approval of this.#ctx.repos.approvals.listPending()) {
+      if (approval.run_id !== run.id) continue;
+      this.#ctx.repos.approvals.update(approval.id, { status: 'expired' });
+    }
+    this.#publish(updated);
+    if (move) this.#report(updated);
+    // The hub frees the runner's slot after this call returns.
+    setImmediate(() => runnerHub(this.#ctx).wake());
+    this.onRunEnded(updated);
+    return updated;
+  }
+
+  /** Comment and card movement for the end of a run (PLAN 7.2). */
+  #report(run: Run): void {
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    const actor = runActor(run.id);
+    if (run.status === 'succeeded') {
+      if (run.result?.summary) {
+        addComment(this.#ctx, card.id, { body: run.result.summary, kind: 'summary' }, actor);
+      }
+      finishProject(this.#ctx, card);
+      const needsNoReview = [...CONFIRMED_KINDS, 'new_project'].includes(card.kind);
+      let movement: Movement =
+        run.result?.pr_url || !needsNoReview ? 'pr_opened' : ('done' as const);
+      if (movement === 'done' && this.#planRefused(run.id)) movement = 'waiting';
+      if (
+        movement === 'done' &&
+        CONFIRMED_KINDS.includes(card.kind) &&
+        run.result?.completed !== true
+      ) {
+        movement = 'waiting';
+        addComment(
+          this.#ctx,
+          card.id,
+          {
+            body: `Lauf ${run.attempt}: Der Agent hat nicht bestätigt, dass die Aufgabe erledigt ist. Bitte prüfen.`,
+            kind: 'comment',
+          },
+          'system',
+        );
+      }
+      followRun(this.#ctx, card.id, run.id, movement);
+      if (card.kind === 'code' && card.agent_config.review_after_success && !card.archived) {
+        try {
+          this.#requestReview(card, run);
+        } catch {
+          addComment(
+            this.#ctx,
+            card.id,
+            {
+              kind: 'comment',
+              body: 'Automatische Prüfung konnte nicht gestartet werden. Bitte die Projektspalten und Laufgrenzen prüfen.',
+            },
+            'system',
+          );
+        }
+      }
+    } else if (run.exit_reason === NOT_COMPLETED) {
+      if (run.result?.summary) {
+        addComment(this.#ctx, card.id, { body: run.result.summary, kind: 'summary' }, actor);
+      }
+      const missing = run.result?.missing ?? 'Der Agent hat nicht angegeben, was fehlt.';
+      addComment(
+        this.#ctx,
+        card.id,
+        { body: `Lauf ${run.attempt}: Aufgabe nicht erledigt.\n\n${missing}`, kind: 'comment' },
+        'system',
+      );
+      // A refused plan is no failure (PLAN 6.6); without a column for failures the owner is asked.
+      const waits = this.#planRefused(run.id) || !hasColumnFor(this.#ctx, card.id, 'failed');
+      followRun(this.#ctx, card.id, run.id, waits ? 'waiting' : 'failed');
+    } else if (run.status === 'failed' || run.status === 'timed_out') {
+      const why =
+        run.status === 'timed_out' ? 'Zeitlimit erreicht' : (run.exit_reason ?? 'unbekannt');
+      addComment(
+        this.#ctx,
+        card.id,
+        { body: `Lauf ${run.attempt} ist fehlgeschlagen: ${why}`, kind: 'comment' },
+        'system',
+      );
+      followRun(this.#ctx, card.id, run.id, 'failed');
+    }
+  }
+
+  #requestReview(card: Card, run: Run) {
+    const ctx = this.#ctx;
+    const project = ctx.repos.projects.get(card.project_id)!;
+    if (project.archived) return;
+    const ref = cardRef(project, card);
+    const target = ctx.repos.columns
+      .listByProject(project.id)
+      .find((c) => c.role === 'backlog' && c.trigger?.on_enter !== 'start_run');
+    if (!target) throw new Error('No backlog');
+    const { review_after_success, model, ...settings } = card.agent_config;
+    const executor = review_after_success === 'same' ? run.executor : review_after_success;
+    if (!executor || !RESTRICTABLE.includes(executor)) {
+      addComment(
+        ctx,
+        card.id,
+        {
+          kind: 'comment',
+          body: 'Für die automatische Prüfung bitte einen Ausführer mit eingeschränkten Werkzeugen wählen.',
+        },
+        'system',
+      );
+      return;
+    }
+    const report = createCard(
+      ctx,
+      project,
+      {
+        title: ('Review · ' + card.title).slice(0, 300),
+        kind: 'research',
+        column_id: target.id,
+        labels: [ref, 'Review'],
+        body: [
+          'Prüfe den Ergebnisbericht zu ' +
+            ref +
+            ' anhand der Aufgabe. Nenne fehlende Nachweise und offene Punkte. Stelle klar, welche Änderungen du selbst einsehen konntest.',
+          card.body,
+          card.acceptance,
+          run.result?.summary,
+          run.result?.pr_url,
+          run.branch,
+        ]
+          .filter(Boolean)
+          .join('\n\n'),
+        agent_config: {
+          ...settings,
+          model: executor === run.executor && model ? model : 'auto',
+          tools: [],
+          profile: 'reviewer',
+          executor,
+        },
+      },
+      'system',
+    );
+    addComment(ctx, card.id, { kind: 'comment', body: 'Prüfauftrag: ' + report.ref }, 'system');
+    this.enqueue(report.id, { actor: 'system' });
+  }
+
+  /** The last plan of the run was not approved, so its action did not happen (PLAN 6.6). */
+  #planRefused(runId: string): boolean {
+    // The decision usually belongs to the run this one continues (AP 3.1).
+    const plan = approvalsOfChain(this.#ctx, this.get(runId))
+      .filter((a) => a.kind === 'plan')
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .at(-1);
+    return plan !== undefined && plan.status !== 'approved';
+  }
+
+  /** The agent is gone: its job (and with it the run token) and its locks are dropped. */
+  #close(run: Run): void {
+    const job = this.#ctx.repos.jobs.findByRun(run.id);
+    if (job) this.#ctx.repos.jobs.delete(job.id);
+    resourceLocks(this.#ctx).releaseRun(run);
+    pluginHost(this.#ctx).close(run.id);
+  }
+
+  /** The statuses since the last `ask_user` of a run, `null` if it never asked. */
+  #sinceAsked(runId: string): JsonRecord[] | null {
+    const statuses = this.events(runId).flatMap((e) => (e.type === 'status' ? [e.payload] : []));
+    const at = statuses.findLastIndex((payload) => payload.reason === ASKED);
+    return at < 0 ? null : statuses.slice(at + 1);
+  }
+
+  /** Asked, and the agent has not gone on working since. */
+  #openQuestion(runId: string): boolean {
+    return this.#sinceAsked(runId)?.every((payload) => payload.status !== 'running') ?? false;
+  }
+
+  /**
+   * A visible run (AP 5.1) stays open after the question and reports `needs_input` itself; it
+   * takes the answer as input. A headless agent ends instead.
+   */
+  #waitsForInput(runId: string): boolean {
+    return this.#sinceAsked(runId)?.some((payload) => payload.status === 'needs_input') ?? false;
+  }
+
+  /**
+   * Waiting for an answer or a decision with no agent running: needs no runner and counts against
+   * no limit.
+   */
+  #parked(run: Run): boolean {
+    return (
+      (run.status === 'needs_input' || run.status === 'awaiting_approval') &&
+      !this.#ctx.repos.jobs.findByRun(run.id)
+    );
+  }
+
+  /**
+   * Level `plan`: a run that ends without having asked (and without an approved plan) hands in its
+   * last message as the plan, so nothing counts as done that nobody approved.
+   */
+  #planOf(run: Run): Approval | undefined {
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    const phase = newProjectPhase(this.#ctx, card);
+    if (phase === 'plan') {
+      const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
+      return this.requestApproval(run.id, { kind: 'create_repo', title: '', text, request: {} });
+    }
+    if (phase) return undefined;
+    if (this.levelOf(run) !== 'plan' || planApproved(this.#ctx, run)) return undefined;
+    const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
+    return this.requestApproval(run.id, {
+      kind: 'plan',
+      title: 'Plan',
+      text,
+      request: { preview: 'plan', text, hash: callHash('werkbank', 'plan', { text }) },
+    });
+  }
+
+  /** The agent is gone: the run waits for the decision, or goes on if it is there already. */
+  #parkForApproval(runId: string, approvalId: string): void {
+    // A status report may have come after the request.
+    this.#advance(this.get(runId), 'awaiting_approval', undefined);
+    const run = this.get(runId);
+    this.#close(run);
+    this.#publish(run);
+    const approval = this.#ctx.repos.approvals.get(approvalId)!;
+    if (approval.status === 'approved' || approval.status === 'rejected') {
+      this.#decide(run, approval, approval.decided_by as Actor);
+    } else {
+      setImmediate(() => runnerHub(this.#ctx).wake());
+    }
+  }
+
+  /** A rejection without a note ends the run; everything else goes back to the agent. */
+  #decide(run: Run, approval: Approval, actor: Actor): void {
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    if (
+      approval.kind === 'create_repo' &&
+      approval.status === 'approved' &&
+      newProjectPhase(this.#ctx, card) === 'plan'
+    ) {
+      void this.#createProject(run, approval, actor);
+      return;
+    }
+    if (approval.status !== 'rejected' || approval.note) {
+      this.#continueAfter(run, approval, actor);
+      return;
+    }
+    this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: 'rejected' } });
+    this.#end(run, 'cancelled', 'rejected', false);
+    addComment(this.#ctx, run.card_id, { body: 'Freigabe abgelehnt.', kind: 'comment' }, actor);
+    // A refused action or research just waits for its owner (PLAN 6.6); nothing is broken.
+    const refusedPlan = approval.kind === 'plan' && ['action', 'research'].includes(card.kind);
+    followRun(this.#ctx, run.card_id, run.id, refusedPlan ? 'waiting' : 'failed');
+  }
+
+  /**
+   * The approved repository is created before the run that fills it is queued. The planning run
+   * stays parked meanwhile, so nothing else starts for the card.
+   */
+  async #createProject(run: Run, approval: Approval, actor: Actor): Promise<void> {
+    if (this.#creating.has(run.id)) return;
+    this.#creating.add(run.id);
+    try {
+      await createProject(this.#ctx, approval, actor);
+      if (!isFinalStatus(this.get(run.id).status)) {
+        this.#continueAfter(this.get(run.id), approval, actor);
+      }
+    } catch (error) {
+      const reason = this.#ctx.redactor.redact((error as Error).message);
+      this.log(`Neues Projekt fehlgeschlagen: ${reason}`);
+      if (!isFinalStatus(this.get(run.id).status)) {
+        this.#fail(this.get(run.id), `Repository nicht angelegt: ${reason}`);
+      }
+    } finally {
+      this.#creating.delete(run.id);
+    }
+  }
+
+  /** After a restart: creations that were approved but not finished. */
+  resumeNewProjects(): void {
+    for (const run of this.#ctx.repos.runs.listByStatus(['awaiting_approval'])) {
+      if (!this.#parked(run)) continue;
+      const approval = approvalsOfRun(this.#ctx, run.id).findLast(
+        (a) => a.kind === 'create_repo' && a.status === 'approved',
+      );
+      if (approval) this.#decide(run, approval, approval.decided_by as Actor);
+    }
+  }
+
+  #continueAfter(run: Run, approval: Approval, actor: Actor): Run {
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    if (card.archived || this.#ctx.repos.projects.get(card.project_id)!.archived) {
+      throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
+    }
+    const level = approval.request.level as ApprovalLevel | undefined;
+    this.#store(run, { type: 'status', payload: { status: 'succeeded', reason: DECIDED } });
+    const ended = this.#end(run, 'succeeded', DECIDED, false);
+    if (approval.note && actor !== 'system') {
+      addComment(this.#ctx, run.card_id, { body: approval.note, kind: 'comment' }, actor);
+    }
+    return this.enqueue(run.card_id, {
+      actor: 'system',
+      parent: ended,
+      approval,
+      ...(level ? { level } : {}),
+    });
+  }
+
+  /** Question and answer of a run, as far as there are any. */
+  #dialog(run: Run): { question: string; answer: string | null } {
+    const comments = this.#ctx.repos.cardComments.listByCard(run.card_id);
+    const at = comments.findLastIndex(
+      (c) => c.kind === 'question' && c.author === runActor(run.id),
+    );
+    const answer = comments.slice(at + 1).find((c) => c.kind === 'answer');
+    return { question: comments[at]?.body ?? '', answer: answer?.body ?? null };
+  }
+
+  #answerQuestion(run: Run, text: string, actor: Actor): Run {
+    if (this.#dialog(run).answer !== null) {
+      throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
+    }
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    if (card.archived || this.#ctx.repos.projects.get(card.project_id)!.archived) {
+      throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
+    }
+    const typed = this.#waitsForInput(run.id);
+    if (typed && !runnerHub(this.#ctx).input(run.id, text)) {
+      throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
+    }
+    // A terminal reports the typed answer itself.
+    if (!typed) this.#store(run, { type: 'message', payload: { role: 'user', text } });
+    addComment(this.#ctx, run.card_id, { body: text, kind: 'answer' }, actor);
+    // Still ending its turn: `finished` or its `needs_input` picks the answer up.
+    if (this.#parked(run)) this.#continue(run);
+    return this.get(run.id);
+  }
+
+  /** The asking agent has ended its turn. */
+  #park(run: Run): void {
+    this.#close(run);
+    this.#publish(run);
+    if (this.#dialog(run).answer !== null) this.#continue(run);
+    else setImmediate(() => runnerHub(this.#ctx).wake());
+  }
+
+  /** Ends the asking run and queues the one that gets the answer. */
+  #continue(run: Run): void {
+    const { question, answer } = this.#dialog(run);
+    this.#store(run, { type: 'status', payload: { status: 'succeeded', reason: ANSWERED } });
+    const ended = this.#end(run, 'succeeded', ANSWERED, false);
+    this.enqueue(run.card_id, {
+      actor: 'system',
+      parent: ended,
+      answer: { question, answer: answer! },
+    });
+  }
+
+  #fail(run: Run, reason: string): void {
+    this.#store(run, { type: 'status', payload: { status: 'failed', reason } });
+    this.#end(run, 'failed', reason);
+  }
+
+  /** `runner_lost` (PLAN 5.6): fails the run and queues it again, once. */
+  #lose(run: Run): void {
+    if (isFinalStatus(run.status)) return;
+    const parent = run.parent_run_id ? this.#ctx.repos.runs.get(run.parent_run_id) : undefined;
+    const retry = parent?.exit_reason !== 'runner_lost';
+    this.#store(run, { type: 'status', payload: { status: 'failed', reason: 'runner_lost' } });
+    const failed = this.#end(run, 'failed', 'runner_lost', !retry);
+    if (!retry) return;
+    try {
+      this.enqueue(failed.card_id, { actor: 'system', parent: failed });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      this.#report(failed);
+    }
+  }
+
+  #lease(runId: string, claimed = false, now = Date.now()): void {
+    const job = this.#ctx.repos.jobs.findByRun(runId);
+    if (!job) return;
+    this.#ctx.repos.jobs.update(job.id, {
+      lease_until: new Date(now + LEASE_MS).toISOString(),
+      ...(claimed ? { attempts: job.attempts + 1 } : {}),
+    });
+  }
+
+  #matches(runner: Runner, run: Run, card: Card, project: Project): boolean {
+    if (!runner.capabilities.executors.includes(run.executor)) return false;
+    // Runner selection is about machines; the cloud is chosen by its executor (D-253).
+    if (runner.kind === 'cloud') return true;
+    const selector = card.agent_config.runner_selector;
+    // `agent-sdk` only exists in the server, whatever runner is the default.
+    const wanted =
+      selector?.runner_id ??
+      (run.executor === 'agent-sdk'
+        ? undefined
+        : (project.defaults.runner ?? this.#ctx.repos.settings.getValue('default_runner')));
+    // A selector with labels overrides the project's and workspace's default runner.
+    if (wanted && (selector?.runner_id || !selector?.labels?.length)) {
+      if (wanted !== runner.id && wanted !== runner.name) return false;
+    }
+    return !selector?.labels?.some((label) => !runner.capabilities.labels.includes(label));
+  }
+
+  /** Kept for the first call, and in the job to rebuild it after a restart of the server. */
+  #preparePlugins(runId: string, config: GatewayConfig): void {
+    const job = this.#ctx.repos.jobs.findByRun(runId)!;
+    this.#ctx.repos.jobs.update(job.id, {
+      payload: { ...job.payload, plugin_tools: config.tools },
+    });
+    pluginHost(this.#ctx).prepare(runId, config);
+  }
+
+  /** The gateway configuration of a working run as `claim` made it. */
+  pluginConfig(run: Run): GatewayConfig | null {
+    const tools = this.#ctx.repos.jobs.findByRun(run.id)?.payload.plugin_tools;
+    if (!Array.isArray(tools)) return null;
+    return this.#plugins(run, run.card_id, tools as string[], this.levelOf(run)).config;
+  }
+
+  /** The tools the card releases; a card of a plugin's kind without its own list gets the kind's. */
+  #pluginTools(card: Card): string[] {
+    const defaults = () =>
+      pluginService(this.#ctx)
+        .list()
+        .flatMap((view) => (view.enabled ? (view.description?.card_kinds ?? []) : []))
+        .find((kind) => kind.id === card.custom_kind)?.default_tools;
+    return card.agent_config.tools ?? (card.custom_kind ? defaults() : undefined) ?? [];
+  }
+
+  /** Plugin tools released for the card, behind the gateway (AP 3.2). */
+  #plugins(run: Run, cardId: string, tools: string[], level: ApprovalLevel): RunPlugins {
+    return pluginRuntime(this.#ctx).forRun({
+      runId: run.id,
+      cardId,
+      tools,
+      approvalLevel: level,
+    });
+  }
+
+  #secrets(run: Run, repo: ReturnType<typeof runRepo>, runner: Runner): Record<string, string> {
+    const secrets: Record<string, string> = repo
+      ? gitService(this.#ctx).runSecrets(repo, run.id)
+      : {};
+    const read = (id: string, purpose: string) =>
+      this.#ctx.connections.getSecret(id, { actor: runActor(run.id), purpose });
+    const anthropic = ['claude-code', 'agent-sdk'].includes(run.executor)
+      ? this.#providerKey('anthropic', runner.kind)
+      : undefined;
+    if (anthropic) secrets.ANTHROPIC_API_KEY = read(anthropic, 'agent.run');
+    // https://learn.chatgpt.com/docs/non-interactive-mode — only for codex exec.
+    if (run.executor === 'codex-cli') {
+      const key = this.#providerKey('openai', runner.kind);
+      if (key) secrets.CODEX_API_KEY = read(key, 'agent.run');
+    }
+    return secrets;
+  }
+
+  /**
+   * The `anthropic` connection for a run. By default only the embedded runner gets it: a runner on
+   * someone's own machine uses its own login, and a key would silently switch it to API billing.
+   * `config.use_for_runs` of the connection: `all` (every runner) or `none`.
+   */
+  #providerKey(provider: 'anthropic' | 'openai', kind: Runner['kind']): string | undefined {
+    const usable = this.#ctx.connections
+      .list(provider)
+      .filter((c) => c.secret_hint !== null && c.status !== 'error')
+      .filter((c) => {
+        const use = c.config.use_for_runs;
+        // Existing OpenAI connections must never switch a runner to paid API usage implicitly.
+        if (provider === 'openai') return use === 'all';
+        return use === 'all' || (use !== 'none' && kind === 'embedded');
+      });
+    return (usable.find((c) => c.status === 'ok') ?? usable[0])?.id;
+  }
+
+  #prompt(
+    card: Card,
+    project: Project,
+    level: ApprovalLevel,
+    parent: Run | null,
+    feedback?: string,
+    answer?: EnqueueOptions['answer'],
+    approval?: Approval,
+  ): string {
+    const newProject = newProjectPrompt(this.#ctx, card);
+    if (approval?.kind === 'create_repo' && newProject?.phase === 'code') approval = undefined;
+    const profile = card.agent_config.profile;
+    const instructions = {
+      developer:
+        'Implementiere die Aufgabe in kleinen, nachvollziehbaren Schritten und prüfe das Ergebnis.',
+      reviewer:
+        'Erstelle einen Prüfbericht. Ordne konkrete Befunde nach Auswirkung und nenne Belege. Ändere keine Dateien.',
+      designer:
+        'Prüfe Informationshierarchie, Bedienbarkeit, Kontrast, Tastatursteuerung und mobile Darstellung.',
+      tester:
+        'Prüfe den Normalfall, Fehlerfälle und Randfälle. Dokumentiere reproduzierbare Ergebnisse und Testlücken.',
+    };
+    const continued = !!parent && CONTINUED.includes(parent.exit_reason ?? '');
+    return this.#ctx.redactor.redact(
+      buildPrompt({
+        ref: cardRef(project, card),
+        card: profile ? { ...card, body: instructions[profile] + '\n\n' + card.body } : card,
+        project: newProject ? { ...project, defaults: {}, rules: '' } : project,
+        repo: this.#repo(card),
+        ...(newProject ? { newProject } : {}),
+        // Actions and research without a repository (PLAN 6.6).
+        ...(newProject || this.#repo(card) || card.kind === 'code'
+          ? {}
+          : {
+              action: {
+                // A run that continues after the approved plan only carries it out.
+                planRequired: level !== 'none' && !(continued && planApproved(this.#ctx, parent!)),
+                web: level !== 'every_step' && builtinToolsFor(card, project).length > 0,
+              },
+            }),
+        comments: this.#ctx.repos.cardComments.listByCard(card.id),
+        ...(answer ? { answer } : {}),
+        ...(approval && approval.status !== 'pending'
+          ? {
+              approval: {
+                id: approval.id,
+                status: approval.status,
+                title: String(approval.request.title ?? approval.kind),
+                note: approval.note,
+                tool: typeof approval.request.tool === 'string' ? approval.request.tool : null,
+                text: typeof approval.request.text === 'string' ? approval.request.text : '',
+              },
+            }
+          : {}),
+        planPhase:
+          !newProject && level === 'plan' && !(continued && planApproved(this.#ctx, parent!)),
+        ...(feedback === undefined
+          ? {}
+          : { rework: { feedback, previousSummary: parent?.result?.summary ?? null } }),
+      }),
+    );
+  }
+
+  /** Actions never work in a repository, so they get neither branch nor pull request (PLAN 6.6). */
+  /** `null`: the run works without a repository (PLAN 6.6, plan phase of a new project). */
+  #repo(card: Card): ReturnType<typeof runRepo> {
+    return card.kind === 'action' ? null : runRepo(this.#ctx, card);
+  }
+
+  /**
+   * A follow-up run stays with the executor of its parent. A new run without a repository goes to
+   * `agent-sdk` if the server can run it, that is with an API key (D-08).
+   */
+  #fallback(parent: Run | null, card: Card): string {
+    if (parent) return parent.executor;
+    const sdk =
+      (card.kind === 'action' || card.kind === 'research') &&
+      !this.#repo(card) &&
+      this.#providerKey('anthropic', 'embedded') !== undefined &&
+      this.#ctx.repos.runners
+        .list()
+        .some((r) => r.kind === 'embedded' && r.capabilities.executors.includes('agent-sdk'));
+    return sdk ? 'agent-sdk' : 'claude-code';
+  }
+
+  /** Warns once a day at 80 % of the daily budget (PLAN 6.9). */
+  #checkBudget(): void {
+    const state = automationState(this.#ctx);
+    const today = dayKey(new Date(), this.#ctx.repos.settings.getValue('timezone'));
+    if (!state.budget_warning || this.#budgetWarned === today) return;
+    this.#budgetWarned = today;
+    this.log(`Tagesbudget zu mindestens 80 % verbraucht.`);
+    this.#ctx.events.publish({ type: 'budget.warning', project_id: null, data: state });
+  }
+}
+
+const services = new WeakMap<AppContext, RunService>();
+
+export function runService(ctx: AppContext): RunService {
+  let service = services.get(ctx);
+  if (!service) services.set(ctx, (service = new RunService(ctx)));
+  return service;
+}

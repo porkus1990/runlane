@@ -1,0 +1,51 @@
+{
+  "nav": "Freigaben",
+  "title": "Freigaben",
+  "empty": "Nichts wartet auf deine Freigabe.",
+  "approve": "Freigeben",
+  "approveChanged": "Geändert freigeben",
+  "edit": "Ändern",
+  "discard": "Verwerfen",
+  "reject": "Ablehnen",
+  "resume": "Lauf fortsetzen",
+  "note": "Hinweis an den Agent (optional)",
+  "expires": "Läuft ab am {{time}}",
+  "invalidJson": "Das ist kein gültiges JSON.",
+  "decided_one": "{{count}} erledigte Freigabe",
+  "decided_other": "{{count}} erledigte Freigaben",
+  "kind": {
+    "plan": "Plan",
+    "tool_call": "Aktion",
+    "merge": "Merge",
+    "create_repo": "Repository anlegen",
+    "send": "Senden"
+  },
+  "status": {
+    "approved": "Freigegeben",
+    "rejected": "Abgelehnt",
+    "expired": "Abgelaufen"
+  },
+  "field": {
+    "from": "Von",
+    "to": "An",
+    "cc": "Kopie",
+    "bcc": "Blindkopie",
+    "subject": "Betreff",
+    "title": "Titel",
+    "start": "Beginn",
+    "end": "Ende",
+    "location": "Ort",
+    "attendees": "Teilnehmer",
+    "text": "Erläuterung",
+    "body": "Text",
+    "call": "Aufruf",
+    "more": "Weitere Angaben"
+  },
+  "errors": {
+    "expired": "Die Freigabe ist abgelaufen.",
+    "decided": "Darüber wurde schon entschieden.",
+    "changed": "Die Anfrage passt nicht zur Anzeige. Bitte neu laden.",
+    "not_expired": "Die Freigabe ist nicht abgelaufen.",
+    "locked": "Das ist gesperrt und kann nicht freigegeben werden."
+  }
+}

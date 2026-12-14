@@ -1,0 +1,136 @@
+:root {
+  color-scheme: light;
+  --ink: #17202a;
+  --muted: #566575;
+  --paper: #f7f8f6;
+  --panel: #fff;
+  --line: #d8ded8;
+  --accent: #256b58;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+}
+header,
+main,
+footer {
+  max-width: 980px;
+  margin: auto;
+  padding: 1.2rem 1.25rem;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+nav {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.brand {
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+a {
+  color: var(--accent);
+}
+h1 {
+  font-size: clamp(2.2rem, 7vw, 5rem);
+  line-height: 1.02;
+  max-width: 800px;
+  overflow-wrap: anywhere;
+  margin: 0.3rem 0 1.2rem;
+}
+.lead {
+  font-size: 1.25rem;
+  color: var(--muted);
+  max-width: 700px;
+}
+.eyebrow {
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: 0.8rem;
+}
+section {
+  margin: 4rem 0;
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--panel);
+}
+ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  padding: 0;
+  list-style-position: inside;
+}
+li {
+  padding: 1rem;
+  border-top: 3px solid var(--accent);
+}
+li span,
+li b {
+  display: block;
+}
+.button {
+  display: inline-block;
+  padding: 0.65rem 1rem;
+  background: var(--accent);
+  color: white;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+.button.secondary {
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+}
+footer {
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 650px) {
+  header {
+    align-items: flex-start;
+    gap: 1rem;
+    flex-direction: column;
+  }
+  ol {
+    grid-template-columns: 1fr;
+  }
+  section {
+    padding: 1.2rem;
+    margin: 2.5rem 0;
+  }
+}
+.media img,
+.media video {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+dt {
+  font-weight: 700;
+  margin-top: 1rem;
+}
+dd {
+  margin-left: 0;
+}
+.overview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}

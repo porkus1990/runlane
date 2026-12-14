@@ -1,0 +1,175 @@
+/** Git hosting adapter (PLAN 8.1). A new host is one implementation of `GitProvider`. */
+
+export interface RepoRef {
+  owner: string;
+  name: string;
+}
+
+export interface RepoInfo extends RepoRef {
+  full_name: string;
+  description: string;
+  private: boolean;
+  archived: boolean;
+  default_branch: string;
+  clone_url: string;
+  html_url: string;
+  language: string | null;
+  pushed_at: string | null;
+}
+
+export interface ListReposOptions {
+  /** User or organisation; without it every repository the token can see. */
+  owner?: string;
+  includeArchived?: boolean;
+}
+
+export interface CreateRepoOptions {
+  name: string;
+  private: boolean;
+  description?: string;
+  /** Organisation; without it the repository belongs to the token's user. */
+  owner?: string;
+  template?: RepoRef;
+}
+
+export interface IssueInfo {
+  number: number;
+  title: string;
+  body: string;
+  state: 'open' | 'closed';
+  labels: string[];
+  url: string;
+  /** Time of the last change on the host, comments included. */
+  updated_at?: string;
+}
+
+export interface IssueComment {
+  id: number;
+  body: string;
+  author: string;
+  created_at: string;
+}
+
+export interface IssueInput {
+  title: string;
+  body?: string;
+  labels?: string[];
+}
+
+export interface PrInfo {
+  number: number;
+  url: string;
+  state: 'open' | 'merged' | 'closed';
+  title: string;
+  head: string;
+  head_sha: string;
+  base: string;
+}
+
+export interface NewPullRequest {
+  head: string;
+  base: string;
+  title: string;
+  body: string;
+}
+
+export type CheckState = 'pending' | 'success' | 'failure';
+
+export interface CheckInfo {
+  name: string;
+  state: CheckState;
+  url: string | null;
+}
+
+/** `none`: the commit has no checks (or the token may not read them). */
+export type CheckRollup = 'none' | CheckState;
+
+export function rollupChecks(checks: readonly CheckInfo[]): CheckRollup {
+  if (checks.length === 0) return 'none';
+  if (checks.some((c) => c.state === 'failure')) return 'failure';
+  return checks.some((c) => c.state === 'pending') ? 'pending' : 'success';
+}
+
+export interface WebhookRequest {
+  headers: Record<string, string | string[] | undefined>;
+  /** Exactly the bytes received; the signature covers them. */
+  body: Buffer | string;
+}
+
+/**
+ * What a webhook delivery points at. It is only a hint: the state is always fetched again, so a
+ * payload can never set it.
+ */
+export interface ProviderEvent {
+  type: 'pull_request' | 'checks' | 'issues';
+  repo: RepoRef;
+  /** Affected pull requests or issues; empty if the payload does not name them. */
+  numbers: number[];
+}
+
+export interface GitProvider {
+  readonly id: 'github' | 'gitea' | 'gitlab' | 'local';
+  listRepos(options?: ListReposOptions): Promise<RepoInfo[]>;
+  getRepo(owner: string, name: string): Promise<RepoInfo>;
+  createRepo(options: CreateRepoOptions): Promise<RepoInfo>;
+  listIssues(repo: RepoRef, options?: { state?: 'open' | 'closed' | 'all' }): Promise<IssueInfo[]>;
+  getReadme(repo: RepoRef): Promise<string | null>;
+  getFile(repo: RepoRef, path: string): Promise<string | null>;
+  /** Optional: hosts that can list them name the open pull requests (import analysis). */
+  listOpenPullRequests?(repo: RepoRef): Promise<PrInfo[]>;
+  openPullRequest(repo: RepoRef, pr: NewPullRequest): Promise<PrInfo>;
+  /** The open pull request of a branch, if there is one. */
+  findPullRequest(repo: RepoRef, head: string): Promise<PrInfo | null>;
+  updatePullRequest(
+    repo: RepoRef,
+    number: number,
+    patch: { title?: string; body?: string },
+  ): Promise<PrInfo>;
+  getPullRequest(repo: RepoRef, number: number): Promise<PrInfo>;
+  pullFiles?(
+    repo: RepoRef,
+    number: number,
+  ): Promise<Array<{ filename: string; additions: number; deletions: number; patch?: string }>>;
+  mergePullRequest?(
+    repo: RepoRef,
+    number: number,
+    sha: string,
+    method: 'merge' | 'squash' | 'rebase',
+  ): Promise<void>;
+  listChecks(repo: RepoRef, ref: string): Promise<CheckInfo[]>;
+  createIssue(repo: RepoRef, issue: IssueInput): Promise<IssueInfo>;
+  updateIssue(
+    repo: RepoRef,
+    number: number,
+    patch: Partial<IssueInput> & { state?: 'open' | 'closed' },
+  ): Promise<IssueInfo>;
+  /** Oldest first. Without it, comments are not mirrored. */
+  listIssueComments?(repo: RepoRef, number: number): Promise<IssueComment[]>;
+  /** The created comment, so that mirroring recognises it again. */
+  commentIssue(repo: RepoRef, number: number, body: string): Promise<IssueComment | void>;
+  verifyWebhook(request: WebhookRequest): boolean;
+  parseWebhook(request: WebhookRequest): ProviderEvent[];
+  /** HTTPS clone address, with the token if one is given. Never log the result. */
+  cloneUrl(repo: RepoRef, token?: string): string;
+}
+
+export type ProviderErrorCode =
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'rate_limited'
+  | 'rejected'
+  | 'unsupported'
+  | 'network';
+
+export class ProviderError extends Error {
+  code: ProviderErrorCode;
+  status: number | null;
+
+  constructor(code: ProviderErrorCode, message: string, status: number | null = null) {
+    super(message);
+    this.name = 'ProviderError';
+    this.code = code;
+    this.status = status;
+  }
+}

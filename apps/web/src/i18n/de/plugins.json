@@ -1,0 +1,56 @@
+{
+  "title": "Plugins",
+  "intro": "Plugins geben Agents zusätzliche Werkzeuge. Aktiv wird ein Plugin erst, nachdem du seine Rechte bestätigt hast.",
+  "empty": "Noch keine Plugins.",
+  "install": "Installieren",
+  "review": "Rechte prüfen",
+  "enable": "Aktivieren",
+  "disable": "Deaktivieren",
+  "remove": "Entfernen",
+  "confirmRemove": "Plugin entfernen? Eigene Ordner bleiben erhalten.",
+  "open": "Seite öffnen",
+  "noPage": "Dieses Plugin hat hier keine Seite.",
+  "from": "Quelle",
+  "location": "Ort",
+  "runs": "Führt auf diesem Rechner aus",
+  "contacts": "Verbindet sich mit",
+  "env": "Erhält die Umgebungsvariablen",
+  "connections": "Nutzt Verbindungen",
+  "permissions": "Angegebene Rechte",
+  "tools": "Werkzeuge",
+  "none": "Keine",
+  "warning": "Das Plugin ist ein Programm mit deinen Benutzerrechten. Die angegebenen Rechte sind eine Auskunft des Plugins und werden nicht technisch erzwungen. Aktiviere nur Plugins, denen du vertraust.",
+  "accept": "Ich habe die Angaben geprüft und vertraue diesem Plugin.",
+  "effect": {
+    "read": "liest",
+    "internal": "ändert intern",
+    "external": "wirkt nach außen (Freigabe)"
+  },
+  "source": {
+    "builtin": "Eingebaut",
+    "local-path": "Lokaler Ordner",
+    "npm": "npm-Paket",
+    "git": "Git-Repository"
+  },
+  "hint": {
+    "local-path": "Absoluter Pfad auf dem Server",
+    "npm": "Mit genauer Version: paket@1.2.3",
+    "git": "Mit Commit: https://…#<40-stellige Commit-ID>"
+  },
+  "state": {
+    "enabled": "Aktiv",
+    "disabled": "Nicht aktiv",
+    "available": "Nicht installiert"
+  },
+  "problem": {
+    "invalid": "Fehlerhaft:",
+    "changed": "Neu zu bestätigen:"
+  },
+  "errors": {
+    "invalid_location": "Die Ortsangabe ist ungültig.",
+    "fetch_failed": "Das Plugin ließ sich nicht laden.",
+    "invalid_manifest": "Das Manifest ist ungültig oder passt nicht zu dieser Runlane.",
+    "duplicate": "Ein Plugin mit dieser Kennung gibt es schon.",
+    "confirmation_outdated": "Das Plugin hat sich geändert. Bitte die Angaben neu prüfen."
+  }
+}

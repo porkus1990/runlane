@@ -1,0 +1,13 @@
+{
+  "id": "template",
+  "name": "Vorlage",
+  "version": "0.1.0",
+  "werkbank": ">=1.0 <2",
+  "mcp": { "command": "node", "args": ["./src/mcp.ts"] },
+  "tools": {
+    "template.hello": { "effect": "read" },
+    "template.publish": { "effect": "external", "approval_preview": "json" }
+  },
+  "ui": [{ "slot": "page", "entry": "./ui.js" }],
+  "permissions": []
+}

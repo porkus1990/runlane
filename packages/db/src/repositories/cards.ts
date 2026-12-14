@@ -1,0 +1,92 @@
+import { and, asc, count, desc, eq, inArray, like, type SQL } from 'drizzle-orm';
+import type { CardKind, CardPriority, ColumnRole } from '@werkbank/shared';
+import { generateKeyBetween } from 'fractional-indexing';
+import type { Db } from '../database.ts';
+import { cards } from '../schema/cards.ts';
+import { columns } from '../schema/columns.ts';
+import { projects } from '../schema/projects.ts';
+import { crud } from './crud.ts';
+
+export type NewCard = Omit<typeof cards.$inferInsert, 'number' | 'sort'> & { sort?: string };
+
+/** Conditions of a card search; unset fields do not filter. */
+export interface CardFilter {
+  project_id?: string | undefined;
+  column_id?: string | undefined;
+  role?: ColumnRole | undefined;
+  kind?: CardKind | undefined;
+  priority?: CardPriority | undefined;
+  /** `user` / `agent` match every assignee of that type, anything else must be equal. */
+  assignee?: string | undefined;
+  /** `undefined` returns archived and active cards. */
+  archived?: boolean | undefined;
+}
+
+export function cardRepository(db: Db) {
+  const base = crud(db, cards);
+  return {
+    ...base,
+    /** Assigns the next card number of the project; without `sort` the card goes to the column end. */
+    create(values: NewCard) {
+      return db.transaction((tx) => {
+        const project = tx.select().from(projects).where(eq(projects.id, values.project_id)).get();
+        if (!project) throw new Error(`Unknown project ${values.project_id}`);
+        const number = project.next_card_number;
+        tx.update(projects)
+          .set({ next_card_number: number + 1 })
+          .where(eq(projects.id, project.id))
+          .run();
+        const last = tx
+          .select({ sort: cards.sort })
+          .from(cards)
+          .where(eq(cards.column_id, values.column_id))
+          .orderBy(desc(cards.sort))
+          .limit(1)
+          .get();
+        const sort = values.sort ?? generateKeyBetween(last?.sort ?? null, null);
+        return tx
+          .insert(cards)
+          .values({ ...values, number, sort })
+          .returning()
+          .get();
+      });
+    },
+    listByProject: (projectId: string, { archived = false } = {}) =>
+      base.list(
+        and(eq(cards.project_id, projectId), eq(cards.archived, archived)),
+        asc(cards.sort),
+      ),
+    search(filter: CardFilter) {
+      const where: SQL[] = [];
+      if (filter.project_id) where.push(eq(cards.project_id, filter.project_id));
+      if (filter.column_id) where.push(eq(cards.column_id, filter.column_id));
+      if (filter.role) {
+        const withRole = db
+          .select({ id: columns.id })
+          .from(columns)
+          .where(eq(columns.role, filter.role));
+        where.push(inArray(cards.column_id, withRole));
+      }
+      if (filter.kind) where.push(eq(cards.kind, filter.kind));
+      if (filter.priority) where.push(eq(cards.priority, filter.priority));
+      if (filter.assignee === 'user' || filter.assignee === 'agent') {
+        where.push(like(cards.assignee, `${filter.assignee}:%`));
+      } else if (filter.assignee) where.push(eq(cards.assignee, filter.assignee));
+      if (filter.archived !== undefined) where.push(eq(cards.archived, filter.archived));
+      return base.list(and(...where), asc(cards.sort), asc(cards.id));
+    },
+    findByNumber: (projectId: string, number: number) =>
+      base.findOne(and(eq(cards.project_id, projectId), eq(cards.number, number))),
+    /** Number of active cards per project and column role. */
+    countByRole: () =>
+      db
+        .select({ project_id: cards.project_id, role: columns.role, count: count() })
+        .from(cards)
+        .innerJoin(columns, eq(cards.column_id, columns.id))
+        .where(eq(cards.archived, false))
+        .groupBy(cards.project_id, columns.role)
+        .all(),
+    listByColumn: (columnId: string) =>
+      base.list(and(eq(cards.column_id, columnId), eq(cards.archived, false)), asc(cards.sort)),
+  };
+}

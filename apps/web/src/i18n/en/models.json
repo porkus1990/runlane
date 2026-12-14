@@ -1,0 +1,34 @@
+{
+  "title": "Models and automatic selection",
+  "intro": "When a card uses automatic model selection, the first matching rule applies. If none match, the default model applies.",
+  "lastRun": "Run {{attempt}} · {{model}}",
+  "executorDefault": "Executor default",
+  "select": {
+    "inherit": "Default",
+    "auto": "Select automatically"
+  },
+  "rules": {
+    "title": "Rules (top to bottom)",
+    "rule": "Rule {{number}}",
+    "kinds": "Card types (none selected means all)",
+    "label": "Label (leave blank for any)",
+    "minChars": "Text longer than (characters, optional)",
+    "tier": "Model tier",
+    "add": "Add rule",
+    "remove": "Remove rule {{number}}",
+    "up": "Move rule {{number}} up"
+  },
+  "tier": {
+    "small": "Small and fast",
+    "default": "Default",
+    "strong": "Most capable"
+  },
+  "executors": {
+    "title": "Models by executor",
+    "list": "Model names",
+    "listHint": "Separate with commas"
+  },
+  "save": "Save",
+  "reset": "Restore defaults",
+  "saved": "Saved."
+}

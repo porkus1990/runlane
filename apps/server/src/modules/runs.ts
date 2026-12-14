@@ -1,0 +1,229 @@
+/** Run API, live streams, automation switches and the background work of the run service. */
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { idSchema, runStatusSchema, type RunEventRecord } from '@werkbank/shared';
+import { actorOf } from '../auth/guard.ts';
+import { onCardEntered } from '../board/hooks.ts';
+import { cardRef, findCard } from '../board/common.ts';
+import { AppError, parse } from '../errors.ts';
+import { runnerHub } from '../runners/hub.ts';
+import { missingFields, openDependencies } from '../runs/ready.ts';
+import { runService, runSummary } from '../runs/service.ts';
+import { automationPatchSchema, automationState, RUNS_PER_CARD_KEY } from '../runs/settings.ts';
+import { TRIGGER_JOB, Triggers } from '../runs/triggers.ts';
+
+const TICK_MS = 10_000;
+const HEARTBEAT_MS = 25_000;
+
+const listSchema = z.object({
+  q: z.string().trim().max(200).optional(),
+  card_id: idSchema.optional(),
+  project_id: idSchema.optional(),
+  /** May be repeated. */
+  status: z.preprocess(
+    (value) => (value === undefined ? [] : [value].flat()),
+    z.array(runStatusSchema),
+  ),
+  limit: z.coerce.number().int().min(1).max(500).default(50),
+});
+const eventsSchema = z.object({
+  after: z.coerce.number().int().min(-1).default(-1),
+  limit: z.coerce.number().int().min(1).max(2000).default(500),
+});
+const textSchema = z.object({ text: z.string().trim().min(1).max(20_000) });
+const feedbackSchema = z.object({ feedback: z.string().trim().min(1).max(20_000) });
+
+type Id = { Params: { id: string } };
+
+const runs: FastifyPluginAsync = async (app) => {
+  const { ctx } = app;
+  const service = runService(ctx);
+  const triggers = new Triggers(ctx, service);
+  service.log = triggers.log = (message) => app.log.warn(message);
+  runnerHub(ctx).setDispatcher(service);
+
+  onCardEntered(app, (entered) => triggers.entered(entered));
+  // A finished dependency may release waiting cards.
+  service.onRunEnded = () => queueMicrotask(() => triggers.process());
+
+  let timer: NodeJS.Timeout | undefined;
+  const tick = () => {
+    try {
+      triggers.process(Date.now(), false);
+      service.sweep();
+    } catch (error) {
+      app.log.error({ err: error }, 'run service tick failed');
+    }
+  };
+  app.addHook('onReady', async () => {
+    triggers.process();
+    timer = setInterval(tick, TICK_MS);
+    timer.unref();
+  });
+
+  const streams = new Set<() => void>();
+  app.addHook('preClose', async () => {
+    clearInterval(timer);
+    for (const close of streams) close();
+  });
+
+  app.get('/api/runs', async (request) => {
+    const { card_id, project_id, status, limit, q } = parse(listSchema, request.query);
+    const cards = new Map(ctx.repos.cards.search({}).map((card) => [card.id, card]));
+    const slugs = new Map(ctx.repos.projects.list().map((p) => [p.id, p]));
+    const matches = q ? ctx.repos.runEvents.matchingMessages(q) : null;
+    const found = ctx.repos.runs
+      .list()
+      .reverse()
+      .filter((run) => {
+        const card = cards.get(run.card_id)!;
+        return (
+          (!q ||
+            matches?.has(run.id) ||
+            [
+              cardRef(slugs.get(card.project_id)!, card),
+              card.title,
+              run.executor,
+              run.model,
+              run.result?.summary,
+              run.status,
+            ]
+              .join(' ')
+              .toLowerCase()
+              .includes(q.toLowerCase())) &&
+          (!card_id || run.card_id === card_id) &&
+          (!project_id || card.project_id === project_id) &&
+          (status.length === 0 || status.includes(run.status))
+        );
+      })
+      .slice(0, limit);
+    return {
+      runs: found.map((run) => {
+        const card = cards.get(run.card_id)!;
+        return {
+          ...runSummary(run),
+          card: { id: card.id, ref: cardRef(slugs.get(card.project_id)!, card), title: card.title },
+        };
+      }),
+    };
+  });
+
+  app.get<Id>('/api/runs/:id', async (request) => {
+    const run = service.get(request.params.id);
+    const { card, project } = findCard(ctx, run.card_id);
+    return { run, card: { id: card.id, ref: cardRef(project, card), title: card.title } };
+  });
+
+  app.get<Id>('/api/cards/:id/runs', async (request) => {
+    const { card } = findCard(ctx, request.params.id);
+    const pending = ctx.repos.jobs
+      .listByType(TRIGGER_JOB)
+      .some((job) => job.payload.card_id === card.id);
+    return {
+      runs: ctx.repos.runs.listByCard(card.id).map(runSummary),
+      waiting_for: pending ? openDependencies(ctx, card) : [],
+    };
+  });
+
+  /** Starts a run by hand, independent of the column. */
+  app.post<Id>('/api/cards/:id/runs', async (request, reply) => {
+    const { card } = findCard(ctx, request.params.id);
+    const missing = missingFields(ctx, card);
+    if (missing.length > 0) {
+      throw new AppError(409, 'runs.not_ready', `Unvollständig: Es fehlt ${missing.join(', ')}.`, {
+        missing,
+      });
+    }
+    const waiting = openDependencies(ctx, card);
+    if (waiting.length > 0) {
+      throw new AppError(409, 'runs.blocked_by', `Wartet auf ${waiting.join(', ')}.`, { waiting });
+    }
+    const run = service.enqueue(card.id, { actor: actorOf(request) });
+    return reply.status(201).send({ run: runSummary(run) });
+  });
+
+  app.post<Id>('/api/runs/:id/interrupt', { config: { ownerOnly: true } }, async (request) => ({
+    run: runSummary(service.interrupt(request.params.id, actorOf(request))),
+  }));
+  app.post<Id>('/api/runs/:id/cancel', async (request) => ({
+    run: runSummary(service.cancel(request.params.id, actorOf(request))),
+  }));
+
+  app.post<Id>('/api/runs/:id/retry', async (request, reply) => {
+    const run = service.retry(request.params.id, actorOf(request));
+    return reply.status(201).send({ run: runSummary(run) });
+  });
+
+  app.post<Id>('/api/runs/:id/rework', async (request, reply) => {
+    const { feedback } = parse(feedbackSchema, request.body);
+    const run = service.rework(request.params.id, feedback, actorOf(request));
+    return reply.status(201).send({ run: runSummary(run) });
+  });
+
+  app.post<Id>('/api/runs/:id/input', async (request) => {
+    const { text } = parse(textSchema, request.body);
+    return { run: runSummary(service.answer(request.params.id, text, actorOf(request))) };
+  });
+
+  app.get<Id>('/api/runs/:id/events', async (request) => {
+    const { after, limit } = parse(eventsSchema, request.query);
+    const run = service.get(request.params.id);
+    return { events: service.events(run.id, after).slice(0, limit) };
+  });
+
+  /** SSE: stored events after `after` (or `Last-Event-ID`), then live ones. */
+  app.get<Id>('/api/runs/:id/stream', (request, reply) => {
+    const lastId = request.headers['last-event-id'];
+    const { after } = parse(eventsSchema, {
+      after: lastId ?? (request.query as { after?: string }).after,
+    });
+    const run = service.get(request.params.id);
+    reply.hijack();
+    const response = reply.raw;
+    response.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+    });
+    response.write(': connected\n\n');
+    const send = (event: RunEventRecord) =>
+      response.write(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
+    // Reading and subscribing happen in the same tick: nothing is missed or sent twice.
+    for (const event of service.events(run.id, after)) send(event);
+    const unsubscribe = service.subscribe(run.id, send);
+    const heartbeat = setInterval(() => response.write(': ping\n\n'), HEARTBEAT_MS);
+    const close = () => response.end();
+    streams.add(close);
+    response.on('close', () => {
+      streams.delete(close);
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+  });
+
+  app.get('/api/automation', async () => automationState(ctx));
+
+  // Raising limits or lifting the pause is for the logged-in owner, not for tokens.
+  app.patch('/api/automation', { config: { ownerOnly: true } }, async (request) => {
+    const patch = parse(automationPatchSchema, request.body);
+    const { settings } = ctx.repos;
+    if (patch.paused !== undefined) settings.setValue('automation_paused', patch.paused);
+    if (patch.daily_budget_usd !== undefined) {
+      settings.setValue('daily_budget_usd', patch.daily_budget_usd);
+    }
+    if (patch.max_parallel !== undefined) settings.setValue('max_parallel', patch.max_parallel);
+    if (patch.max_runs_per_card_per_day !== undefined) {
+      settings.setValue(RUNS_PER_CARD_KEY, patch.max_runs_per_card_per_day);
+    }
+    ctx.repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'automation.updated',
+      target: null,
+      details: patch,
+    });
+    runnerHub(ctx).wake();
+    return automationState(ctx);
+  });
+};
+
+export default runs;

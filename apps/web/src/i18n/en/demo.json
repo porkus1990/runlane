@@ -1,0 +1,34 @@
+{
+  "simulation": "Simulation · no real data",
+  "title": "Runlane demo",
+  "back": "Back to overview",
+  "cardTitle": "Improve the elevation profile",
+  "diff": "Changed the axis to {{unit}}",
+  "steps": "Demo steps",
+  "reset": "Reset",
+  "answer": "Answer: {{unit}}",
+  "pullRequest": "Simulated pull request #{{number}}",
+  "status": {
+    "ready": "Start",
+    "running": "In progress",
+    "waiting": "Question",
+    "resumed": "Checks",
+    "review": "Review",
+    "done": "Done"
+  },
+  "description": {
+    "ready": "See how a card becomes a pull request.",
+    "running": "The card is being edited locally.",
+    "waiting": "Which unit should the axis use?",
+    "resumed": "Checks and an example diff are ready.",
+    "review": "Checks passed. The merge is simulated.",
+    "done": "Done — you can create a real project later."
+  },
+  "action": {
+    "START": "Start example run",
+    "ASK": "Show question",
+    "FINISH": "Show checks",
+    "MERGE": "Complete simulated merge"
+  },
+  "unit": { "m": "Metres (m)", "ft": "Feet (ft)" }
+}

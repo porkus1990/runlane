@@ -1,0 +1,56 @@
+{
+  "title": "Plugins",
+  "intro": "Plugins give agents additional tools. A plugin becomes active once you approve its permissions.",
+  "empty": "No plugins yet.",
+  "install": "Install",
+  "review": "Review permissions",
+  "enable": "Enable",
+  "disable": "Disable",
+  "remove": "Remove",
+  "confirmRemove": "Remove the plugin? Your own folders will be kept.",
+  "open": "Open page",
+  "noPage": "This plugin has no page here.",
+  "from": "Source",
+  "location": "Location",
+  "runs": "Runs on this machine",
+  "contacts": "Connects to",
+  "env": "Receives these environment variables",
+  "connections": "Uses these connections",
+  "permissions": "Declared permissions",
+  "tools": "Tools",
+  "none": "None",
+  "warning": "The plugin runs with your user's permissions. The plugin declares these permissions and Runlane does not enforce them. Enable only plugins you trust.",
+  "accept": "I reviewed the information and trust this plugin.",
+  "effect": {
+    "read": "Reads",
+    "internal": "Changes internal data",
+    "external": "External action (approval required)"
+  },
+  "source": {
+    "builtin": "Built-in",
+    "local-path": "Local folder",
+    "npm": "npm package",
+    "git": "Git repository"
+  },
+  "hint": {
+    "local-path": "Absolute path on the server",
+    "npm": "Pin an exact version: package@1.2.3",
+    "git": "Pin a commit: https://…#<40-character commit ID>"
+  },
+  "state": {
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "available": "Not installed"
+  },
+  "problem": {
+    "invalid": "Error:",
+    "changed": "Review required:"
+  },
+  "errors": {
+    "invalid_location": "Invalid location.",
+    "fetch_failed": "The plugin could not be loaded.",
+    "invalid_manifest": "The manifest is invalid or incompatible with this version of Runlane.",
+    "duplicate": "A plugin with this ID already exists.",
+    "confirmation_outdated": "The plugin changed. Review its information again."
+  }
+}

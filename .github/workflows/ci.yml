@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Image bauen und starten (wartet auf den Healthcheck)
+        run: docker compose up --build --detach --wait --wait-timeout 120
+      - name: Health und Weboberfläche prüfen
+        run: |
+          curl -fsS http://127.0.0.1:4317/health
+          curl -fsS -H 'Accept: text/html' http://127.0.0.1:4317/ | grep -qi '<!doctype html'
+          docker compose exec -T werkbank sh -c 'test "$(id -u)" != 0 && git --version'
+      - name: Compose-Variante und Caddyfile prüfen
+        run: |
+          WERKBANK_DOMAIN=localhost docker compose -f docker-compose.vps.yml config --quiet
+          docker run --rm -e WERKBANK_DOMAIN=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - if: failure()
+        run: docker compose logs

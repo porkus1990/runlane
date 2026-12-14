@@ -1,0 +1,169 @@
+{
+  "id": "codex-cli",
+  "label": "Codex CLI",
+  "command": "codex",
+  "args": [
+    "exec",
+    "--json",
+    "--skip-git-repo-check",
+    "--sandbox",
+    "workspace-write",
+    ["--add-dir", "{{git_dir}}"],
+    ["--add-dir", "{{git_common_dir}}/objects"],
+    ["--add-dir", "{{git_common_dir}}/refs"],
+    ["--add-dir", "{{git_common_dir}}/logs"],
+    "-c",
+    "approval_policy=\"never\"",
+    "{{mcp_args}}",
+    "{{model_args}}",
+    "{{resume_args}}",
+    "-"
+  ],
+  "model_args": ["--model", "{{model}}"],
+  "resume_args": ["resume", "{{session}}"],
+  "output": "jsonl",
+  "rules": [
+    {
+      "emit": "session",
+      "when": {
+        "type": "thread.started"
+      },
+      "id": "thread_id"
+    },
+    {
+      "emit": "message",
+      "when": {
+        "type": "item.completed",
+        "item.type": "agent_message"
+      },
+      "text": "item.text"
+    },
+    {
+      "emit": "tool_call",
+      "when": {
+        "type": "item.started",
+        "item.type": "command_execution"
+      },
+      "id": "item.id",
+      "name": "=shell",
+      "input": "item.command"
+    },
+    {
+      "emit": "tool_result",
+      "when": {
+        "type": "item.completed",
+        "item.type": "command_execution"
+      },
+      "id": "item.id",
+      "output": "item.aggregated_output",
+      "failed_when": {
+        "item.status": "failed"
+      }
+    },
+    {
+      "emit": "tool_call",
+      "when": {
+        "type": "item.started",
+        "item.type": "mcp_tool_call"
+      },
+      "id": "item.id",
+      "name": "item.server+item.tool",
+      "input": "item.arguments"
+    },
+    {
+      "emit": "tool_result",
+      "when": {
+        "type": "item.completed",
+        "item.type": "mcp_tool_call"
+      },
+      "id": "item.id",
+      "output": "item.result|item.error.message",
+      "failed_when": {
+        "item.status": "failed"
+      }
+    },
+    {
+      "emit": "tool",
+      "when": {
+        "type": "item.completed",
+        "item.type": "file_change"
+      },
+      "id": "item.id",
+      "name": "=file_change",
+      "input": "item.changes",
+      "failed_when": {
+        "item.status": "failed"
+      }
+    },
+    {
+      "emit": "error",
+      "when": {
+        "type": "item.completed",
+        "item.type": "error"
+      },
+      "text": "item.message"
+    },
+    {
+      "emit": "error",
+      "when": {
+        "type": "error"
+      },
+      "text": "message"
+    },
+    {
+      "emit": "usage",
+      "when": {
+        "type": "turn.completed"
+      },
+      "input_tokens": "usage.input_tokens",
+      "output_tokens": "usage.output_tokens",
+      "cache_read_tokens": "usage.cached_input_tokens",
+      "cache_write_tokens": "usage.cache_write_input_tokens"
+    },
+    {
+      "emit": "done",
+      "when": {
+        "type": "turn.completed"
+      }
+    },
+    {
+      "emit": "error",
+      "when": {
+        "type": "turn.failed"
+      },
+      "text": "error.message",
+      "fatal": true
+    }
+  ],
+  "require_done": true,
+  "usage_cumulative_on_resume": true,
+  "mcp": {
+    "format": "codex-args"
+  },
+  "auth": {
+    "env": ["CODEX_API_KEY"],
+    "command": ["login", "status"]
+  },
+  "models": {
+    "command": ["debug", "models"],
+    "json": {
+      "list": "models",
+      "id": "slug",
+      "label": "display_name",
+      "where": {
+        "visibility": "list"
+      }
+    }
+  },
+  "sources": [
+    "codex exec --help, codex exec resume --help (0.177.3)",
+    "https://learn.chatgpt.com/docs/non-interactive-mode",
+    "https://learn.chatgpt.com/docs/extend/mcp"
+  ],
+  "unverified": [
+    "Alles gegen ein lokales Fake-Modell geprüft, nicht gegen die echte OpenAI-API.",
+    "Die Form von file_change und turn.failed (nur die Ereignisnamen sind dokumentiert).",
+    "-c ist laut --help veraltet, funktioniert in 0.177.3.",
+    "MCP über HTTP (url, env_http_headers)."
+  ]
+}

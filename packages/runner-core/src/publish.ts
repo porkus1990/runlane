@@ -1,0 +1,351 @@
+/**
+ * What happens after the agent of a code run (PLAN 6.5 steps 5 and 6): the runner, not the agent,
+ * runs the tests, pushes the branch and opens the pull request. Plugged in as
+ * `RunnerOptions.afterRun`.
+ *
+ * Hard rules (PLAN 7.5): never the default branch, never a forced push. The token exists only in
+ * the runner; the push happens from a fresh repository, so that neither hooks nor configuration the
+ * agent may have written into the mirror run with the token in their environment.
+ */
+import { mkdir, writeFile } from 'node:fs/promises';
+import { isAbsolute, join } from 'node:path';
+import { createHostedProvider, type GitProvider, type PrInfo } from '@werkbank/providers';
+import type { ProjectRepo, RunEventData, RunResult } from '@werkbank/shared';
+import { agentEnv } from './env.ts';
+import { followUp, loadHooks, newProjectOf, type LoadedHooks } from './new-project.ts';
+import { exec } from './process.ts';
+import type { RunnerOptions } from './runner.ts';
+import {
+  authEnv,
+  gitEnv,
+  isEmptyRemote,
+  tokenFor,
+  withCleanRepo,
+  type Workspace,
+} from './worktrees.ts';
+import { restrictionOf } from './mcp.ts';
+
+export interface PublishOptions {
+  /** Address of the web app, for the link to the card in the pull request. */
+  serverUrl?: string;
+  /** Tests pass a fake provider. */
+  providerFor?: (repo: ProjectRepo, token: string, baseUrl?: string) => GitProvider;
+  testTimeoutMs?: number;
+  /** Follow-up hooks of new projects; default: the file on this machine, read once. */
+  hooks?: LoadedHooks;
+}
+
+type AfterRun = NonNullable<RunnerOptions['afterRun']>;
+
+const TEST_TIMEOUT_MS = 30 * 60_000;
+const OUTPUT_TAIL = 4000;
+const MAX_FILES = 500;
+/** For calls in the worktree, which run with the agent's environment (no token). */
+const NO_HOOKS = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false'];
+
+export function createPublishStep(options: PublishOptions = {}): AfterRun {
+  const providerFor =
+    options.providerFor ??
+    ((repo, token, baseUrl) =>
+      createHostedProvider(repo.provider as 'github' | 'gitea' | 'gitlab', { token, baseUrl }));
+  const hooks = options.hooks ?? loadHooks();
+
+  const publish: AfterRun = async ({ assignment, workspace, outcome, emit, signal }) => {
+    const { card, project, repo, secrets } = assignment;
+    if (!workspace || !repo || outcome.status !== 'succeeded') return outcome;
+
+    const ref = `${project.slug.toUpperCase()}-${card.number}`;
+    const log = (message: string, level: 'info' | 'warn' | 'error' = 'info') =>
+      emit({ type: 'log', payload: { level, message } } satisfies RunEventData);
+    const result: RunResult = { ...(outcome.result ?? { summary: card.title }) };
+    // Only the runner may name a pull request.
+    delete result.pr_url;
+    const openPoints = [...(result.open_points ?? [])];
+
+    try {
+      await commitLeftovers(workspace, ref, signal);
+      // Unfinished work stays on the local branch, where the next run goes on: no push, no PR.
+      if (result.completed === false) {
+        log(
+          `Aufgabe nicht erledigt: nichts gepusht, kein Pull Request. Der Stand liegt auf „${workspace.branch}“.`,
+          'warn',
+        );
+        return { ...outcome, result };
+      }
+      if (workspace.initial) {
+        const mirror = (args: string[]) => git(workspace.mirror, args, { signal });
+        const found = await exec(
+          'git',
+          ['rev-parse', '--verify', '--quiet', `refs/heads/${workspace.branch}`],
+          { cwd: workspace.mirror, env: gitEnv(), signal },
+        );
+        if (found.code !== 0) throw new Error('Der Agent hat nichts angelegt.');
+        const names = await mirror(['ls-tree', '-r', '--name-only', workspace.branch]);
+        result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
+        await test(assignment, workspace, result, openPoints, log, signal);
+        const token = secrets.WERKBANK_GIT_TOKEN;
+        const base = secrets.WERKBANK_GIT_BASE_URL;
+        await pushFirst(workspace, tokenFor(repo, workspace.remoteUrl, token, base), signal);
+        log(`Erster Commit auf „${workspace.branch}“ gepusht.`);
+        return { ...outcome, result };
+      }
+      const base = `refs/remotes/origin/${workspace.defaultBranch}`;
+      const head = `refs/heads/${workspace.branch}`;
+      const mirror = (args: string[]) => git(workspace.mirror, args, { signal });
+      if ((await mirror(['rev-list', '--count', `${base}..${head}`])) === '0') {
+        log('Keine Änderungen, es wird nichts gepusht.');
+        return { ...outcome, result };
+      }
+      const names = await mirror(['diff', '--name-only', `${base}...${head}`]);
+      result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
+
+      await test(assignment, workspace, result, openPoints, log, signal);
+
+      // Without a host there is nothing to send to, unless the remote is a folder on this machine.
+      if (repo.provider === 'local' && !isAbsolute(workspace.remoteUrl)) {
+        log(`Ergebnis liegt auf dem Branch „${workspace.branch}“ (nicht gepusht).`);
+        return { ...outcome, result };
+      }
+      const token = secrets.WERKBANK_GIT_TOKEN;
+      const baseUrl = secrets.WERKBANK_GIT_BASE_URL;
+      if (repo.provider !== 'local' && !token) {
+        throw new Error('Für dieses Repository fehlt ein Token (Verbindung).');
+      }
+      await push(workspace, tokenFor(repo, workspace.remoteUrl, token, baseUrl), signal);
+      log(`Branch „${workspace.branch}“ gepusht.`);
+
+      if (repo.provider === 'local') {
+        log(`Lokales Ergebnis:\n${await mirror(['diff', '--stat', `${base}...${head}`])}`);
+        return { ...outcome, result };
+      }
+      const link = options.serverUrl
+        ? `${options.serverUrl.replace(/\/+$/, '')}/projects/${project.slug}/${ref}`
+        : null;
+      const pr = await publishPr(providerFor(repo, token!, baseUrl), repo, {
+        head: workspace.branch,
+        base: workspace.defaultBranch,
+        title: `${ref}: ${card.title}`,
+        body: prBody(ref, result, link),
+      });
+      signal.throwIfAborted();
+      result.pr_url = pr.url;
+      log(`Pull Request #${pr.number}: ${pr.url}`);
+      return { ...outcome, result };
+    } catch (error) {
+      // Cancelled or timed out: the runner reports the reason.
+      if (signal.aborted) return { ...outcome, result };
+      log((error as Error).message, 'error');
+      return { ...outcome, status: 'failed', exit_reason: 'publish_failed', result };
+    }
+  };
+
+  async function test(
+    assignment: Parameters<AfterRun>[0]['assignment'],
+    workspace: Workspace,
+    result: RunResult,
+    openPoints: string[],
+    log: (message: string, level?: 'info' | 'warn' | 'error') => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const command = assignment.project.defaults.test_command;
+    // The tests are code the agent may have written: where it got no shell, none of it runs here.
+    if (command && restrictionOf(assignment.mcp_config) === 'no_shell') {
+      openPoints.push(
+        'Tests nicht ausgeführt: Der Lauf hatte keine Shell (Schutz von Zugangsdaten).',
+      );
+    } else if (command) {
+      log(`Tests: ${command}`);
+      result.tests = await runTests(command, workspace.workdir, signal, options.testTimeoutMs);
+      if (!result.tests.passed) {
+        openPoints.push('Die Tests sind fehlgeschlagen.');
+        log('Die Tests sind fehlgeschlagen.', 'warn');
+      }
+    }
+    if (openPoints.length > 0) result.open_points = openPoints;
+  }
+
+  // Follow-up of a new project (PLAN 10.2 step 5): only after the code is where it belongs.
+  return async (input) => {
+    const done = await publish(input);
+    const { assignment, workspace, emit, signal } = input;
+    const marker = newProjectOf(assignment.mcp_config);
+    if (!marker || !workspace || done.status !== 'succeeded') return done;
+    if (done.result?.completed === false) return done;
+    const token = assignment.secrets.WERKBANK_GIT_TOKEN;
+    const problems = await followUp({
+      marker,
+      workspace,
+      token: assignment.repo
+        ? tokenFor(
+            assignment.repo,
+            workspace.remoteUrl,
+            token,
+            assignment.secrets.WERKBANK_GIT_BASE_URL,
+          )
+        : undefined,
+      config: hooks,
+      log: (message, level = 'info') => emit({ type: 'log', payload: { level, message } }),
+      signal,
+    }).catch((error: Error) => [error.message]);
+    if (problems.length === 0) return done;
+    const result = done.result ?? { summary: assignment.card.title };
+    return {
+      ...done,
+      result: { ...result, open_points: [...(result.open_points ?? []), ...problems] },
+    };
+  };
+}
+
+async function publishPr(
+  provider: GitProvider,
+  repo: ProjectRepo,
+  pr: { head: string; base: string; title: string; body: string },
+): Promise<PrInfo> {
+  const existing = await provider.findPullRequest(repo, pr.head);
+  if (!existing) return provider.openPullRequest(repo, pr);
+  return provider.updatePullRequest(repo, existing.number, { body: pr.body });
+}
+
+function prBody(ref: string, result: RunResult, link: string | null): string {
+  const parts = [result.summary];
+  if (result.tests) {
+    const state = result.tests.passed ? 'bestanden' : '**fehlgeschlagen**';
+    parts.push(`Tests (\`${result.tests.command}\`): ${state}`);
+  }
+  if (result.open_points?.length) {
+    parts.push(['Offene Punkte:', ...result.open_points.map((p) => `- ${p}`)].join('\n'));
+  }
+  parts.push(`Closes ${ref}`);
+  if (link) parts.push(`Karte: ${link}`);
+  return parts.join('\n\n');
+}
+
+async function git(
+  cwd: string,
+  args: string[],
+  { signal, env }: { signal: AbortSignal; env?: Record<string, string | undefined> },
+): Promise<string> {
+  const result = await exec('git', args, {
+    cwd,
+    env: env ?? gitEnv(),
+    signal,
+    timeoutMs: 15 * 60_000,
+  });
+  if (result.code !== 0) {
+    const command = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-c');
+    throw new Error(`git ${command} fehlgeschlagen: ${result.stderr.trim().slice(-2000)}`);
+  }
+  return result.stdout.trim();
+}
+
+/**
+ * The only push to a default branch (PLAN 10.2 step 3): the very first one into a repository that
+ * still has no ref at all. Without `+` git refuses if somebody else was faster.
+ */
+async function pushFirst(
+  { mirror, branch, remoteUrl }: Workspace,
+  token: string | undefined,
+  signal: AbortSignal,
+): Promise<void> {
+  const ref = `refs/heads/${branch}`;
+  const sha = await git(mirror, ['rev-parse', '--verify', ref], { signal });
+  const auth = authEnv(remoteUrl, token);
+  if (!(await isEmptyRemote(remoteUrl, auth, signal))) {
+    throw new Error('Das Repository ist nicht mehr leer, der erste Commit wird nicht gepusht.');
+  }
+  await withCleanRepo(async (clean) => {
+    await mkdir(join(clean, 'objects', 'info'), { recursive: true });
+    await writeFile(join(clean, 'objects', 'info', 'alternates'), `${join(mirror, 'objects')}\n`);
+    await git(clean, ['update-ref', ref, sha], { signal });
+    await git(clean, ['push', '--quiet', '--no-verify', '--', remoteUrl, `${ref}:${ref}`], {
+      signal,
+      env: gitEnv(auth),
+    });
+  });
+}
+
+/** Commits what the agent left uncommitted. Runs without any token in the environment. */
+async function commitLeftovers(
+  { workdir, branch, initial }: Workspace,
+  ref: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const run = (args: string[]) =>
+    git(workdir, [...NO_HOOKS, ...args], { signal, env: agentEnv(process.env) });
+  // A repository without a commit has no `HEAD` to parse, only the branch it will be on.
+  const current = await run(
+    initial ? ['symbolic-ref', '--short', 'HEAD'] : ['rev-parse', '--abbrev-ref', 'HEAD'],
+  );
+  if (current !== branch) {
+    throw new Error(`Der Agent hat den Branch gewechselt (${current} statt ${branch}).`);
+  }
+  if ((await run(['status', '--porcelain'])) === '') return;
+  await run(['add', '--all']);
+  await run([
+    '-c',
+    'user.name=Werkbank',
+    '-c',
+    'user.email=werkbank@localhost',
+    'commit',
+    '--quiet',
+    '--no-verify',
+    '-m',
+    `${ref}: Änderungen aus dem Lauf`,
+  ]);
+}
+
+async function runTests(
+  command: string,
+  cwd: string,
+  signal: AbortSignal,
+  timeoutMs = TEST_TIMEOUT_MS,
+): Promise<NonNullable<RunResult['tests']>> {
+  try {
+    const done = await exec(command, [], {
+      cwd,
+      env: agentEnv(process.env),
+      shell: true,
+      signal,
+      timeoutMs,
+    });
+    const output = `${done.stdout}\n${done.stderr}`.trim().slice(-OUTPUT_TAIL);
+    return { command, passed: done.code === 0, output };
+  } catch (error) {
+    signal.throwIfAborted();
+    return { command, passed: false, output: (error as Error).message };
+  }
+}
+
+/**
+ * Pushes the run branch from a throwaway repository that borrows the objects of the mirror.
+ * The refspec has no `+`, so anything but a fast-forward is refused by git.
+ */
+async function push(
+  workspace: Workspace,
+  token: string | undefined,
+  signal: AbortSignal,
+): Promise<void> {
+  const { mirror, branch, remoteUrl, defaultBranch } = workspace;
+  if (branch === defaultBranch) throw new Error('Auf den Standard-Branch wird nie gepusht.');
+  const ref = `refs/heads/${branch}`;
+  const sha = await git(mirror, ['rev-parse', '--verify', ref], { signal });
+
+  await withCleanRepo(async (clean) => {
+    await mkdir(join(clean, 'objects', 'info'), { recursive: true });
+    await writeFile(join(clean, 'objects', 'info', 'alternates'), `${join(mirror, 'objects')}\n`);
+    await git(clean, ['update-ref', ref, sha], { signal });
+
+    const env = gitEnv(authEnv(remoteUrl, token));
+    const symref = await git(clean, ['ls-remote', '--symref', '--', remoteUrl, 'HEAD'], {
+      signal,
+      env,
+    });
+    if (symref.split('\n').some((line) => line.startsWith(`ref: ${ref}\t`))) {
+      throw new Error('Auf den Standard-Branch wird nie gepusht.');
+    }
+    await git(clean, ['push', '--quiet', '--no-verify', '--', remoteUrl, `${ref}:${ref}`], {
+      signal,
+      env,
+    });
+  });
+}

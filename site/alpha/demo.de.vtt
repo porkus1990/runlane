@@ -1,0 +1,22 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:09.000
+Simulation. RAD-7 im Beispielprojekt Radatlas.
+Aufgabe: das Höhenprofil verbessern.
+
+00:00:09.000 --> 00:00:18.000
+Ein Agent bearbeitet die Karte im Beispiellauf.
+
+00:00:18.000 --> 00:00:27.000
+Der Agent fragt nach der Einheit der Höhenachse.
+Zur Wahl stehen Meter und Fuß.
+
+00:00:27.000 --> 00:00:36.000
+Die Antwort lautet Meter. Der Lauf geht weiter.
+
+00:00:36.000 --> 00:00:48.000
+Die Beispieldifferenz zeigt die Umstellung auf Meter.
+Die simulierte Prüfung besteht. Pull Request #42 erscheint.
+
+00:00:48.000 --> 00:01:15.000
+Der simulierte Merge schließt die Karte ab.

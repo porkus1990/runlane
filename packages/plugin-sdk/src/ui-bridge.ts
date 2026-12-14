@@ -1,0 +1,75 @@
+/**
+ * Bridge between a plugin's UI and the Werkbank (PLAN 9.1, point 5). The UI runs in an iframe with
+ * `sandbox="allow-scripts"` (opaque origin: no cookies, no access to the page) and a CSP without
+ * network access; `postMessage` is its only way out. This file has no imports: the web app and the
+ * server both use it.
+ */
+export const BRIDGE_VERSION = 1;
+
+/** Messages of the frame. */
+export type FrameMessage =
+  | { werkbank: 1; type: 'ready' }
+  | { werkbank: 1; type: 'resize'; height: number }
+  | { werkbank: 1; type: 'request'; id: number; method: string; params: unknown };
+
+/** Messages of the host. */
+export type HostMessage =
+  | { werkbank: 1; type: 'init'; context: unknown }
+  | { werkbank: 1; type: 'response'; id: number; ok: true; result: unknown }
+  | { werkbank: 1; type: 'response'; id: number; ok: false; error: string };
+
+/** What a UI entry script finds as `window.werkbank`. */
+export interface WerkbankBridge {
+  /** Resolves with the slot context (slot, plugin, project or card). */
+  ready: Promise<unknown>;
+  request(method: string, params?: unknown): Promise<unknown>;
+  resize(height?: number): void;
+}
+
+/** Plain script injected before the entry script of the plugin. */
+export const BRIDGE_SCRIPT = `(() => {
+  const pending = new Map();
+  let next = 0;
+  let init;
+  const ready = new Promise((resolve) => (init = resolve));
+  const post = (message) => parent.postMessage({ werkbank: ${BRIDGE_VERSION}, ...message }, '*');
+  addEventListener('message', (event) => {
+    const data = event.data;
+    if (event.source !== parent || !data || data.werkbank !== ${BRIDGE_VERSION}) return;
+    if (data.type === 'init') return init(data.context);
+    const call = data.type === 'response' && pending.get(data.id);
+    if (!call) return;
+    pending.delete(data.id);
+    if (data.ok) call.resolve(data.result);
+    else call.reject(new Error(data.error));
+  });
+  window.werkbank = Object.freeze({
+    ready,
+    request: (method, params) =>
+      new Promise((resolve, reject) => {
+        const id = ++next;
+        pending.set(id, { resolve, reject });
+        post({ type: 'request', id, method, params });
+      }),
+    resize: (height) =>
+      post({ type: 'resize', height: height ?? document.documentElement.scrollHeight }),
+  });
+  post({ type: 'ready' });
+})();`;
+
+/** Keeps a script from ending its own `<script>` element. */
+const inline = (code: string) => code.replace(/<\/(script)/gi, '<\\/$1');
+
+/** Complete document of a UI slot. The entry script must be self-contained (no imports). */
+export function frameDocument(entryScript: string): string {
+  const csp =
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'";
+  return [
+    '<!doctype html><html lang="de"><head><meta charset="utf-8">',
+    `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
+    '<meta name="viewport" content="width=device-width, initial-scale=1">',
+    '<style>:root{color-scheme:light dark}body{margin:0;font:14px system-ui,sans-serif}</style>',
+    `</head><body><div id="app"></div><script>${inline(BRIDGE_SCRIPT)}</script>`,
+    `<script type="module">${inline(entryScript)}</script></body></html>`,
+  ].join('');
+}

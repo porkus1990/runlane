@@ -1,0 +1,9 @@
+{
+  "title": "Schedule",
+  "catchUp": "Run once after a missed schedule",
+  "catchUpHint": "If Runlane was offline at the scheduled time, the card runs once at the next startup. With this disabled, the missed time is only recorded.",
+  "errors": {
+    "invalid": "The schedule is invalid. Check the cron expression, time zone and date. The date cannot be in the past.",
+    "not_understood": "Could not interpret the schedule. Use a German phrase such as “jeden Montag um 8”, or enter a date or cron expression."
+  }
+}

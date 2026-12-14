@@ -1,0 +1,65 @@
+{
+  "title": "Notifications",
+  "intro": "Get notified when something needs your attention, completes, or fails. Messages include only the card and title. Links point to {{url}} (configured through WERKBANK_PUBLIC_URL).",
+  "events": {
+    "title": "When to notify",
+    "waiting": "Waiting for approval or an answer",
+    "done": "Run completed",
+    "failed": "Run failed"
+  },
+  "push": {
+    "title": "Push to these devices",
+    "hint": "Tap to open the approval or run. On iPhone and iPad, add the site to your Home Screen first.",
+    "unsupported": "This browser cannot receive push notifications here. HTTPS or localhost is required.",
+    "add": "Enable on this device",
+    "denied": "The browser denied notification permission.",
+    "this": "This device",
+    "remove": "Remove"
+  },
+  "ntfy": {
+    "title": "ntfy",
+    "enabled": "Send via ntfy",
+    "url": "ntfy server",
+    "topic": "Topic",
+    "topicHint": "Use a hard-to-guess topic on public servers. Anyone who knows it can read the messages.",
+    "token": "Access token",
+    "tokenHint": "Required only if the server requires authentication."
+  },
+  "email": {
+    "title": "Email",
+    "enabled": "Send by email",
+    "host": "SMTP server",
+    "port": "Port",
+    "security": "Encryption",
+    "securities": {
+      "starttls": "STARTTLS (usually port 587)",
+      "tls": "TLS (usually port 465)",
+      "none": "None (only for a mail server on this machine)"
+    },
+    "user": "Username",
+    "password": "Password",
+    "from": "Sender",
+    "to": "Recipient"
+  },
+  "stored": "Saved. Leave blank to keep it.",
+  "save": "Save notifications",
+  "saved": "Saved.",
+  "test": {
+    "send": "Send test message",
+    "ok": "Sent",
+    "none": "No delivery method configured yet."
+  },
+  "channel": {
+    "push": "Push",
+    "ntfy": "ntfy",
+    "email": "Email"
+  },
+  "errors": {
+    "invalid_url": "The server URL must start with https:// (http:// is allowed only for localhost).",
+    "no_topic": "Enter a topic for ntfy.",
+    "email_incomplete": "Enter the server, sender and recipient for email.",
+    "secret_needed": "Re-enter the token or password when changing the server.",
+    "invalid_endpoint": "This push service URL is disallowed.",
+    "too_many_devices": "Too many devices registered."
+  }
+}

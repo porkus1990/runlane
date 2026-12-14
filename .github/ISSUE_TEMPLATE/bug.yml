@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem with Runlane
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Runlane version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, browser, installation method, runner and executor.
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps, expected behavior and actual behavior
+      description: Use synthetic data. Remove credentials, private URLs, personal data and raw logs. See SECURITY.md for confidential reporting.
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: List any checks performed and their results.

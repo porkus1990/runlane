@@ -1,0 +1,359 @@
+/** Card movement, polling and webhook endpoint with the fake provider. */
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { createFakeProvider, type FakeGitProvider } from '@werkbank/providers';
+import { createTestApp, loginOwner } from '../testing/app.ts';
+import { gitService, type GitService } from './service.ts';
+
+let app: FastifyInstance;
+let cookies: Record<string, string>;
+let provider: FakeGitProvider;
+let service: GitService;
+let tokens: string[];
+
+const repo = { owner: 'octo', name: 'demo' };
+
+async function post(url: string, payload: unknown = {}) {
+  const response = await app.inject({ method: 'POST', url, cookies, payload: payload as object });
+  expect(response.statusCode, response.body).toBeLessThan(300);
+  return response.statusCode === 204 ? null : response.json();
+}
+
+beforeEach(async () => {
+  app = await createTestApp();
+  cookies = await loginOwner(app);
+  provider = createFakeProvider();
+  service = gitService(app.ctx);
+  tokens = [];
+  service.setProviderFactory((token) => {
+    tokens.push(token);
+    return provider;
+  });
+});
+afterEach(() => app.close());
+
+async function setup() {
+  const { connection } = await post('/api/connections', {
+    type: 'github',
+    name: 'GitHub',
+    secret: 'github_pat_test_value',
+  });
+  const { columns } = await post('/api/projects', { slug: 'demo', name: 'Demo' });
+  await post('/api/projects/demo/repos', { provider: 'github', ...repo });
+  const running = columns.find((c: { role: string }) => c.role === 'running').id;
+  const newCard = async () => {
+    const { card } = await post('/api/projects/demo/cards', { column_id: running, title: 'X' });
+    const pr = await provider.openPullRequest(repo, {
+      head: `werkbank/demo-${card.number}`,
+      base: 'main',
+      title: 'X',
+      body: '',
+    });
+    // The fake's address has no github.com, only the path matters. The run service announces the
+    // end of a run like this.
+    app.ctx.events.publish({
+      type: 'run.updated',
+      project_id: null,
+      data: {
+        run: {
+          id: 'run',
+          card_id: card.id,
+          status: 'succeeded',
+          result: { summary: 's', pr_url: pr.url },
+        },
+      },
+    });
+    await expect.poll(() => stored(card.id).pr).toBeTruthy();
+    return { id: card.id as string, pr };
+  };
+  return { connection, newCard };
+}
+
+const stored = (id: string) => app.ctx.repos.cards.get(id)!;
+const role = (id: string) => app.ctx.repos.columns.get(stored(id).column_id)!.role;
+
+describe('pull requests', () => {
+  test('owner confirms a GitHub merge for the exact reviewed commit and target', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = `/api/cards/${id}/pull-request/merge`;
+    const github = pr.url.replace('example.org', 'github.com');
+    provider.pulls[0]!.url = github;
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url: github } });
+    let merges = 0;
+    provider.mergePullRequest = async (_repo, number, sha, method) => {
+      expect([number, sha, method]).toEqual([pr.number, pr.head_sha, 'squash']);
+      merges++;
+      provider.merge(number);
+    };
+    const checks = (state: 'success' | 'pending' | 'failure') =>
+      provider.setChecks(pr.head_sha, [{ name: 'CI', state, url: null }]);
+    checks('success');
+    const review = url.replace('/merge', '/review');
+    const files = [{ filename: 'app.ts', additions: 1, deletions: 0, patch: '+test' }];
+    Object.assign(provider, { pullFiles: async () => files });
+    expect((await app.inject({ method: 'GET', url: review, cookies })).json()).toMatchObject({
+      files,
+      sha: pr.head_sha,
+    });
+    const comment = { url: github, sha: pr.head_sha, body: 'Änderung geprüft' };
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: review,
+          cookies,
+          payload: { ...comment, sha: 'old' },
+        })
+      ).statusCode,
+    ).toBe(409);
+    let posted = '';
+    Object.assign(provider, {
+      commentIssue: async (_repo: unknown, _number: number, body: string) => {
+        posted = body;
+      },
+    });
+    expect(
+      (await app.inject({ method: 'POST', url: review, cookies, payload: comment })).statusCode,
+    ).toBe(204);
+    expect(posted).toBe(comment.body);
+    const preview = await app.inject({ method: 'GET', url, cookies });
+    expect(preview.json()).toMatchObject({
+      url: github,
+      sha: pr.head_sha,
+      base: 'main',
+      checks: 'success',
+    });
+    const payload = {
+      url: github,
+      sha: pr.head_sha,
+      base: 'main',
+      checks: 'success',
+      method: 'squash',
+    };
+    expect((await app.inject({ method: 'POST', url, payload })).statusCode).toBe(401);
+    const attempt = (patch: object = {}) =>
+      app.inject({ method: 'POST', url, cookies, payload: { ...payload, ...patch } });
+    for (const patch of [{ sha: 'changed' }, { base: 'other' }, { url: github + '1' }])
+      expect((await attempt(patch)).statusCode).toBe(409);
+    for (const state of ['pending', 'failure'] as const) {
+      checks(state);
+      expect((await attempt()).statusCode).toBe(409);
+    }
+    expect(merges).toBe(0);
+    provider.pulls[0]!.base = 'retargeted';
+    checks('success');
+    expect((await attempt()).statusCode).toBe(409);
+    provider.pulls[0]!.base = 'main';
+    provider.setChecks(pr.head_sha, []);
+    expect((await attempt()).statusCode).toBe(409);
+    checks('success');
+    expect((await attempt()).statusCode).toBe(204);
+    expect(stored(id).pr?.state).toBe('merged');
+    expect(role(id)).toBe('done');
+    expect((await attempt()).statusCode).toBe(409);
+    expect(merges).toBe(1);
+    expect(app.ctx.repos.auditLog.list()).toContainEqual(
+      expect.objectContaining({ action: 'git.merged', target: id }),
+    );
+  });
+  test('reopening a reviewed diff after a comment timeout never posts again', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = `/api/cards/${id}/pull-request/review`;
+    const github = pr.url.replace('example.org', 'github.com');
+    provider.pulls[0]!.url = github;
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url: github } });
+    Object.assign(provider, { pullFiles: async () => [] });
+    const check = () => app.inject({ method: 'GET', url, cookies });
+    const preview = (await check()).json();
+    let comments = 0;
+    provider.commentIssue = async (_repo, number, body) => {
+      expect([number, body]).toEqual([pr.number, 'Prüfung abgeschlossen']);
+      comments++;
+      throw new Error('simulated response timeout after receipt');
+    };
+    const comment = await app.inject({
+      method: 'POST',
+      url,
+      cookies,
+      payload: { sha: preview.sha, url: preview.url, body: 'Prüfung abgeschlossen' },
+    });
+    expect(comment.statusCode).toBe(502);
+    expect(comments).toBe(1);
+    expect((await check()).json()).toEqual(preview);
+    expect(comments).toBe(1);
+  });
+
+  test('a concurrent merge is refused and an ambiguous result reconciles without a second write', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = `/api/cards/${id}/pull-request/merge`;
+    const github = pr.url.replace('example.org', 'github.com');
+    provider.pulls[0]!.url = github;
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url: github } });
+    const check = () => app.inject({ method: 'GET', url, cookies });
+    const preview = (await check()).json();
+    expect(preview.checks).toBe('none');
+    const { sha, base, checks } = preview;
+    const merge = () =>
+      app.inject({
+        method: 'POST',
+        url,
+        cookies,
+        payload: { url: github, sha, base, checks, method: 'squash' },
+      });
+    let calls = 0;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    provider.mergePullRequest = async (_repo, number) => {
+      calls++;
+      await held;
+      provider.merge(number);
+      throw new Error('simulated response timeout after receipt');
+    };
+    const first = merge();
+    try {
+      await expect.poll(() => calls).toBe(1);
+      const competing = await merge();
+      expect(competing.statusCode).toBe(409);
+      expect(competing.json().error.code).toBe('git.merge_busy');
+    } finally {
+      release();
+    }
+    const ambiguous = await first;
+    expect(ambiguous.statusCode).toBe(502);
+    expect(ambiguous.json().error.code).toBe('git.merge_unknown');
+    expect((await check()).statusCode).toBe(409);
+    expect(calls).toBe(1);
+    await service.sync();
+    expect(stored(id).pr?.state).toBe('merged');
+    expect(role(id)).toBe('done');
+    expect((await merge()).statusCode).toBe(409);
+    expect(calls).toBe(1);
+  });
+
+  test('gives the run its token and audits it', async () => {
+    const { connection } = await setup();
+    const projectRepo = app.ctx.repos.projectRepos.list()[0]!;
+    expect(service.runSecrets(projectRepo, 'run1')).toEqual({
+      WERKBANK_GIT_TOKEN: 'github_pat_test_value',
+    });
+    expect(service.runSecrets({ ...projectRepo, provider: 'local' }, 'run1')).toEqual({});
+    expect(app.ctx.repos.auditLog.list()).toContainEqual(
+      expect.objectContaining({ action: 'secret.used', target: connection.id }),
+    );
+  });
+
+  test('an opened pull request moves the card to review', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    expect(role(id)).toBe('review');
+    expect(stored(id)).toMatchObject({
+      pr: { number: pr.number, state: 'open', checks: 'none' },
+    });
+    // A pull request of another repository is not taken over.
+    service.recordRunResult(id, 'r', { summary: 's', pr_url: 'https://x.test/a/b/pull/9' });
+    expect(stored(id).pr?.number).toBe(pr.number);
+  });
+
+  test('a repeated result from an earlier run cannot replace the current pull request', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const first = app.ctx.repos.runs.create({
+      card_id: id,
+      attempt: 1,
+      prompt: 'fixture',
+      executor: 'fake',
+      status: 'succeeded',
+    });
+    const latest = app.ctx.repos.runs.create({
+      card_id: id,
+      attempt: 2,
+      prompt: 'fixture',
+      executor: 'fake',
+      status: 'succeeded',
+    });
+    const newerPr = await provider.openPullRequest(repo, {
+      head: 'werkbank/newer',
+      base: 'main',
+      title: 'X',
+      body: '',
+    });
+    service.recordRunResult(id, latest.id, { summary: 'fixture', pr_url: newerPr.url });
+    expect(stored(id).pr?.url).toBe(newerPr.url);
+    const comments = app.ctx.repos.cardComments.listByCard(id).length;
+    service.recordRunResult(id, first.id, { summary: 'fixture', pr_url: pr.url });
+    expect(stored(id).pr?.url).toBe(newerPr.url);
+    expect(app.ctx.repos.cardComments.listByCard(id)).toHaveLength(comments);
+  });
+
+  test('polling tracks checks, merge and close', async () => {
+    const { newCard } = await setup();
+    const first = await newCard();
+    const second = await newCard();
+    provider.setChecks(first.pr.head_sha, [{ name: 'CI', state: 'success', url: null }]);
+    await post('/api/pull-requests/sync');
+    expect(stored(first.id).pr?.checks).toBe('success');
+    // One token read for the whole pass.
+    expect(tokens).toHaveLength(1);
+
+    provider.merge(first.pr.number);
+    provider.close(second.pr.number);
+    await service.sync();
+    await service.sync();
+    expect([role(first.id), role(second.id)]).toEqual(['done', 'todo']);
+    expect(stored(first.id).pr?.state).toBe('merged');
+    expect(stored(second.id).pr?.state).toBe('closed');
+    const comments = app.ctx.repos.cardComments.list().map((c) => c.body);
+    expect(comments.filter((c) => c.includes('gemergt'))).toHaveLength(1);
+    expect(comments.filter((c) => c.includes('ohne Merge'))).toHaveLength(1);
+  });
+
+  test.each(['webhook first', 'poll first'])(
+    '%s reconciles provider state only once',
+    async (order) => {
+      const { connection, newCard } = await setup();
+      const { id, pr } = await newCard();
+      const hook = await post(`/api/connections/${connection.id}/webhook`);
+      const path = new URL(hook.url).pathname;
+      const { signWebhook } = await import('@werkbank/providers');
+      const body = JSON.stringify({
+        action: 'closed',
+        repository: { name: 'demo', owner: { login: 'Octo' } },
+        pull_request: { number: pr.number, merged: true },
+      });
+      const deliver = (signature: string, url = path) =>
+        app.inject({
+          method: 'POST',
+          url,
+          headers: {
+            'content-type': 'application/json',
+            'x-github-event': 'pull_request',
+            'x-hub-signature-256': signature,
+          },
+          payload: body,
+        });
+
+      expect((await deliver(signWebhook('wrong', body))).statusCode).toBe(401);
+      expect((await deliver('', '/api/webhooks/github/nope')).statusCode).toBe(404);
+
+      // The payload claims "merged", but only the provider counts.
+      expect((await deliver(signWebhook(hook.secret, body))).statusCode).toBe(202);
+      await service.sync();
+      expect(role(id)).toBe('review');
+
+      provider.merge(pr.number);
+      if (order === 'poll first') await service.sync();
+      expect((await deliver(signWebhook(hook.secret, body))).statusCode).toBe(202);
+      if (order === 'webhook first') await expect.poll(() => role(id)).toBe('done');
+      await service.sync();
+      expect(role(id)).toBe('done');
+      expect(
+        app.ctx.repos.cardComments.list().filter((comment) => comment.body.includes('gemergt')),
+      ).toHaveLength(1);
+    },
+  );
+});

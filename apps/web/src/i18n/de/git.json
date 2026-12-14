@@ -1,0 +1,12 @@
+{
+  "errors": {
+    "pr_changed": "PR oder Checks geändert. Aktualisiere den PR-Status und prüfe die Änderungen erneut.",
+    "no_connection": "Keine eindeutige GitHub-Verbindung für dieses Repository.",
+    "merge_busy": "Der Merge läuft bereits.",
+    "merge_access": "GitHub verweigert den Zugriff. Prüfe die Verbindung und die Schreibrechte für den Repository-Inhalt.",
+    "merge_rejected": "GitHub lehnt den Merge ab. Prüfe Konflikte, Entwurfsstatus, Freigaben und Merge-Methode.",
+    "merge_unknown": "Keine Bestätigung von GitHub. Aktualisiere vor einem erneuten Versuch den PR-Status.",
+    "no_webhook": "Für diese Verbindung gibt es keinen Webhook.",
+    "bad_signature": "Die Signatur des Webhooks stimmt nicht."
+  }
+}

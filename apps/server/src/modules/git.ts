@@ -1,0 +1,152 @@
+/** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
+import type { FastifyPluginAsync } from 'fastify';
+import { z } from 'zod';
+import { actorOf } from '../auth/guard.ts';
+import { parse } from '../errors.ts';
+import { gitService } from '../git/service.ts';
+import type { RunSummary } from '../runs/service.ts';
+
+export const PR_POLL_MS = 5 * 60_000;
+
+type ById = { Params: { id: string } };
+
+const webhookSchema = z.object({
+  signing_token: z
+    .string()
+    .trim()
+    .regex(/^whsec_[A-Za-z0-9+/]{16,}={0,2}$/)
+    .optional(),
+});
+
+function json(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+const git: FastifyPluginAsync = async (app) => {
+  const service = gitService(app.ctx);
+  service.setLog((message) => app.log.warn(app.ctx.redactor.redact(message)));
+  const sync = (filter = {}) =>
+    void service.sync(filter).catch((error: Error) => {
+      app.log.warn(`PR-Abgleich fehlgeschlagen: ${app.ctx.redactor.redact(error.message)}`);
+    });
+
+  // The signature covers the raw bytes. The parser is local to this module.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser('*', { parseAs: 'buffer' }, (_request, body, done) => done(null, body));
+
+  app.post<{ Params: { provider: string; id: string } }>(
+    '/api/webhooks/:provider/:id',
+    {
+      config: { public: true, rateLimit: { max: 600, timeWindow: '1 minute' } },
+      bodyLimit: 10 * 1024 * 1024,
+    },
+    async (request, reply) => {
+      const filters = service.webhook(request.params.provider, request.params.id, {
+        headers: request.headers,
+        body: Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0),
+      });
+      for (const filter of filters) sync(filter);
+      return reply.status(202).send({ accepted: filters.length > 0 });
+    },
+  );
+
+  /**
+   * Returns the address and the secret to enter at the host; the secret is shown only now.
+   * GitLab's signing token is generated there and sent here as `signing_token`.
+   */
+  app.post<ById>(
+    '/api/connections/:id/webhook',
+    { config: { ownerOnly: true } },
+    async (request, reply) => {
+      // The body parser of this module hands over raw bytes.
+      const raw = Buffer.isBuffer(request.body) ? request.body.toString() : '';
+      const { signing_token } = raw ? parse(webhookSchema, json(raw)) : {};
+      const { path, secret } = service.createWebhook(
+        request.params.id,
+        actorOf(request),
+        signing_token,
+      );
+      return reply.status(201).send({ url: `${app.ctx.config.publicUrl}${path}`, secret });
+    },
+  );
+
+  app.post('/api/pull-requests/sync', async (_request, reply) => {
+    await service.sync();
+    return reply.status(204).send();
+  });
+
+  const mergeRoute = '/api/cards/:id/pull-request/merge';
+  const owner = { config: { ownerOnly: true } };
+  const reviewRoute = '/api/cards/:id/pull-request/review';
+  app.get<ById>(reviewRoute, owner, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return service.mergeCardPr(request.params.id, actorOf(request), undefined, { action: 'read' });
+  });
+  app.post<ById>(reviewRoute, owner, async (request, reply) => {
+    const data = parse(
+      z.strictObject({
+        sha: z.string().min(1),
+        url: z.string().url(),
+        body: z.string().trim().min(1).max(20000),
+      }),
+      Buffer.isBuffer(request.body) ? json(request.body.toString()) : null,
+    );
+    await service.mergeCardPr(request.params.id, actorOf(request), undefined, {
+      action: 'comment',
+      ...data,
+    });
+    return reply.status(204).send();
+  });
+  app.get<ById>(mergeRoute, owner, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return service.mergeCardPr(request.params.id, actorOf(request));
+  });
+  app.post<ById>(mergeRoute, owner, async (request, reply) => {
+    const body = Buffer.isBuffer(request.body) ? json(request.body.toString()) : null;
+    const confirmation = parse(
+      z.strictObject({
+        url: z.string().url(),
+        sha: z.string().min(1),
+        base: z.string().min(1),
+        checks: z.enum(['success', 'none']),
+        method: z.enum(['merge', 'squash', 'rebase']),
+      }),
+      body,
+    );
+    await service.mergeCardPr(request.params.id, actorOf(request), confirmation);
+    return reply.status(204).send();
+  });
+
+  let timer: NodeJS.Timeout | null = null;
+  let unsubscribe = () => {};
+  app.addHook('onReady', async () => {
+    unsubscribe = app.ctx.events.subscribe({
+      close: () => {},
+      send: (event) => {
+        if (event.type !== 'run.updated') return;
+        const { run } = event.data as { run: RunSummary };
+        if (run.status !== 'succeeded') return;
+        // After the run service has finished its own bookkeeping.
+        queueMicrotask(() => {
+          try {
+            service.recordRunResult(run.card_id, run.id, run.result);
+          } catch (error) {
+            app.log.warn(`PR nicht übernommen: ${(error as Error).message}`);
+          }
+        });
+      },
+    });
+    timer = setInterval(() => sync(), PR_POLL_MS);
+    timer.unref();
+  });
+  app.addHook('onClose', async () => {
+    if (timer) clearInterval(timer);
+    unsubscribe();
+  });
+};
+
+export default git;

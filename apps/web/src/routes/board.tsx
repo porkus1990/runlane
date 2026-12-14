@@ -1,0 +1,105 @@
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { defineRoute } from '../app/route.ts';
+import { boardQuery } from '../board/api.ts';
+import { NO_FILTERS } from '../board/filters.ts';
+import { useLiveBoard } from '../board/live.ts';
+import { Board } from '../components/board/Board.tsx';
+import { IssueSync } from '../components/issues/IssueSync.tsx';
+import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
+import { CardPanel } from '../components/card/CardPanel.tsx';
+import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
+import { errorText } from '../lib/api.ts';
+import { useAutomation, useLiveRuns } from '../runs/api.ts';
+
+/** Board of a project; with a card reference in the URL the card panel lies on top of it. */
+function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undefined }) {
+  const { t } = useTranslation('board');
+  const navigate = useNavigate();
+  const board = useQuery(boardQuery(slug));
+  const [filters, setFilters] = useState(NO_FILTERS);
+  useLiveBoard();
+  useLiveRuns();
+  const paused = useAutomation().data?.paused;
+
+  const open = useCallback(
+    (ref: string) => void navigate({ to: `/projects/${slug}/${ref}` }),
+    [navigate, slug],
+  );
+  const labels = useMemo(
+    () => [...new Set(board.data?.cards.flatMap((c) => c.labels))].sort(),
+    [board.data],
+  );
+
+  if (board.error) {
+    return (
+      <p role="alert" className="p-4 text-danger">
+        {errorText(t, board.error)}
+      </p>
+    );
+  }
+  if (!board.data) return <p className="p-4 text-muted">{t('common:loading')}</p>;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 pt-3">
+      {paused && (
+        <Link to="/settings" className="ml-auto shrink-0 text-sm text-warning underline">
+          {t('paused')}
+        </Link>
+      )}
+      <Board
+        slug={slug}
+        board={board.data}
+        filters={filters}
+        onOpen={open}
+        labels={labels}
+        onChange={setFilters}
+        project={
+          <>
+            <Link to="/" className="hidden lg:block text-muted hover:underline">
+              {t('back')}
+            </Link>
+            <span aria-hidden className="hidden lg:block text-muted">
+              /
+            </span>
+            <h1
+              className="min-w-0 truncate text-xl sm:text-2xl tracking-tight font-bold"
+              title={board.data.project.name}
+            >
+              {board.data.project.name}
+            </h1>
+          </>
+        }
+        options={
+          <>
+            <IssueSync project={board.data.project} />
+            <ProjectSettings project={board.data.project} repos={board.data.repos} />
+          </>
+        }
+      >
+        {/* Plugins of the project view; takes no room without any. */}
+        <div className="flex max-h-[35dvh] shrink-0 flex-col gap-2 overflow-y-auto px-4 empty:hidden">
+          <PluginSlot slot="project-tab" context={{ project_id: board.data.project.id }} />
+        </div>
+      </Board>
+      {cardRef && (
+        <CardPanel
+          key={cardRef}
+          cardRef={cardRef}
+          board={board.data}
+          onOpen={open}
+          onClose={() => void navigate({ to: `/projects/${slug}` })}
+        />
+      )}
+    </div>
+  );
+}
+
+function BoardPage() {
+  const { slug, card } = useParams({ strict: false }) as { slug: string; card?: string };
+  return <ProjectBoard key={slug} slug={slug} cardRef={card} />;
+}
+
+export default defineRoute({ path: '/projects/$slug/{-$card}', component: BoardPage, wide: true });

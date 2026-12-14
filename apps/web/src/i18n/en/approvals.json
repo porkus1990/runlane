@@ -1,0 +1,51 @@
+{
+  "nav": "Approvals",
+  "title": "Approvals",
+  "empty": "Nothing is waiting for your approval.",
+  "approve": "Approve",
+  "approveChanged": "Approve with changes",
+  "edit": "Edit",
+  "discard": "Discard",
+  "reject": "Deny",
+  "resume": "Continue run",
+  "note": "Note to the agent (optional)",
+  "expires": "Expires at {{time}}",
+  "invalidJson": "Enter valid JSON.",
+  "decided_one": "{{count}} resolved approval",
+  "decided_other": "{{count}} resolved approvals",
+  "kind": {
+    "plan": "Plan",
+    "tool_call": "Action",
+    "merge": "Merge",
+    "create_repo": "Create repository",
+    "send": "Send"
+  },
+  "status": {
+    "approved": "Approved",
+    "rejected": "Denied",
+    "expired": "Expired"
+  },
+  "field": {
+    "from": "From",
+    "to": "To",
+    "cc": "Cc",
+    "bcc": "Bcc",
+    "subject": "Subject",
+    "title": "Title",
+    "start": "Start",
+    "end": "End",
+    "location": "Location",
+    "attendees": "Attendees",
+    "text": "Explanation",
+    "body": "Text",
+    "call": "Invocation",
+    "more": "Additional details"
+  },
+  "errors": {
+    "expired": "This approval has expired.",
+    "decided": "A decision has already been made.",
+    "changed": "The request does not match the display. Reload the page.",
+    "not_expired": "This approval has not expired.",
+    "locked": "This action is blocked and cannot be approved."
+  }
+}

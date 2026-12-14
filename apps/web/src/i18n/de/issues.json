@@ -1,0 +1,19 @@
+{
+  "button": "Issues",
+  "title": "Issues spiegeln",
+  "mode": "GitHub-Issues",
+  "modes": {
+    "off": "Aus",
+    "import": "Importieren (Issues werden Karten)",
+    "two_way": "In beide Richtungen abgleichen"
+  },
+  "hints": {
+    "off": "Issues und Karten bleiben getrennt.",
+    "import": "Offene und neue Issues werden einmalig als Karten angelegt.",
+    "two_way": "Titel, Text, Status und Kommentare verknüpfter Karten werden abgeglichen. Kommentare aus der Runlane sind dann auf GitHub sichtbar."
+  },
+  "untrusted": "Importierte Karten starten nie von selbst einen Lauf. Lies den Text, bevor du ihn an einen Agent gibst.",
+  "sync": "Jetzt abgleichen",
+  "syncing": "Gleicht ab …",
+  "imported": "{{count}} Karten neu angelegt."
+}

@@ -1,0 +1,56 @@
+{
+  "title": "Google",
+  "intro": "Connect Runlane to your Google account using your own OAuth client for plugins such as Gmail. Remove the connection or replace the client secret under Connections.",
+  "redirect": {
+    "label": "Redirect URL",
+    "hint": "Enter this exact address in Google's Authorized redirect URIs. Google allows HTTPS and http://localhost and rejects IP addresses. The address comes from WERKBANK_PUBLIC_URL.",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "help": {
+    "title": "Guide to creating a Google client",
+    "project": "Create or select a project at console.cloud.google.com.",
+    "api": "Under APIs & Services → Library, enable the required API. For the Gmail plugin, enable the Gmail API.",
+    "consent": "In Google Auth Platform, set up the consent screen with an app name, email and External audience. Add the scopes below under Data Access.",
+    "client": "Under Clients, create a Web application OAuth client. Enter the redirect URL above and paste its client ID and secret below.",
+    "publish": "If the app is in Testing, add your account as a test user. Authorization expires after seven days in Testing. Publishing the app to Production removes that limit. Google may show an unverified app warning for personal use.",
+    "connect": "Enable the Gmail plugin under Plugins, then select Connect here and grant all listed permissions."
+  },
+  "scopes": {
+    "title": "Active plugins require these permissions:",
+    "none": "No enabled plugin uses Google. Enable one under Plugins first."
+  },
+  "form": {
+    "add": "Create Google client",
+    "name": "Name",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret"
+  },
+  "state": {
+    "open": "Disconnected",
+    "ok": "Connected",
+    "error": "Error. Reconnect.",
+    "missing": "Active plugins are missing permissions. Reconnect to grant them."
+  },
+  "actions": {
+    "connect": "Connect",
+    "reconnect": "Reconnect",
+    "check": "Check"
+  },
+  "outcome": {
+    "ok": "Google is connected.",
+    "denied": "Sign-in was canceled at Google.",
+    "expired": "Sign-in expired or belongs to a different session. Reconnect.",
+    "failed": "Sign-in failed. Check the client ID, secret and redirect URL.",
+    "missing_scopes": "Connected with missing permissions. Reconnect and grant all listed permissions."
+  },
+  "errors": {
+    "no_client_id": "This connection has no client ID.",
+    "no_scopes": "Enable a plugin that needs Google, such as Gmail, first.",
+    "not_connected": "Google is disconnected.",
+    "invalid_grant": "Google authorization expired or was revoked. Reconnect.",
+    "invalid_client": "Google rejected the client ID or secret.",
+    "unreachable": "Google is unreachable.",
+    "failed": "Google reported an error."
+  }
+}

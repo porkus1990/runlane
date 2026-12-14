@@ -1,0 +1,78 @@
+{
+  "id": "opencode",
+  "label": "opencode",
+  "command": "opencode",
+  "args": ["run", "--format", "json", "{{model_args}}", "{{resume_args}}"],
+  "model_args": ["--model", "{{model}}"],
+  "resume_args": ["--session", "{{session}}"],
+  "output": "jsonl",
+  "rules": [
+    {
+      "emit": "session",
+      "when": {
+        "type": ["step_start", "error"]
+      },
+      "id": "sessionID"
+    },
+    {
+      "emit": "message",
+      "when": {
+        "type": "text"
+      },
+      "text": "part.text"
+    },
+    {
+      "emit": "tool",
+      "when": {
+        "type": "tool_use"
+      },
+      "id": "part.callID",
+      "name": "part.tool",
+      "input": "part.state.input",
+      "output": "part.state.output|part.state.error",
+      "failed_when": {
+        "part.state.status": "error"
+      }
+    },
+    {
+      "emit": "usage",
+      "when": {
+        "type": "step_finish"
+      },
+      "input_tokens": "part.tokens.input",
+      "output_tokens": "part.tokens.output",
+      "cache_read_tokens": "part.tokens.cache.read",
+      "cache_write_tokens": "part.tokens.cache.write",
+      "cost_usd": "part.cost"
+    },
+    {
+      "emit": "error",
+      "when": {
+        "type": "error"
+      },
+      "text": "error.data.message|error.name",
+      "fatal": true
+    }
+  ],
+  "mcp": {
+    "format": "opencode-env",
+    "variable": "OPENCODE_CONFIG_CONTENT"
+  },
+  "models": {
+    "command": ["models"],
+    "pattern": "^([\\w.-]+/\\S+)$"
+  },
+  "sources": [
+    "opencode run --help, opencode models --help (1.19.6)",
+    "https://opencode.ai/docs/cli/",
+    "https://opencode.ai/docs/mcp-servers/",
+    "https://opencode.ai/docs/config/"
+  ],
+  "unverified": [
+    "Alles gegen ein lokales Fake-Modell geprüft, nicht gegen einen echten Anbieter.",
+    "Ereignisformat von --format json ist nicht dokumentiert, nur aufgezeichnet.",
+    "OPENCODE_CONFIG_CONTENT steht nicht auf der Config-Doku-Seite (in 1.19.6 geprüft); die aktuelle Doku zeigt ein neueres MCP-Format (mcp.servers).",
+    "MCP über HTTP (type remote).",
+    "Kein --auto: Aktionen, für die opencode nachfragt, lehnt es im Lauf ab."
+  ]
+}

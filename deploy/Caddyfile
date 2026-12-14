@@ -1,0 +1,4 @@
+{$WERKBANK_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy werkbank:4317
+}

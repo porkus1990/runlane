@@ -1,0 +1,53 @@
+{
+  "title": "System diagnostics",
+  "open": "Open system diagnostics",
+  "refresh": "Check again",
+  "unknown": "Unknown",
+  "checked": "Checked on {{time}}",
+  "installation": "Installation and data",
+  "version": "Runlane version",
+  "node": "Node.js",
+  "platform": "Platform",
+  "db": "Database",
+  "git": "Git on the server",
+  "space": "Free space",
+  "backup": "Backup status",
+  "lastBackup": "Last backup",
+  "agents": "Executors and runners",
+  "reachability": "{{online}} online · {{busy}} busy · {{offline}} offline",
+  "openAgents": "Manage agents",
+  "runs": "Runs finished in the last 24 hours",
+  "report": "Diagnostic report",
+  "reportHint": "Review the values before saving. The report stays on your device.",
+  "preview": "Preview report",
+  "download": "Download report",
+  "state": {
+    "ok": "OK",
+    "error": "Error",
+    "unknown": "Unknown",
+    "stale": "Out of date",
+    "disabled": "Disabled"
+  },
+  "login": {
+    "chatgpt": "Signed in with ChatGPT",
+    "apiKey": "API key active",
+    "connected": "CLI signed in",
+    "signedOut": "CLI signed out",
+    "unknown": "Sign-in unverified",
+    "unavailable": "Local sign-in unavailable"
+  },
+  "notice": {
+    "db_error": "Retry the database check.",
+    "git_missing": "Check Git on the server.",
+    "storage_low": "Free space on the data drive.",
+    "storage_unknown": "Free space could not be determined.",
+    "backup_missing": "Create the first backup.",
+    "backup_stale": "The last backup is more than 36 hours old.",
+    "backup_invalid": "Verify the backup using the operations guide.",
+    "runner_offline": "Check runners under Agents.",
+    "cli_missing": "Install an agent CLI on a runner.",
+    "login_unknown": "Check sign-in on the runner.",
+    "login_required": "Sign in to the CLI on the runner.",
+    "partial": "Some values are missing. Check the status again."
+  }
+}
