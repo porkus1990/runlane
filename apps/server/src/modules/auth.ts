@@ -14,6 +14,7 @@ const auth: FastifyPluginAsync = async (app) => {
     repos.auditLog.create({ actor, action, details });
 
   app.get('/api/auth/status', { config: { public: true } }, async () => ({
+    ...(app.ctx.config.oidc ? { oidc: true, required: app.ctx.config.oidc.required } : {}),
     setup_required: repos.users.count() === 0,
   }));
 
@@ -38,17 +39,19 @@ const auth: FastifyPluginAsync = async (app) => {
     });
     app.ctx.setupToken = null;
     audit(`user:${user.id}`, 'auth.setup');
-    startSession(app.ctx, reply, user.id);
+    if (!app.ctx.config.oidc?.required) startSession(app.ctx, reply, user.id);
     return reply.status(201).send({ ok: true });
   });
 
   app.post('/api/auth/login', { config: publicRoute }, async (request, reply) => {
+    if (app.ctx.config.oidc?.required)
+      throw new AppError(403, 'auth.forbidden', 'SSO ist erforderlich.');
     const input = parse(loginSchema, request.body);
     const user = repos.users.findByEmail(input.email);
     let valid = false;
     if (user) valid = await verifyPassword(user.password_hash, input.password);
     else await verifyDummy(input.password);
-    if (!user || !valid) {
+    if (!user || !valid || repos.access.identity(user.id)?.disabled) {
       audit('system', 'auth.login_failed', { email: input.email });
       throw new AppError(401, 'auth.invalid_credentials', 'E-Mail oder Passwort ist falsch.');
     }
@@ -58,7 +61,10 @@ const auth: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/api/auth/logout', { config: { sessionOnly: true } }, async (request, reply) => {
-    if (request.auth?.kind === 'session') repos.sessions.delete(request.auth.sessionId);
+    if (request.auth?.kind === 'session') {
+      repos.sessions.delete(request.auth.sessionId);
+      app.ctx.live.revoke('session', request.auth.sessionId);
+    }
     audit(actorOf(request), 'auth.logout');
     reply.clearCookie(SESSION_COOKIE, { path: '/' });
     return { ok: true };

@@ -4,7 +4,7 @@
 
 Runlane is a self-hosted Kanban board for AI agents. Describe a task on a card, move it to the column that starts runs, and follow the agent's progress. Answer questions and review approvals in the app. For Code cards, review the result on a dedicated branch or in a pull request.
 
-Runlane is in alpha and intended for trusted projects. The embedded runner shares the server's permissions. See [security and privacy](docs/en/security.md) before running an agent.
+Runlane is in alpha and intended for trusted projects. The embedded runner is disabled by default. Use a separate worker without access to server files. Upgrading from Alpha 1 ends existing browser sessions. See [team access and deployment](docs/en/enterprise.md). See [security and privacy](docs/en/security.md) before running an agent.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/alpha/en/overview-390.png">

@@ -10,6 +10,7 @@ export const meQuery = queryOptions({
 
 export const statusQuery = queryOptions({
   queryKey: ['auth', 'status'],
-  queryFn: () => api<{ setup_required: boolean }>('/auth/status'),
+  queryFn: () =>
+    api<{ setup_required: boolean; oidc?: boolean; required?: boolean }>('/auth/status'),
   staleTime: 0,
 });

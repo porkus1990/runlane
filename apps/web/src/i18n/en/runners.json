@@ -34,5 +34,7 @@
   "confirmRevoke": "Revoke token “{{name}}”? The runner will be disconnected.",
   "errors": {
     "token_required": "Runners need an API token with the “runner” permission."
-  }
+  },
+  "project": "Project access",
+  "globalAccess": "All projects"
 }

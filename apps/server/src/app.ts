@@ -7,6 +7,7 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createRepositories, type DatabaseHandle } from '@werkbank/db';
 import { createRedactor } from '@werkbank/shared';
+import { LiveAccess } from './auth/live.ts';
 import { guard } from './auth/guard.ts';
 import { ensureOwner } from './auth/owner.ts';
 import type { Config } from './config.ts';
@@ -39,11 +40,19 @@ export async function buildApp({
   lookup = systemLookup,
 }: AppOptions): Promise<FastifyInstance> {
   const redactor = createRedactor();
+  if (config.oidc) redactor.addSecret(config.oidc.secret);
+  if (config.metricsToken) redactor.addSecret(config.metricsToken);
   if (config.masterKey) redactor.addSecret(config.masterKey);
 
   const app = Fastify({
     logger: {
       level: config.logLevel,
+      serializers: {
+        req: (req: { method: string; url: string }) => ({
+          method: req.method,
+          url: req.url.split('?')[0],
+        }),
+      },
       redact: [
         'req.headers.authorization',
         'req.headers.cookie',
@@ -72,6 +81,7 @@ export async function buildApp({
     config,
     db,
     repos,
+    live: new LiveAccess(),
     events: new EventHub(),
     redactor,
     fetcher,
@@ -89,8 +99,13 @@ export async function buildApp({
 
   app.addHook('onRequest', async (request) => guard(ctx, request));
   app.addHook('onSend', async (_request, reply) => {
+    if (!reply.hasHeader('Content-Security-Policy'))
+      reply.header(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; frame-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
+      );
     reply.header('X-Content-Type-Options', 'nosniff');
-    reply.header('X-Frame-Options', 'DENY');
+    if (!reply.hasHeader('X-Frame-Options')) reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'no-referrer');
   });
 

@@ -35,8 +35,7 @@ const app = await buildApp({ config, db });
 
 // `WERKBANK_EMBEDDED_RUNNER=0` leaves all runs to remote runners.
 await app.ready();
-const embedded =
-  process.env.WERKBANK_EMBEDDED_RUNNER === '0' ? null : await startEmbeddedRunner(app);
+const embedded = config.embeddedRunner ? await startEmbeddedRunner(app) : null;
 
 let closing = false;
 const shutdown = async () => {

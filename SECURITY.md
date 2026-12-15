@@ -4,12 +4,12 @@
 
 Runlane ist im Alpha-Stadium. Verwende vertrauenswürdige Repositories, Plugins und Runner. Für den lokalen Einstieg ist der Docker-Port an die Loopback-Adresse gebunden.
 
-Verbindungen, Automatikgrenzen, Freigabeentscheidungen, Unterbrechen eines Laufs und GitHub-Review erfordern eine Besitzersitzung. Mitglieder können Läufe im gemeinsamen Board abbrechen.
+Verbindungen, Automatikgrenzen, Unterbrechen eines Laufs und Merge erfordern eine Besitzersitzung. Projektleitungen und Reviewer dürfen in ihren Projekten Freigaben entscheiden und Pull Requests kommentieren. Entwickler und Projektleitungen können dort Läufe starten und abbrechen. [Rollen und Betriebsgrenzen](docs/enterprise.md).
 
 ## Vor dem ersten Agentenlauf
 
 - Ein Git-Worktree trennt Änderungen am Code. Er isoliert keine Prozesse. Shell-Befehle laufen mit den Rechten des Runner-Benutzers.
-- Der eingebaute Runner teilt diese Rechte mit dem Server. Für getrennten Betrieb setze `WERKBANK_EMBEDDED_RUNNER=0` und richte einen [separaten Runner](docs/betrieb.md#server-und-agents-trennen) ein.
+- Der eingebaute Runner ist standardmäßig aus. Falls aktiviert, teilt er diese Rechte mit dem Server. Für getrennten Betrieb setze `WERKBANK_EMBEDDED_RUNNER=0` und richte einen [separaten Runner](docs/betrieb.md#server-und-agents-trennen) ein.
 - Beschränke Git-Berechtigungen auf die benötigten Repositories. Prüfe Änderungen und externe Aktionen vor der Freigabe. Texte aus Issues, E-Mails und Dateien können Anweisungen an den Agenten enthalten.
 - Bewahre Datenverzeichnis, Backups, Einrichtungslinks und Schlüssel vertraulich auf. Prüfe Protokolle und Screenshots vor der Weitergabe.
 

@@ -138,7 +138,7 @@ test('settings, review, approvals and run control enforce the Alpha owner policy
     {
       method: 'POST',
       url: `/api/runs/${fixture}/cancel`,
-      expected: [401, 404, 404, 403, 404, 403],
+      expected: [401, 404, 403, 403, 404, 403],
     },
   ] as const;
   const identities = [

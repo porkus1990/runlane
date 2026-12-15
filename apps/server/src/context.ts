@@ -1,5 +1,6 @@
 import type { DatabaseHandle, Repositories } from '@werkbank/db';
 import type { Redactor } from '@werkbank/shared';
+import type { LiveAccess } from './auth/live.ts';
 import type { Config } from './config.ts';
 import type { ConnectionService } from './connections/service.ts';
 import type { EventHub } from './events.ts';
@@ -10,6 +11,7 @@ export interface AppContext {
   config: Config;
   db: DatabaseHandle;
   repos: Repositories;
+  live: LiveAccess;
   events: EventHub;
   /** Register secrets here as soon as they are decrypted. */
   redactor: Redactor;

@@ -4,7 +4,7 @@
 
 Runlane ist ein selbst gehostetes Kanban-Board für KI-Agenten. Du beschreibst eine Aufgabe auf einer Karte und schiebst sie nach **Umsetzung**. Ein Runner führt sie aus. Rückfragen beantwortest du direkt auf der Karte. Bei Code-Aufgaben prüfst du das Ergebnis auf einem eigenen Branch oder in einem Pull Request.
 
-**Alpha für vertrauenswürdige Projekte.** Der eingebaute Runner teilt sich die Systemrechte mit dem Server. Lies vor dem ersten Agentenlauf die [Sicherheitshinweise](SECURITY.md).
+**Alpha für vertrauenswürdige Projekte.** Der eingebaute Runner ist standardmäßig deaktiviert. Verwende einen eigenen Runner ohne Zugriff auf Serverdaten. Beim Upgrade von Alpha 1 ist eine erneute Anmeldung erforderlich. [Teamzugriff, SSO und Betriebsgrenzen](docs/enterprise.md). Lies vor dem ersten Agentenlauf die [Sicherheitshinweise](SECURITY.md).
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/alpha/de/overview-390.png">

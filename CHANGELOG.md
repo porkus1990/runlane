@@ -2,7 +2,13 @@
 
 [English](docs/en/changelog.md)
 
-## Unveröffentlicht
+## 0.1.0-alpha.2 in Vorbereitung
+
+- Der eingebaute Runner ist standardmäßig aus. Vor der Migration [Umstieg und Teamzugriff](docs/enterprise.md) lesen. Das Upgrade beendet bestehende Sitzungen.
+- Projektrollen, projektgebundene Tokens, SSO, widerrufbare Sitzungen und Sandbox für Plugin-Seiten.
+- Einmal-Runner, Metriken und Alarmregeln, externer Backup-Test und signierte Herkunft im Kandidatenworkflow.
+
+## 0.1.0-alpha.1
 
 - Projektboards mit Karten für Code, Recherche und Aktionen, Abhängigkeiten und Rückfragen.
 - Eingebauter Runner und Remote-Runner mit separaten Git-Worktrees für Code-Aufgaben.

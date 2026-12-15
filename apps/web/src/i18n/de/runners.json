@@ -8,8 +8,16 @@
   "maxParallel": "Gleichzeitig",
   "version": "Version",
   "seen": "Zuletzt gesehen",
-  "kind": { "embedded": "im Server", "remote": "eigener Rechner", "cloud": "Cloud" },
-  "status": { "online": "Online", "busy": "Ausgelastet", "offline": "Offline" },
+  "kind": {
+    "embedded": "im Server",
+    "remote": "eigener Rechner",
+    "cloud": "Cloud"
+  },
+  "status": {
+    "online": "Online",
+    "busy": "Ausgelastet",
+    "offline": "Offline"
+  },
   "add": {
     "title": "Weiteren Rechner anbinden",
     "hint": "Jeder Runner braucht ein eigenes Token. Zuerst das Programm im Ordner der Runlane bauen (apps/runner/dist/werkbank-runner.mjs), auf den anderen Rechner kopieren und dort installieren (Linux oder WSL, Node ab 22.18).",
@@ -26,5 +34,7 @@
   "confirmRevoke": "Token „{{name}}“ widerrufen? Der Runner wird getrennt.",
   "errors": {
     "token_required": "Runner brauchen ein API-Token mit dem Recht „runner“."
-  }
+  },
+  "project": "Projektzugriff",
+  "globalAccess": "Alle Projekte"
 }

@@ -15,7 +15,7 @@ Nimm an, dass ein Agent durch Texte aus Mails, Issues oder Webseiten fremdgesteu
 
 ## Was nicht geschützt ist
 
-**Runlane hat keine Sandbox.** Läuft ein Agent mit Shell (Code- und Neues-Projekt-Karten; bei `gemini-cli`, `codex-cli`, `opencode` auch andere) als derselbe Benutzer auf demselben Rechner wie der Server, kann er `master.key` und die Datenbank lesen und ändern, also alle Geheimnisse entschlüsseln und sich Freigaben selbst erteilen. Auch `setup_command`, `test_command` und CI führen Code aus dem Repository aus.
+**Runlane hat keine Sandbox.** Läuft ein Agent mit Shell (Code- und Neues-Projekt-Karten) als derselbe Benutzer auf demselben Rechner wie der Server, kann er `master.key` und die Datenbank lesen und ändern, also alle Geheimnisse entschlüsseln und sich Freigaben selbst erteilen. Auch `setup_command`, `test_command` und CI führen Code aus dem Repository aus.
 
 Wer Geheimnisse wirklich schützen will, trennt Server und Agents:
 
@@ -23,7 +23,7 @@ Wer Geheimnisse wirklich schützen will, trennt Server und Agents:
 - Server und Runner in getrennten Containern ohne gemeinsames Volume und ohne Docker-Socket, oder
 - Server auf einem VPS, Code-Läufe auf deinem PC.
 
-Der eingebaute Runner (Standard, auch im Docker-Image) ist bequem, aber nicht getrennt. Die Schritte für einen eigenen Benutzer stehen in `docs/betrieb.md`, Abschnitt „Server und Agents trennen“.
+Der eingebaute Runner ist standardmäßig aus. Die Schritte für einen eigenen Benutzer stehen in `docs/betrieb.md`, Abschnitt „Server und Agents trennen“.
 
 Auch getrennt bleibt für den Agent erreichbar, was der Runner selbst braucht: Claude-Anmeldung, Runner-Token und die Git-Tokens und API-Schlüssel der Läufe. Begrenze Git-Tokens auf die nötigen Repositories.
 

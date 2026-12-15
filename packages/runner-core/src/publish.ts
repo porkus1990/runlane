@@ -149,7 +149,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
   ): Promise<void> {
     const command = assignment.project.defaults.test_command;
     // The tests are code the agent may have written: where it got no shell, none of it runs here.
-    if (command && restrictionOf(assignment.mcp_config) === 'no_shell') {
+    if (command && restrictionOf(assignment.mcp_config)) {
       openPoints.push(
         'Tests nicht ausgeführt: Der Lauf hatte keine Shell (Schutz von Zugangsdaten).',
       );

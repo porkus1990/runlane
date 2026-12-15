@@ -58,12 +58,25 @@ const plugins: FastifyPluginAsync = async (app) => {
   app.get<{ Params: { id: string; index: string } }>(
     '/api/plugins/:id/ui/:index',
     { config: { sessionOnly: true } },
-    async (request) => {
+    async (request, reply) => {
       const active = service.active(request.params.id);
       const entry = active?.manifest.ui[Number(request.params.index)];
       if (!active || !entry) throw notFound();
       // `active` has checked that the entry lies inside the plugin folder.
-      return { html: frameDocument(readFileSync(join(active.dir, entry.entry), 'utf8')) };
+      const html = frameDocument(readFileSync(join(active.dir, entry.entry), 'utf8'));
+      reply.header('Cache-Control', 'no-store').header('Vary', 'Sec-Fetch-Dest');
+      if (request.headers['sec-fetch-dest'] === 'iframe') {
+        // Unlike srcdoc this document has its own policy. Keep it opaque even if embedded elsewhere.
+        return reply
+          .type('text/html')
+          .header('X-Frame-Options', 'SAMEORIGIN')
+          .header(
+            'Content-Security-Policy',
+            "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+          )
+          .send(html);
+      }
+      return { html };
     },
   );
 };

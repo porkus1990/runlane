@@ -18,6 +18,14 @@ function subscribe(handler: Handler): () => void {
       if (connected) void queryClient.invalidateQueries();
       connected = true;
     };
+    source.onerror = () => {
+      if (source?.readyState !== EventSource.CLOSED) return;
+      void fetch('/api/auth/me', { cache: 'no-store' })
+        .then((response) => {
+          if (response.status === 401) location.replace('/login');
+        })
+        .catch(() => {});
+    };
     source.onmessage = (message: MessageEvent<string>) => {
       const event = JSON.parse(message.data) as ServerEvent;
       for (const each of handlers) each(event);

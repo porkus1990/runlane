@@ -1,4 +1,5 @@
 /** Projects and their repositories (PLAN 5.2). */
+import { visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { createRepositories, sortKeyBetween } from '@werkbank/db';
 import { DEFAULT_COLUMNS, projectCreateSchema, type Project } from '@werkbank/shared';
@@ -47,7 +48,10 @@ const projects: FastifyPluginAsync = async (app) => {
     return {
       projects: repos.projects
         .listSorted()
-        .filter((p) => archived === undefined || p.archived === archived)
+        .filter(
+          (p) =>
+            visible(ctx, request.auth, p.id) && (archived === undefined || p.archived === archived),
+        )
         .map((p) => ({
           ...p,
           card_counts: Object.fromEntries(
@@ -123,7 +127,9 @@ const projects: FastifyPluginAsync = async (app) => {
     if (!project.archived) {
       throw new AppError(409, 'board.project_not_archived', 'Archiviere das Projekt zuerst.');
     }
+    const bound = repos.apiTokens.list().filter((t) => t.project_id === project.id);
     repos.projects.delete(project.id);
+    for (const token of bound) ctx.live.revoke('token', token.id);
     repos.auditLog.create({
       actor: actorOf(request),
       action: 'project.deleted',

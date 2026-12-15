@@ -1,4 +1,5 @@
 /** Run API, live streams, automation switches and the background work of the run service. */
+import { visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { idSchema, runStatusSchema, type RunEventRecord } from '@werkbank/shared';
@@ -78,6 +79,7 @@ const runs: FastifyPluginAsync = async (app) => {
       .filter((run) => {
         const card = cards.get(run.card_id)!;
         return (
+          visible(ctx, request.auth, card.project_id) &&
           (!q ||
             matches?.has(run.id) ||
             [
@@ -194,7 +196,9 @@ const runs: FastifyPluginAsync = async (app) => {
     const heartbeat = setInterval(() => response.write(': ping\n\n'), HEARTBEAT_MS);
     const close = () => response.end();
     streams.add(close);
+    const release = ctx.live.watch(request.auth!, ctx, close);
     response.on('close', () => {
+      release();
       streams.delete(close);
       clearInterval(heartbeat);
       unsubscribe();

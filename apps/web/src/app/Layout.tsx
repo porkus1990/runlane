@@ -36,20 +36,25 @@ export function Layout() {
   const links = (
     <>
       <nav aria-label={t('nav.label')} className="flex min-w-0 flex-col gap-1 lg:flex-row">
-        {navEntries.map((entry) => (
-          <Link
-            key={entry.path}
-            to={entry.path}
-            onClick={() => setMenu(false)}
-            className={`flex min-h-11 items-center rounded-control px-2 hover:bg-surface-2 sm:px-3 ${entry.path === '/' && inProject ? 'font-semibold shadow-[inset_0_-3px_var(--brand)]' : ''}`}
-            activeProps={{
-              className: 'bg-surface-2 font-semibold shadow-[inset_0_-3px_var(--brand)]',
-            }}
-            activeOptions={{ exact: entry.path === '/' }}
-          >
-            {t(entry.labelKey)}
-          </Link>
-        ))}
+        {navEntries
+          .filter(
+            (entry) =>
+              user?.role === 'owner' || !['/agents', '/import', '/system'].includes(entry.path),
+          )
+          .map((entry) => (
+            <Link
+              key={entry.path}
+              to={entry.path}
+              onClick={() => setMenu(false)}
+              className={`flex min-h-11 items-center rounded-control px-2 hover:bg-surface-2 sm:px-3 ${entry.path === '/' && inProject ? 'font-semibold shadow-[inset_0_-3px_var(--brand)]' : ''}`}
+              activeProps={{
+                className: 'bg-surface-2 font-semibold shadow-[inset_0_-3px_var(--brand)]',
+              }}
+              activeOptions={{ exact: entry.path === '/' }}
+            >
+              {t(entry.labelKey)}
+            </Link>
+          ))}
       </nav>
       <Button variant="ghost" className="lg:order-1" onClick={() => logout.mutate()}>
         {t('nav.logout')}

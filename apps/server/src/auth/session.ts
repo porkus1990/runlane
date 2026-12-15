@@ -3,9 +3,9 @@ import type { AppContext } from '../context.ts';
 import { hashToken, randomToken } from './tokens.ts';
 
 export const SESSION_COOKIE = 'werkbank_session';
-const MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 export function startSession(ctx: AppContext, reply: FastifyReply, userId: string): void {
+  const MAX_AGE_SECONDS = ctx.config.sessionHours * 3600;
   const token = randomToken();
   ctx.repos.sessions.deleteExpired(new Date().toISOString());
   ctx.repos.sessions.create({

@@ -3,7 +3,7 @@
  * restrict access through their route config:
  *
  * - `public: true`: no login needed (login, webhooks with their own signature check)
- * - `ownerOnly: true`: only an owner session
+ * - `ownerOnly: true`: owner session by default, see the explicit project review policy
  * - `sessionOnly: true`: only a logged-in browser, no API token
  * - `scopes: [...]`: API tokens need one of these (default: `api:read`/`api:write` by method)
  */
@@ -11,6 +11,7 @@ import type { FastifyRequest } from 'fastify';
 import type { ApiScope, ApiToken, PublicUser } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
+import { restricted, authorizeProject } from './access.ts';
 import { SESSION_COOKIE } from './session.ts';
 import { hashToken } from './tokens.ts';
 
@@ -29,16 +30,16 @@ function authenticate(ctx: AppContext, request: FastifyRequest): Auth | null {
   const token = bearer(request);
   if (token !== null) {
     const found = ctx.repos.apiTokens.findByHash(hashToken(token));
-    if (!found || (found.expires_at !== null && found.expires_at < now)) return null;
+    if (!found || (found.expires_at !== null && found.expires_at <= now)) return null;
     ctx.repos.apiTokens.update(found.id, { last_used_at: now });
     return { kind: 'token', token: found };
   }
   const cookie = request.cookies[SESSION_COOKIE];
   if (!cookie) return null;
   const session = ctx.repos.sessions.findByTokenHash(hashToken(cookie));
-  if (!session || session.expires_at < now) return null;
+  if (!session || session.expires_at <= now) return null;
   const user = ctx.repos.users.get(session.user_id);
-  if (!user) return null;
+  if (!user || ctx.repos.access.identity(user.id)?.disabled) return null;
   const { password_hash: _hash, passkeys: _passkeys, ...publicUser } = user;
   return { kind: 'session', sessionId: session.id, user: publicUser };
 }
@@ -63,7 +64,8 @@ export function guard(ctx: AppContext, request: FastifyRequest): void {
 
   const auth = authenticate(ctx, request);
   if (!auth) throw new AppError(401, 'auth.required', 'Bitte anmelden.');
-  if (config.ownerOnly && (auth.kind !== 'session' || auth.user.role !== 'owner')) {
+  if (restricted(auth)) authorizeProject(ctx, request, auth);
+  else if (config.ownerOnly && (auth.kind !== 'session' || auth.user.role !== 'owner')) {
     throw new AppError(403, 'auth.forbidden', 'Keine Berechtigung.');
   }
   if (auth.kind === 'token') {

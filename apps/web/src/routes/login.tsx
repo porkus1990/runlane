@@ -27,30 +27,40 @@ function Login() {
 
   return (
     <AuthScreen title={t('login.title')}>
-      <form onSubmit={submit} className="flex flex-col gap-4">
-        <Field
-          label={t('field.email')}
-          name="email"
-          type="email"
-          autoComplete="username"
-          required
-        />
-        <Field
-          label={t('field.password')}
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
-        {login.error && (
-          <p role="alert" className="text-danger">
-            {errorText(t, login.error)}
-          </p>
-        )}
-        <Button type="submit" disabled={login.isPending}>
-          {t('login.submit')}
-        </Button>
-      </form>
+      {status.data?.oidc && (
+        <a
+          href="/api/auth/oidc/start"
+          className="mb-3 block rounded-control border border-border p-3 text-center font-medium hover:bg-surface-2"
+        >
+          {t('login.sso')}
+        </a>
+      )}
+      {!status.data?.required && (
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <Field
+            label={t('field.email')}
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+          />
+          <Field
+            label={t('field.password')}
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+          {login.error && (
+            <p role="alert" className="text-danger">
+              {errorText(t, login.error)}
+            </p>
+          )}
+          <Button type="submit" disabled={login.isPending}>
+            {t('login.submit')}
+          </Button>
+        </form>
+      )}
     </AuthScreen>
   );
 }

@@ -27,6 +27,7 @@ export interface RestoreOptions {
   dataDir: string;
   /** `WERKBANK_MASTER_KEY`; if set, no key file is restored. */
   envKey: string | null;
+  requireKey?: boolean;
   now?: Date;
 }
 
@@ -42,6 +43,7 @@ export function restoreBackup({
   source,
   dataDir,
   envKey,
+  requireKey = false,
   now = new Date(),
 }: RestoreOptions): RestoreResult {
   readManifest(source);
@@ -78,6 +80,8 @@ export function restoreBackup({
       keyFile,
     );
 
+    if (requireKey && (keyStatus === 'wrong' || keyStatus === 'missing'))
+      throw new Error('Der passende Tresorschlüssel fehlt. Nichts geändert.');
     const replaced = [
       DATABASE_FILE,
       `${DATABASE_FILE}-wal`,

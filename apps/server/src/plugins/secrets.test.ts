@@ -233,6 +233,13 @@ describe('plugin secrets and the agent', () => {
     expect(seen[0]!.ctx.restrict).toBe('no_shell');
   });
 
+  test.each(['research', 'action'])('rejects incompatible %s before dispatch', async (kind) => {
+    const card = await start({ kind, agent_config: { executor: 'other' } });
+    await ended(card, 'failed');
+    expect(runOf(card).exit_reason).toBe('shell_lock_unsupported');
+    expect(seen).toEqual([]);
+  });
+
   test('a code card without plugin secrets keeps its shell', async () => {
     during = async () => {};
     const card = await start({ agent_config: { executor: 'fake' } });

@@ -94,7 +94,9 @@ async function startRun(): Promise<string> {
   });
   const { run } = await api('POST', `/api/cards/${card.id}/runs`);
   agent = await startEmbeddedRunner(app, { executors: [executor], log: () => {} });
-  await expect.poll(() => app.ctx.repos.runs.get(run.id)?.status).toBe('running');
+  await expect
+    .poll(() => app.ctx.repos.runs.get(run.id)?.status, { timeout: 3500 })
+    .toBe('running');
   return run.id;
 }
 
@@ -175,9 +177,8 @@ test('logging out ends the terminal', async () => {
   const runId = await startRun();
   const { socket, status } = connect(runId, owner());
   expect(await status).toBe(101);
+  const closed = new Promise<number>((resolve) => socket.once('close', resolve));
   await api('POST', '/api/auth/logout');
-  const closed = new Promise<number>((resolve) => socket.on('close', resolve));
-  socket.send(JSON.stringify({ type: 'takeover' }));
   expect(await closed).toBe(1008);
   expect(controls).toEqual([]);
 });

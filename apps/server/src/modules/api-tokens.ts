@@ -16,6 +16,7 @@ const apiTokens: FastifyPluginAsync = async (app) => {
 
   app.post('/api/api-tokens', { config }, async (request, reply) => {
     const input = parse(apiTokenCreateSchema, request.body);
+    if (input.project_id && !repos.projects.get(input.project_id)) throw notFound();
     // The clear text is returned exactly once.
     const secret = randomToken('wb_');
     const token = repos.apiTokens.create({ ...input, hash: hashToken(secret) });
@@ -32,6 +33,7 @@ const apiTokens: FastifyPluginAsync = async (app) => {
     { config },
     async (request, reply) => {
       if (!repos.apiTokens.delete(request.params.id)) throw notFound();
+      app.ctx.live.revoke('token', request.params.id);
       repos.auditLog.create({
         actor: actorOf(request),
         action: 'api_token.deleted',

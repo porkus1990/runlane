@@ -29,7 +29,7 @@ The embedded runner sees the server user's Git installation and agent CLIs. Inst
 
 ## Separate runner
 
-Set `WERKBANK_EMBEDDED_RUNNER=0` for a deployment with no embedded runner. Prefer a separate unprivileged user without sudo, Docker access or access to server files, or a separate machine. The runner connects to the server.
+The embedded runner is disabled by default. Keep `WERKBANK_EMBEDDED_RUNNER=0`. Prefer a separate unprivileged user without sudo, Docker access or access to server files, or a separate machine. The runner connects to the server.
 
 1. In Settings → Runners, generate a unique token.
 2. Run `pnpm --filter @werkbank/runner build` in the checkout. Copy `apps/runner/dist/werkbank-runner.mjs` to the runner machine.
@@ -72,7 +72,7 @@ For a copy outside the volume, mount that backup directory read-only to `/import
 | `WERKBANK_OWNER_EMAIL`, `WERKBANK_OWNER_PASSWORD` | Create the owner at first startup instead of using the setup link |
 | `WERKBANK_LOG_LEVEL` | Logging verbosity. Default is `info` |
 | `WERKBANK_BACKUP` | Set to `0` to disable daily backup |
-| `WERKBANK_EMBEDDED_RUNNER` | Set to `0` when you only use separate runners |
+| `WERKBANK_EMBEDDED_RUNNER` | Default `0`. Use `1` only on isolated development systems |
 | `WERKBANK_PROJECTS_ROOT` | Runner directory searched by local-folder imports |
 | `WERKBANK_WORKTREE_DAYS` | Runner worktree retention in days. Default is 14 and `0` disables removal |
 

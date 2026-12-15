@@ -8,6 +8,7 @@ import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
 import { formatTime } from '../components/card/actor.ts';
 import { Field } from '../components/Field.tsx';
+import { projectsQuery } from '../board/api.ts';
 import { meQuery } from '../lib/auth.ts';
 import { api, errorText } from '../lib/api.ts';
 import { useServerEvent } from '../lib/events.ts';
@@ -91,12 +92,14 @@ function Tokens() {
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey: tokensQuery.queryKey });
   const tokens = useQuery(tokensQuery);
+  const projects = useQuery(projectsQuery);
+  const [project, setProject] = useState('');
   const [name, setName] = useState('');
   const create = useMutation({
     mutationFn: () =>
       api<{ secret: string }>('/api-tokens', {
         method: 'POST',
-        body: { name, scopes: ['runner'] },
+        body: { name, project_id: project || null, scopes: ['runner'] },
       }),
     onSuccess: () => {
       setName('');
@@ -126,6 +129,21 @@ function Tokens() {
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
+        <label className="flex min-w-0 flex-col gap-1.5 text-sm">
+          {t('project')}
+          <select
+            className="min-h-11 rounded-control border border-border bg-bg px-2"
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+          >
+            <option value="">{t('globalAccess')}</option>
+            {projects.data?.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <Button type="submit" disabled={create.isPending}>
           {t('add.create')}
         </Button>
@@ -143,7 +161,13 @@ function Tokens() {
         <ul className="flex flex-col">
           {own.map((token) => (
             <li key={token.id} className="flex flex-wrap items-center gap-x-3">
-              <span className="break-all">{token.name}</span>
+              <span className="break-all">
+                {token.name} ·{' '}
+                {token.project_id
+                  ? (projects.data?.find((p) => p.id === token.project_id)?.name ??
+                    token.project_id)
+                  : t('globalAccess')}
+              </span>
               <span className="text-sm text-muted">{formatTime(token.created_at)}</span>
               <Button
                 variant="ghost"

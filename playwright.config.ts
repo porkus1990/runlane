@@ -37,6 +37,7 @@ export default defineConfig({
       WERKBANK_HOST: '127.0.0.1',
       WERKBANK_PUBLIC_URL: '',
       // Scripted executor: run specs, and approvals that steer runs through the card text.
+      WERKBANK_EMBEDDED_RUNNER: '1',
       WERKBANK_FAKE_EXECUTOR: '1',
       // The import spec scans this folder and lets the fake agent analyse it.
       WERKBANK_PROJECTS_ROOT: 'data/e2e-projects',

@@ -6,7 +6,8 @@
     "text": "Lege dein erstes Projekt an.",
     "demo": "Demo ausprobieren",
     "create": "Projekt anlegen",
-    "setup": "Einrichtung fortsetzen"
+    "setup": "Einrichtung fortsetzen",
+    "member": "Bisher wurde dir kein Projekt zugewiesen."
   },
   "noCards": "Noch keine Karten",
   "waiting": "Wartet auf dich",

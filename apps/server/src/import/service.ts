@@ -431,6 +431,12 @@ export class ImportService {
 
   /** The next queued task this runner can take. */
   claim(runner: Runner): Assignment | null {
+    if (
+      runner.kind === 'remote' &&
+      runner.token_id &&
+      this.#ctx.repos.apiTokens.get(runner.token_id)?.project_id
+    )
+      return null;
     const jobs = this.#jobs().map((job) => ({ job, state: read(job) }));
     if (!jobs.some((j) => j.state.tasks.some((t) => t.status === 'queued'))) return null;
     const automation = automationState(this.#ctx);
@@ -719,7 +725,7 @@ export class ImportService {
       project,
       repo,
       prompt: task.prompt,
-      mcp_config: null,
+      mcp_config: { werkbank_restrict: 'no_shell', mcpServers: {} },
       secrets,
       limits: LIMITS[task.kind],
     };

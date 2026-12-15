@@ -43,6 +43,7 @@ export const sessionFixture: Session = {
 };
 
 export const apiTokenFixture: ApiToken = {
+  project_id: null,
   ...base(3),
   name: 'PC-Runner',
   hash: 'b'.repeat(64),

@@ -24,6 +24,8 @@ const runners: FastifyPluginAsync = async (app) => {
     },
     (socket, request) => {
       if (request.auth?.kind !== 'token') return socket.close(1008);
+      const release = app.ctx.live.watch(request.auth, app.ctx, () => socket.close(1008));
+      socket.once('close', release);
       hub.accept(socketConnection(socket), { kind: 'remote', token: request.auth.token });
     },
   );

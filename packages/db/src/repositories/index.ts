@@ -1,3 +1,4 @@
+import { accessRepository } from './access.ts';
 import type { Db } from '../database.ts';
 import { apiTokenRepository } from './api-tokens.ts';
 import { approvalRepository } from './approvals.ts';
@@ -23,6 +24,7 @@ import { userRepository } from './users.ts';
 /** All repositories bound to one database (or transaction). */
 export function createRepositories(db: Db) {
   return {
+    access: accessRepository(db),
     apiTokens: apiTokenRepository(db),
     approvals: approvalRepository(db),
     attachments: attachmentRepository(db),

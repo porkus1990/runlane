@@ -2,7 +2,13 @@
 
 [Deutsch](../../CHANGELOG.md)
 
-## Unreleased alpha
+## 0.1.0-alpha.2 in development
+
+- Embedded execution now requires opt-in. The upgrade revokes browser sessions. Read [deployment notes](enterprise.md) before upgrading.
+- Project roles, project-bound API and runner tokens, OIDC, session controls and isolated plugin documents.
+- Disposable worker profile, monitoring, encrypted recovery checks and candidate attestations.
+
+## 0.1.0-alpha.1
 
 - Project boards, Code, Research and Action cards, dependencies, questions, and dedicated Git worktrees for Code runs.
 - Embedded and separate runners, Git connections, pull request review, and explicit GitHub merge confirmation.
