@@ -6,6 +6,14 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
     data: { name: 'Team Demo', slug: 'team-demo' },
   });
   expect(created.ok()).toBe(true);
+  const added = await page.request.post('/api/projects/team-demo/cards', {
+    data: {
+      column_id: (await created.json()).columns[0].id,
+      title: 'Nur zur Ansicht',
+      body: 'Öffentliche Probe',
+    },
+  });
+  expect(added.ok()).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/settings');
   await page.getByLabel('Vollständiger Name').fill('Test Team');
@@ -30,6 +38,11 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
     await expect(view.getByRole('button', { name: 'Neues Projekt' })).toHaveCount(0);
     await view.getByRole('link', { name: /Team Demo/ }).click();
     await expect(view).toHaveURL(/projects\/team-demo/);
+    await view.getByText('Nur zur Ansicht', { exact: true }).click();
+    const card = view.getByRole('dialog', { name: 'TEAM-DEMO-1' });
+    await expect(card.getByText('Öffentliche Probe')).toBeVisible();
+    await expect(card.getByRole('textbox')).toHaveCount(0);
+    await expect(view.getByRole('button', { name: 'Neue Karte' })).toHaveCount(0);
     page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Sperren', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Entsperren', exact: true })).toBeVisible();

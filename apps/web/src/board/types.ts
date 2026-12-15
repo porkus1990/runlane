@@ -15,6 +15,7 @@ export type ApiCard = Card & { ref: string };
 export type ProjectSummary = Project & { card_counts: Partial<Record<ColumnRole, number>> };
 
 export interface BoardData {
+  permissions?: { edit: boolean; manage: boolean; review: boolean };
   project: Project;
   columns: Column[];
   repos: ProjectRepo[];

@@ -22,7 +22,7 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
   const [filters, setFilters] = useState(NO_FILTERS);
   useLiveBoard();
   useLiveRuns();
-  const paused = useAutomation().data?.paused;
+  const paused = useAutomation(!board.data?.permissions).data?.paused;
 
   const open = useCallback(
     (ref: string) => void navigate({ to: `/projects/${slug}/${ref}` }),
@@ -73,15 +73,19 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
           </>
         }
         options={
-          <>
-            <IssueSync project={board.data.project} />
-            <ProjectSettings project={board.data.project} repos={board.data.repos} />
-          </>
+          !board.data.permissions && (
+            <>
+              <IssueSync project={board.data.project} />
+              <ProjectSettings project={board.data.project} repos={board.data.repos} />
+            </>
+          )
         }
       >
         {/* Plugins of the project view; takes no room without any. */}
         <div className="flex max-h-[35dvh] shrink-0 flex-col gap-2 overflow-y-auto px-4 empty:hidden">
-          <PluginSlot slot="project-tab" context={{ project_id: board.data.project.id }} />
+          {!board.data.permissions && (
+            <PluginSlot slot="project-tab" context={{ project_id: board.data.project.id }} />
+          )}
         </div>
       </Board>
       {cardRef && (

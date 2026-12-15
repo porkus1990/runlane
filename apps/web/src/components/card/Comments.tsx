@@ -42,19 +42,26 @@ export function useQuestion(detail: CardDetail) {
   return { waiting, question: open?.kind === 'question' ? open : undefined };
 }
 
-export function CommentForm({ detail }: { detail: CardDetail }) {
+export function CommentForm({
+  detail,
+  commentOnly = false,
+}: {
+  detail: CardDetail;
+  commentOnly?: boolean;
+}) {
   const { t } = useTranslation('card');
   const add = useAddComment(detail.card.ref);
   const action = useRunAction();
   const { waiting, question } = useQuestion(detail);
-  const answering = !!waiting || !!question;
+  const answering = !commentOnly && (!!waiting || !!question);
   const [body, setBody] = useState('');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!body.trim()) return;
     const done = { onSuccess: () => setBody('') };
     // The run stores the answer on the card itself.
-    if (waiting) action.mutate({ type: 'input', id: waiting.id, text: body.trim() }, done);
+    if (!commentOnly && waiting)
+      action.mutate({ type: 'input', id: waiting.id, text: body.trim() }, done);
     else add.mutate({ body, kind: answering ? 'answer' : 'comment' }, done);
   };
 

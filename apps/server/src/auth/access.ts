@@ -18,6 +18,18 @@ export function projectRole(ctx: AppContext, auth: Auth, project: string) {
   return ctx.repos.access.membership(auth.user.id, project)?.role;
 }
 
+export function permissions(ctx: AppContext, auth: Auth | null, project: string) {
+  if (!auth || !restricted(auth)) return {};
+  const role = projectRole(ctx, auth, project);
+  return {
+    permissions: {
+      edit: role === 'developer' || role === 'lead',
+      manage: role === 'lead',
+      review: role === 'reviewer' || role === 'lead',
+    },
+  };
+}
+
 export function visible(ctx: AppContext, auth: Auth | null, project: string | null) {
   return !!auth && (!restricted(auth) || (!!project && !!projectRole(ctx, auth, project)));
 }

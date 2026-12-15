@@ -72,17 +72,20 @@ export const CARD_CLASS =
   'flex flex-col gap-2 rounded-control border border-border bg-surface p-3 text-left shadow-xs select-none';
 
 export const CardTile = memo(function CardTile({
+  canEdit,
   card,
   blocked,
   onOpen,
 }: {
   card: ApiCard;
   blocked: boolean;
+  canEdit: boolean;
   onOpen: (ref: string) => void;
 }) {
   const { t } = useTranslation();
   const [quick, setQuick] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    disabled: !canEdit,
     id: card.id,
     data: { type: 'card' },
   });
@@ -91,14 +94,14 @@ export const CardTile = memo(function CardTile({
     <li className="relative [contain-intrinsic-size:auto_5rem] [content-visibility:auto]">
       <div
         ref={setNodeRef}
-        {...attributes}
+        {...(canEdit ? attributes : { role: 'button', tabIndex: 0 })}
         {...listeners}
         style={{ transform: CSS.Translate.toString(transform), transition }}
         className={`${CARD_CLASS} cursor-pointer hover:border-accent ${isDragging ? 'opacity-40' : ''}`}
         onClick={() => onOpen(card.ref)}
         onKeyDown={(event) => {
           // Space picks the card up (dnd-kit), Enter opens it.
-          if (event.key === 'Enter' && !isDragging) {
+          if ((event.key === 'Enter' || (!canEdit && event.key === ' ')) && !isDragging) {
             event.preventDefault();
             onOpen(card.ref);
           } else listeners?.['onKeyDown']?.(event);
@@ -106,14 +109,16 @@ export const CardTile = memo(function CardTile({
       >
         <CardFace card={card} blocked={blocked} />
       </div>
-      <button
-        type="button"
-        className="absolute right-0 top-0 grid size-10 place-items-center rounded-control text-muted hover:bg-surface-2"
-        aria-label={card.ref + ' · ' + t('card:quick.title')}
-        onClick={() => setQuick(true)}
-      >
-        <Icon name="more" />
-      </button>
+      {canEdit && (
+        <button
+          type="button"
+          className="absolute right-0 top-0 grid size-10 place-items-center rounded-control text-muted hover:bg-surface-2"
+          aria-label={card.ref + ' · ' + t('card:quick.title')}
+          onClick={() => setQuick(true)}
+        >
+          <Icon name="more" />
+        </button>
+      )}
       {quick && (
         <QuickActions
           card={card}

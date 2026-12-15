@@ -1,5 +1,5 @@
 /** Projects and their repositories (PLAN 5.2). */
-import { visible } from '../auth/access.ts';
+import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { createRepositories, sortKeyBetween } from '@werkbank/db';
 import { DEFAULT_COLUMNS, projectCreateSchema, type Project } from '@werkbank/shared';
@@ -94,7 +94,11 @@ const projects: FastifyPluginAsync = async (app) => {
   app.get<Id>('/api/projects/:id/board', async (request) => {
     const project = findProject(ctx, request.params.id);
     const cards = repos.cards.search({ project_id: project.id, archived: false });
-    return { ...details(project), cards: apiCards(ctx, cards) };
+    return {
+      ...permissions(ctx, request.auth, project.id),
+      ...details(project),
+      cards: apiCards(ctx, cards),
+    };
   });
 
   app.patch<Id>('/api/projects/:id', async (request) => {

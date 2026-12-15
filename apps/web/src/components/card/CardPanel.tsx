@@ -58,7 +58,12 @@ export function CardPanel({
           </span>
         )
       }
-      footer={detail.data && <CommentForm detail={detail.data} />}
+      footer={
+        detail.data &&
+        (board.permissions?.edit || board.permissions?.review || !board.permissions) && (
+          <CommentForm detail={detail.data} commentOnly={board.permissions?.edit === false} />
+        )
+      }
       title={detail.data?.card.ref ?? cardRef.toUpperCase()}
       onClose={onClose}
     >
@@ -68,8 +73,37 @@ export function CardPanel({
         </p>
       )}
       {detail.isPending && <p className="text-muted">{t('common:loading')}</p>}
-      {detail.data && <CardBody detail={detail.data} board={board} onOpen={onOpen} />}
+      {detail.data &&
+        (board.permissions?.edit === false ? (
+          <ReadOnlyCard detail={detail.data} review={board.permissions.review} />
+        ) : (
+          <CardBody detail={detail.data} board={board} onOpen={onOpen} />
+        ))}
     </Dialog>
+  );
+}
+
+function ReadOnlyCard({ detail, review }: { detail: CardDetail; review: boolean }) {
+  const { t } = useTranslation('card');
+  const { card } = detail;
+  return (
+    <>
+      <h2 className="text-xl font-semibold break-words">{card.title}</h2>
+      <MarkdownView text={card.body} />
+      {card.acceptance && (
+        <Section title={t('acceptance')} open>
+          <MarkdownView text={card.acceptance} />
+        </Section>
+      )}
+      <CardApprovals cardRef={card.ref} />
+      <CardRuns card={card} readOnly review={review} />
+      <Section title={t('comment.title', { count: detail.comments.length })} open>
+        <Comments detail={detail} />
+      </Section>
+      <Section title={t('history.title')}>
+        <History events={detail.events} />
+      </Section>
+    </>
   );
 }
 
@@ -91,6 +125,7 @@ function CardBody({
   const move = useMoveCard(board.project.slug);
   const plugins = useQuery({
     ...pluginsQuery,
+    enabled: !board.permissions,
     queryFn: () => api<{ plugins: PluginView[] }>('/plugins'),
   });
   const kinds = pluginKinds(plugins.data?.plugins ?? []);
@@ -273,8 +308,10 @@ function CardBody({
         </Section>
       </div>
 
-      <CardRuns card={card} />
-      <PluginSlot slot="card-panel" kind={card.custom_kind} context={{ card_id: card.id }} />
+      <CardRuns card={card} review={board.permissions?.review} />
+      {!board.permissions && (
+        <PluginSlot slot="card-panel" kind={card.custom_kind} context={{ card_id: card.id }} />
+      )}
       <div>
         <Section title={t('comment.title', { count: detail.comments.length })} open>
           <Comments detail={detail} />

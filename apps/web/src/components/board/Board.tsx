@@ -54,6 +54,8 @@ export function Board({
   onOpen: (ref: string) => void;
 }) {
   const { t } = useTranslation('board');
+  const canEdit = board.permissions?.edit ?? true;
+  const canManage = board.permissions?.manage ?? true;
   const moveCard = useMoveCard(slug);
   const changeColumn = useColumnChange(slug);
   const [dragged, setDragged] = useState<{ id: string; lists: Lists } | null>(null);
@@ -121,6 +123,7 @@ export function Board({
 
   // `n` adds a card to the focused column, else to the first one.
   useEffect(() => {
+    if (!canEdit) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'n' || event.ctrlKey || event.metaKey || event.altKey) return;
       if (typing(event.target) || document.querySelector('dialog[open]')) return;
@@ -133,7 +136,7 @@ export function Board({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [columns]);
+  }, [columns, canEdit]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -222,44 +225,50 @@ export function Board({
         onChange={onChange}
         actions={
           <>
-            <button
-              className="tool brand"
-              aria-label={t('create')}
-              disabled={!first}
-              onClick={() => {
-                const column = window.matchMedia('(max-width: 639px)').matches ? target : first;
-                if (column) setAdding(column.id);
-              }}
-            >
-              <Icon name="plus" />
-              <span className="hidden sm:inline">{t('create')}</span>
-            </button>
-            <div className="hidden xl:flex items-center gap-1">
-              {options}
-              <button className="tool" onClick={() => setNewColumn(true)}>
-                {t('column.new')}
+            {canEdit && (
+              <button
+                className="tool brand"
+                aria-label={t('create')}
+                disabled={!first}
+                onClick={() => {
+                  const column = window.matchMedia('(max-width: 639px)').matches ? target : first;
+                  if (column) setAdding(column.id);
+                }}
+              >
+                <Icon name="plus" />
+                <span className="hidden sm:inline">{t('create')}</span>
               </button>
-            </div>
-            <button
-              aria-label={t('options')}
-              className="grid size-11 shrink-0 place-items-center xl:hidden"
-              onClick={() => setShowOptions(true)}
-            >
-              <Icon name="more" />
-            </button>
-            {showOptions && (
-              <Dialog title={t('options')} onClose={() => setShowOptions(false)}>
-                {options}
+            )}
+            {canManage && (
+              <>
+                <div className="hidden xl:flex items-center gap-1">
+                  {options}
+                  <button className="tool" onClick={() => setNewColumn(true)}>
+                    {t('column.new')}
+                  </button>
+                </div>
                 <button
-                  className="tool"
-                  onClick={() => {
-                    setShowOptions(false);
-                    setNewColumn(true);
-                  }}
+                  aria-label={t('options')}
+                  className="grid size-11 shrink-0 place-items-center xl:hidden"
+                  onClick={() => setShowOptions(true)}
                 >
-                  {t('column.new')}
+                  <Icon name="more" />
                 </button>
-              </Dialog>
+                {showOptions && (
+                  <Dialog title={t('options')} onClose={() => setShowOptions(false)}>
+                    {options}
+                    <button
+                      className="tool"
+                      onClick={() => {
+                        setShowOptions(false);
+                        setNewColumn(true);
+                      }}
+                    >
+                      {t('column.new')}
+                    </button>
+                  </Dialog>
+                )}
+              </>
             )}
           </>
         }
@@ -332,6 +341,8 @@ export function Board({
           >
             {columns.map((column) => (
               <BoardColumn
+                canManage={canManage}
+                canEdit={canEdit}
                 key={column.id}
                 slug={slug}
                 column={column}

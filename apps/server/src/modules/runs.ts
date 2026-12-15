@@ -1,5 +1,5 @@
 /** Run API, live streams, automation switches and the background work of the run service. */
-import { visible } from '../auth/access.ts';
+import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { idSchema, runStatusSchema, type RunEventRecord } from '@werkbank/shared';
@@ -113,7 +113,11 @@ const runs: FastifyPluginAsync = async (app) => {
   app.get<Id>('/api/runs/:id', async (request) => {
     const run = service.get(request.params.id);
     const { card, project } = findCard(ctx, run.card_id);
-    return { run, card: { id: card.id, ref: cardRef(project, card), title: card.title } };
+    return {
+      ...permissions(ctx, request.auth, project.id),
+      run,
+      card: { id: card.id, ref: cardRef(project, card), title: card.title },
+    };
   });
 
   app.get<Id>('/api/cards/:id/runs', async (request) => {

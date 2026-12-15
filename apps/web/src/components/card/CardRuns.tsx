@@ -17,7 +17,15 @@ import { formatTime } from './actor.ts';
 import { MergeButton } from './MergeButton.tsx';
 
 /** Pull request of the card (AP 2.5); the server also asks the provider every few minutes. */
-function PullRequest({ pr, card }: { pr: NonNullable<ApiCard['pr']>; card: ApiCard }) {
+function PullRequest({
+  pr,
+  card,
+  review,
+}: {
+  pr: NonNullable<ApiCard['pr']>;
+  card: ApiCard;
+  review?: boolean;
+}) {
   const { t } = useTranslation('runs');
   const owner = useQuery(meQuery).data?.role === 'owner';
   // A change arrives as `card.updated`.
@@ -31,16 +39,18 @@ function PullRequest({ pr, card }: { pr: NonNullable<ApiCard['pr']>; card: ApiCa
           checks: t(`board:checks.${pr.checks}`),
         })}
       </a>
-      <Button variant="ghost" disabled={sync.isPending} onClick={() => sync.mutate()}>
-        {t('pr.refresh')}
-      </Button>
-      {owner &&
+      {owner && (
+        <Button variant="ghost" disabled={sync.isPending} onClick={() => sync.mutate()}>
+          {t('pr.refresh')}
+        </Button>
+      )}
+      {(owner || review) &&
         !card.archived &&
         pr.state === 'open' &&
         /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(pr.url) && (
           <>
             <Review id={card.id} />
-            <MergeButton key={pr.url} cardId={card.id} pr={pr} />
+            {owner && <MergeButton key={pr.url} cardId={card.id} pr={pr} />}
           </>
         )}
       {sync.error && <Recovery error={sync.error} />}
@@ -48,10 +58,19 @@ function PullRequest({ pr, card }: { pr: NonNullable<ApiCard['pr']>; card: ApiCa
   );
 }
 
-export function CardRuns({ card }: { card: ApiCard }) {
+export function CardRuns({
+  card,
+  readOnly = false,
+  review,
+}: {
+  card: ApiCard;
+  readOnly?: boolean;
+  review?: boolean;
+}) {
   const { t } = useTranslation('runs');
   const data = useQuery(cardRunsQuery(card.ref));
-  const automation = useAutomation();
+  const owner = useQuery(meQuery).data?.role === 'owner';
+  const automation = useAutomation(owner);
   const start = useRunAction();
   useLiveRuns();
 
@@ -74,7 +93,7 @@ export function CardRuns({ card }: { card: ApiCard }) {
       {latest?.status === 'queued' && automation.data?.budget_exhausted && (
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
-      {card.pr && <PullRequest card={card} pr={card.pr} />}
+      {card.pr && <PullRequest card={card} pr={card.pr} review={review} />}
       {data.data && runs.length === 0 && <p className="text-sm text-muted">{t('list.empty')}</p>}
       <ul className="flex flex-col gap-2">
         {runs.map((run) => (
@@ -94,11 +113,11 @@ export function CardRuns({ card }: { card: ApiCard }) {
           </li>
         ))}
       </ul>
-      {latest?.status === 'needs_input' && (
+      {!readOnly && latest?.status === 'needs_input' && (
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
       )}
-      {latest && <RunActions key={latest.id} run={latest} answer={false} />}
-      {!open && !card.archived && data.data && (
+      {!readOnly && latest && <RunActions key={latest.id} run={latest} answer={false} />}
+      {!readOnly && !open && !card.archived && data.data && (
         <Button
           variant="secondary"
           className="self-start"
