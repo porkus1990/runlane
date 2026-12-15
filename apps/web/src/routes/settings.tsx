@@ -19,7 +19,7 @@ function Settings() {
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
       {sections
-        .filter(([, section]) => !section.ownerOnly || owner)
+        .filter(([, section]) => section.titleKey === 'settings:account.title' || owner)
         .map(([file, { titleKey, component: Section }]) => (
           <Panel key={file} className="flex flex-col gap-3">
             <h2 className="font-medium">{t(titleKey)}</h2>

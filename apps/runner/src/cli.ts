@@ -12,7 +12,7 @@ export const USAGE = `Verwendung: werkbank runner --server <url> [--token <token
   --server <url>          Adresse des Runlane-Servers (oder WERKBANK_SERVER)
   --token <token>         API-Token mit dem Recht „runner“ (besser: WERKBANK_RUNNER_TOKEN,
                           damit es nicht in der Prozessliste steht)
-  --token-file <datei>    liest das Token aus einer Datei
+  --token-file <datei>    liest das Token aus einer Datei oder mit - von stdin
   --data <ordner>         Repos und Worktrees (Standard ~/.werkbank-runner)
   --max-parallel <n>      gleichzeitige Läufe (Standard 2)
   --resource <name=n>     begrenzte Ressource, mehrfach möglich (z. B. flutter-build=1)
@@ -27,6 +27,7 @@ werkbank runner install --server <url> [--data …] [--max-parallel …] [--reso
                           richtet den Runner als systemd-Benutzerdienst ein (Linux, WSL).
                           Das Token kommt aus WERKBANK_RUNNER_TOKEN oder wird abgefragt.
 
+WERKBANK_SINGLE_RUN=1   nach dem ersten bestätigten Auftrag beenden
 WERKBANK_PROJECTS_ROOT  Ordner, dessen Repositories importiert werden können`;
 
 export interface RunnerCliOptions {

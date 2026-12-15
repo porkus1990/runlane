@@ -50,7 +50,7 @@ Lokal starten und auf demselben Rechner `tailscale serve --bg 4317` ausführen. 
 | `WERKBANK_MASTER_KEY` | Schlüssel des Tresors, sonst entsteht `master.key` im Datenordner |
 | `WERKBANK_OWNER_EMAIL`, `WERKBANK_OWNER_PASSWORD` | Besitzerkonto beim ersten Start statt Einrichtungs-Link |
 | `WERKBANK_BACKUP` | `0` schaltet die tägliche Sicherung ab |
-| `WERKBANK_EMBEDDED_RUNNER` | `0` schaltet den eingebauten Runner ab |
+| `WERKBANK_EMBEDDED_RUNNER` | Standard `0`. Nur für isolierte Testsysteme explizit mit `1` aktivieren |
 
 ## Schlüssel und Sicherung
 

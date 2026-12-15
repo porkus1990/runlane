@@ -51,6 +51,8 @@ const terminal: FastifyPluginAsync = async (app) => {
     (socket: WebSocket, request) => {
       const auth = request.auth;
       if (auth?.kind !== 'session') return socket.close(1008);
+      const release = ctx.live.watch(auth, ctx, () => socket.close(1008));
+      socket.once('close', release);
       const runId = request.params.id;
       const audit = (action: string) =>
         ctx.repos.auditLog.create({

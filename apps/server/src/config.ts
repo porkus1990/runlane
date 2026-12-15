@@ -10,6 +10,16 @@ const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
 const envSchema = z.object({
+  WERKBANK_OIDC_ISSUER: optional(z.url({ protocol: /^https$/ })),
+  WERKBANK_OIDC_CLIENT_ID: optional(z.string().min(1)),
+  WERKBANK_OIDC_CLIENT_SECRET: optional(z.string().min(1)),
+  WERKBANK_OIDC_OWNER_SUB: optional(z.string().min(1)),
+  WERKBANK_OIDC_REQUIRED: optional(z.enum(['0', '1'])),
+  WERKBANK_OIDC_MFA_ACR: optional(z.string().min(1)),
+  WERKBANK_EMBEDDED_RUNNER: optional(z.enum(['0', '1'])),
+  WERKBANK_SESSION_HOURS: optional(z.coerce.number().int().min(1).max(720)),
+  WERKBANK_METRICS_TOKEN: optional(z.string().min(32)),
+  WERKBANK_AUDIT_RETENTION_DAYS: optional(z.coerce.number().int().min(1).max(3650)),
   WERKBANK_PORT: optional(z.coerce.number().int().min(0).max(65535)),
   WERKBANK_HOST: optional(z.string()),
   WERKBANK_PUBLIC_URL: optional(z.url()),
@@ -40,6 +50,18 @@ const envSchema = z.object({
 });
 
 export interface Config {
+  oidc?: {
+    issuer: string;
+    client: string;
+    secret: string;
+    owner: string;
+    required: boolean;
+    acr?: string;
+  };
+  embeddedRunner: boolean;
+  sessionHours: number;
+  metricsToken?: string;
+  auditRetentionDays?: number;
   port: number;
   host: string;
   publicUrl: string;
@@ -65,9 +87,39 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const e = parsed.data;
   const port = e.WERKBANK_PORT ?? DEFAULT_PORT;
   const email = e.WERKBANK_OWNER_EMAIL;
+  let oidc: Config['oidc'];
+  const {
+    WERKBANK_OIDC_ISSUER: issuer,
+    WERKBANK_OIDC_CLIENT_ID: client,
+    WERKBANK_OIDC_CLIENT_SECRET: secret,
+    WERKBANK_OIDC_OWNER_SUB: owner,
+    WERKBANK_OIDC_MFA_ACR: acr,
+  } = e;
+  const required = e.WERKBANK_OIDC_REQUIRED === '1';
+  if (issuer || client || secret || owner || required || acr) {
+    if (
+      !issuer ||
+      !client ||
+      !secret ||
+      !owner ||
+      !e.WERKBANK_PUBLIC_URL?.startsWith('https://') ||
+      new URL(e.WERKBANK_PUBLIC_URL).origin !== e.WERKBANK_PUBLIC_URL.replace(/\/$/, '') ||
+      new URL(issuer).search ||
+      new URL(issuer).hash
+    )
+      throw new Error(
+        'OIDC erfordert HTTPS, eine öffentliche Origin, Issuer, Client-ID, Secret und Besitzer-Subjekt.',
+      );
+    oidc = { issuer, client, secret, owner, required, acr };
+  }
   const password = e.WERKBANK_OWNER_PASSWORD;
   const dataDir = resolve(ROOT, e.WERKBANK_DATA ?? 'data');
   return {
+    oidc,
+    embeddedRunner: e.WERKBANK_EMBEDDED_RUNNER === '1',
+    sessionHours: e.WERKBANK_SESSION_HOURS ?? 12,
+    metricsToken: e.WERKBANK_METRICS_TOKEN,
+    auditRetentionDays: e.WERKBANK_AUDIT_RETENTION_DAYS,
     port,
     trustProxy: e.WERKBANK_TRUST_PROXY ?? false,
     host: e.WERKBANK_HOST ?? '127.0.0.1',

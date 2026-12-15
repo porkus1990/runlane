@@ -10,4 +10,4 @@ The local diagnostic report can be reviewed before download. Share only informat
 
 If the hosting repository offers GitHub private vulnerability reporting under Security, use it. If that option is unavailable, ask the operator for a confidential contact route before sharing technical details. No public private contact address is provided.
 
-An owner session is required to manage connections and automation limits, decide approvals, interrupt a run, and review or merge a GitHub pull request. Members can cancel runs on the shared board.
+Only the owner can manage connections and automation limits, interrupt runs and merge pull requests. Project leads and reviewers can decide approvals and comment on pull requests in assigned projects. Developers and leads can cancel runs there. See [deployment boundaries](enterprise.md).

@@ -71,7 +71,7 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
   const [note, setNote] = useState('');
   const [invalid, setInvalid] = useState(false);
   const decide = useDecide(approval.id);
-  const owner = useQuery(meQuery).data?.role === 'owner';
+  const owner = useQuery(meQuery).data?.role === 'owner' || approval.can_decide;
   const resume = useResume(approval.id);
   const title = String(request.title ?? request.tool ?? '');
   const error = decide.error ?? resume.error;

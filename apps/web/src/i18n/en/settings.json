@@ -4,5 +4,28 @@
   "account": {
     "title": "Account",
     "signedInAs": "Signed in as {{name}} ({{email}})."
+  },
+  "team": {
+    "title": "Team and project access",
+    "name": "Full name",
+    "email": "Email",
+    "password": "Individual password",
+    "create": "Add member",
+    "subject": "OIDC subject",
+    "disable": "Disable",
+    "enable": "Enable",
+    "none": "No access",
+    "viewer": "Viewer",
+    "lead": "Project lead",
+    "developer": "Developer",
+    "reviewer": "Reviewer",
+    "intro": "New members start without access. Changing an existing role ends the member’s sessions.",
+    "empty": "Create a project to assign roles.",
+    "sessions": "Active sessions",
+    "current": "This session",
+    "revoke": "Revoke session",
+    "until": "Expires {{date}}",
+    "confirm": "End all sessions for {{name}} and disable access?",
+    "saved": "Access updated."
   }
 }

@@ -478,6 +478,14 @@ export class RunService implements Dispatcher {
         this.#fail(run, 'approval_level_unsupported');
         continue;
       }
+      if (
+        NO_SHELL_KINDS.includes(card.kind) &&
+        !RESTRICTABLE.includes(run.executor) &&
+        !(runner.kind === 'cloud' && run.executor === 'cloud-github')
+      ) {
+        this.#fail(run, 'shell_lock_unsupported');
+        continue;
+      }
       const repo = this.#repo(card);
       if (phase === 'code' && !repo) {
         this.#fail(run, 'new_project_repo_missing');
@@ -1191,6 +1199,10 @@ export class RunService implements Dispatcher {
   }
 
   #matches(runner: Runner, run: Run, card: Card, project: Project): boolean {
+    if (runner.kind === 'remote' && runner.token_id) {
+      const token = this.#ctx.repos.apiTokens.get(runner.token_id);
+      if (!token || (token.project_id && token.project_id !== project.id)) return false;
+    }
     if (!runner.capabilities.executors.includes(run.executor)) return false;
     // Runner selection is about machines; the cloud is chosen by its executor (D-253).
     if (runner.kind === 'cloud') return true;

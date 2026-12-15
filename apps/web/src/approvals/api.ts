@@ -5,6 +5,7 @@ import { api } from '../lib/api.ts';
 import { useServerEvent } from '../lib/events.ts';
 
 export type ApiApproval = Approval & {
+  can_decide?: boolean;
   /** Expired while its run still waits. */
   paused: boolean;
   card: { id: string; ref: string; title: string };

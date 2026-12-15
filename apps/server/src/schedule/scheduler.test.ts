@@ -15,7 +15,7 @@ const at = (iso: string) => vi.setSystemTime(new Date(iso));
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   at('2026-12-12T09:00:00Z');
-  app = await createTestApp();
+  app = await createTestApp({ WERKBANK_SESSION_HOURS: '720' });
   await app.ready();
   cookies = await loginOwner(app);
   columns = (await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' })).columns;

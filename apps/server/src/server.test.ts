@@ -158,6 +158,8 @@ test('live events arrive over SSE', async () => {
   expect(await read()).toContain('connected');
   app.ctx.events.publish({ type: 'card.moved', project_id: null, data: 1 });
   expect(await read()).toBe('data: {"type":"card.moved","project_id":null,"data":1}\n\n');
+  await app.inject({ method: 'POST', url: '/api/auth/logout', cookies });
+  expect((await reader.read()).done).toBe(true);
   await reader.cancel();
 });
 
@@ -177,5 +179,8 @@ test('secrets never reach the log', async () => {
 
 test('configuration errors are reported', () => {
   expect(() => loadConfig({ WERKBANK_PORT: 'x' })).toThrow(/WERKBANK_PORT/);
+  expect(loadConfig({}).embeddedRunner).toBe(false);
+  expect(loadConfig({ WERKBANK_EMBEDDED_RUNNER: '1' }).embeddedRunner).toBe(true);
+  expect(() => loadConfig({ WERKBANK_EMBEDDED_RUNNER: 'yes' })).toThrow();
   expect(loadConfig({}).port).toBe(4317);
 });

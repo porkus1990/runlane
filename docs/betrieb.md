@@ -43,7 +43,7 @@ Als Umgebungsvariablen oder in einer Datei `.env` neben der Compose-Datei (nie c
 | `WERKBANK_OWNER_EMAIL`, `WERKBANK_OWNER_PASSWORD` | Besitzerkonto beim ersten Start statt Einrichtungs-Link |
 | `WERKBANK_LOG_LEVEL` | Standard `info` |
 | `WERKBANK_BACKUP` | `0` schaltet die tägliche Sicherung ab |
-| `WERKBANK_EMBEDDED_RUNNER` | `0` schaltet den eingebauten Runner ab |
+| `WERKBANK_EMBEDDED_RUNNER` | Standard `0`. Nur für isolierte Testsysteme explizit mit `1` aktivieren |
 | `WERKBANK_PROJECTS_ROOT` | Ordner auf dem Runner, dessen Git-Repositories der Import-Assistent findet (auch beim Remote-Runner setzen) |
 | `WERKBANK_WORKTREE_DAYS` | Nach so vielen Tagen ohne Lauf löscht der Runner einen Worktree, offene Änderungen bleiben als Commit im Branch (Standard 14, `0` = nie; auch beim Remote-Runner setzen) |
 

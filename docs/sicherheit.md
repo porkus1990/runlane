@@ -1,6 +1,6 @@
 # Sicherheit: Agents und Zugangsdaten
 
-Stand AP 6.7.
+Stand Alpha 2, einschließlich der [Betriebsgrenzen und Projektrollen](enterprise.md).
 
 Grundannahme: Ein Agent kann durch Texte aus Mails, Issues oder Webseiten fremdgesteuert werden (Prompt-Injection).
 Er soll deshalb weder Zugangsdaten sehen noch an Freigaben (PLAN 7.4) und harten Sperren (7.5) vorbeikommen.
@@ -60,8 +60,7 @@ Außerhalb des Modells: ein Angreifer mit Zugriff auf den Rechner oder die Daten
 
 Die Runlane hat **keine Sandbox**. Läuft ein Agent **mit Shell** als derselbe Benutzer und auf demselben Rechner wie
 der Server (eingebauter Runner oder ein Runner daneben), dann ist nichts auf diesem Rechner vor ihm sicher. Das
-betrifft Code- und Neues-Projekt-Karten sowie bei `gemini-cli`, `codex-cli` und `opencode` auch Aktions- und
-Recherche-Karten ohne Plugin-Geheimnisse. Er kann:
+betrifft insbesondere Code- und Neues-Projekt-Karten. Er kann:
 
 | Weg | Folge |
 |---|---|
@@ -89,15 +88,14 @@ Außerdem:
 - **Zweiseitige Issue-Spiegelung:** Kommentare und Zusammenfassungen eines Agents werden auf GitHub sichtbar, bei
   öffentlichen Repositories für alle. Geschwärzt wird nur Erkennbares.
 - **`codex-cli` und `opencode`** nehmen keine Shell weg (D-273). `gemini-cli` läuft nur mit `WERKBANK_GEMINI_YOLO=1`,
-  dann aber ohne jede Einschränkung, auch für Recherche-Karten ohne Plugin-Geheimnisse.
+  dann ohne eigene Sandbox. Für Recherche und Aktionen lehnt der Server diese drei Executors ab.
 - **Cloud:** nie gegen GitHub ausgeführt; die Action lädt die `.claude`-Einstellungen des Repositorys, und das
   Claude-Secret liegt im Job des Agents.
 - **Schwärzung** erkennt kein kodiertes oder zerteiltes Geheimnis; Dateien und Commits des Agents werden nicht
   geprüft.
 - **API-Token mit `api:write`** kann weiter Läufe starten, Plugin-Werkzeuge an Karten freigeben (Freigaben bleiben)
   und Kartentexte und Projektregeln schreiben. Es ist wie ein Zugang zum Board zu behandeln.
-- Offene Live-Verbindungen (SSE) enden beim Abmelden nicht; es gibt keine `Content-Security-Policy`; die Rechte des
-  Daten-Ordners setzt die Runlane nicht selbst.
+- Die Zugriffsrechte des Datenordners muss der Betreiber setzen. Der Server beendet Live-Verbindungen bei Abmeldung oder Widerruf. Plugin-Seiten laufen mit eigener CSP in einem isolierten Frame.
 
 ## Abhilfe: Server und Agents trennen
 
@@ -111,7 +109,7 @@ Wer Code-Läufe zulässt und Geheimnisse wirklich schützen will, trennt Server 
    kommt an die Daten des Server-Containers.
 3. **Anderer Rechner:** Server auf dem VPS, Code-Läufe auf dem PC.
 
-Der eingebaute Runner (Standard, auch im Docker-Image) ist bequem, aber nicht getrennt. Er bleibt der Standard (D-340).
+Der eingebaute Runner ist seit Alpha 2 standardmäßig deaktiviert. Nur für getrennte Testsysteme mit `WERKBANK_EMBEDDED_RUNNER=1` einschalten.
 Schritt für Schritt: [betrieb.md](betrieb.md#server-und-agents-trennen).
 
 Die Trennung schützt Tresor-Schlüssel, Datenbank und Plugins des Servers. Sie schützt **nicht**, was der Runner selbst

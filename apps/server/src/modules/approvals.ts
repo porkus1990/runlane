@@ -2,6 +2,7 @@
  * Approval API (AP 3.1): list and decide, the gate for the plugin gateway, and the expiry clock.
  * Deciding needs a browser session: no token, least of all one an agent can reach, may approve.
  */
+import { visible, projectRole } from '../auth/access.ts';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { approvalStatusSchema, idSchema, type Approval } from '@werkbank/shared';
@@ -49,11 +50,15 @@ const approvals: FastifyPluginAsync = async (app) => {
   app.addHook('preClose', async () => clearInterval(timer));
 
   /** The approval with its card; `paused`: expired while its run still waits. */
-  const view = (approval: Approval) => {
+  const view = (approval: Approval, request?: FastifyRequest) => {
     const { card, project } = findCard(ctx, approval.card_id);
     const run = ctx.repos.runs.get(approval.run_id);
     return {
       ...approval,
+      can_decide:
+        request?.auth?.kind === 'session' &&
+        (request.auth.user.role === 'owner' ||
+          ['lead', 'reviewer'].includes(projectRole(ctx, request.auth, project.id) ?? '')),
       paused: approval.status === 'expired' && run?.status === 'awaiting_approval',
       card: { id: card.id, ref: cardRef(project, card), title: card.title },
       project: { slug: project.slug, name: project.name },
@@ -65,16 +70,17 @@ const approvals: FastifyPluginAsync = async (app) => {
     const cardId = card === undefined ? undefined : findCard(ctx, card).card.id;
     const found = ctx.repos.approvals
       .list()
+      .filter((a) => visible(ctx, request.auth, ctx.repos.cards.get(a.card_id)?.project_id ?? null))
       .sort((a, b) => b.id.localeCompare(a.id))
       .filter((a) => (!status || a.status === status) && (!cardId || a.card_id === cardId))
-      .map(view)
+      .map((a) => view(a, request))
       .filter((a) => !open || a.status === 'pending' || a.paused)
       .slice(0, limit);
     return { approvals: found };
   });
 
   app.get<Id>('/api/approvals/:id', async (request) => ({
-    approval: view(service.get(request.params.id)),
+    approval: view(service.get(request.params.id), request),
   }));
 
   app.post<Id>('/api/approvals/:id/decision', { config: { ownerOnly: true } }, async (request) => {

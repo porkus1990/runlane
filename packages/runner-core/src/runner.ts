@@ -48,6 +48,8 @@ export type Assignment = Message<WireToRunner, 'assign'>;
 export type LogLevel = 'info' | 'warn' | 'error';
 
 export interface RunnerOptions {
+  /** Stop after the server acknowledges the first result, even across a reconnect. */
+  onSingleRunComplete?: () => void;
   connect: () => Promise<Connection>;
   executors: Executor[];
   dataDir: string;
@@ -284,7 +286,11 @@ export class RunnerAgent {
       case 'ack': {
         const run = this.#runs.get(message.run_id);
         run?.outbox.delete(message.ref);
-        if (run && message.ref === 'finished') this.#runs.delete(run.id);
+        if (run && message.ref === 'finished') {
+          this.#runs.delete(run.id);
+          const done = this.#options.onSingleRunComplete;
+          if (done) void this.stop().then(done);
+        }
         return;
       }
       case 'cancel': {
@@ -364,6 +370,7 @@ export class RunnerAgent {
 
   #claim(): void {
     if (!this.#welcomed || this.#stopped || this.#claimPending) return;
+    if (this.#options.onSingleRunComplete && this.#runs.size) return;
     if (this.activeRuns >= this.#options.limits.max_parallel) return;
     this.#claimPending = true;
     this.#send({ type: 'claim' });
@@ -372,7 +379,12 @@ export class RunnerAgent {
   #assign(assignment: Assignment): void {
     this.#claimPending = false;
     const id = assignment.run.id;
-    if (this.#runs.has(id) || this.#stopped) return;
+    if (
+      this.#runs.has(id) ||
+      this.#stopped ||
+      (this.#options.onSingleRunComplete && this.#runs.size)
+    )
+      return;
     const redactor = createRedactor();
     for (const token of mcpSecrets(assignment.mcp_config)) redactor.addSecret(token);
     for (const [name, secret] of Object.entries(assignment.secrets)) {
@@ -466,9 +478,13 @@ export class RunnerAgent {
       // Without a repository the folder is per card: agent CLIs find a session again only in the
       // folder it started in (answers to questions continue it).
       const restricted = !assignment.repo && assignment.card.kind !== 'code';
-      if (restricted && !executor.restrictsTools) {
+      const restriction = restrictionOf(assignment.mcp_config);
+      if (['research', 'action'].includes(assignment.card.kind) && !restriction) {
+        throw new Error('Shell-Sperre im Auftrag fehlt.');
+      }
+      if ((restricted || restriction) && !executor.restrictsTools) {
         throw new Error(
-          `Executor „${record.executor}“ kann die Werkzeuge nicht beschränken und führt deshalb keine Läufe ohne Repository aus.`,
+          `Executor „${record.executor}“ kann die Werkzeuge nicht beschränken und darf diesen Lauf nicht starten.`,
         );
       }
       let workdir = restricted
@@ -504,7 +520,7 @@ export class RunnerAgent {
       });
 
       const setup = assignment.project.defaults.setup_command;
-      if (workspace && setup && !readOnly) await this.#setup(run, setup, workdir);
+      if (workspace && setup && !readOnly && !restriction) await this.#setup(run, setup, workdir);
 
       let mcpConfigPath: string | null = null;
       if (assignment.mcp_config) {

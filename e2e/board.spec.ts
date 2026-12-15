@@ -22,7 +22,7 @@ test('create a project and get the standard columns', async ({ page }) => {
   await page.getByLabel('Name').fill('Büro Planung');
   await expect(page.getByLabel('Kürzel')).toHaveValue('buero-planung');
   await page.getByLabel('Kürzel').fill('buero');
-  await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Projekt anlegen' }).click();
 
   await expect(page).toHaveURL(/\/projects\/buero$/);
   for (const name of ['Ideen', 'Bereit', 'Umsetzung', 'Wartet auf dich', 'Review', 'Erledigt']) {

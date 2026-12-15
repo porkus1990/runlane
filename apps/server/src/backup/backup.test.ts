@@ -94,6 +94,14 @@ describe('backup and restore', () => {
     const restored = restoreBackup({ source: backup.path, dataDir: target, envKey: null });
     expect(restored).toMatchObject({ keyStatus: 'ok', keyRestored: true });
 
+    expect(() =>
+      restoreBackup({
+        source: backup.path,
+        dataDir: target,
+        envKey: randomBytes(32).toString('base64'),
+        requireKey: true,
+      }),
+    ).toThrow('Nichts geändert');
     const wrong = restoreBackup({
       source: backup.path,
       dataDir: target,

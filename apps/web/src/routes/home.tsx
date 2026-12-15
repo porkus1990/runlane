@@ -6,6 +6,7 @@ import { COLUMN_ROLES } from '@werkbank/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineRoute } from '../app/route.ts';
+import { meQuery } from '../lib/auth.ts';
 import { projectsQuery } from '../board/api.ts';
 import { useLiveBoard } from '../board/live.ts';
 import type { ProjectSummary } from '../board/types.ts';
@@ -61,6 +62,7 @@ function Tile({ project }: { project: ProjectSummary }) {
 function Home() {
   const { t } = useTranslation('home');
   const projects = useQuery(projectsQuery);
+  const admin = useQuery(meQuery).data?.role === 'owner';
 
   const [task, setTask] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -70,15 +72,19 @@ function Home() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t('desk.title')}</h1>
-        {!!projects.data?.length && <Button onClick={() => setTask(true)}>{t('desk.task')}</Button>}
+        {admin && !!projects.data?.length && (
+          <Button onClick={() => setTask(true)}>{t('desk.task')}</Button>
+        )}
       </div>
       {task && projects.data && <NewTask projects={projects.data} close={() => setTask(false)} />}
-      {projects.data && <Overview projects={projects.data} />}
+      {admin && projects.data && <Overview projects={projects.data} />}
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">{t('title')}</h2>
-        <Button variant="secondary" onClick={() => setCreating(true)}>
-          {t('new.button')}
-        </Button>
+        {admin && (
+          <Button variant="secondary" onClick={() => setCreating(true)}>
+            {t('new.button')}
+          </Button>
+        )}
       </div>
 
       {projects.error && (
@@ -86,7 +92,8 @@ function Home() {
           {errorText(t, projects.error)}
         </p>
       )}
-      {projects.data?.length === 0 && (
+      {!admin && projects.data?.length === 0 && <p>{t('empty.member')}</p>}
+      {admin && projects.data?.length === 0 && (
         <Panel className="text-center">
           <h2 className="font-medium">{t('empty.title')}</h2>
           <p className="text-muted">{t('empty.text')}</p>

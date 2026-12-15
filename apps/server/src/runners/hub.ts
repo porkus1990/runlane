@@ -399,6 +399,8 @@ export class RunnerHub {
     try {
       const id = session.runnerId!;
       while (session.wantsWork && this.#sessions.get(id) === session) {
+        if (!this.#tokenValid(session.identity))
+          return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
         const runner = this.#ctx.repos.runners.get(id);
         if (!runner || session.runs.size >= runner.limits.max_parallel) break;
         const assignment: Assignment | null = await this.#dispatcher.claim(runner);

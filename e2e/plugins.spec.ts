@@ -13,10 +13,10 @@ test('a plugin is enabled after confirming and shows its page in a sandbox', asy
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/settings');
 
-  await page.getByLabel('Ort').fill(template);
+  await page.getByLabel('Ort', { exact: true }).fill(template);
   // Built-in plugins have their own install buttons further up.
   await page
-    .locator('form', { has: page.getByLabel('Ort') })
+    .locator('form', { has: page.getByLabel('Ort', { exact: true }) })
     .getByRole('button', { name: 'Installieren' })
     .click();
   const entry = page.getByRole('listitem').filter({ hasText: 'Vorlage' });

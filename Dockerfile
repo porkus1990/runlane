@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Werkbank server with the built web app and the embedded runner (PLAN 15).
 # Debian (glibc) so that the prebuilt native modules (better-sqlite3, argon2) work.
-ARG NODE_IMAGE=node:22-bookworm-slim
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 FROM ${NODE_IMAGE} AS base
 WORKDIR /app
@@ -24,16 +24,32 @@ FROM store AS prod
 COPY . .
 RUN rm -rf node_modules && pnpm install --offline --frozen-lockfile --prod --filter "@werkbank/server..." --filter "./plugins/*..."
 
-FROM ${NODE_IMAGE} AS runtime
+FROM ${NODE_IMAGE} AS tools
 ARG WERKBANK_VERSION
 ARG WERKBANK_REVISION
 LABEL org.opencontainers.image.version=${WERKBANK_VERSION} \
       org.opencontainers.image.revision=${WERKBANK_REVISION}
-RUN apt-get update \
+# Refresh Debian security fixes and remove the build-time npm distribution.
+RUN export DEBIAN_FRONTEND=noninteractive && apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends ca-certificates git openssh-client tini \
   && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
   && mkdir /data && chown node:node /data
 WORKDIR /app
+
+# Ephemeral workers have no server code, server credentials or shared worktrees.
+FROM tools AS worker
+COPY --from=build /app/apps/runner/dist/werkbank-runner.mjs /app/runner.mjs
+USER node
+ENV WERKBANK_SINGLE_RUN=1 HOME=/work
+ENTRYPOINT ["/usr/bin/tini","--","node","/app/runner.mjs","runner","--data","/work/state","--max-parallel","1","--token-file","-"]
+
+FROM tools AS runtime
+# The server uses the same pinned standalone pnpm binary as the build for plugin downloads.
+COPY --from=base /usr/local/lib/node_modules/pnpm/pnpm /usr/local/bin/pnpm
+ENV WERKBANK_PLUGIN_INSTALLER=pnpm
+RUN pnpm --version && ! command -v npm
 COPY --from=prod /app ./
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 ENV NODE_ENV=production \

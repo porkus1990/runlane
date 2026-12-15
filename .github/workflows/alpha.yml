@@ -1,4 +1,4 @@
-name: Alpha release dry run
+name: Verify and attest release candidate
 
 on:
   workflow_dispatch:
@@ -7,26 +7,50 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/ci.yml
   candidate:
+    if: github.ref == 'refs/heads/main'
+    needs: checks
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
       - run: node deploy/alpha/release-check.mjs --self-test
       - name: Package locally and verify hashes
         run: deploy/alpha/package.sh "$RUNNER_TEMP/werkbank-alpha"
-      - uses: actions/upload-artifact@v4
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: ${{ runner.temp }}/werkbank-alpha/werkbank-image.tar
+          format: spdx-json
+          output-file: ${{ runner.temp }}/werkbank-alpha/image.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/werkbank-alpha/werkbank-image.tar
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/werkbank-alpha/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: werkbank-alpha-${{ github.sha }}
           path: ${{ runner.temp }}/werkbank-alpha/

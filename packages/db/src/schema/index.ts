@@ -1,6 +1,7 @@
 export * from './api-tokens.ts';
 export * from './approvals.ts';
 export * from './attachments.ts';
+export * from './access.ts';
 export * from './audit-log.ts';
 export * from './card-comments.ts';
 export * from './card-events.ts';

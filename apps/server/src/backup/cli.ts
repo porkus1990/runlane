@@ -29,7 +29,12 @@ export async function backupCommand(
 ): Promise<number> {
   try {
     const config = loadConfig(env);
-    if (command === 'restore') return restore(args, config);
+    if (command === 'restore')
+      return restore(
+        args.filter((a) => a !== '--require-key'),
+        config,
+        args.includes('--require-key'),
+      );
 
     let withKey = false;
     let backupDir = config.backupDir;
@@ -78,7 +83,11 @@ export async function backupCommand(
   }
 }
 
-function restore(args: string[], config: ReturnType<typeof loadConfig>): number {
+function restore(
+  args: string[],
+  config: ReturnType<typeof loadConfig>,
+  requireKey: boolean,
+): number {
   const [wanted] = args;
   if (args.length !== 1 || !wanted || wanted.startsWith('--')) {
     console.error(RESTORE_USAGE);
@@ -91,7 +100,12 @@ function restore(args: string[], config: ReturnType<typeof loadConfig>): number 
   }
   const named = join(config.backupDir, wanted);
   const source = existsSync(named) ? named : resolve(wanted);
-  const result = restoreBackup({ source, dataDir: config.dataDir, envKey: config.masterKey });
+  const result = restoreBackup({
+    source,
+    requireKey,
+    dataDir: config.dataDir,
+    envKey: config.masterKey,
+  });
   console.log(`Wiederhergestellt aus ${source}.`);
   if (result.previous) console.log(`Die bisherigen Daten liegen in ${result.previous}.`);
   if (result.keyRestored) console.log('master.key wurde aus der Sicherung übernommen.');

@@ -6,7 +6,8 @@
     "text": "Create your first project.",
     "demo": "Try the demo",
     "create": "Create a project",
-    "setup": "Continue setup"
+    "setup": "Continue setup",
+    "member": "You have no assigned projects yet."
   },
   "noCards": "No cards yet",
   "state": {

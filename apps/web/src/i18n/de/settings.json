@@ -1,5 +1,31 @@
 {
   "nav": "Einstellungen",
   "title": "Einstellungen",
-  "account": { "title": "Konto", "signedInAs": "Angemeldet als {{name}} ({{email}})." }
+  "account": {
+    "title": "Konto",
+    "signedInAs": "Angemeldet als {{name}} ({{email}})."
+  },
+  "team": {
+    "title": "Team und Projektzugriff",
+    "name": "Vollständiger Name",
+    "email": "E-Mail",
+    "password": "Persönliches Passwort",
+    "create": "Mitglied anlegen",
+    "subject": "OIDC-Subjekt",
+    "disable": "Sperren",
+    "enable": "Entsperren",
+    "none": "Kein Zugriff",
+    "viewer": "Betrachter",
+    "lead": "Projektleitung",
+    "developer": "Entwicklung",
+    "reviewer": "Prüfung",
+    "intro": "Neue Mitglieder haben zunächst keinen Zugriff. Rollenänderungen beenden bestehende Sitzungen des Mitglieds.",
+    "empty": "Lege ein Projekt an, um Rollen zu vergeben.",
+    "sessions": "Aktive Sitzungen",
+    "current": "Diese Sitzung",
+    "revoke": "Sitzung beenden",
+    "until": "Gültig bis {{date}}",
+    "confirm": "Alle Sitzungen von {{name}} beenden und Zugang sperren?",
+    "saved": "Zugriff aktualisiert."
+  }
 }

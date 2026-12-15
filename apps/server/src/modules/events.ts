@@ -1,4 +1,5 @@
 /** Live updates as server-sent events. Every event is a `message` with a `ServerEvent` as data. */
+import { visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 
 const HEARTBEAT_MS = 25_000;
@@ -15,10 +16,14 @@ const events: FastifyPluginAsync = async (app) => {
     response.write(': connected\n\n');
     const heartbeat = setInterval(() => response.write(': ping\n\n'), HEARTBEAT_MS);
     const unsubscribe = app.ctx.events.subscribe({
-      send: (event) => response.write(`data: ${JSON.stringify(event)}\n\n`),
+      send: (event) =>
+        visible(app.ctx, request.auth, event.project_id) &&
+        response.write(`data: ${JSON.stringify(event)}\n\n`),
       close: () => response.end(),
     });
+    const release = app.ctx.live.watch(request.auth!, app.ctx, () => response.end());
     response.on('close', () => {
+      release();
       clearInterval(heartbeat);
       unsubscribe();
     });

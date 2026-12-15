@@ -11,6 +11,8 @@ const ICON_BUTTON =
   'size-11 shrink-0 cursor-pointer rounded-control text-lg text-muted hover:bg-surface-2';
 
 export function BoardColumn({
+  canManage,
+  canEdit,
   slug,
   column,
   cards,
@@ -22,6 +24,8 @@ export function BoardColumn({
   onExpand,
   onOpen,
 }: {
+  canManage: boolean;
+  canEdit: boolean;
   slug: string;
   column: Column;
   /** Cards to show (after filtering). */
@@ -44,11 +48,15 @@ export function BoardColumn({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: column.id, data: { type: 'column' } });
+  } = useSortable({
+    disabled: { draggable: !canManage, droppable: false },
+    id: column.id,
+    data: { type: 'column' },
+  });
   const style = { transform: CSS.Translate.toString(transform), transition };
   const over = column.wip_limit !== null && total > column.wip_limit;
 
-  if (column.collapsed) {
+  if (canManage && column.collapsed) {
     return (
       <section
         ref={setNodeRef}
@@ -84,17 +92,19 @@ export function BoardColumn({
       }`}
     >
       <header className="flex items-center gap-1 p-1">
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          className="group grid h-11 w-8 sm:w-6 shrink-0 place-items-center touch-none cursor-grab"
-          aria-label={t('column.drag', { name: column.name })}
-        >
-          <span className="lane-dot size-2.5 rounded-full group-hover:hidden" />
-          <span className="hidden group-hover:inline">⠿</span>
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            ref={setActivatorNodeRef}
+            {...attributes}
+            {...listeners}
+            className="group grid h-11 w-8 sm:w-6 shrink-0 place-items-center touch-none cursor-grab"
+            aria-label={t('column.drag', { name: column.name })}
+          >
+            <span className="lane-dot size-2.5 rounded-full group-hover:hidden" />
+            <span className="hidden group-hover:inline">⠿</span>
+          </button>
+        )}
         <h2 title={column.name} className="min-w-0 truncate text-[15px] font-semibold">
           {column.name}
         </h2>
@@ -106,24 +116,32 @@ export function BoardColumn({
             ⚡
           </span>
         )}
-        <button
-          type="button"
-          className={`${ICON_BUTTON} ml-auto grid place-items-center sm:w-8`}
-          aria-label={t('column.settings', { name: column.name })}
-          onClick={() => onSettings(column.id)}
-        >
-          <Icon name="more" />
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            className={`${ICON_BUTTON} ml-auto grid place-items-center sm:w-8`}
+            aria-label={t('column.settings', { name: column.name })}
+            onClick={() => onSettings(column.id)}
+          >
+            <Icon name="more" />
+          </button>
+        )}
       </header>
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2 pt-0">
         <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="flex flex-col gap-2 empty:hidden">
             {cards.map((card) => (
-              <CardTile key={card.id} card={card} blocked={isBlocked(card)} onOpen={onOpen} />
+              <CardTile
+                canEdit={canEdit}
+                key={card.id}
+                card={card}
+                blocked={isBlocked(card)}
+                onOpen={onOpen}
+              />
             ))}
           </ul>
         </SortableContext>
-        {!adding && (
+        {canEdit && !adding && (
           <button
             className="flex min-h-11 shrink-0 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted hover:bg-surface"
             aria-label={t('column.add', { name: column.name })}

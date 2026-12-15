@@ -30,7 +30,7 @@ export const cardRunsQuery = (cardRef: string) =>
 export const runQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', 'run', id],
-    queryFn: () => api<{ run: Run; card: CardRef }>(`/runs/${id}`),
+    queryFn: () => api<{ run: Run; card: CardRef; permissions?: { edit: boolean } }>(`/runs/${id}`),
   });
 
 /** Newest run of every card of a project, for the status shown on the board. */
@@ -65,7 +65,7 @@ export function useLiveRuns(): void {
   });
 }
 
-export const useAutomation = () => useQuery(automationQuery);
+export const useAutomation = (enabled = true) => useQuery({ ...automationQuery, enabled });
 
 export type RunAction =
   | { type: 'start'; cardRef: string }

@@ -23,8 +23,9 @@ function RunView({ id }: { id: string }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const detail = useQuery(runQuery(id));
-  const runners = useQuery(runnersQuery);
-  const automation = useAutomation();
+  const admin = detail.data !== undefined && !detail.data.permissions;
+  const runners = useQuery({ ...runnersQuery, enabled: admin });
+  const automation = useAutomation(admin);
   const { events, live } = useRunEvents(id);
   useLiveRuns();
 
@@ -44,6 +45,7 @@ function RunView({ id }: { id: string }) {
     );
   }
   if (!detail.data) return <p className="text-muted">{t('common:loading')}</p>;
+  const edit = detail.data.permissions?.edit ?? true;
   const { run, card } = detail.data;
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
   const question = items.findLast((i) => i.kind === 'message' && i.role === 'assistant');
@@ -78,7 +80,7 @@ function RunView({ id }: { id: string }) {
         <Panel className="flex flex-col gap-2 !border-warning">
           <h2 className="font-semibold">{t('answer.title')}</h2>
           {question?.kind === 'message' && <p className="break-words">{question.text}</p>}
-          <RunActions run={run} />
+          {edit && <RunActions run={run} />}
         </Panel>
       )}
       {run.status === 'awaiting_approval' && (
@@ -86,15 +88,15 @@ function RunView({ id }: { id: string }) {
           <p>{t('approvalHint')}</p>
         </Panel>
       )}
-      {run.status !== 'needs_input' && (
+      {edit && run.status !== 'needs_input' && (
         <RunActions run={run} onStarted={(next) => void navigate({ to: `/runs/${next.id}` })} />
       )}
-      {terminal?.web && !isFinalStatus(run.status) && (
+      {admin && terminal?.web && !isFinalStatus(run.status) && (
         <Suspense fallback={<p className="text-muted">{t('common:loading')}</p>}>
           <WebTerminal runId={run.id} />
         </Suspense>
       )}
-      {terminal && !terminal.web && !isFinalStatus(run.status) && (
+      {admin && terminal && !terminal.web && !isFinalStatus(run.status) && (
         <Panel className="flex flex-col gap-1">
           <h2 className="font-semibold">{t('terminal.title')}</h2>
           <p className="text-sm break-words">{terminal.place}</p>

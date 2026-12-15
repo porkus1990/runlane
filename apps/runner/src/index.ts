@@ -29,6 +29,9 @@ if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(ur
 }
 
 const runner = new RunnerAgent({
+  ...(process.env.WERKBANK_SINGLE_RUN === '1'
+    ? { onSingleRunComplete: () => process.exit(0) }
+    : {}),
   connect: () => connectWebSocket(server, token),
   executors: createExecutors({
     fake: process.env.WERKBANK_FAKE_EXECUTOR === '1',

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,17 +14,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level high
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - run: deploy/enterprise/check-backup.sh
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
 
@@ -31,7 +34,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Image bauen und starten (wartet auf den Healthcheck)
         run: docker compose up --build --detach --wait --wait-timeout 120
       - name: Health und Weboberfläche prüfen
@@ -39,9 +42,70 @@ jobs:
           curl -fsS http://127.0.0.1:4317/health
           curl -fsS -H 'Accept: text/html' http://127.0.0.1:4317/ | grep -qi '<!doctype html'
           docker compose exec -T werkbank sh -c 'test "$(id -u)" != 0 && git --version'
+      - name: Verify the runtime plugin installer as an unprivileged user
+        run: |
+          docker run --rm -i werkbank:local node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { fetchPlugin } from './apps/server/src/plugins/sources.ts';
+          const path = await fetchPlugin({ downloadDir: '/data/plugins' }, 'npm', 'is-number@7.0.0');
+          assert.equal(JSON.parse(readFileSync(path + '/package.json')).version, '7.0.0');
+          JS
+      - name: Isolated one-shot worker
+        run: |
+          docker build --target worker --tag runlane:local-worker .
+          RUNLANE_SERVER_IMAGE=werkbank:local deploy/enterprise/check-worker.sh
       - name: Compose-Variante und Caddyfile prüfen
         run: |
           WERKBANK_DOMAIN=localhost docker compose -f docker-compose.vps.yml config --quiet
           docker run --rm -e WERKBANK_DOMAIN=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-      - if: failure()
-        run: docker compose logs
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: werkbank:local
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: runlane:local-worker
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Check out the published Alpha 1 source for the upgrade rehearsal
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 093719ec86f719cea67a30dad2e13a2dd44c8d30
+          path: prior
+          persist-credentials: false
+      - name: Migrate a disposable Alpha 1 volume and test recovery after an abrupt restart
+        run: |
+          docker build --tag runlane:prior-alpha prior
+          RUNLANE_PRIOR_IMAGE=runlane:prior-alpha RUNLANE_SERVER_IMAGE=werkbank:local deploy/enterprise/check-upgrade.sh
+      - if: always()
+        run: docker compose down --volumes
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: secret
+          exit-code: '1'

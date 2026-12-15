@@ -227,7 +227,12 @@ describe('embedded runner', () => {
     const run = enqueue(
       assignment(
         { steps: [{ env: 'MY_KEY' }, { env: 'WERKBANK_GIT_TOKEN' }] },
-        { secrets, repo: null, card: { ...testCard, kind: 'research' } },
+        {
+          secrets,
+          repo: null,
+          mcp_config: { werkbank_restrict: 'no_shell', mcpServers: {} },
+          card: { ...testCard, kind: 'research' },
+        },
       ),
     );
     await until(() => run.status === 'succeeded');
@@ -241,6 +246,19 @@ describe('embedded runner', () => {
 });
 
 describe('remote runner', () => {
+  test('single-use runner completes only after acknowledgement and takes no further work', async () => {
+    const first = dispatcher.enqueue(assignment({}));
+    const second = dispatcher.enqueue(assignment({}));
+    let completed = false;
+    await remote({
+      onSingleRunComplete: () => {
+        completed = true;
+      },
+    });
+    await until(() => completed);
+    expect(first.status).toBe('succeeded');
+    expect(second.status).toBe('queued');
+  });
   test('registers with its token and runs a card', async () => {
     const run = dispatcher.enqueue(assignment({ steps: [{ message: 'remote' }] }));
     const { token } = await remote();

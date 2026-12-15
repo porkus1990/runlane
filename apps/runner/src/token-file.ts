@@ -10,7 +10,7 @@ export function takeTokenFile(argv: string[], env: Record<string, string | undef
   if (!path) throw new Error('--token-file braucht einen Pfad.');
   let token: string;
   try {
-    token = readFileSync(path, 'utf8').trim();
+    token = readFileSync(path === '-' ? 0 : path, 'utf8').trim();
   } catch {
     throw new Error(`Token-Datei nicht lesbar: ${path}`);
   }
