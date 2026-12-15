@@ -5,7 +5,16 @@
  */
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  writeFileSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+} from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { MANIFEST_FILE } from '@werkbank/plugin-sdk';
@@ -89,12 +98,49 @@ async function command(file: string, args: string[], cwd: string): Promise<void>
   }
 }
 
-const npmInstall = (cwd: string, ...specs: string[]) =>
-  command(
+async function installDependencies(cwd: string, ...specs: string[]) {
+  if (process.env['WERKBANK_PLUGIN_INSTALLER'] === 'pnpm') {
+    // Never use package-manager configuration, hooks or scripts from the checkout.
+    // Install next to the staging directory so the final rename stays on the same filesystem.
+    const scratch = mkdtempSync(cwd + '-deps-');
+    try {
+      const match = specs[0] && NPM_SPEC.exec(specs[0]);
+      const manifest =
+        match && match[1]
+          ? { dependencies: { [match[1]]: match[2] } }
+          : (JSON.parse(readFileSync(join(cwd, 'package.json'), 'utf8')) as {
+              dependencies?: object;
+              optionalDependencies?: object;
+            });
+      const { dependencies, optionalDependencies } = manifest;
+      writeFileSync(
+        join(scratch, 'package.json'),
+        JSON.stringify({ private: true, dependencies, optionalDependencies }),
+      );
+      await command(
+        'pnpm',
+        [
+          'install',
+          '--prod',
+          '--ignore-scripts',
+          '--ignore-workspace',
+          '--ignore-pnpmfile',
+          '--node-linker=hoisted',
+        ],
+        scratch,
+      );
+      renameSync(join(scratch, 'node_modules'), join(cwd, 'node_modules'));
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+    return;
+  }
+  await command(
     'npm',
     ['install', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund', '--', ...specs],
     cwd,
   );
+}
 
 /** Downloads if needed and returns the folder that holds the manifest. */
 export async function fetchPlugin(
@@ -133,9 +179,10 @@ export async function fetchPlugin(
       const pkg = existsSync(file)
         ? (JSON.parse(readFileSync(file, 'utf8')) as { dependencies?: object })
         : {};
-      if (pkg.dependencies && Object.keys(pkg.dependencies).length > 0) await npmInstall(staging);
+      if (pkg.dependencies && Object.keys(pkg.dependencies).length > 0)
+        await installDependencies(staging);
     } else {
-      await npmInstall(staging, location);
+      await installDependencies(staging, location);
     }
     renameSync(staging, folder);
   } finally {

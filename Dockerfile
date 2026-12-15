@@ -29,9 +29,12 @@ ARG WERKBANK_VERSION
 ARG WERKBANK_REVISION
 LABEL org.opencontainers.image.version=${WERKBANK_VERSION} \
       org.opencontainers.image.revision=${WERKBANK_REVISION}
-RUN apt-get update \
+# Refresh Debian security fixes and remove the build-time npm distribution.
+RUN export DEBIAN_FRONTEND=noninteractive && apt-get update \
+  && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends ca-certificates git openssh-client tini \
   && rm -rf /var/lib/apt/lists/* \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
   && mkdir /data && chown node:node /data
 WORKDIR /app
 
@@ -43,6 +46,10 @@ ENV WERKBANK_SINGLE_RUN=1 HOME=/work
 ENTRYPOINT ["/usr/bin/tini","--","node","/app/runner.mjs","runner","--data","/work/state","--max-parallel","1","--token-file","-"]
 
 FROM tools AS runtime
+# The server uses the same pinned standalone pnpm binary as the build for plugin downloads.
+COPY --from=base /usr/local/lib/node_modules/pnpm/pnpm /usr/local/bin/pnpm
+ENV WERKBANK_PLUGIN_INSTALLER=pnpm
+RUN pnpm --version && ! command -v npm
 COPY --from=prod /app ./
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 ENV NODE_ENV=production \

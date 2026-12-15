@@ -42,6 +42,15 @@ jobs:
           curl -fsS http://127.0.0.1:4317/health
           curl -fsS -H 'Accept: text/html' http://127.0.0.1:4317/ | grep -qi '<!doctype html'
           docker compose exec -T werkbank sh -c 'test "$(id -u)" != 0 && git --version'
+      - name: Verify the runtime plugin installer as an unprivileged user
+        run: |
+          docker run --rm -i werkbank:local node --input-type=module - <<'JS'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+          import { fetchPlugin } from './apps/server/src/plugins/sources.ts';
+          const path = await fetchPlugin({ downloadDir: '/data/plugins' }, 'npm', 'is-number@7.0.0');
+          assert.equal(JSON.parse(readFileSync(path + '/package.json')).version, '7.0.0');
+          JS
       - name: Isolated one-shot worker
         run: |
           docker build --target worker --tag runlane:local-worker .
@@ -57,6 +66,23 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: runlane:local-worker
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - name: Check out the published Alpha 1 source for the upgrade rehearsal
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 093719ec86f719cea67a30dad2e13a2dd44c8d30
+          path: prior
+          persist-credentials: false
+      - name: Migrate a disposable Alpha 1 volume and test recovery after an abrupt restart
+        run: |
+          docker build --tag runlane:prior-alpha prior
+          RUNLANE_PRIOR_IMAGE=runlane:prior-alpha RUNLANE_SERVER_IMAGE=werkbank:local deploy/enterprise/check-upgrade.sh
       - if: always()
         run: docker compose down --volumes
 

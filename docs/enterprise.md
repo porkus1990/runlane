@@ -12,6 +12,8 @@ Die folgenden Funktionen gehören zum Quellstand für Alpha 2. Die Downloads von
 4. Mitglieder und Rechte in **Einstellungen → Team und Projektzugriff** prüfen. Nach einem Test mit zwei Projekten alte Tokens widerrufen und die Automatik gezielt wieder starten.
 5. Für einen Rückweg den neuen Dienst stoppen und den alten Stand aus dem vorherigen Snapshot mit dem dazugehörenden Schlüssel starten. Neuere Änderungen und externe Aktionen separat abgleichen.
 
+Das Server-Image verwendet für npm-Pakete und Git-Plugins das mitgelieferte pnpm. Die Installation läuft ohne Installationsskripte in einem separaten Verzeichnis. Projektbezogene npm-Konfiguration und Git-Lockdateien werden dort nicht übernommen. Prüfe Plugins und ihre Abhängigkeiten vor dem Aktivieren. Die Docker-Images enthalten kein npm oder npx mehr. Baue erforderliche Werkzeuge in ein eigenes, geprüftes Runner-Image ein.
+
 ## Zugriff
 
 | Rolle | Im zugewiesenen Projekt erlaubt |
