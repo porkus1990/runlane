@@ -9,6 +9,7 @@ export function Dialog({
   title,
   onClose,
   side = false,
+  expanded = false,
   heading,
   footer,
   children,
@@ -16,6 +17,7 @@ export function Dialog({
   title: string;
   onClose: () => void;
   side?: boolean;
+  expanded?: boolean;
   /** Extra content next to the title. */
   heading?: ReactNode;
   footer?: ReactNode;
@@ -60,7 +62,9 @@ export function Dialog({
       }}
       className={`bg-surface text-text outline-none backdrop:bg-black/40 ${
         side
-          ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-none border-l border-border sm:w-[40rem]'
+          ? expanded
+            ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-[68rem] border-l border-border'
+            : 'm-0 ml-auto h-dvh max-h-none w-full max-w-none border-l border-border sm:w-[40rem]'
           : 'm-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md rounded-panel border border-border'
       }`}
     >

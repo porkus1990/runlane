@@ -8,10 +8,10 @@ import { onCardEntered } from '../board/hooks.ts';
 import { cardRef, findCard } from '../board/common.ts';
 import { AppError, parse } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
-import { missingFields, openDependencies } from '../runs/ready.ts';
+import { missingFields, openDependencies, recordBlockedStart } from '../runs/ready.ts';
 import { runService, runSummary } from '../runs/service.ts';
 import { automationPatchSchema, automationState, RUNS_PER_CARD_KEY } from '../runs/settings.ts';
-import { TRIGGER_JOB, Triggers } from '../runs/triggers.ts';
+import { Triggers } from '../runs/triggers.ts';
 
 const TICK_MS = 10_000;
 const HEARTBEAT_MS = 25_000;
@@ -122,12 +122,14 @@ const runs: FastifyPluginAsync = async (app) => {
 
   app.get<Id>('/api/cards/:id/runs', async (request) => {
     const { card } = findCard(ctx, request.params.id);
-    const pending = ctx.repos.jobs
-      .listByType(TRIGGER_JOB)
-      .some((job) => job.payload.card_id === card.id);
     return {
       runs: ctx.repos.runs.listByCard(card.id).map(runSummary),
-      waiting_for: pending ? openDependencies(ctx, card) : [],
+      ...(request.auth?.kind === 'session' &&
+      request.auth.user.role === 'owner' &&
+      card.kind === 'code'
+        ? { capacity: service.codeCapacity(card) }
+        : {}),
+      waiting_for: openDependencies(ctx, card),
     };
   });
 
@@ -136,16 +138,24 @@ const runs: FastifyPluginAsync = async (app) => {
     const { card } = findCard(ctx, request.params.id);
     const missing = missingFields(ctx, card);
     if (missing.length > 0) {
+      recordBlockedStart(ctx, card);
       throw new AppError(409, 'runs.not_ready', `Unvollständig: Es fehlt ${missing.join(', ')}.`, {
         missing,
       });
     }
     const waiting = openDependencies(ctx, card);
     if (waiting.length > 0) {
+      recordBlockedStart(ctx, card);
       throw new AppError(409, 'runs.blocked_by', `Wartet auf ${waiting.join(', ')}.`, { waiting });
     }
-    const run = service.enqueue(card.id, { actor: actorOf(request) });
-    return reply.status(201).send({ run: runSummary(run) });
+    try {
+      const run = service.enqueue(card.id, { actor: actorOf(request) });
+      return reply.status(201).send({ run: runSummary(run) });
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'runs.daily_limit')
+        recordBlockedStart(ctx, card);
+      throw error;
+    }
   });
 
   app.post<Id>('/api/runs/:id/interrupt', { config: { ownerOnly: true } }, async (request) => ({

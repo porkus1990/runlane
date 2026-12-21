@@ -1,105 +1,210 @@
+import { useState, useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, Outlet, useMatches, useLocation } from '@tanstack/react-router';
+import { useTranslation } from 'react-i18next';
 import { Language } from '../components/Language.tsx';
 import { SearchButton } from '../components/home/Finder.tsx';
-import { useState } from 'react';
-import { Icon } from '../components/Icon.tsx';
+import { NewTask } from '../components/home/NewTask.tsx';
+import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, Outlet, useMatches } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-import { Button } from '../components/Button.tsx';
 import { api } from '../lib/api.ts';
+import { useServerEvent } from '../lib/events.ts';
+import { projectsQuery } from '../board/api.ts';
+import { attention, workspaceQuery } from '../board/workspace.ts';
+import { useLiveBoard } from '../board/live.ts';
 import { navEntries } from './pages.ts';
 
+const symbols: Record<string, string> = {
+  '/': 'LayoutDashboard',
+  '/inbox': 'Inbox',
+  '/board': 'Columns3',
+  '/agents': 'Cpu',
+  '/integrations': 'Blocks',
+  '/approvals': 'ShieldCheck',
+  '/import': 'FolderOpen',
+  '/settings': 'Settings',
+  '/help': 'CircleHelp',
+};
 export function Layout() {
   const { t } = useTranslation();
+  const user = useQuery(meQuery).data;
+  const owner = user?.role === 'owner';
+  const projects = useQuery(projectsQuery).data ?? [];
+  const workspace = useQuery(workspaceQuery);
+  const count = workspace.data?.cards.filter(attention).length;
+  const client = useQueryClient();
+  useLiveBoard();
+  useServerEvent('run', () => void client.invalidateQueries({ queryKey: workspaceQuery.queryKey }));
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
-    // A full page load drops all cached data of the session.
     onSuccess: () => location.assign('/login'),
   });
-
   const wide = useMatches({ select: (matches) => matches.some((m) => m.staticData.wide) });
-
-  const inProject = useMatches({
-    select: (matches) => matches.some((m) => m.pathname.startsWith('/projects/')),
-  });
+  const path = useLocation({ select: (l) => l.pathname });
+  const selected = useLocation({ select: (l) => String(l.search['project'] ?? '') });
+  const project = projects.find((p) =>
+    path === '/board'
+      ? p.slug === selected
+      : path.startsWith('/projects/') && path.split('/')[2] === p.slug,
+  );
   const [menu, setMenu] = useState(false);
-  const user = useQuery(meQuery).data;
-  const initials = user?.name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-  const links = (
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1001px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1001px)');
+    const resize = () => {
+      setDesktop(media.matches);
+      setMenu(false);
+    };
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+  const [compact, setCompact] = useState(false);
+  const [task, setTask] = useState(false);
+  const pages = navEntries
+    .map((e) => ({ ...e, path: e.path.split('/{')[0]! }))
+    .filter((e) => owner || !['/agents', '/import', '/integrations'].includes(e.path));
+  const here = pages.find((e) => e.path === path || path.startsWith(e.path + '/'));
+  const close = () => setMenu(false);
+  const brand = (
+    <Link to="/" className="ws-logo">
+      <img src="/icon.svg" alt="" className="size-8 rounded-control" />
+      <strong>{t('appName')}</strong>
+    </Link>
+  );
+  const navigation = (mobile: boolean) => (
     <>
-      <nav aria-label={t('nav.label')} className="flex min-w-0 flex-col gap-1 lg:flex-row">
-        {navEntries
-          .filter(
-            (entry) =>
-              user?.role === 'owner' || !['/agents', '/import', '/system'].includes(entry.path),
-          )
-          .map((entry) => (
+      <nav aria-label={t('nav.label')}>
+        {pages.map((e) => {
+          const label = t(e.path === '/' && !mobile ? 'home:desk.title' : e.labelKey);
+          return (
             <Link
-              key={entry.path}
-              to={entry.path}
-              onClick={() => setMenu(false)}
-              className={`flex min-h-11 items-center rounded-control px-2 hover:bg-surface-2 sm:px-3 ${entry.path === '/' && inProject ? 'font-semibold shadow-[inset_0_-3px_var(--brand)]' : ''}`}
-              activeProps={{
-                className: 'bg-surface-2 font-semibold shadow-[inset_0_-3px_var(--brand)]',
-              }}
-              activeOptions={{ exact: entry.path === '/' }}
+              key={e.path}
+              to={e.path}
+              title={label}
+              aria-label={label}
+              activeOptions={{ exact: e.path === '/' }}
+              className="ws-nav"
+              onClick={close}
             >
-              {t(entry.labelKey)}
+              <Glyph name={symbols[e.path] ?? 'Layers'} />
+              <span>{label}</span>
+              {e.path === '/inbox' && !!count && <b className="ws-count">{count}</b>}
+            </Link>
+          );
+        })}
+      </nav>
+      {!!projects.length && (
+        <div className="ws-projects">
+          <p>{t('home:title')}</p>
+          {projects.map((p) => (
+            <Link
+              className="ws-nav"
+              key={p.id}
+              title={p.name}
+              aria-label={p.name}
+              to={'/projects/' + p.slug}
+              onClick={close}
+            >
+              <ProjectGlyph slug={p.slug} />
+              <span className="truncate">{p.name}</span>
             </Link>
           ))}
-      </nav>
-      <Button variant="ghost" className="lg:order-1" onClick={() => logout.mutate()}>
-        {t('nav.logout')}
-      </Button>
-      <Language />
+        </div>
+      )}
+      <div className="ws-account">
+        <div className="flex items-center gap-2">
+          <b>{user?.name.slice(0, 1).toUpperCase()}</b>
+          <span className="truncate">{user?.name}</span>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <Language />
+          <button
+            onClick={() => logout.mutate()}
+            className="min-h-11 cursor-pointer text-xs text-muted"
+          >
+            {t('nav.logout')}
+          </button>
+        </div>
+      </div>
     </>
   );
   return (
-    <div className={`flex flex-col ${wide ? 'h-dvh' : 'min-h-dvh'}`}>
-      <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-1.5 lg:px-6 lg:py-2.5 text-sm">
-        <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-          <img src="/icon.svg" alt="" className="size-8 rounded-control" />
-          {t('appName')}
-        </Link>
-        <div className="hidden lg:contents">{links}</div>
-        <SearchButton />
-        {initials && (
-          <span
-            title={user?.name}
-            className="lg:order-2 grid size-9 place-items-center rounded-full bg-surface-2 text-xs font-semibold lg:ml-0"
+    <div className={'ws-shell ' + (compact ? 'ws-compact ' : '') + (wide ? 'ws-wide' : '')}>
+      {desktop && (
+        <aside className="ws-aside">
+          <div className="ws-brand">
+            {brand}
+            <button
+              onClick={() => setCompact(!compact)}
+              aria-label={t('workspace:sidebar')}
+              aria-expanded={!compact}
+            >
+              <Glyph name="PanelLeft" />
+            </button>
+          </div>
+          {navigation(false)}
+        </aside>
+      )}
+      <div className="ws-body">
+        <header className="ws-top">
+          <button
+            className="ws-mobile size-11"
+            aria-label={t('nav.label')}
+            aria-expanded={menu}
+            onClick={() => setMenu(true)}
           >
-            {initials}
-          </span>
-        )}
-        <button
-          className="grid size-11 place-items-center text-xl lg:hidden"
-          aria-label={t('nav.label')}
-          aria-expanded={menu}
-          onClick={() => setMenu(true)}
-        >
-          <Icon name="menu" />
-        </button>
-        {menu && (
-          <Dialog title={t('nav.label')} onClose={() => setMenu(false)}>
-            {links}
-          </Dialog>
-        )}
-      </header>
-      <main
-        className={
-          wide ? 'flex min-h-0 flex-1 flex-col' : 'mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6'
-        }
-      >
-        <Outlet />
-      </main>
+            <Glyph name="Menu" size={22} />
+          </button>
+          {brand}
+          <div className="ws-crumb min-w-0">
+            <Glyph name={symbols[here?.path ?? ''] ?? 'Layers'} />
+            <span className="truncate">
+              {here
+                ? t(here.path === '/' ? 'home:desk.title' : here.labelKey)
+                : (project?.name ?? t('appName'))}
+            </span>
+          </div>
+          <SearchButton />
+          {owner && !!projects.length && (
+            <button
+              aria-label={t('home:desk.task')}
+              onClick={() => setTask(true)}
+              className="ws-action brand"
+            >
+              <Glyph name="Plus" />
+              <span>{t('home:desk.task').replace(/^\+\s*/, '')}</span>
+            </button>
+          )}
+        </header>
+        <main className={wide ? 'flex min-h-0 flex-1 flex-col' : 'ws-main'}>
+          <Outlet />
+        </main>
+        <nav className="ws-dock" aria-label={t('workspace:shortcuts')}>
+          {pages
+            .filter((e) => e.order < 20)
+            .map((e) => (
+              <Link key={e.path} to={e.path} activeOptions={{ exact: true }}>
+                <Glyph name={symbols[e.path]!} size={20} />
+                {t(
+                  e.path === '/'
+                    ? 'home:desk.title'
+                    : e.path === '/integrations'
+                      ? 'workspace:services'
+                      : e.path === '/inbox'
+                        ? 'workspace:inbox'
+                        : e.labelKey,
+                )}
+              </Link>
+            ))}
+        </nav>
+      </div>
+      {menu && (
+        <Dialog title={t('nav.label')} onClose={close}>
+          {navigation(true)}
+        </Dialog>
+      )}
+      {task && <NewTask projects={projects} initial={project?.slug} close={() => setTask(false)} />}
     </div>
   );
 }

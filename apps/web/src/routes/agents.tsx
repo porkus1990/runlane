@@ -1,8 +1,10 @@
+import { useLocation } from '@tanstack/react-router';
 import { meQuery } from '../lib/auth.ts';
 import { useQuery } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineRoute } from '../app/route.ts';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { Field } from '../components/Field.tsx';
 import { modelsQuery } from '../components/models/api.ts';
@@ -16,6 +18,7 @@ import runners from '../settings/runners.tsx';
 import { isWorking } from '../runs/format.ts';
 function Agents() {
   const { t } = useTranslation('home');
+  const setup = useLocation({ select: (l) => l.hash === 'runners' });
   const owner = useQuery(meQuery).data?.role === 'owner';
   const hosts = useQuery({ ...runnersQuery, refetchInterval: 15000 });
   const config = useQuery(modelsQuery);
@@ -77,8 +80,11 @@ function Agents() {
           const machines = hosts.data?.filter((r) => r.capabilities.executors.includes(id)) ?? [];
           const list = config.data?.executors[id]?.models ?? [];
           return (
-            <Panel key={id} className="min-w-0 space-y-3 break-words text-sm">
-              <h2 className="text-base font-semibold">
+            <Panel key={id} className="ws-panel min-w-0 space-y-3 break-words text-sm">
+              <h2 className="flex items-center gap-3 text-base font-semibold">
+                <span className="ws-icon iris">
+                  <Glyph name="Cpu" />
+                </span>
                 {t('card:agent.names.' + id, { defaultValue: id })}
               </h2>
               {!machines.length && (
@@ -92,7 +98,7 @@ function Agents() {
                     <strong>
                       {r.name} · {r.capabilities.os}
                     </strong>
-                    <span className={r.status === 'online' ? 'text-success' : 'text-muted'}>
+                    <span className={r.status === 'online' ? 'ws-badge mint' : 'ws-badge'}>
                       {t('desk.' + r.status)}
                     </span>
                   </p>
@@ -127,6 +133,8 @@ function Agents() {
           .map(({ titleKey, component: Section }) => (
             <details
               key={titleKey}
+              id={titleKey === runners.titleKey ? 'runners' : undefined}
+              open={setup && titleKey === runners.titleKey ? true : undefined}
               className="min-w-0 self-start rounded-panel border border-border bg-surface p-4"
             >
               <summary className="cursor-pointer font-medium">{t(titleKey)}</summary>
@@ -139,7 +147,7 @@ function Agents() {
       <Panel>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('desk.recent')}</h2>
-          <div className="flex flex-wrap gap-1">
+          <div className="ws-tabs">
             {['all', 'active', 'queue'].map((k) => (
               <button
                 key={k}

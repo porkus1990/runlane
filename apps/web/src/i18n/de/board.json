@@ -7,6 +7,7 @@
   "choose": "Spalte auswählen",
   "options": "Projektoptionen",
   "errors": {
+    "no_done": "Eine Abschlussspalte ohne automatischen Start fehlt.",
     "slug_taken": "Dieses Kürzel wird schon verwendet.",
     "project_not_archived": "Archiviere das Projekt, bevor du es löschst.",
     "unknown_connection": "Diese Verbindung gibt es nicht.",

@@ -1,7 +1,7 @@
 {
   "title": "Automatik und Limits",
-  "pause": "Automatik pausieren (Not-Aus)",
-  "pauseHint": "Laufende Läufe arbeiten zu Ende; neue starten erst wieder, wenn die Pause aufgehoben ist.",
+  "pause": "Automatik pausieren",
+  "pauseHint": "Aktive Läufe laufen weiter. Neue Läufe warten, bis du die Automatik fortsetzt.",
   "pausedNow": "Die Automatik ist pausiert. Neue Läufe bleiben in der Warteschlange.",
   "budget": "Tagesbudget (USD)",
   "budgetHint": "Leer: keine Grenze.",

@@ -118,6 +118,7 @@ export function SearchButton() {
         onClick={() => setOpen(true)}
       >
         <Icon name="search" />
+        <span className="hidden sm:inline">{t('workspace:search')}</span>
         <kbd className="hidden text-xs text-muted xl:block">{t('interface:searchShortcut')}</kbd>
       </button>
       {open && <Finder close={() => setOpen(false)} />}

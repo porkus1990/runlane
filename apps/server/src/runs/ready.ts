@@ -9,6 +9,21 @@ export function primaryRepo(ctx: AppContext, projectId: string) {
   return repos.find((repo) => repo.primary) ?? repos[0] ?? null;
 }
 
+// A refused start has no run of its own. Preserve the attempt independently of translated comments.
+export function recordBlockedStart(ctx: AppContext, card: Card) {
+  ctx.repos.cardEvents.create({
+    card_id: card.id,
+    type: 'start_blocked',
+    actor: 'system',
+    payload: {},
+  });
+  ctx.events.publish({
+    type: 'card.start_blocked',
+    project_id: card.project_id,
+    data: { card_id: card.id },
+  });
+}
+
 /** German names of what is missing; empty if the card is complete. */
 export function missingFields(ctx: AppContext, card: Card): string[] {
   const missing: string[] = [];

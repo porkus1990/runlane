@@ -11,7 +11,7 @@ Runlane ist ein selbst gehostetes Kanban-Board für KI-Agenten. Du beschreibst e
   <img src="docs/media/alpha/de/overview-1440.png" alt="Runlane-Projektübersicht mit synthetischen Beispieldaten für Radatlas">
 </picture>
 
-[Produktseite und Demo-Rundgang](site/alpha/index.html)
+[Arbeitsbereich, Startcheck und Abnahme](docs/workspace.md) · [Produktseite und Demo-Rundgang](site/alpha/index.html)
 
 Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `WERKBANK_*` und den Compose-Dienst `werkbank`.
 

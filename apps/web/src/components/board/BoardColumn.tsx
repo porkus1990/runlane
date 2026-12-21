@@ -87,7 +87,7 @@ export function BoardColumn({
       aria-label={column.name}
       data-column-id={column.id}
       data-role={column.role}
-      className={`lane flex max-h-full w-full shrink-0 snap-center flex-col rounded-panel bg-surface-2 sm:min-w-[13.5rem] sm:max-w-80 sm:flex-1 ${
+      className={`lane flex max-h-full w-full shrink-0 snap-center flex-col rounded-panel bg-surface-2 sm:min-w-[13.5rem] xl:min-w-[11.5rem] sm:max-w-80 sm:flex-1 ${
         isDragging ? 'opacity-50' : ''
       }`}
     >

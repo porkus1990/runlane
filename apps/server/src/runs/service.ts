@@ -1198,7 +1198,26 @@ export class RunService implements Dispatcher {
     });
   }
 
-  #matches(runner: Runner, run: Run, card: Card, project: Project): boolean {
+  /** Dry check for a manual code run. Queueing remains possible while runners are offline. */
+  codeCapacity(card: Card) {
+    const project = this.#ctx.repos.projects.get(card.project_id)!;
+    const executor =
+      this.openRun(card.id)?.executor ??
+      card.agent_config.executor ??
+      project.defaults.executor ??
+      this.#fallback(null, card);
+    const matching = this.#ctx.repos.runners
+      .list()
+      .filter((r) => this.#matches(r, { executor }, card, project));
+    const status = matching.some((r) => r.status === 'online')
+      ? 'online'
+      : matching.some((r) => r.status === 'busy')
+        ? 'busy'
+        : 'offline';
+    return { executor, status };
+  }
+
+  #matches(runner: Runner, run: Pick<Run, 'executor'>, card: Card, project: Project): boolean {
     if (runner.kind === 'remote' && runner.token_id) {
       const token = this.#ctx.repos.apiTokens.get(runner.token_id);
       if (!token || (token.project_id && token.project_id !== project.id)) return false;

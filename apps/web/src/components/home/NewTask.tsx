@@ -9,10 +9,18 @@ import { Dialog } from '../Dialog.tsx';
 import { Button } from '../Button.tsx';
 import { Field } from '../Field.tsx';
 import { Select } from '../Select.tsx';
-export function NewTask({ projects, close }: { projects: ProjectSummary[]; close: () => void }) {
+export function NewTask({
+  projects,
+  close,
+  initial,
+}: {
+  projects: ProjectSummary[];
+  initial?: string | undefined;
+  close: () => void;
+}) {
   const { t } = useTranslation('home');
   const navigate = useNavigate();
-  const [slug, setSlug] = useState(projects[0]?.slug ?? '');
+  const [slug, setSlug] = useState(initial ?? projects[0]?.slug ?? '');
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<'code' | 'action' | 'research'>('code');
   const board = useQuery(boardQuery(slug));

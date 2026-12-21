@@ -36,7 +36,10 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
     await view.getByRole('button', { name: 'Anmelden' }).click();
     await expect(view.getByRole('heading', { name: 'Team Demo' })).toBeVisible();
     await expect(view.getByRole('button', { name: 'Neues Projekt' })).toHaveCount(0);
-    await view.getByRole('link', { name: /Team Demo/ }).click();
+    await view
+      .getByRole('main')
+      .getByRole('link', { name: /Team Demo/ })
+      .click();
     await expect(view).toHaveURL(/projects\/team-demo/);
     await view.getByText('Nur zur Ansicht', { exact: true }).click();
     const card = view.getByRole('dialog', { name: 'TEAM-DEMO-1' });

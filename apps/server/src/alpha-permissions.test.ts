@@ -100,6 +100,17 @@ test('settings, review, approvals and run control enforce the Alpha owner policy
   const fixture = '01JF0000000000000000000000';
   // A 404 for a valid synthetic identifier shows that the request passed authorization.
   const routes = [
+    {
+      method: 'POST',
+      url: `/api/cards/${fixture}/pull-request/accept`,
+      payload: {
+        sha: '123abc',
+        base: 'main',
+        checks: 'success',
+        url: 'https://github.com/example/demo/pull/1',
+      },
+      expected: [401, 404, 403, 403, 403, 403],
+    },
     { method: 'GET', url: '/api/connections', expected: [401, 200, 403, 403, 403, 403] },
     {
       method: 'PATCH',
@@ -156,4 +167,39 @@ test('settings, review, approvals and run control enforce the Alpha owner policy
     }
     expect(results, `${route.method} ${route.url}`).toEqual(expected);
   }
+});
+
+test('the workspace only includes authorized, active projects and omits card bodies', async () => {
+  const cookies = await loginOwner(app);
+  const member = memberCookies();
+  const user = app.ctx.repos.users.findByEmail('member@example.org')!;
+  for (const slug of ['public', 'private', 'closed']) {
+    const { project, columns } = (
+      await app.inject({
+        method: 'POST',
+        url: '/api/projects',
+        cookies,
+        payload: { name: slug, slug },
+      })
+    ).json();
+    await app.inject({
+      method: 'POST',
+      url: '/api/projects/' + slug + '/cards',
+      cookies,
+      payload: { title: slug, column_id: columns[0].id, body: 'private text' },
+    });
+    if (slug !== 'private')
+      app.ctx.repos.access.members.create({
+        user_id: user.id,
+        project_id: project.id,
+        role: 'viewer',
+      });
+    if (slug === 'closed') app.ctx.repos.projects.update(project.id, { archived: true });
+  }
+  const url = '/api/workspace';
+  expect((await app.inject({ url })).statusCode).toBe(401);
+  const data = await app.inject({ url, cookies: member });
+  expect(data.body).not.toContain('private');
+  expect(data.json().cards).toEqual([expect.objectContaining({ title: 'public', blocked: false })]);
+  expect((await app.inject({ url, cookies })).json().cards).toHaveLength(2);
 });

@@ -132,6 +132,7 @@
     "updated": "updated",
     "archived": "archived",
     "restored": "restored",
+    "start_blocked": "Start blocked",
     "run_queued": "run queued",
     "schedule_fired": "scheduled time reached",
     "schedule_missed": "scheduled time missed",

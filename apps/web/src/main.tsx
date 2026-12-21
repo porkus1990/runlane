@@ -6,6 +6,7 @@ import { router } from './app/router.tsx';
 import './i18n/index.ts';
 import { queryClient } from './lib/query.ts';
 import './styles/index.css';
+import './styles/workspace.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

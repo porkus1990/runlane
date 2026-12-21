@@ -73,6 +73,37 @@ const stored = (id: string) => app.ctx.repos.cards.get(id)!;
 const role = (id: string) => app.ctx.repos.columns.get(stored(id).column_id)!.role;
 
 describe('pull requests', () => {
+  test('accepting a review checks the PR again and only completes the local card', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = pr.url.replace('example.org', 'github.com');
+    provider.pulls[0]!.url = url;
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url } });
+    Object.assign(provider, {
+      pullFiles: async () => [],
+      mergePullRequest: async () => {
+        throw new Error('must not merge');
+      },
+    });
+    const state = (state: 'success' | 'pending') =>
+      provider.setChecks(pr.head_sha, [{ name: 'CI', state, url: null }]);
+    const accept = (sha = pr.head_sha) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/cards/${id}/pull-request/accept`,
+        cookies,
+        payload: { url, sha, base: 'main', checks: 'success' },
+      });
+    state('pending');
+    expect((await accept()).statusCode).toBe(409);
+    state('success');
+    expect((await accept('outdated')).statusCode).toBe(409);
+    expect(role(id)).toBe('review');
+    const result = await accept();
+    expect(result.statusCode, result.body).toBe(204);
+    expect(role(id)).toBe('done');
+    expect(stored(id).pr?.state).toBe('open');
+  });
   test('owner confirms a GitHub merge for the exact reviewed commit and target', async () => {
     const { newCard } = await setup();
     const { id, pr } = await newCard();

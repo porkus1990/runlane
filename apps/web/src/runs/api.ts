@@ -24,7 +24,12 @@ export interface Automation {
 export const cardRunsQuery = (cardRef: string) =>
   queryOptions({
     queryKey: ['runs', 'card', cardRef],
-    queryFn: () => api<{ runs: RunSummary[]; waiting_for: string[] }>(`/cards/${cardRef}/runs`),
+    queryFn: () =>
+      api<{
+        runs: RunSummary[];
+        waiting_for: string[];
+        capacity?: { executor: string; status: 'online' | 'busy' | 'offline' };
+      }>(`/cards/${cardRef}/runs`),
   });
 
 export const runQuery = (id: string) =>

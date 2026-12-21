@@ -2,6 +2,8 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Icon } from '../Icon.tsx';
 import { QuickActions } from './QuickActions.tsx';
+import { useQuery } from '@tanstack/react-query';
+import { workspaceQuery } from '../../board/workspace.ts';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ApiCard } from '../../board/types.ts';
@@ -26,6 +28,10 @@ const CHECK_STYLES = {
 /** The content of a card; also used as the copy that follows the pointer while dragging. */
 export function CardFace({ card, blocked }: { card: ApiCard; blocked: boolean }) {
   const { t } = useTranslation('board');
+  const stopped = useQuery({
+    ...workspaceQuery,
+    select: (rows) => rows.byId.get(card.id)?.blocked,
+  }).data;
   return (
     <>
       <span className="flex flex-wrap items-center gap-x-2 pr-6 text-xs text-muted">
@@ -54,7 +60,11 @@ export function CardFace({ card, blocked }: { card: ApiCard; blocked: boolean })
       <span className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
         {card.title}
       </span>
-      <BoardRunStatus projectId={card.project_id} cardId={card.id} />
+      {stopped ? (
+        <span className="self-start ws-badge red">{t('workspace:unstarted')}</span>
+      ) : (
+        <BoardRunStatus projectId={card.project_id} cardId={card.id} />
+      )}
       {card.labels.length > 0 && (
         <span className="flex flex-wrap gap-1">
           {card.labels.map((label) => (

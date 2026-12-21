@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useRouter, useLocation } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineRoute } from '../app/route.ts';
 import { boardQuery } from '../board/api.ts';
 import { NO_FILTERS } from '../board/filters.ts';
-import { useLiveBoard } from '../board/live.ts';
 import { Board } from '../components/board/Board.tsx';
 import { IssueSync } from '../components/issues/IssueSync.tsx';
 import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
@@ -18,11 +17,12 @@ import { useAutomation, useLiveRuns } from '../runs/api.ts';
 function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undefined }) {
   const { t } = useTranslation('board');
   const navigate = useNavigate();
+  const router = useRouter();
+  const fromWorkspace = useLocation({ select: (l) => l.state.fromWorkspace });
   const board = useQuery(boardQuery(slug));
   const [filters, setFilters] = useState(NO_FILTERS);
-  useLiveBoard();
   useLiveRuns();
-  const paused = useAutomation(!board.data?.permissions).data?.paused;
+  const paused = useAutomation(!!board.data && !board.data.permissions).data?.paused;
 
   const open = useCallback(
     (ref: string) => void navigate({ to: `/projects/${slug}/${ref}` }),
@@ -94,7 +94,10 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
           cardRef={cardRef}
           board={board.data}
           onOpen={open}
-          onClose={() => void navigate({ to: `/projects/${slug}` })}
+          onClose={() => {
+            if (fromWorkspace && router.history.canGoBack()) router.history.back();
+            else void navigate({ to: `/projects/${slug}` });
+          }}
         />
       )}
     </div>

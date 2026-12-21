@@ -5,7 +5,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
-import type { ApiCard } from '../../board/types.ts';
+import { StartCheck } from './StartCheck.tsx';
+import type { ApiCard, BoardData } from '../../board/types.ts';
 import { api } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { cardRunsQuery, useAutomation, useLiveRuns, useRunAction } from '../../runs/api.ts';
@@ -49,7 +50,7 @@ function PullRequest({
         pr.state === 'open' &&
         /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(pr.url) && (
           <>
-            <Review id={card.id} />
+            <Review card={card} />
             {owner && <MergeButton key={pr.url} cardId={card.id} pr={pr} />}
           </>
         )}
@@ -60,15 +61,20 @@ function PullRequest({
 
 export function CardRuns({
   card,
+  board,
   readOnly = false,
   review,
 }: {
   card: ApiCard;
+  board?: BoardData;
   readOnly?: boolean;
   review?: boolean;
 }) {
   const { t } = useTranslation('runs');
-  const data = useQuery(cardRunsQuery(card.ref));
+  const data = useQuery({
+    ...cardRunsQuery(card.ref),
+    refetchInterval: card.kind === 'code' ? 20000 : false,
+  });
   const owner = useQuery(meQuery).data?.role === 'owner';
   const automation = useAutomation(owner);
   const start = useRunAction();
@@ -76,10 +82,28 @@ export function CardRuns({
 
   const runs = data.data?.runs.toReversed() ?? [];
   const latest = runs[0];
+  const capacity = data.data?.capacity;
+  const queue =
+    capacity?.status === 'offline' ||
+    capacity?.status === 'busy' ||
+    automation.data?.paused ||
+    automation.data?.budget_exhausted;
   const open = latest && !isFinalStatus(latest.status);
 
   return (
     <section aria-label={t('list.title')} className="flex flex-col gap-2">
+      {!readOnly &&
+        board &&
+        data.data &&
+        !card.archived &&
+        (!open || latest?.status === 'queued') && (
+          <StartCheck
+            board={board}
+            card={card}
+            capacity={capacity}
+            queued={latest?.status === 'queued'}
+          />
+        )}
       <h3 className="font-semibold">{t('list.title')}</h3>
       {data.error && <Recovery error={data.error} />}
       {!!data.data?.waiting_for.length && (
@@ -87,10 +111,10 @@ export function CardRuns({
           {t('list.waitingFor', { refs: data.data.waiting_for.join(', ') })}
         </p>
       )}
-      {latest?.status === 'queued' && automation.data?.paused && (
+      {(!open || latest?.status === 'queued') && automation.data?.paused && (
         <p className="text-sm text-warning">{t('paused')}</p>
       )}
-      {latest?.status === 'queued' && automation.data?.budget_exhausted && (
+      {(!open || latest?.status === 'queued') && automation.data?.budget_exhausted && (
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
       {card.pr && <PullRequest card={card} pr={card.pr} review={review} />}
@@ -119,12 +143,17 @@ export function CardRuns({
       {!readOnly && latest && <RunActions key={latest.id} run={latest} answer={false} />}
       {!readOnly && !open && !card.archived && data.data && (
         <Button
-          variant="secondary"
-          className="self-start"
-          disabled={start.isPending}
+          variant="primary"
+          className="self-start brand"
+          disabled={
+            start.isPending ||
+            data.data.waiting_for.length > 0 ||
+            !card.body.trim() ||
+            (card.kind === 'code' && !board?.repos.length)
+          }
           onClick={() => start.mutate({ type: 'start', cardRef: card.ref })}
         >
-          {t('list.start')}
+          {t(queue ? 'workspace:enqueue' : 'list.start')}
         </Button>
       )}
       {start.error && <Recovery error={start.error} />}

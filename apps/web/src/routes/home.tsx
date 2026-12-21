@@ -1,60 +1,48 @@
-import { NewTask } from '../components/home/NewTask.tsx';
+import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
+import { attention, workspaceQuery } from '../board/workspace.ts';
+import { isWorking } from '../runs/format.ts';
+import { WorkBadge } from '../components/home/Overview.tsx';
 import { Overview } from '../components/home/Overview.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { COLUMN_ROLES } from '@werkbank/shared';
+
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineRoute } from '../app/route.ts';
 import { meQuery } from '../lib/auth.ts';
 import { projectsQuery } from '../board/api.ts';
-import { useLiveBoard } from '../board/live.ts';
+
 import type { ProjectSummary } from '../board/types.ts';
 import { Button } from '../components/Button.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { errorText } from '../lib/api.ts';
 
-/** Traffic light of a project: blocked is red, waiting for the owner yellow, else green. */
-function health({ card_counts }: ProjectSummary) {
-  if (card_counts.blocked) return { key: 'blocked', colour: 'bg-danger' };
-  if (card_counts.waiting) return { key: 'waiting', colour: 'bg-warning' };
-  return { key: 'ok', colour: 'bg-success' };
-}
-
 function Tile({ project }: { project: ProjectSummary }) {
-  const { t } = useTranslation('home');
-  const state = health(project);
-  // In the order of a board, from ideas to done.
-  const counts = COLUMN_ROLES.flatMap((role) => {
-    const count = project.card_counts[role];
-    return count ? [[role, count] as const] : [];
-  });
+  const { t } = useTranslation('workspace');
+  const work = useQuery(workspaceQuery).data;
+  const cards = work ? (work.byProject.get(project.id) ?? []) : undefined;
+  const urgent = cards?.find(attention);
+  const running = cards?.filter((c) => c.status && isWorking(c.status)).length;
   return (
-    <Link
-      to={`/projects/${project.slug}`}
-      className="flex flex-col gap-2 rounded-panel border border-border bg-surface p-4 hover:border-accent"
-    >
-      <span className="flex items-center gap-2">
-        <span
-          role="img"
-          aria-label={t(`state.${state.key}`)}
-          title={t(`state.${state.key}`)}
-          className={`size-3 shrink-0 rounded-full ${state.colour}`}
-        />
-        <h2 className="min-w-0 truncate font-semibold">{project.name}</h2>
-        <span className="ml-auto max-w-1/2 truncate font-mono text-xs text-muted">
-          {project.slug.toUpperCase()}
+    <Link to={'/projects/' + project.slug} className="ws-panel ws-tile">
+      <div className="flex items-center gap-3">
+        <ProjectGlyph slug={project.slug} />
+        <h3 className="min-w-0 truncate">{project.name}</h3>
+        <span className="ml-auto text-muted">
+          <Glyph name="ArrowUpRight" />
         </span>
-      </span>
+      </div>
       {project.description && (
         <p className="line-clamp-2 text-sm text-muted">{project.description}</p>
       )}
-      <p className="text-sm text-muted">
-        {counts.length
-          ? counts.map(([role, count]) => `${t(`board:role.${role}`)}: ${count}`).join(' · ')
-          : t('noCards')}
-      </p>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
+        {urgent && <WorkBadge card={urgent} />}
+        {cards && !urgent && (
+          <span>{cards.length ? t('cards', { count: cards.length }) : t('home:noCards')}</span>
+        )}
+        {!!running && t('active', { count: running })}
+      </div>
     </Link>
   );
 }
@@ -64,22 +52,16 @@ function Home() {
   const projects = useQuery(projectsQuery);
   const admin = useQuery(meQuery).data?.role === 'owner';
 
-  const [task, setTask] = useState(false);
   const [creating, setCreating] = useState(false);
-  useLiveBoard();
 
   return (
     <div className="flex flex-col gap-4">
+      {projects.data && <Overview projects={projects.data} />}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('desk.title')}</h1>
-        {admin && !!projects.data?.length && (
-          <Button onClick={() => setTask(true)}>{t('desk.task')}</Button>
-        )}
-      </div>
-      {task && projects.data && <NewTask projects={projects.data} close={() => setTask(false)} />}
-      {admin && projects.data && <Overview projects={projects.data} />}
-      <div className="flex items-center justify-between">
-        <h2 className="text-xl font-semibold">{t('title')}</h2>
+        <h2 className="text-xl font-semibold tracking-tight">{t('title')}</h2>
+        <Link to="/board" className="ml-auto mr-3 text-sm text-muted">
+          {t('workspace:toBoard')}
+        </Link>
         {admin && (
           <Button variant="secondary" onClick={() => setCreating(true)}>
             {t('new.button')}
@@ -113,7 +95,7 @@ function Home() {
           </div>
         </Panel>
       )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {projects.data?.map((project) => (
           <Tile key={project.id} project={project} />
         ))}

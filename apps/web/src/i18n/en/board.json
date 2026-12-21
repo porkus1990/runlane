@@ -7,6 +7,7 @@
   "choose": "Select column",
   "options": "Project options",
   "errors": {
+    "no_done": "Add a Done column without an automatic run trigger.",
     "slug_taken": "This project key is already in use.",
     "project_not_archived": "Archive the project before deleting it.",
     "unknown_connection": "This connection does not exist.",

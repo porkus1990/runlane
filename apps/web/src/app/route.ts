@@ -17,6 +17,9 @@ export interface PageRoute {
 }
 
 declare module '@tanstack/react-router' {
+  interface HistoryState {
+    fromWorkspace?: boolean;
+  }
   interface StaticDataRouteOption {
     wide?: boolean;
   }

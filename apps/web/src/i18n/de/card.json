@@ -132,6 +132,7 @@
     "updated": "geändert",
     "archived": "archiviert",
     "restored": "wiederhergestellt",
+    "start_blocked": "Start verhindert",
     "run_queued": "Lauf eingereiht",
     "schedule_fired": "Termin erreicht",
     "schedule_missed": "Termin verpasst",

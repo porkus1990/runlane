@@ -522,3 +522,23 @@ test('the stream replays events and follows the run', async () => {
   expect(text).not.toContain('ghp_');
   abort.abort();
 });
+
+test('a refused start remains visible until a run has been queued or the card is moved', async () => {
+  const c = await card({}, { body: '' });
+  const workspace = async () => (await api('GET', '/api/workspace')).cards[0];
+  await move(c.id, 'Umsetzung');
+  expect(await workspace()).toMatchObject({
+    blocked: true,
+    missingBody: true,
+    missingRepo: false,
+    status: null,
+  });
+  await move(c.id, 'Bereit');
+  expect((await workspace()).blocked).toBe(false);
+  await api('POST', '/api/cards/' + c.id + '/runs', undefined, 409);
+  await api('PATCH', '/api/cards/' + c.id, { body: 'Jetzt vollständig' });
+  expect(await workspace()).toMatchObject({ blocked: true, missingBody: false });
+  expect((await api('GET', '/api/cards/' + c.id + '/runs')).capacity.status).toBe('offline');
+  await api('POST', '/api/cards/' + c.id + '/runs');
+  expect(await workspace()).toMatchObject({ blocked: false, status: 'queued' });
+});

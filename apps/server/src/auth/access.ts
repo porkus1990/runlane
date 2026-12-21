@@ -35,6 +35,7 @@ export function visible(ctx: AppContext, auth: Auth | null, project: string | nu
 }
 
 const shared = new Set([
+  '/api/workspace',
   '/api/projects',
   '/api/cards',
   '/api/runs',

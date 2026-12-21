@@ -3,16 +3,16 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { openApprovalsQuery, useLiveApprovals } from '../../approvals/api.ts';
-import type { ApiCard, ProjectSummary } from '../../board/types.ts';
-import { waitingQuery } from '../../board/api.ts';
+import type { ProjectSummary } from '../../board/types.ts';
+import { attention, workspaceQuery, type WorkCard } from '../../board/workspace.ts';
+import { meQuery } from '../../lib/auth.ts';
+import { formatDateTime } from '../../i18n/format.ts';
+import { Glyph } from '../Glyph.tsx';
 import { api, errorText } from '../../lib/api.ts';
 import { useAutomation, useLiveRuns, type RunSummary, type CardRef } from '../../runs/api.ts';
-import { formatCost, formatNumber, totalTokens, isWorking } from '../../runs/format.ts';
+import { formatCost, isWorking } from '../../runs/format.ts';
 import { StatusBadge } from '../run/StatusBadge.tsx';
 import { Elapsed } from '../run/Elapsed.tsx';
-import { Icon } from '../Icon.tsx';
-import { Panel } from '../Panel.tsx';
-
 export type Entry = RunSummary & { card: CardRef };
 export const active = {
   queryKey: ['runs', 'active'],
@@ -21,170 +21,222 @@ export const active = {
       '/runs?limit=500&status=queued&status=running&status=claimed&status=preparing&status=needs_input&status=awaiting_approval',
     ).then((r) => r.runs),
 };
-function roleQuery(role: string) {
-  return {
-    queryKey: ['projects', role],
-    queryFn: () => api<{ cards: ApiCard[] }>('/cards?role=' + role).then((r) => r.cards),
-  };
+const signals = {
+  unstarted: ['red', 'CircleAlert', 'solve'],
+  failed: ['red', 'CircleAlert', 'solve'],
+  blocked: ['red', 'CircleAlert', 'solve'],
+  question: ['gold', 'MessageCircleQuestion', 'answer'],
+  waiting: ['gold', 'Clock3', 'openCard'],
+  review: ['iris', 'GitPullRequest', 'check'],
+  approval: ['gold', 'ShieldCheck', 'check'],
+} as const;
+
+export function WorkBadge({ card }: { card: WorkCard }) {
+  const { t } = useTranslation('workspace');
+  const reason = attention(card);
+  if (reason) return <span className={'ws-badge ' + signals[reason][0]}>{t(reason)}</span>;
+  if (card.pending) return <span className="ws-badge">{t('dependencies')}</span>;
+  if (card.role === 'done') return <span className="ws-badge mint">{t('done')}</span>;
+  if (card.status) return <StatusBadge status={card.status} />;
+  if (card.scheduled) return <span className="ws-badge">{t('board:card.scheduled')}</span>;
+  return (
+    <span className="ws-badge">
+      {t(card.role === 'running' ? 'open' : 'board:role.' + card.role)}
+    </span>
+  );
 }
-export function Overview({ projects }: { projects: ProjectSummary[] }) {
-  const { t } = useTranslation('home');
-  const waiting = useQuery(waitingQuery),
-    review = useQuery(roleQuery('review')),
-    blocked = useQuery(roleQuery('blocked')),
-    approvals = useQuery(openApprovalsQuery),
-    runs = useQuery(active),
-    budget = useAutomation();
+
+export function Overview({
+  projects,
+  inbox = false,
+}: {
+  projects: ProjectSummary[];
+  inbox?: boolean;
+}) {
+  const { t } = useTranslation('workspace');
+  const user = useQuery(meQuery).data;
+  const owner = user?.role === 'owner';
+  const workspace = useQuery(workspaceQuery);
+  const approvals = useQuery(openApprovalsQuery);
+  const runs = useQuery(active);
+  const budget = useAutomation(owner);
   useLiveRuns();
   useLiveApprovals();
-  const [filter, setFilter] = useState('');
-  const map = new Map(projects.map((p) => [p.id, p.slug]));
+  const [filter, setFilter] = useState(false);
+  const projectMap = new Map(projects.map((p) => [p.id, p]));
+  const cards = workspace.data?.cards ?? [];
   const work = runs.data?.filter((r) => isWorking(r.status) || r.status === 'queued') ?? [];
-  const items = [
-    ...(approvals.data ?? []).map((a) => ({
-      to: '/approvals/' + a.id,
-      card: a.card,
-      action: 'approve',
-    })),
-    ...(runs.data ?? [])
-      .filter((r) => r.status === 'needs_input')
-      .map((r) => ({ to: '/runs/' + r.id, card: r.card, action: 'answer' })),
-    ...(
-      [
-        ['waiting', waiting.data],
-        ['blocked', blocked.data],
-        ['review', review.data],
-      ] as const
-    ).flatMap(([action, cards]) =>
-      (cards ?? [])
-        .filter((c) => map.has(c.project_id))
-        .map((card) => ({
-          to: '/projects/' + map.get(card.project_id) + '/' + card.ref,
-          card,
-          action,
-        })),
-    ),
-  ].filter(
-    (x, i, all) => x.action === 'approve' || all.findIndex((y) => y.card.id === x.card.id) === i,
-  );
-  const visible = items.filter((i) => !filter || (filter === 'review') === (i.action === 'review'));
-  const failure = [waiting, review, blocked, approvals, runs, budget].find((q) => q.error)?.error;
+  const count = cards.filter((c) => c.status && isWorking(c.status)).length;
+  const approvalsByCard = new Map(approvals.data?.map((a) => [a.card.id, a]));
+  const entries = cards.flatMap((c) => {
+    const reason = attention(c);
+    const project = projectMap.get(c.project_id);
+    if (!reason || !project) return [];
+    const open = approvalsByCard.get(c.id);
+    const to = '/projects/' + project.slug + '/' + c.ref;
+    if (open) return [{ c, project, reason: 'approval' as const, to: '/approvals/' + open.id }];
+    return [{ c, project, reason, to }];
+  });
+  const visible = entries.filter((item) => !filter || item.reason !== 'review');
+  const failure = workspace.error ?? approvals.error ?? runs.error;
+  const loading = workspace.isPending || approvals.isPending || runs.isPending;
+  const now = new Date();
+  const greeting = now.getHours() < 11 ? 'morning' : now.getHours() < 18 ? 'day' : 'evening';
+  const data = budget.data;
   return (
     <>
-      {failure && (
-        <p role="alert" className="text-danger">
-          {errorText(t, failure)}
-        </p>
+      {!inbox && (
+        <section className="ws-hero">
+          <div>
+            <div>{formatDateTime(now, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+            <h1>{t(greeting, { name: user?.name.trim().split(/\s+/)[0] })}</h1>
+            <p>
+              {failure
+                ? t('unavailable')
+                : loading
+                  ? t('common:loading')
+                  : t('todo', { count: entries.length }) + ' ' + t('jobs', { count })}
+            </p>
+          </div>
+        </section>
       )}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-border bg-border sm:grid-cols-4">
-        {(
-          [
-            ['inbox', items.filter((i) => i.action !== 'review').length],
-            ['review', items.filter((i) => i.action === 'review').length],
-            ['active', work.filter((r) => isWorking(r.status)).length],
-            ['today', budget.data ? formatCost(budget.data.spent_today_usd) : '–'],
-          ] as const
-        ).map(([name, value]) => {
-          const content = (
-            <>
-              <span className="text-sm text-muted">{t('desk.' + name)}</span>
-              <strong className="block text-2xl tabular-nums">{value}</strong>
-            </>
-          );
-          const style = 'bg-surface px-5 py-3 text-left hover:bg-surface-2';
-          return name === 'review' || name === 'inbox' ? (
-            <button
-              key={name}
-              aria-pressed={filter === name}
-              className={style + ' aria-pressed:shadow-[inset_0_-3px_var(--brand)]'}
-              onClick={() => setFilter(filter === name ? '' : name)}
-            >
-              {content}
-            </button>
-          ) : (
-            <Link key={name} className={style} to="/agents">
-              {content}
-            </Link>
-          );
-        })}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-        <Panel className="min-w-0">
-          <h2 className="mb-2 font-semibold">{t('desk.' + (filter || 'attention'))}</h2>
-          <div className="max-h-72 overflow-auto divide-y divide-border">
-            {visible.map(({ to, card, action }) => (
-              <Link key={to} to={to} className="flex items-center gap-3 py-2 hover:bg-surface-2">
-                <span
-                  className={
-                    'size-2 shrink-0 rounded-full ' +
-                    (action === 'review'
-                      ? 'bg-muted'
-                      : action === 'blocked'
-                        ? 'bg-danger'
-                        : 'bg-[var(--brand)]')
-                  }
-                />
-                <span className="min-w-0 flex-1">
-                  <small className="block font-mono text-muted">{card.ref}</small>
-                  <span className="block truncate text-sm font-medium">{card.title}</span>
-                </span>
-                <span className="text-sm font-semibold text-accent">{t('desk.' + action)}</span>
-                <Icon name="right" />
-              </Link>
-            ))}
-            {!visible.length && !failure && (
-              <p className="py-3 text-sm text-muted">
-                {t(
-                  [waiting, review, blocked, approvals, runs].some((q) => q.isPending)
-                    ? 'common:loading'
-                    : 'desk.clear',
-                )}
-              </p>
+      <div className={inbox ? '' : 'ws-grid'}>
+        <section className="min-w-0">
+          <div className="ws-heading">
+            {inbox ? (
+              <h1>{t('home:desk.inbox')}</h1>
+            ) : (
+              <h2>
+                {t('attention')} <b className="ws-count">{visible.length}</b>
+              </h2>
+            )}
+            {inbox ? (
+              <Link to="/approvals">{t('approvals:nav')}</Link>
+            ) : (
+              <div className="flex items-center gap-3">
+                <button
+                  aria-label={t('filter')}
+                  title={t('filter')}
+                  className="min-h-10"
+                  aria-pressed={filter}
+                  onClick={() => setFilter(!filter)}
+                >
+                  <Glyph name="SlidersHorizontal" size={16} />
+                  {filter && t('hideReviews')}
+                </button>
+                <Link className="flex items-center" to="/inbox">
+                  {t('home:desk.inbox')} <Glyph name="ArrowRight" size={15} />
+                </Link>
+              </div>
             )}
           </div>
-        </Panel>
-        <Panel className="min-w-0">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-semibold">{t('desk.runs')}</h2>
-            <Link to="/agents" className="text-sm text-accent hover:underline">
-              {t('desk.history')} →
-            </Link>
+          <div className={'ws-panel ' + (inbox ? '' : 'ws-scroll')}>
+            {failure && (
+              <p role="alert" className="p-5 text-danger">
+                {errorText(t, failure)}
+              </p>
+            )}
+            {!failure && !visible.length && (
+              <p className="p-5 text-sm text-muted">
+                {loading ? t('common:loading') : filter ? t('filtered') : t('home:desk.clear')}
+              </p>
+            )}
+            {visible.map(({ c, reason, project, to }) => {
+              const [tone, symbol, action] = signals[reason];
+              const detail =
+                c.missingBody && c.missingRepo
+                  ? 'bothMissing'
+                  : c.missingRepo
+                    ? 'repoMissing'
+                    : c.missingBody
+                      ? 'bodyMissing'
+                      : reason + 'Hint';
+              return (
+                <Link key={to} to={to} state={{ fromWorkspace: true }} className="ws-row">
+                  <span className={'ws-icon ' + tone}>
+                    <Glyph name={symbol} size={21} />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="ws-kicker">
+                      <strong className={tone}>{t(reason)}</strong> · {project.name}{' '}
+                      <span>{c.ref}</span>
+                    </div>
+                    <h3>{c.title}</h3>
+                    <p>{t(detail)}</p>
+                  </div>
+                  <span className="ws-go">
+                    <span>{t(action)}</span>
+                    <Glyph name="ArrowRight" size={15} />
+                  </span>
+                </Link>
+              );
+            })}
           </div>
-          {budget.data?.paused && <p className="text-sm text-warning">{t('runs:paused')}</p>}
-          <div className="max-h-72 overflow-auto divide-y divide-border">
-            {work.map((r) => (
-              <RunRow key={r.id} run={r} />
-            ))}
-          </div>
-          {!work.length && !runs.error && (
-            <p className="py-3 text-sm text-muted">
-              {t(runs.isPending ? 'common:loading' : 'desk.idle')}
-            </p>
-          )}
-        </Panel>
+        </section>
+        {!inbox && (
+          <section className="min-w-0">
+            <div className="ws-heading">
+              <h2>{t('home:desk.runs')}</h2>
+              {owner && <Link to="/agents">{t('home:desk.history')}</Link>}
+            </div>
+            <div className="ws-panel">
+              {data?.paused && <p className="p-4 text-sm text-warning">{t('runs:paused')}</p>}
+              {!work.length && !runs.error && (
+                <p className="p-5 text-sm text-muted">
+                  {runs.isPending ? t('common:loading') : t('home:desk.idle')}
+                </p>
+              )}
+              <div className="ws-scroll">
+                {work.map((r) => (
+                  <RunRow key={r.id} run={r} />
+                ))}
+              </div>
+              {budget.error && (
+                <p role="alert" className="p-4 text-danger">
+                  {errorText(t, budget.error)}
+                </p>
+              )}
+              {data && (
+                <div className="ws-spend">
+                  <div>
+                    {t('home:desk.today')}{' '}
+                    <strong>
+                      {formatCost(data.spent_today_usd)}{' '}
+                      {data.daily_budget_usd !== null && ' / ' + formatCost(data.daily_budget_usd)}
+                    </strong>
+                  </div>
+                  {data.daily_budget_usd !== null && data.daily_budget_usd > 0 && (
+                    <progress
+                      aria-label={t('home:desk.today')}
+                      max={data.daily_budget_usd}
+                      value={data.spent_today_usd}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+        )}
       </div>
     </>
   );
 }
 export function RunRow({ run: r }: { run: Entry }) {
+  const { t } = useTranslation();
   return (
-    <Link
-      to={'/runs/' + r.id}
-      className="flex min-w-0 flex-col gap-1 py-3 text-sm hover:bg-surface-2"
-    >
-      <span className="truncate font-medium">{r.card.title}</span>
-      <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
-        <span>{r.card.ref}</span>
-        <StatusBadge status={r.status} />
-        <span className="break-all">
-          {r.executor} {r.model}
+    <Link className="ws-job" to={'/runs/' + r.id}>
+      <div className="flex items-center gap-2">
+        <Glyph name="SquareTerminal" size={21} />
+        <strong>{t('card:agent.names.' + r.executor, { defaultValue: r.executor })}</strong>
+        <span className="ml-auto text-xs text-muted">
+          <Elapsed run={r} />
         </span>
-        <Elapsed run={r} />
-        {r.usage && totalTokens(r.usage) > 0 && (
-          <span>{formatNumber(totalTokens(r.usage))} Tokens</span>
-        )}
-        {r.usage?.cost_usd != null && formatCost(r.usage.cost_usd)}
-      </span>
+      </div>
+      <h3>{r.card.title}</h3>
+      <div className="flex flex-wrap gap-2 text-xs text-muted">
+        <StatusBadge status={r.status} />
+        {r.card.ref} {r.model} {r.usage?.cost_usd != null && formatCost(r.usage.cost_usd)}
+      </div>
     </Link>
   );
 }

@@ -10,6 +10,8 @@ import {
 
 test.use({ storageState: signedIn });
 test('DE/EN browser matrix across core alpha routes', async ({ page }) => {
+  // This matrix visits 96 pages, including full reloads for each theme and locale.
+  test.setTimeout(180_000);
   const cardKey = await createAlphaProject(page);
   // Reuse a real snapshot to keep repeated layout checks within the diagnostics rate limit.
   const diagnosticsResponse = await page.request.get('/api/diagnostics');

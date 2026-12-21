@@ -51,6 +51,7 @@ export function CardPanel({
   return (
     <Dialog
       side
+      expanded
       heading={
         column && (
           <span className="truncate rounded-control bg-surface-2 px-2 py-1 text-sm font-medium">
@@ -182,106 +183,104 @@ function CardBody({
         </section>
       )}
       <CardApprovals cardRef={card.ref} />
-      <MarkdownEditor label={t('body')} value={card.body} onSave={(body) => save({ body })} />
-      <MarkdownEditor
-        label={t('acceptance')}
-        value={card.acceptance}
-        onSave={(acceptance) => save({ acceptance })}
-      />
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Select
-          label={t('column')}
-          value={card.column_id}
-          disabled={card.archived}
-          onChange={(e) =>
-            move.mutate({
-              card,
-              target: { column_id: e.target.value, after_id: null, before_id: null },
-            })
-          }
-        >
-          {board.columns.map((column) => (
-            <option key={column.id} value={column.id}>
-              {column.name}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label={t('priority')}
-          value={card.priority}
-          onChange={(e) => save({ priority: e.target.value as CardPriority })}
-        >
-          {CARD_PRIORITIES.map((value) => (
-            <option key={value} value={value}>
-              {t(`board:priority.${value}`)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label={t('kind')}
-          value={toKindValue(card)}
-          onChange={(e) => save(fromKindValue(e.target.value))}
-        >
-          {CARD_KINDS.map((value) => (
-            <option key={value} value={value}>
-              {t(`board:kind.${value}`)}
-            </option>
-          ))}
-          {kinds.map((kind) => (
-            <option key={kind.id} value={toKindValue({ kind: 'custom', custom_kind: kind.id })}>
-              {kind.label}
-            </option>
-          ))}
-          {missingKind && (
-            <option value={toKindValue(card)}>{t('kindUnavailable', { id: missingKind })}</option>
-          )}
-        </Select>
-        <Select
-          label={t('assignee')}
-          value={card.assignee ?? ''}
-          onChange={(e) => save({ assignee: e.target.value || null })}
-        >
-          <option value="">{t('nobody')}</option>
-          <option value="agent:default">{t('actor.agent')}</option>
-          {user && <option value={user}>{t('me')}</option>}
-          {card.assignee && card.assignee !== 'agent:default' && card.assignee !== user && (
-            <option value={card.assignee}>{card.assignee}</option>
-          )}
-        </Select>
-        <TextField
-          label={t('labels')}
-          placeholder={t('labelsHint')}
-          value={card.labels.join(', ')}
-          onSave={(value) => save({ labels: toList(value) })}
-        />
-        <div className="col-span-2 sm:col-span-1">
-          <TextField
-            label={t('due')}
-            type="datetime-local"
-            value={card.due_at ? toLocalInput(card.due_at) : ''}
-            onSave={(value) => save({ due_at: fromLocalInput(value) })}
+      <div className="ws-editor">
+        <section className="flex min-w-0 flex-col gap-4">
+          <CardRuns card={card} board={board} review={board.permissions?.review} />
+          <div id="ws-description">
+            <MarkdownEditor label={t('body')} value={card.body} onSave={(body) => save({ body })} />
+          </div>
+          <MarkdownEditor
+            label={t('acceptance')}
+            value={card.acceptance}
+            onSave={(acceptance) => save({ acceptance })}
           />
-        </div>
-      </div>
-      <div className="grid gap-2 sm:grid-cols-3">
-        {(['code', 'research', 'action'] as const).map((kind) => (
-          <button
-            type="button"
-            key={kind}
-            aria-pressed={kind === card.kind}
-            onClick={() => save(fromKindValue(kind))}
-            className="rounded-control border border-border p-3 text-left hover:bg-surface-2 aria-pressed:border-accent aria-pressed:bg-accent/5"
-          >
-            <strong className="text-sm">{t('board:kind.' + kind)}</strong>
-            <span className="block text-xs text-muted">{t('example.' + kind)}</span>
-          </button>
-        ))}
+        </section>
+        <section className="ws-panel p-4 self-start">
+          <h3 className="font-semibold mb-4">{t('workspace:details')}</h3>
+          <div className="grid gap-3">
+            <Select
+              label={t('column')}
+              value={card.column_id}
+              disabled={card.archived}
+              onChange={(e) =>
+                move.mutate({
+                  card,
+                  target: { column_id: e.target.value, after_id: null, before_id: null },
+                })
+              }
+            >
+              {board.columns.map((column) => (
+                <option key={column.id} value={column.id}>
+                  {column.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label={t('priority')}
+              value={card.priority}
+              onChange={(e) => save({ priority: e.target.value as CardPriority })}
+            >
+              {CARD_PRIORITIES.map((value) => (
+                <option key={value} value={value}>
+                  {t(`board:priority.${value}`)}
+                </option>
+              ))}
+            </Select>
+            <Select
+              label={t('kind')}
+              value={toKindValue(card)}
+              onChange={(e) => save(fromKindValue(e.target.value))}
+            >
+              {CARD_KINDS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`board:kind.${value}`)}
+                </option>
+              ))}
+              {kinds.map((kind) => (
+                <option key={kind.id} value={toKindValue({ kind: 'custom', custom_kind: kind.id })}>
+                  {kind.label}
+                </option>
+              ))}
+              {missingKind && (
+                <option value={toKindValue(card)}>
+                  {t('kindUnavailable', { id: missingKind })}
+                </option>
+              )}
+            </Select>
+            <Select
+              label={t('assignee')}
+              value={card.assignee ?? ''}
+              onChange={(e) => save({ assignee: e.target.value || null })}
+            >
+              <option value="">{t('nobody')}</option>
+              <option value="agent:default">{t('actor.agent')}</option>
+              {user && <option value={user}>{t('me')}</option>}
+              {card.assignee && card.assignee !== 'agent:default' && card.assignee !== user && (
+                <option value={card.assignee}>{card.assignee}</option>
+              )}
+            </Select>
+            <TextField
+              label={t('labels')}
+              placeholder={t('labelsHint')}
+              value={card.labels.join(', ')}
+              onSave={(value) => save({ labels: toList(value) })}
+            />
+            <div className="min-w-0">
+              <TextField
+                label={t('due')}
+                type="datetime-local"
+                value={card.due_at ? toLocalInput(card.due_at) : ''}
+                onSave={(value) => save({ due_at: fromLocalInput(value) })}
+              />
+            </div>
+          </div>
+        </section>
       </div>
       <p className="text-sm text-muted">{t(`kindHint.${card.kind}`)}</p>
       {card.kind === 'new_project' && (
         <NewProjectFields fields={card.fields} onSave={(fields) => save({ fields })} />
       )}
-      <div>
+      <div id="ws-settings">
         <Section title={t('agent.title')}>
           <AgentSettings
             cardId={card.id}
@@ -308,7 +307,6 @@ function CardBody({
         </Section>
       </div>
 
-      <CardRuns card={card} review={board.permissions?.review} />
       {!board.permissions && (
         <PluginSlot slot="card-panel" kind={card.custom_kind} context={{ card_id: card.id }} />
       )}

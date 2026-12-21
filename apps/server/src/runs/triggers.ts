@@ -8,7 +8,7 @@ import type { CardEntered } from '../board/hooks.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { ISSUE_SYNC_ACTOR } from '../issues/actor.ts';
-import { missingFields, openDependencies } from './ready.ts';
+import { missingFields, openDependencies, recordBlockedStart } from './ready.ts';
 import type { RunService } from './service.ts';
 
 export const TRIGGER_JOB = 'card.entered';
@@ -111,6 +111,7 @@ export class Triggers {
       void addComment(ctx, card.id, { body, kind: 'comment' }, 'system');
     const missing = trigger.require_ready ? missingFields(ctx, card) : [];
     if (missing.length > 0) {
+      recordBlockedStart(ctx, card);
       note(`Unvollständig: Es fehlt ${missing.join(', ')}.`);
       return done();
     }
@@ -127,6 +128,7 @@ export class Triggers {
       this.#runs.enqueue(card.id, { actor, trigger });
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
+      recordBlockedStart(ctx, card);
       note(`Kein Lauf gestartet: ${error.message}`);
     }
     done();

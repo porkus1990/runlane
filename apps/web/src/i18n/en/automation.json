@@ -1,6 +1,6 @@
 {
   "title": "Automation and limits",
-  "pause": "Pause automation (emergency stop)",
+  "pause": "Pause automation",
   "pauseHint": "Active runs finish. New runs start once automation resumes.",
   "pausedNow": "Automation is paused. New runs stay queued.",
   "budget": "Daily budget (USD)",

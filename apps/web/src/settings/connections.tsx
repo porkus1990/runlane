@@ -18,7 +18,7 @@ interface LastCheck {
 }
 
 const TYPES = ['github', 'gitea', 'gitlab', 'anthropic', 'openai'] as const;
-type Type = (typeof TYPES)[number];
+export type Type = (typeof TYPES)[number];
 
 const SECRET_TEXT: Record<Type, [label: string, hint: string]> = {
   github: ['form.secretGithub', 'form.secretGithubHint'],
@@ -340,9 +340,9 @@ function CodexStatus({ selected, apiRuns }: { selected: boolean; apiRuns: boolea
   );
 }
 
-function Connections() {
+export function Connections({ initial = 'github' }: { initial?: Type } = {}) {
   const { t } = useTranslation('connections');
-  const [type, setType] = useState<Type | 'chatgpt'>('github');
+  const [type, setType] = useState<Type | 'chatgpt'>(initial);
   const runners = useQuery({ ...runnersQuery, enabled: type === 'chatgpt' });
   const codex = runners.data?.filter(
     (r) => r.kind !== 'embedded' && r.capabilities.executors.includes('codex-cli'),

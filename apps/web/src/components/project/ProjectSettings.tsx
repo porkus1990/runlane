@@ -62,7 +62,7 @@ function Commands({ project }: { project: Project }) {
 
 const EMPTY = { owner: '', name: '', default_branch: 'main', connection_id: '', local_path: '' };
 
-function Repositories({ project, repos }: { project: Project; repos: ProjectRepo[] }) {
+export function Repositories({ project, repos }: { project: Project; repos: ProjectRepo[] }) {
   const { t } = useTranslation('project');
   const client = useQueryClient();
   const [provider, setProvider] = useState<(typeof PROVIDERS)[number]>('github');
@@ -71,7 +71,10 @@ function Repositories({ project, repos }: { project: Project; repos: ProjectRepo
     queryKey: ['connections'],
     queryFn: () => api<{ connections: PublicConnection[] }>('/connections'),
   }).data?.connections.filter((c) => c.type === provider);
-  const refresh = () => client.invalidateQueries({ queryKey: ['board'] });
+  const refresh = () =>
+    Promise.all(
+      ['board', 'projects', 'runs'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+    );
   const local = provider === 'local';
 
   const add = useMutation({

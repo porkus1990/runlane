@@ -2,7 +2,10 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { actorOf } from '../auth/guard.ts';
-import { parse } from '../errors.ts';
+import { moveCard } from '../board/cards.ts';
+import { findCard } from '../board/common.ts';
+import { runService } from '../runs/service.ts';
+import { AppError, parse } from '../errors.ts';
 import { gitService } from '../git/service.ts';
 import type { RunSummary } from '../runs/service.ts';
 
@@ -105,6 +108,52 @@ const git: FastifyPluginAsync = async (app) => {
     reply.header('Cache-Control', 'no-store');
     return service.mergeCardPr(request.params.id, actorOf(request));
   });
+  // Acceptance records a reviewed revision locally. It never merges or posts to GitHub.
+  app.post<ById>('/api/cards/:id/pull-request/accept', owner, async (request, reply) => {
+    const target = parse(
+      z.strictObject({
+        sha: z.string().min(1),
+        base: z.string().min(1),
+        url: z.string().url(),
+        checks: z.enum(['success', 'none']),
+      }),
+      Buffer.isBuffer(request.body) ? json(request.body.toString()) : null,
+    );
+    const actor = actorOf(request);
+    const { id } = request.params;
+    const reviewed = await service.mergeCardPr(id, actor, undefined, { action: 'read' });
+    const { card, project } = findCard(app.ctx, id);
+    if (
+      !reviewed ||
+      reviewed.sha !== target.sha ||
+      reviewed.base !== target.base ||
+      reviewed.checks !== target.checks ||
+      reviewed.url !== target.url ||
+      card.pr?.url !== target.url ||
+      card.pr.state !== 'open' ||
+      project.archived ||
+      card.archived
+    )
+      throw new AppError(409, 'git.pr_changed', 'PR geändert. Bitte erneut prüfen.');
+    if (runService(app.ctx).openRun(card.id))
+      throw new AppError(409, 'runs.active', 'Ein Lauf ist noch aktiv.');
+    const done = app.ctx.repos.columns
+      .listByProject(project.id)
+      .find((c) => c.role === 'done' && c.trigger?.on_enter !== 'start_run');
+    if (!done)
+      throw new AppError(409, 'board.no_done', 'Keine Abschlussspalte ohne Automatik vorhanden.');
+    if (card.column_id !== done.id) {
+      moveCard(app.ctx, card.id, { column_id: done.id }, actor);
+      app.ctx.repos.auditLog.create({
+        actor,
+        action: 'git.accepted',
+        target: card.id,
+        details: { sha: target.sha, number: card.pr.number },
+      });
+    }
+    return reply.status(204).send();
+  });
+
   app.post<ById>(mergeRoute, owner, async (request, reply) => {
     const body = Buffer.isBuffer(request.body) ? json(request.body.toString()) : null;
     const confirmation = parse(
