@@ -1214,7 +1214,26 @@ export class RunService implements Dispatcher {
       : matching.some((r) => r.status === 'busy')
         ? 'busy'
         : 'offline';
-    return { executor, status };
+    // Evaluate the candidate with the same project token, labels and executor restrictions
+    // as dispatch. An explicit assignment replaces just the runner id.
+    const eligible = this.#ctx.repos.runners
+      .list()
+      .filter((r) =>
+        this.#matches(
+          r,
+          { executor },
+          {
+            ...card,
+            agent_config: {
+              ...card.agent_config,
+              runner_selector: { ...card.agent_config.runner_selector, runner_id: r.id },
+            },
+          },
+          project,
+        ),
+      )
+      .map((r) => r.id);
+    return { executor, status, eligible };
   }
 
   #matches(runner: Runner, run: Pick<Run, 'executor'>, card: Card, project: Project): boolean {

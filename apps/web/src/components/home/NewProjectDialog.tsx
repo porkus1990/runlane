@@ -24,7 +24,12 @@ export function NewProjectDialog({ onClose }: { onClose: () => void }) {
     const description = String(new FormData(event.currentTarget).get('description') ?? '');
     create.mutate(
       { slug, name: name.trim(), description, rules: template ? t('templates.' + template) : '' },
-      { onSuccess: () => void navigate({ to: `/projects/${slug}` }) },
+      {
+        onSuccess: () => {
+          onClose();
+          void navigate({ to: `/projects/${slug}` });
+        },
+      },
     );
   };
 

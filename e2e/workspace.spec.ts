@@ -87,7 +87,7 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    await expect(entry).toContainText('Beschreibung und Repository fehlen');
+    await expect(entry).toContainText('Beschreibung, Repository und Runner fehlen');
     await capture(page, 'home');
     await page.goto('/board');
     const board = page.getByRole('main');
@@ -98,27 +98,30 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await board.getByLabel('Projekt', { exact: true }).selectOption({ label: 'Wegweiser' });
     await expect(board.getByText('PORTAL-3')).toHaveCount(0);
     await board.getByRole('link', { name: /WEGE-2/ }).click();
-    await page.getByRole('button', { name: 'Änderungen prüfen' }).click();
-    const pr = page.getByRole('dialog', { name: 'Änderungen prüfen' });
+    const pr = page.getByRole('main');
+    await expect(pr.getByRole('heading', { name: 'Prüfbericht' })).toBeVisible();
+    await expect(pr.getByRole('button', { name: 'Nachher' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await pr.getByRole('button', { name: 'Vorher' }).click();
-    await expect(pr.locator('pre')).toContainText('String(value)');
-    await expect(pr.locator('pre')).not.toContainText('" m"');
+    await expect(pr.locator('.diff')).toContainText('String(value)');
+    await expect(pr.locator('.diff')).not.toContainText('" m"');
     await pr.getByRole('button', { name: 'Nachher' }).click();
-    await expect(pr.locator('pre')).toContainText('" m"');
-    await expect(pr.locator('pre')).not.toContainText('String(value)');
-    await pr.getByRole('button', { name: 'Änderungen', exact: true }).click();
-    await pr.locator('summary').first().click();
+    await expect(pr.locator('.diff')).toContainText('" m"');
+    await expect(pr.locator('.diff')).not.toContainText('String(value)');
+    await pr.getByRole('button', { name: 'Diff', exact: true }).click();
+    await expect(pr.locator('.diff')).toContainText('String(value)');
     await capture(page, 'review');
     await pr.getByText('Screenshots vergleichen').click();
     const file = {
       name: 'test.png',
       mimeType: 'image/png',
-      buffer: await pr.locator('pre').screenshot(),
+      buffer: await pr.locator('.diff').screenshot(),
     };
     await pr.getByLabel('Vorher', { exact: true }).setInputFiles(file);
     await pr.getByLabel('Nachher', { exact: true }).setInputFiles(file);
     await expect(pr.getByRole('img')).toHaveCount(2);
-    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/board\?project=wege/);
     await expect(page.getByRole('main').getByText('PORTAL-3')).toHaveCount(0);
@@ -126,7 +129,9 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await expect(entry).toBeVisible();
     await capture(page, 'inbox');
     await entry.click();
-    const panel = page.getByRole('dialog', { name: 'PORTAL-3' });
+    const panel = page.getByRole('main');
+    await expect(panel.getByRole('heading', { name: 'Start vorbereiten' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Lauf starten' })).toBeDisabled();
     await expect(panel.getByText('Nicht gestartet', { exact: true })).toBeVisible();
     await capture(page, 'check');
     await panel.getByRole('button', { name: 'Verbinden', exact: true }).click();
@@ -137,7 +142,7 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
   const field = page.getByRole('textbox', { name: 'Beschreibung', exact: true });
   await expect(field).toBeFocused();
   await field.fill('Zeige eine verständliche Meldung, wenn keine Ergebnisse vorliegen.');
-  await field.blur();
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Ergänzen', exact: true })).toHaveCount(0);
   await page.goto('/inbox');
   await expect(entry).toContainText('Repository fehlt');
@@ -152,31 +157,38 @@ test('integrations use live providers, preserve unchecked status and open the co
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/integrations');
     await expect(page.getByText('Linear', { exact: true })).toBeVisible();
-    const gitlab = page.getByRole('article').filter({ hasText: 'GitLab' });
-    await expect(gitlab).toBeVisible();
+    await expect(page.getByRole('article')).toHaveCount(9);
+    for (const name of ['Linear', 'Sentry', 'n8n', 'Google Drive', 'Notion', 'Jira']) {
+      await page.getByRole('button', { name: name + ' · Verbinden' }).click();
+      const dlg = page.getByRole('dialog', { name, exact: true });
+      await expect(dlg.locator('input[type=password]')).toBeVisible();
+      await expect(dlg.getByRole('button', { name: 'Verbinden' })).toBeDisabled();
+      await page.keyboard.press('Escape');
+    }
     await capture(page, 'integrations');
     await page.getByRole('button', { name: /Gmail ·/ }).click();
     await expect(page.getByRole('dialog', { name: 'Google' })).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Entwicklung', exact: true }).click();
+    await page.getByRole('button', { name: 'Code', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Gmail' })).toHaveCount(0);
-    await gitlab.getByRole('button').click();
-    await expect(page.getByRole('dialog').getByRole('combobox').first()).toHaveValue('gitlab');
+    await expect(page.getByRole('article')).toHaveCount(4);
+    await page.getByRole('button', { name: /GitHub ·/ }).click();
+    await expect(page.getByRole('dialog').getByRole('combobox').first()).toHaveValue('github');
     await page.keyboard.press('Escape');
   }
   const result = await page.request.post('/api/connections', {
     data: {
       name: 'Ungeprüfter Zugang',
-      type: 'gitlab',
+      type: 'linear',
       secret: 'synthetic-test-secret',
-      config: { base_url: 'https://git.example.org' },
+      config: {},
     },
   });
   expect(result.ok(), await result.text()).toBe(true);
   await page.reload();
-  await expect(page.getByRole('article').filter({ hasText: 'GitLab' })).toContainText(
+  await expect(page.getByRole('article').filter({ hasText: 'Linear' })).toContainText(
     'Prüfung ausstehend',
   );
   await page.getByRole('button', { name: 'Verbunden', exact: true }).click();
-  await expect(page.getByRole('article').filter({ hasText: 'GitLab' })).toHaveCount(0);
+  await expect(page.getByRole('article').filter({ hasText: 'Linear' })).toHaveCount(0);
 });

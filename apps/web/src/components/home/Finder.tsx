@@ -6,9 +6,9 @@ import { projectsQuery } from '../../board/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { api, errorText } from '../../lib/api.ts';
 import type { ApiCard } from '../../board/types.ts';
-import { Icon } from '../Icon.tsx';
+import { Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
-import { Field } from '../Field.tsx';
+import { workspaceQuery } from '../../board/workspace.ts';
 function Finder({ close }: { close: () => void }) {
   const { t } = useTranslation('home');
   const me = useQuery(meQuery);
@@ -26,6 +26,7 @@ function Finder({ close }: { close: () => void }) {
     const id = setTimeout(() => setTerm(q.trim()), 200);
     return () => clearTimeout(id);
   }, [q]);
+  const items = useQuery(workspaceQuery);
   const projects = useQuery(projectsQuery);
   const cards = useQuery({
     queryKey: ['projects', 'search', term],
@@ -37,59 +38,76 @@ function Finder({ close }: { close: () => void }) {
     .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
   const slugs = new Map(projects.data?.map((p) => [p.id, p.slug]));
   return (
-    <Dialog title={t('desk.search')} onClose={close} side>
-      <Field
+    <Dialog workspace title={t('workspace:search')} onClose={close}>
+      <input
+        id="q"
         type="search"
         data-autofocus
-        label={t('desk.search')}
+        aria-label={t('desk.search')}
+        placeholder={t('workspace:searchHint')}
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      {(cards.error || projects.error) && (
-        <p role="alert">{errorText(t, cards.error ?? projects.error)}</p>
-      )}
-      {term &&
-        term === q.trim() &&
-        cards.data?.cards
-          .filter((c) => slugs.has(c.project_id))
+      <div id="results">
+        {(cards.error || projects.error) && (
+          <p role="alert">{errorText(t, cards.error ?? projects.error)}</p>
+        )}
+        {(q.trim() ? (term === q.trim() ? cards.data?.cards : []) : items.data?.cards)
+          ?.filter((c) => slugs.has(c.project_id))
           .map((c) => (
             <Link
-              className="block rounded-control p-2 hover:bg-surface-2"
+              className="nav"
               key={c.id}
+              to={'/tasks/' + slugs.get(c.project_id) + '/' + c.ref}
               onClick={close}
-              to={'/projects/' + slugs.get(c.project_id) + '/' + c.ref}
             >
-              <small className="text-muted">{c.ref}</small> {c.title}
+              {c.title} · {c.ref}
             </Link>
           ))}
-      {!list?.length && term && cards.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
-      {list?.map((p) => (
-        <div key={p.id} className="flex items-center border-b border-border">
-          <button
-            aria-label={t('desk.pin') + ' ' + p.name}
-            aria-pressed={pins.includes(p.id)}
-            className="size-11 shrink-0 text-xl text-muted aria-pressed:text-accent"
-            onClick={() => {
-              const next = pins.includes(p.id) ? pins.filter((id) => id !== p.id) : [p.id, ...pins];
-              setPins(next);
-              try {
-                localStorage.setItem(key, next.join(','));
-              } catch {
-                /* private mode */
-              }
-            }}
-          >
-            {pins.includes(p.id) ? '★' : '☆'}
-          </button>
-          <Link
-            className="min-w-0 flex-1 truncate py-3 hover:underline"
-            to={'/projects/' + p.slug}
-            onClick={close}
-          >
-            {p.name}
-          </Link>
-        </div>
-      ))}
+        {[
+          ['/', t('desk.title')],
+          ['/inbox', t('desk.inbox')],
+          ['/board', t('workspace:board')],
+          ...(me.data?.role === 'owner'
+            ? [
+                ['/agents', t('desk.agents')],
+                ['/integrations', t('workspace:integrations')],
+              ]
+            : []),
+        ].map(
+          ([to, label]) =>
+            label?.toLowerCase().includes(q.toLowerCase()) && (
+              <Link key={to} to={to!} className="nav" onClick={close}>
+                {label}
+              </Link>
+            ),
+        )}
+        {list?.map((p) => (
+          <div key={p.id} className="pin-row">
+            <Link className="nav" to="/board" search={{ project: p.slug }} onClick={close}>
+              {p.name}
+            </Link>
+            <button
+              aria-label={t('desk.pin') + ' ' + p.name}
+              aria-pressed={pins.includes(p.id)}
+              onClick={() => {
+                const next = pins.includes(p.id)
+                  ? pins.filter((id) => id !== p.id)
+                  : [p.id, ...pins];
+                setPins(next);
+                try {
+                  localStorage.setItem(key, next.join(','));
+                } catch {
+                  /* private mode */
+                }
+              }}
+            >
+              ★
+            </button>
+          </div>
+        ))}
+        {!list?.length && term && cards.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
+      </div>
     </Dialog>
   );
 }
@@ -112,14 +130,10 @@ export function SearchButton() {
   }, []);
   return (
     <>
-      <button
-        className="ml-auto flex min-h-11 items-center gap-2 rounded-control px-2 hover:bg-surface-2"
-        aria-label={t('desk.search')}
-        onClick={() => setOpen(true)}
-      >
-        <Icon name="search" />
-        <span className="hidden sm:inline">{t('workspace:search')}</span>
-        <kbd className="hidden text-xs text-muted xl:block">{t('interface:searchShortcut')}</kbd>
+      <button className="search" aria-label={t('desk.search')} onClick={() => setOpen(true)}>
+        <Glyph name="Search" size={17} />
+        <span>{t('workspace:search')}</span>
+        <kbd>{t('interface:searchShortcut')}</kbd>
       </button>
       {open && <Finder close={() => setOpen(false)} />}
     </>

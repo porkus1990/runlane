@@ -45,6 +45,7 @@ test('overview, search, agent profiles and linked subtasks', async ({ page }) =>
   await dialog.getByRole('button', { name: /Favorit umschalten Radatlas/ }).click();
   await dialog.getByRole('searchbox').fill('Höhenprofil verbessern');
   await dialog.getByRole('link', { name: /RADATLAS-3/ }).click();
+  await page.getByRole('link', { name: 'RADATLAS-3', exact: true }).click();
   await dialog.getByText('Agent-Einstellungen').click();
   await dialog.getByLabel('Agentenprofil').selectOption('tester');
   await expect(dialog.getByLabel('Agentenprofil')).toHaveValue('tester');
@@ -77,8 +78,12 @@ test('new task from the overview opens the card in a column without automation',
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Projekt', { exact: true }).selectOption('notizen');
   await dialog.getByLabel('Titel', { exact: true }).fill('Zwei Angebote vergleichen');
-  await dialog.getByRole('button', { name: /Recherche/ }).click();
-  await dialog.getByRole('button', { name: 'In „Ideen“ anlegen' }).click();
-  await expect(page).toHaveURL(/notizen\/NOTIZEN-1$/);
+  await dialog.getByLabel('Beschreibung').fill('Preis und Laufzeit gegenüberstellen');
+  await dialog.getByRole('button', { name: 'Als Entwurf anlegen' }).click();
+  await expect(page).toHaveURL(/board\?project=notizen/);
+  await page.getByRole('link', { name: /NOTIZEN-1/ }).click();
+  await expect(page.getByText('Preis und Laufzeit gegenüberstellen')).toBeVisible();
+  await page.getByRole('link', { name: 'NOTIZEN-1', exact: true }).click();
+  await dialog.getByLabel('Typ', { exact: true }).selectOption('research');
   await expect(dialog.getByLabel('Typ', { exact: true })).toHaveValue('research');
 });

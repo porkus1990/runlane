@@ -87,7 +87,10 @@ const git: FastifyPluginAsync = async (app) => {
   const reviewRoute = '/api/cards/:id/pull-request/review';
   app.get<ById>(reviewRoute, owner, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return service.mergeCardPr(request.params.id, actorOf(request), undefined, { action: 'read' });
+    return service.mergeCardPr(request.params.id, actorOf(request), undefined, {
+      action: 'read',
+      images: true,
+    });
   });
   app.post<ById>(reviewRoute, owner, async (request, reply) => {
     const data = parse(
@@ -144,6 +147,12 @@ const git: FastifyPluginAsync = async (app) => {
       throw new AppError(409, 'board.no_done', 'Keine Abschlussspalte ohne Automatik vorhanden.');
     if (card.column_id !== done.id) {
       moveCard(app.ctx, card.id, { column_id: done.id }, actor);
+      app.ctx.repos.cardEvents.create({
+        card_id: card.id,
+        actor,
+        type: 'accepted',
+        payload: { sha: target.sha, number: card.pr.number },
+      });
       app.ctx.repos.auditLog.create({
         actor,
         action: 'git.accepted',

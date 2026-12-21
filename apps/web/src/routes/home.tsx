@@ -1,3 +1,4 @@
+import { Button } from '../components/Button.tsx';
 import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { attention, workspaceQuery } from '../board/workspace.ts';
 import { isWorking } from '../runs/format.ts';
@@ -13,40 +14,39 @@ import { meQuery } from '../lib/auth.ts';
 import { projectsQuery } from '../board/api.ts';
 
 import type { ProjectSummary } from '../board/types.ts';
-import { Button } from '../components/Button.tsx';
+import { Badge } from '../components/home/Overview.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { errorText } from '../lib/api.ts';
 
-function Tile({ project }: { project: ProjectSummary }) {
+function Tile({ project, index }: { project: ProjectSummary; index: number }) {
   const { t } = useTranslation('workspace');
   const work = useQuery(workspaceQuery).data;
   const cards = work ? (work.byProject.get(project.id) ?? []) : undefined;
   const urgent = cards?.find(attention);
   const running = cards?.filter((c) => c.status && isWorking(c.status)).length;
   return (
-    <Link to={'/projects/' + project.slug} className="ws-panel ws-tile">
-      <div className="flex items-center gap-3">
-        <ProjectGlyph slug={project.slug} />
-        <h3 className="min-w-0 truncate">{project.name}</h3>
-        <span className="ml-auto text-muted">
-          <Glyph name="ArrowUpRight" />
-        </span>
+    <Link to="/board" search={{ project: project.slug }} className="panel tile">
+      <div className="between">
+        <div className="flex">
+          <ProjectGlyph index={index} />
+          <strong role="heading" aria-level={3}>
+            {project.name}
+          </strong>
+        </div>
+        <Glyph name="ArrowUpRight" size={17} />
       </div>
-      {project.description && (
-        <p className="line-clamp-2 text-sm text-muted">{project.description}</p>
-      )}
-      <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-        {urgent && <WorkBadge card={urgent} />}
-        {cards && !urgent && (
-          <span>{cards.length ? t('cards', { count: cards.length }) : t('home:noCards')}</span>
+      <div className="projfoot">
+        {urgent ? (
+          <WorkBadge card={urgent} />
+        ) : (
+          cards && <Badge text={t('current')} color="green" />
         )}
-        {!!running && t('active', { count: running })}
+        {!!running && <span>{t('active', { count: running })}</span>}
       </div>
     </Link>
   );
 }
-
 function Home() {
   const { t } = useTranslation('home');
   const projects = useQuery(projectsQuery);
@@ -55,20 +55,29 @@ function Home() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {projects.data && <Overview projects={projects.data} />}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold tracking-tight">{t('title')}</h2>
-        <Link to="/board" className="ml-auto mr-3 text-sm text-muted">
-          {t('workspace:toBoard')}
+      <div className="sectiontitle">
+        <h2 aria-label={t('title')}>
+          {admin ? (
+            <>
+              <span className="desktop-title">{t('title')}</span>
+              <button
+                className="mob"
+                aria-label={t('new.button')}
+                onClick={() => setCreating(true)}
+              >
+                {t('title')}
+              </button>
+            </>
+          ) : (
+            t('title')
+          )}
+        </h2>
+        <Link className="quiet" to="/board">
+          {t('workspace:toBoard')} <Glyph name="ArrowRight" size={15} />
         </Link>
-        {admin && (
-          <Button variant="secondary" onClick={() => setCreating(true)}>
-            {t('new.button')}
-          </Button>
-        )}
       </div>
-
       {projects.error && (
         <p role="alert" className="text-danger">
           {errorText(t, projects.error)}
@@ -95,13 +104,13 @@ function Home() {
           </div>
         </Panel>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {projects.data?.map((project) => (
-          <Tile key={project.id} project={project} />
+      <div className="projectgrid">
+        {projects.data?.map((project, index) => (
+          <Tile index={index} key={project.id} project={project} />
         ))}
       </div>
       {creating && <NewProjectDialog onClose={() => setCreating(false)} />}
-    </div>
+    </>
   );
 }
 

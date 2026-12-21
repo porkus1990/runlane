@@ -6,9 +6,7 @@ import { boardQuery, useCreateCard } from '../../board/api.ts';
 import type { ProjectSummary } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { Dialog } from '../Dialog.tsx';
-import { Button } from '../Button.tsx';
-import { Field } from '../Field.tsx';
-import { Select } from '../Select.tsx';
+
 export function NewTask({
   projects,
   close,
@@ -22,7 +20,7 @@ export function NewTask({
   const navigate = useNavigate();
   const [slug, setSlug] = useState(initial ?? projects[0]?.slug ?? '');
   const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<'code' | 'action' | 'research'>('code');
+  const [body, setBody] = useState('');
   const board = useQuery(boardQuery(slug));
   const create = useCreateCard(slug);
   const target =
@@ -30,66 +28,69 @@ export function NewTask({
     board.data?.columns.find((c) => c.trigger?.on_enter !== 'start_run' && c.role !== 'done');
   const error = board.error ?? create.error;
   return (
-    <Dialog title={t('desk.task')} onClose={close}>
+    <Dialog workspace title={t('desk.task').replace(/^\+\s*/, '')} onClose={close}>
       <form
-        className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (!target || !title.trim() || create.isPending) return;
           create.mutate(
-            { title: title.trim(), kind, column_id: target.id },
+            { title: title.trim(), kind: 'code', body: body.trim(), column_id: target.id },
             {
-              onSuccess: ({ card }) => {
+              onSuccess: () => {
                 close();
-                void navigate({ to: '/projects/' + slug + '/' + card.ref });
+                void navigate({ to: '/board', search: { project: slug } });
               },
             },
           );
         }}
       >
-        <Select
-          disabled={create.isPending}
-          label={t('desk.project')}
-          value={slug}
-          onChange={(e) => setSlug(e.target.value)}
-        >
-          {projects.map((p) => (
-            <option key={p.id} value={p.slug}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-        <Field
-          label={t('card:title')}
-          data-autofocus
-          maxLength={300}
-          required
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <div className="grid gap-2 sm:grid-cols-3">
-          {(['code', 'research', 'action'] as const).map((k) => (
-            <button
-              type="button"
-              className="rounded-control border border-border p-2 text-left text-sm aria-pressed:border-accent aria-pressed:bg-accent/5"
-              aria-pressed={kind === k}
-              key={k}
-              onClick={() => setKind(k)}
-            >
-              {t('board:kind.' + k)}
-              <small className="block text-muted">{t('card:example.' + k)}</small>
-            </button>
-          ))}
-        </div>
+        <label>
+          {t('card:title')}
+          <input
+            data-autofocus
+            value={title}
+            required
+            maxLength={90}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t('workspace:titleHint')}
+          />
+        </label>
+        <label>
+          {t('desk.project')}
+          <select
+            aria-label={t('desk.project')}
+            disabled={create.isPending}
+            value={slug}
+            onChange={(e) => setSlug(e.target.value)}
+          >
+            {projects.map((p) => (
+              <option key={p.id} value={p.slug}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          {t('card:body')}
+          <textarea
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={t('workspace:descriptionHint')}
+          />
+        </label>
         {error && (
           <p role="alert" className="text-danger">
             {errorText(t, error)}
           </p>
         )}
         {board.data && !target && <p role="alert">{t('desk.noTarget')}</p>}
-        <Button type="submit" disabled={!target || create.isPending || !title.trim()}>
-          {t('desk.add', { name: target?.name ?? '…' })}
-        </Button>
+        <button
+          className="btn primary"
+          type="submit"
+          disabled={!target || create.isPending || !title.trim()}
+        >
+          {t('workspace:draftSubmit')}
+        </button>
       </form>
     </Dialog>
   );

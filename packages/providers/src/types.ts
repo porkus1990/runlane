@@ -63,6 +63,7 @@ export interface PrInfo {
   title: string;
   head: string;
   head_sha: string;
+  previewPath?: string;
   base: string;
 }
 
@@ -126,6 +127,8 @@ export interface GitProvider {
     patch: { title?: string; body?: string },
   ): Promise<PrInfo>;
   getPullRequest(repo: RepoRef, number: number): Promise<PrInfo>;
+  /** Optional PNG artifact tied to the exact commit being reviewed. */
+  reviewImage?(repo: RepoRef, sha: string, side: 'before' | 'after'): Promise<string | null>;
   pullFiles?(
     repo: RepoRef,
     number: number,

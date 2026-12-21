@@ -6,7 +6,9 @@ import { defineRoute } from '../app/route.ts';
 import { api, errorText } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
 import { Dialog } from '../components/Dialog.tsx';
-import { Glyph } from '../components/Glyph.tsx';
+import { Glyph, Mark } from '../components/Glyph.tsx';
+import { Badge } from '../components/home/Overview.tsx';
+import { Connect } from '../components/home/Connect.tsx';
 import { pluginsQuery, type PluginView } from '../components/plugins/types.ts';
 import { Connections, type Type } from '../settings/connections.tsx';
 import google from '../settings/google.tsx';
@@ -15,57 +17,37 @@ import plugins from '../settings/plugins.tsx';
 const Google = google.component;
 const Plugins = plugins.component;
 type Target = Type | 'google' | 'plugins';
-const categories = ['all', 'connected', 'code', 'tools', 'ai', 'plugins'] as const;
-const providers = [
-  ['github', 'GitHub', 'code', 'github'],
-  ['gitlab', 'GitLab', 'code', 'gitlab'],
-  ['gitea', 'Gitea / Forgejo', 'code', 'gitea'],
-  ['anthropic', 'Anthropic', 'ai', 'claude'],
-  ['openai', 'OpenAI', 'ai', null],
+const categories = [
+  'all',
+  'connected',
+  'code',
+  'communication',
+  'automation',
+  'knowledge',
 ] as const;
-
-const suggestions = [
-  ['n8n', 'n8n'],
-  ['linear', 'Linear'],
-  ['jira', 'Jira'],
-  ['sentry', 'Sentry'],
-  ['googledrive', 'Google Drive'],
-  ['notion', 'Notion'],
+const tools = [
+  ['linear', 'Linear', 'code'],
+  ['sentry', 'Sentry', 'code'],
+  ['n8n', 'n8n', 'automation'],
+  ['googledrive', 'Google Drive', 'knowledge'],
+  ['notion', 'Notion', 'knowledge'],
+  ['jira', 'Jira', 'code'],
 ] as const;
 const colors: Record<string, string> = {
-  gmail: '#d34836',
-  googlecalendar: '#3176de',
-  gitlab: '#d55e31',
-  claude: '#d55e31',
-  gitea: '#46852f',
-  linear: '#6564ce',
-  sentry: '#7752a0',
-  jira: '#2774cc',
-  googledrive: '#238459',
-  n8n: '#cc3a61',
+  github: '#222',
+  gmail: '#CE4435',
+  googlecalendar: '#3471e8',
+  linear: '#5b55c6',
+  sentry: '#49355a',
+  n8n: '#df3c61',
+  googledrive: '#218751',
+  notion: '#272727',
+  jira: '#1767de',
 };
-function Logo({ icon, fallback }: { icon: string | null; fallback?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="ws-icon"
-      style={{ color: icon ? (colors[icon] ?? 'inherit') : 'inherit' }}
-    >
-      {icon ? (
-        <span
-          className="size-6 bg-current"
-          style={{ mask: 'url(/design/' + icon + '.svg) center/contain no-repeat' }}
-        />
-      ) : (
-        <Glyph name={fallback ?? 'Blocks'} size={23} />
-      )}
-    </span>
-  );
-}
-
 function Catalog() {
   const { t } = useTranslation('workspace');
   const [filter, setFilter] = useState<(typeof categories)[number]>('all');
+  const [tool, setTool] = useState<(typeof tools)[number]>();
   const [target, setTarget] = useState<Target | null>(null);
   const list = useQuery({
     queryKey: ['connections'],
@@ -79,142 +61,105 @@ function Catalog() {
   if (failure) return <p role="alert">{errorText(t, failure)}</p>;
   if (!list.data || !extensions.data) return <p>{t('common:loading')}</p>;
   const accounts = list.data.connections;
-  const services: {
-    id: string;
-    name: string;
-    category: string;
-    icon: string | null;
-    status: string;
-    target: Target;
-    text: string;
-  }[] = providers.map(([id, name, category, icon]) => {
-    const matches = accounts.filter((a) => a.type === id);
-    const status = matches.some((a) => a.status === 'ok')
-      ? 'connected'
-      : matches.some((a) => a.status === 'error')
+  const services = [
+    ['github', 'GitHub', 'code'],
+    ['gmail', 'Gmail', 'communication'],
+    ['google-calendar', t('calendar'), 'communication'],
+    ...tools,
+  ] as const;
+  const selected = services
+    .map(([id, name, category]) => {
+      const google = id === 'gmail' || id === 'google-calendar';
+      const plugin = extensions.data.plugins.find((p) => p.plugin_id === id);
+      const scopes =
+        plugin?.description?.connections.find((c) => c.type === 'google')?.scopes ?? [];
+      const matches = accounts.filter((a) => a.type === (google ? 'google' : id));
+      const linked = matches.some(
+        (a) =>
+          a.status === 'ok' &&
+          (!google ||
+            (plugin?.enabled &&
+              !plugin.problem &&
+              a.scopes.length > 0 &&
+              scopes.every((s) => a.scopes.includes(s)))),
+      );
+      const warning = matches.some((a) => a.status === 'error')
         ? 'error'
-        : matches.length
+        : matches.some((a) => a.status === 'unchecked')
           ? 'unchecked'
-          : 'available';
-    return { id, name, category, icon, status, target: id, text: t(id) };
-  });
-  for (const p of extensions.data.plugins) {
-    const id = p.plugin_id;
-    const gmail = id === 'gmail';
-    const google = gmail || id === 'google-calendar';
-    const scopes = p.description?.connections.find((c) => c.type === 'google')?.scopes ?? [];
-    const linked = accounts.filter((a) => a.type === 'google');
-    const valid = linked.some(
-      (a) => a.status === 'ok' && a.scopes.length > 0 && scopes.every((s) => a.scopes.includes(s)),
-    );
-    const status = p.problem
-      ? 'error'
-      : !p.enabled
-        ? 'inactive'
-        : !google
-          ? 'enabled'
-          : valid
-            ? 'connected'
-            : !linked.length
-              ? 'available'
-              : linked.some((a) => a.status === 'error')
-                ? 'error'
-                : linked.some((a) => a.status === 'unchecked')
-                  ? 'unchecked'
-                  : 'scopes';
-    services.push({
-      id,
-      name: google ? (gmail ? 'Gmail' : t('calendar')) : (p.description?.name ?? id),
-      category: google ? 'tools' : 'plugins',
-      icon: google ? (gmail ? 'gmail' : 'googlecalendar') : null,
-      status,
-      target: google ? 'google' : 'plugins',
-      text:
-        google || id === 'personal-cockpit'
-          ? t(id)
-          : t('plugin', { count: p.description?.tools.length ?? 0 }),
-    });
-  }
-  const featured = ['github', 'gmail', 'google-calendar'];
-  const order = (id: string) => (featured.includes(id) ? featured.indexOf(id) : featured.length);
-  const shown = services
-    .sort((a, b) => order(a.id) - order(b.id))
+          : matches.length
+            ? 'scopes'
+            : '';
+      const icon = id === 'google-calendar' ? 'googlecalendar' : id;
+      return {
+        id,
+        name,
+        category,
+        linked,
+        warning,
+        icon,
+        manage: () => {
+          if (google) setTarget('google');
+          else if (id === 'github') setTarget('github');
+          else setTool(tools.find((row) => row[0] === id));
+        },
+      };
+    })
     .filter(
-      (item) =>
-        filter === 'all' ||
-        filter === item.category ||
-        (filter === 'connected' && item.status === 'connected'),
+      (s) => filter === 'all' || filter === s.category || (filter === 'connected' && s.linked),
     );
   return (
     <>
-      <div className="ws-heading">
+      <div className="pagetitle">
         <h1>{t('integrations')}</h1>
-        <button onClick={() => setTarget('plugins')}>
-          <Glyph name="Blocks" />
-          {t('managePlugins')}
-        </button>
+        <p>{t('intro')}</p>
       </div>
-      <p className="mb-5 text-sm text-muted">{t('pluginHint')}</p>
-      <div className="ws-tabs mb-6">
+      <div className="filters">
         {categories.map((key) => (
-          <button key={key} aria-pressed={key === filter} onClick={() => setFilter(key)}>
+          <button
+            key={key}
+            aria-pressed={key === filter}
+            className={key === filter ? 'sel' : ''}
+            onClick={() => setFilter(key)}
+          >
             {t(key === 'all' ? 'home:desk.all' : key)}
           </button>
         ))}
       </div>
-      {!shown.length && <p>{t('home:desk.noResults')}</p>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {shown.map(({ id, name, icon, status, target, text, category }) => (
-          <article key={category + id} className="ws-panel flex flex-col gap-3 p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Logo icon={icon} fallback={category === 'ai' ? 'Bot' : 'Blocks'} />
-              <span
-                className={
-                  'ws-badge ' +
-                  (['connected', 'enabled'].includes(status)
-                    ? 'mint'
-                    : ['scopes', 'error'].includes(status)
-                      ? 'red'
-                      : '')
-                }
-              >
-                {t(status)}
-              </span>
+      <div className="projectgrid">
+        {selected.map(({ name, id, icon, category, linked, warning, manage }) => (
+          <article key={id} className="panel pad product">
+            <div className="between">
+              <Mark name={icon} color={colors[icon]!} />
+              {linked ? (
+                <Badge text={t('connected')} color="green" />
+              ) : warning ? (
+                <Badge text={t(warning)} color="amber" />
+              ) : (
+                <em>{t(category)}</em>
+              )}
             </div>
-            <h2 className="text-lg font-semibold">{name}</h2>
-            <p className="mb-2 flex-1 text-sm text-muted">{text}</p>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="text-muted">{t(category)}</span>
-              <button
-                aria-label={name + ' · ' + t(status === 'available' ? 'connect' : 'manage')}
-                className="flex min-h-11 items-center gap-2 rounded-control border border-border px-3 font-medium hover:bg-surface-2"
-                onClick={() => setTarget(target)}
-              >
-                {t(status === 'available' ? 'connect' : 'manage')}
-                <Glyph name="ArrowRight" size={15} />
-              </button>
-            </div>
+            <h2>{name}</h2>
+            <p>{t(id)}</p>
+            <button
+              className="btn"
+              aria-label={name + ' · ' + t(linked || warning ? 'manage' : 'connect')}
+              onClick={manage}
+            >
+              <Glyph name={linked || warning ? 'SlidersHorizontal' : 'Plus'} size={16} />
+              {t(linked || warning ? 'manage' : 'connect')}
+            </button>
           </article>
         ))}
+        {!selected.length && <p>{t('noConnected')}</p>}
       </div>
-      {filter === 'all' && (
-        <section className="mt-8 text-sm text-muted">
-          <h2 className="mb-3 text-base font-semibold">{t('notAvailable')}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {suggestions.map(([id, name]) => (
-              <li
-                key={id}
-                className="flex items-center gap-3 rounded-panel border border-dashed border-border p-4"
-              >
-                <Logo icon={id} />
-                <div>
-                  <strong className="text-text">{name}</strong>
-                  <p>{t(id)}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {tool && (
+        <Connect
+          type={tool[0]}
+          name={tool[1]}
+          accounts={accounts.filter((a) => a.type === tool[0])}
+          close={() => setTool(undefined)}
+        />
       )}
       {target && (
         <Dialog

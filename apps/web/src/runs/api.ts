@@ -28,7 +28,7 @@ export const cardRunsQuery = (cardRef: string) =>
       api<{
         runs: RunSummary[];
         waiting_for: string[];
-        capacity?: { executor: string; status: 'online' | 'busy' | 'offline' };
+        capacity?: { eligible: string[]; executor: string; status: 'online' | 'busy' | 'offline' };
       }>(`/cards/${cardRef}/runs`),
   });
 

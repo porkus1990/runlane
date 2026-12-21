@@ -167,7 +167,9 @@ export class GitService {
       checks: 'success' | 'none';
       method: 'merge' | 'squash' | 'rebase';
     },
-    review?: { action: 'read' } | { action: 'comment'; sha: string; url: string; body: string },
+    review?:
+      | { action: 'read'; images?: boolean }
+      | { action: 'comment'; sha: string; url: string; body: string },
   ) {
     const { card, project } = findCard(this.#ctx, id);
     const pr = card.pr;
@@ -230,6 +232,17 @@ export class GitService {
       if (review?.action === 'read') {
         if (!provider.pullFiles) throw stale();
         const files = await provider.pullFiles(repo, pr.number);
+        const screenshots: Record<string, string> = {};
+        if (review.images && provider.reviewImage) {
+          await Promise.all(
+            (['before', 'after'] as const).map(async (side) => {
+              if (!files.some((f) => f.filename === '.runlane/' + side + '.png')) return;
+              // A missing artifact must not block reading the patch or accepting a PR.
+              const image = await provider.reviewImage!(repo, preview.sha, side).catch(() => null);
+              if (image) screenshots[side] = image;
+            }),
+          );
+        }
         const latest = await provider.getPullRequest(repo, pr.number);
         if (
           latest.head_sha !== preview.sha ||
@@ -239,6 +252,8 @@ export class GitService {
           throw stale();
         return {
           ...preview,
+          ...(found.previewPath ? { previewPath: found.previewPath } : {}),
+          ...(Object.keys(screenshots).length ? { screenshots } : {}),
           files: files.map((f) =>
             f.patch ? { ...f, patch: this.#ctx.redactor.redact(f.patch) } : f,
           ),

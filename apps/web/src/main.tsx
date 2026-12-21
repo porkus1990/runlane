@@ -7,6 +7,7 @@ import './i18n/index.ts';
 import { queryClient } from './lib/query.ts';
 import './styles/index.css';
 import './styles/workspace.css';
+import './styles/reference.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

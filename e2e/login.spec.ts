@@ -18,6 +18,10 @@ test('login with wrong and right password, then log out', async ({ page }) => {
   await page.getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page.getByText(`Angemeldet als ${owner.name} (${owner.email}).`)).toBeVisible();
 
+  await page
+    .getByRole('button', { name: /Mein Arbeitsbereich|Testbesitzer/ })
+    .first()
+    .click();
   await page.getByRole('button', { name: 'Abmelden' }).click();
   await expect(page).toHaveURL(/\/login$/);
   await page.goto('/settings');

@@ -1,3 +1,4 @@
+import { checkWorkspace, workspaceConfig, workspaceTypes } from './workspace.ts';
 /**
  * Connections and their secrets, available as `app.ctx.connections`. Other parts of the server
  * (GitHub adapter, run service) get a secret with `getSecret` and never touch the vault directly.
@@ -91,6 +92,7 @@ function cleanHosted({ base_url, repository, ...rest }: Record<string, unknown>)
 
 /** Values that belong to the server are dropped from user input. */
 function cleanConfig(type: string, input: Record<string, unknown>): Record<string, unknown> {
+  if (workspaceTypes.includes(type)) return workspaceConfig(type, input);
   const { last_check: _lastCheck, ...config } = input;
   if (type === 'google') {
     const clientId = config['client_id'];
@@ -276,7 +278,10 @@ export function createConnectionService({
 
     async check(id, actor) {
       const { type, config, scopes } = find(id);
-      if (!['github', 'gitea', 'gitlab', 'anthropic', 'openai', 'google'].includes(type)) {
+      if (
+        !workspaceTypes.includes(type) &&
+        !['github', 'gitea', 'gitlab', 'anthropic', 'openai', 'google'].includes(type)
+      ) {
         throw new AppError(
           400,
           'connections.no_check',
@@ -287,7 +292,9 @@ export function createConnectionService({
       const repository =
         typeof config['repository'] === 'string' ? { repository: config['repository'] } : {};
       let outcome: CheckResult;
-      if (type === 'google') {
+      if (workspaceTypes.includes(type))
+        outcome = await checkWorkspace(type, secret, config, fetcher);
+      else if (type === 'google') {
         outcome = await checkGoogle(googleSecret(secret), clientIdOf(find(id)), scopes, fetcher);
       } else if (type === 'github') {
         const options = { ...repository, createRepos: config['create_repos'] === true };

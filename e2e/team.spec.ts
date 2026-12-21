@@ -40,6 +40,8 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
       .getByRole('main')
       .getByRole('link', { name: /Team Demo/ })
       .click();
+    await expect(view).toHaveURL(/board\?project=team-demo/);
+    await view.getByRole('main').getByRole('link', { name: 'Board', exact: true }).click();
     await expect(view).toHaveURL(/projects\/team-demo/);
     await view.getByText('Nur zur Ansicht', { exact: true }).click();
     const card = view.getByRole('dialog', { name: 'TEAM-DEMO-1' });

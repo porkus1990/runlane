@@ -91,6 +91,7 @@ interface RawPr {
   title: string;
   merged?: boolean;
   merged_at?: string | null;
+  body?: string | null;
   head: { ref: string; sha: string };
   base: { ref: string };
 }
@@ -134,6 +135,11 @@ const toRepo = (r: RawRepo): RepoInfo => ({
   pushed_at: r.pushed_at,
 });
 
+// A text label only. Never fetch a URL supplied by the pull request.
+function previewLabel(body?: string | null) {
+  const path = body?.match(/^Runlane-Preview: (?:https:\/\/)?([a-z0-9._/-]{1,120})\s*$/im)?.[1];
+  return path ? { previewPath: path } : {};
+}
 const toPr = (p: RawPr): PrInfo => ({
   number: p.number,
   url: p.html_url,
@@ -141,6 +147,7 @@ const toPr = (p: RawPr): PrInfo => ({
   title: p.title,
   head: p.head.ref,
   head_sha: p.head.sha,
+  ...previewLabel(p.body),
   base: p.base.ref,
 });
 
@@ -331,6 +338,27 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
 
     findPullRequest,
 
+    async reviewImage(repo, sha, side) {
+      const path =
+        repoPath(repo) + '/contents/.runlane/' + side + '.png?ref=' + encodeURIComponent(sha);
+      const file = await call<{ type: string; encoding: string; content?: string }>('GET', path);
+      if (
+        file.type !== 'file' ||
+        file.encoding !== 'base64' ||
+        !file.content ||
+        file.content.length > 1500000
+      )
+        return null;
+      const bytes = Buffer.from(file.content, 'base64');
+      if (
+        bytes.length < 33 ||
+        bytes.length > 1048576 ||
+        bytes.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
+        bytes.readUInt32BE(16) * bytes.readUInt32BE(20) > 16000000
+      )
+        return null;
+      return 'data:image/png;base64,' + bytes.toString('base64');
+    },
     async pullFiles(repo, number) {
       const files = await pages(
         `${repoPath(repo)}/pulls/${number}/files`,

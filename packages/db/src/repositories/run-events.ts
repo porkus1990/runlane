@@ -1,4 +1,4 @@
-import { sql, and, asc, eq, gt, max } from 'drizzle-orm';
+import { sql, and, asc, desc, eq, gt, max } from 'drizzle-orm';
 import type { Db } from '../database.ts';
 import { runEvents } from '../schema/run-events.ts';
 import { crud } from './crud.ts';
@@ -7,6 +7,24 @@ export function runEventRepository(db: Db) {
   const base = crud(db, runEvents);
   return {
     ...base,
+    /** Expose a category only while a matching tool is active. Never send tool arguments. */
+    activity(runId: string) {
+      const last = db
+        .select({
+          type: runEvents.type,
+          tool: sql<string | null>`json_extract(${runEvents.payload}, '$.tool')`,
+        })
+        .from(runEvents)
+        .where(
+          and(eq(runEvents.run_id, runId), sql`${runEvents.type} in ('tool_call','tool_result')`),
+        )
+        .orderBy(desc(runEvents.seq))
+        .limit(1)
+        .get();
+      if (last?.type !== 'tool_call' || !last.tool) return;
+      if (/^(apply_patch|edit|write|multiedit|write_file)$/i.test(last.tool)) return 'editing';
+      if (/^(test|run_tests|pytest|vitest)$/i.test(last.tool)) return 'tests';
+    },
     matchingMessages(needle: string) {
       return new Set(
         db

@@ -1,4 +1,4 @@
-import { useLocation } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { meQuery } from '../lib/auth.ts';
 import { useQuery } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
@@ -8,15 +8,15 @@ import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { Field } from '../components/Field.tsx';
 import { modelsQuery } from '../components/models/api.ts';
-import { type Entry, active, RunRow } from '../components/home/Overview.tsx';
-import { runnersQuery, useLiveRuns } from '../runs/api.ts';
+import { type Entry, active, Jobs } from '../components/home/Overview.tsx';
+import { runnersQuery, useLiveRuns, useAutomation } from '../runs/api.ts';
 import { api, errorText } from '../lib/api.ts';
-import automation from '../settings/automation.tsx';
+import automation, { useSave } from '../settings/automation.tsx';
 import models from '../settings/models.tsx';
 import connections from '../settings/connections.tsx';
 import runners from '../settings/runners.tsx';
 import { isWorking } from '../runs/format.ts';
-function Agents() {
+function History() {
   const { t } = useTranslation('home');
   const setup = useLocation({ select: (l) => l.hash === 'runners' });
   const owner = useQuery(meQuery).data?.role === 'owner';
@@ -169,7 +169,9 @@ function Agents() {
         />
         <div className="mt-2 divide-y divide-border">
           {shown?.map((r) => (
-            <RunRow key={r.id} run={r} />
+            <Link key={r.id} className="block p-3 text-sm hover:bg-surface-2" to={'/runs/' + r.id}>
+              {r.card.ref} · {r.card.title} · {t('runs:status.' + r.status)}
+            </Link>
           ))}
         </div>
         {!shown?.length && !history.error && (
@@ -179,6 +181,104 @@ function Agents() {
         )}
       </Panel>
     </div>
+  );
+}
+function Agents() {
+  const { t } = useTranslation('workspace');
+  const more = useLocation({ select: (l) => l.hash === 'runners' || l.hash === 'history' });
+  const owner = useQuery(meQuery).data?.role === 'owner';
+  const hosts = useQuery({ ...runnersQuery, enabled: owner, refetchInterval: 15000 });
+  const state = useAutomation(owner);
+  const save = useSave();
+  const login = useQuery({
+    enabled: owner,
+    queryKey: ['codex-login'],
+    queryFn: () => api<{ status: string }>('/connections/codex-login'),
+    retry: false,
+    staleTime: 15000,
+  });
+  const claude = useQuery({
+    enabled: owner,
+    queryKey: ['claude-login'],
+    queryFn: () => api<{ status: string }>('/connections/claude-login'),
+    retry: false,
+    staleTime: 15000,
+  });
+  useLiveRuns();
+  if (!owner) return <p>{t('owner')}</p>;
+  if (more)
+    return (
+      <div className="editor">
+        <History />
+      </div>
+    );
+  const err = hosts.error ?? state.error ?? save.error;
+  return (
+    <>
+      <div className="pagetitle">
+        <h1>{t('home:desk.agents')}</h1>
+        <p>{t('agentIntro')}</p>
+      </div>
+      <div className="grid">
+        <section>
+          <h2>
+            <Link to="/agents" hash="history">
+              {t('home:desk.active')}
+            </Link>
+          </h2>
+          <Jobs />
+        </section>
+        <section>
+          <h2>
+            <Link to="/agents" hash="runners">
+              Runner
+            </Link>
+          </h2>
+          <div className="panel pad">
+            {hosts.data?.map((r) => (
+              <div key={r.id}>
+                <div className="between">
+                  <strong>{r.name}</strong>
+                  <span className={'pill ' + (r.status === 'online' ? 'green' : 'amber')}>
+                    <i />
+                    {t('home:desk.' + r.status)}
+                  </span>
+                </div>
+                <p>
+                  {r.kind === 'embedded' &&
+                  ['chatgpt', 'apiKey'].includes(login.data?.status ?? '') &&
+                  claude.data?.status === 'connected'
+                    ? t('signedIn')
+                    : r.capabilities.executors
+                        .map((id) =>
+                          id === 'codex-cli'
+                            ? 'Codex'
+                            : t('card:agent.names.' + id, { defaultValue: id }),
+                        )
+                        .join(' · ')}
+                </p>
+              </div>
+            ))}
+            {!hosts.data?.length && (
+              <Link className="btn" to="/agents" hash="runners">
+                {t('setup')}
+              </Link>
+            )}
+            <hr />
+            <button
+              className="btn"
+              disabled={!state.data || save.isPending}
+              onClick={() => save.mutate({ paused: !state.data?.paused })}
+            >
+              <Glyph name={state.data?.paused ? 'Play' : 'Pause'} size={16} />
+              {t(state.data?.paused ? 'resume' : 'pause')}
+            </button>
+            <p>{t('continue')}</p>
+            {err && <p role="alert">{errorText(t, err)}</p>}
+          </div>
+        </section>
+      </div>
+    </>
   );
 }
 export default defineRoute({

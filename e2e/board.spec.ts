@@ -165,7 +165,10 @@ test('card panel: own URL, fields, markdown, dependencies and comments', async (
   await expect(panel.getByRole('button', { name: /BUERO-3 .*offen/ })).toBeVisible();
   await panel.getByLabel('Kommentar schreiben').fill('Bitte bis Freitag.');
   await panel.getByRole('button', { name: 'Senden' }).click();
-  await expect(panel.getByText('Bitte bis Freitag.')).toBeVisible();
+  await expect(panel.getByLabel('Kommentar schreiben')).toHaveValue('');
+  await expect(
+    panel.getByRole('paragraph').filter({ hasText: 'Bitte bis Freitag.' }),
+  ).toBeVisible();
   await expect(panel.getByRole('region', { name: 'Läufe' })).toBeVisible();
 
   // Everything is stored: load the card URL directly.
@@ -199,7 +202,7 @@ test('filter the board', async ({ page }) => {
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   await page.getByLabel('Label').selectOption('kunde');
   await expect(cards).toHaveCount(1);
-  await page.getByRole('button', { name: 'Zurücksetzen' }).click();
+  await page.getByRole('button', { name: 'Zurücksetzen', exact: true }).click();
   await page.getByLabel('Nur von Agent').check();
   await expect(cards).toHaveCount(1);
   await page.getByLabel('Nur von Agent').uncheck();

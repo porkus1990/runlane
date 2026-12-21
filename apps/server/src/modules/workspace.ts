@@ -44,6 +44,9 @@ const workspace: FastifyPluginAsync = async (app) => {
         pending: !active && pending.has(id),
         scheduled: !!row.scheduled,
         ref: cardRef(project, row),
+        accepted: role === 'done' && !!row.accepted,
+        missingRunner: blocked && kind === 'code' && !row.runner && !project.defaults.runner,
+        hint: status === 'needs_input' ? row.question : role === 'review' ? row.summary : null,
         missingBody: blocked && !row.has_body,
         missingRepo: blocked && missingRepo,
       };

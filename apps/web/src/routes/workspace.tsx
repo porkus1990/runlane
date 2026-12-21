@@ -1,14 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { useState } from 'react';
+import { NewTask } from '../components/home/NewTask.tsx';
+import { meQuery } from '../lib/auth.ts';
 import { defineRoute } from '../app/route.ts';
 import { projectsQuery } from '../board/api.ts';
 import { workspaceQuery, lane } from '../board/workspace.ts';
-import { WorkBadge } from '../components/home/Overview.tsx';
-import { ProjectGlyph } from '../components/Glyph.tsx';
+import { Badge, WorkBadge } from '../components/home/Overview.tsx';
+import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { errorText } from '../lib/api.ts';
 function Workspace() {
   const { t } = useTranslation('workspace');
+  const [adding, setAdding] = useState(false);
+  const owner = useQuery(meQuery).data?.role === 'owner';
   const navigate = useNavigate();
   const selection = useSearch({ strict: false })['project'];
   const projects = useQuery(projectsQuery);
@@ -21,10 +26,18 @@ function Workspace() {
   );
   return (
     <>
-      <div className="ws-heading">
-        <h1>{t('board')}</h1>
+      <div className="between pagetitle">
+        <h1>
+          {filter ? (
+            <Link to={'/projects/' + byId.get(filter)!.slug} title={byId.get(filter)!.name}>
+              {t('board')}
+            </Link>
+          ) : (
+            t('board')
+          )}
+        </h1>
         <select
-          className="min-h-11 max-w-full rounded-control border border-border bg-surface px-3 text-sm"
+          style={{ maxWidth: '60%' }}
           aria-label={t('home:desk.project')}
           value={filter}
           onChange={(e) => {
@@ -45,35 +58,55 @@ function Workspace() {
       ) : !cards || projects.isPending ? (
         <p>{t('common:loading')}</p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="lanes">
           {(['open', 'running', 'attention', 'done'] as const).map((name) => {
             const matches = cards.filter((c) => lane(c) === name);
             return (
-              <section key={name} className="ws-lane">
-                <h2>
-                  {t(name)} <span className="ws-count">{matches.length}</span>
-                </h2>
+              <section key={name} className="lane">
+                <h3>
+                  <Badge
+                    text={t(name)}
+                    color={
+                      { open: 'gray', running: 'blue', attention: 'amber', done: 'green' }[name]
+                    }
+                  />
+                  <em>{matches.length}</em>
+                </h3>
                 {matches.map((c) => (
                   <Link
-                    className="ws-panel ws-tile"
+                    className="panel ticket"
                     key={c.id}
-                    state={{ fromWorkspace: true }}
-                    to={'/projects/' + byId.get(c.project_id)!.slug + '/' + c.ref}
+                    state={{ fromWorkspace: '/board' }}
+                    to={'/tasks/' + byId.get(c.project_id)!.slug + '/' + c.ref}
                   >
-                    <div className="flex items-center gap-2 text-xs text-muted">
-                      <ProjectGlyph slug={byId.get(c.project_id)!.slug} />
-                      {c.ref}
+                    <div className="flex">
+                      <ProjectGlyph
+                        index={projects.data?.findIndex((p) => p.id === c.project_id) ?? 0}
+                        small
+                      />
+                      <em>{c.ref}</em>
                     </div>
                     <h3>{c.title}</h3>
-                    <div>
-                      <WorkBadge card={c} />
-                    </div>
+                    <WorkBadge card={c} />
                   </Link>
                 ))}
+                {name === 'open' && owner && !!projects.data?.length && (
+                  <button className="btn add" onClick={() => setAdding(true)}>
+                    <Glyph name="Plus" size={16} />
+                    {t('task')}
+                  </button>
+                )}
               </section>
             );
           })}
         </div>
+      )}
+      {adding && projects.data && (
+        <NewTask
+          projects={projects.data}
+          initial={byId.get(filter)?.slug}
+          close={() => setAdding(false)}
+        />
       )}
     </>
   );

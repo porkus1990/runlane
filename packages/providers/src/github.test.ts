@@ -167,3 +167,23 @@ test('the local provider has no pull requests', async () => {
   const pr = { head: 'a', base: 'main', title: 't', body: '' };
   await expect(local.openPullRequest(repo, pr)).rejects.toMatchObject({ code: 'unsupported' });
 });
+
+test('review previews are bounded PNGs fetched at the reviewed SHA', async () => {
+  const content =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  const { provider, calls } = fake({
+    'GET /repos/octo/demo/contents/.runlane/after.png?ref=abc': [
+      200,
+      { type: 'file', encoding: 'base64', content },
+    ],
+    'GET /repos/octo/demo/contents/.runlane/before.png?ref=abc': [
+      200,
+      { type: 'file', encoding: 'base64', content: Buffer.from('<html>').toString('base64') },
+    ],
+  });
+  expect(await provider.reviewImage!(repo, 'abc', 'after')).toBe(
+    'data:image/png;base64,' + content,
+  );
+  expect(await provider.reviewImage!(repo, 'abc', 'before')).toBeNull();
+  expect(calls).toHaveLength(2);
+});

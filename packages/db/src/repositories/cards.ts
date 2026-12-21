@@ -1,3 +1,4 @@
+import { cardComments } from '../schema/card-comments.ts';
 import { sql, and, asc, count, desc, eq, inArray, like, type SQL } from 'drizzle-orm';
 import type { CardKind, CardPriority, ColumnRole } from '@werkbank/shared';
 import { generateKeyBetween } from 'fractional-indexing';
@@ -40,6 +41,16 @@ export function cardRepository(db: Db) {
           role: columns.role,
           trigger: columns.trigger,
           scheduled: sql<number>`${cards.schedule} is not null`,
+          accepted: sql<number>`coalesce((select type='accepted' from ${cardEvents} where card_id=${cards.id} and type in ('accepted','moved','run_queued') order by rowid desc limit 1),0)`,
+          runner: sql<
+            string | null
+          >`json_extract(${cards.agent_config}, '$.runner_selector.runner_id')`,
+          question: sql<
+            string | null
+          >`(select case when kind='question' then substr(body,1,160) end from ${cardComments} where card_id=${cards.id} and kind in ('question','answer') order by rowid desc limit 1)`,
+          summary: sql<
+            string | null
+          >`(select substr(json_extract(result,'$.summary'),1,160) from ${runs} where card_id=${cards.id} order by attempt desc limit 1)`,
           has_body: sql<number>`length(trim(${cards.body})) > 0`,
           status: sql<
             typeof runs.$inferSelect.status | null

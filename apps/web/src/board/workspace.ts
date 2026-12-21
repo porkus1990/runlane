@@ -13,6 +13,9 @@ export interface WorkCard {
   pending: boolean;
   scheduled: boolean;
   blocked: boolean;
+  accepted?: boolean;
+  hint?: string | null;
+  missingRunner?: boolean;
   missingBody: boolean;
   missingRepo: boolean;
 }

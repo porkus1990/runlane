@@ -43,21 +43,27 @@ test('GitHub merge requires confirmation and disappears after success', async ({
       json: {
         url,
         sha: 'abcd1234',
+        checks: 'success',
+        base: 'main',
         files: [{ filename: 'app.ts', patch: '+button', additions: 1, deletions: 0 }],
       },
     });
   });
   await button('Änderungen prüfen').click();
-  const review = page.getByRole('dialog', { name: 'Änderungen prüfen' });
-  await expect(review.getByText('abcd1234 · 1 Datei', { exact: true })).toBeVisible();
-  await review.getByText('app.ts', { exact: false }).click();
+  const review = page.getByRole('main');
+  const report = review.getByRole('heading', { name: 'Prüfbericht' });
+  await expect(report).toBeVisible();
+  await expect(review.getByText(/abcd123/)).toBeVisible();
+  await expect(review.getByText(/1 Datei/)).toBeVisible();
+  await review.getByRole('button', { name: 'Diff', exact: true }).click();
+  await expect(review.getByText('app.ts', { exact: true })).toBeVisible();
   await expect(review.getByText('+button')).toBeVisible();
   await review.getByRole('textbox').fill('Passt so');
   await review.getByRole('button', { name: 'Auf GitHub kommentieren' }).click();
   await expect(review.getByText('Kommentar veröffentlicht.')).toBeVisible();
   expect(comments).toEqual(['Passt so']);
   await page.keyboard.press('Escape');
-  await expect(review).toHaveCount(0);
+  await expect(report).toHaveCount(0);
   await expect(button('Änderungen prüfen')).toBeFocused();
   await button('Mergen').click();
   await expect(button('Erneut prüfen')).toBeVisible();

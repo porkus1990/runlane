@@ -4,7 +4,7 @@ export function Glyph({ name, size = 18 }: { name: string; size?: number }) {
       aria-hidden="true"
       width={size}
       height={size}
-      className="shrink-0"
+      viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="1.8"
@@ -16,11 +16,37 @@ export function Glyph({ name, size = 18 }: { name: string; size?: number }) {
   );
 }
 
-export function ProjectGlyph({ slug }: { slug: string }) {
-  const tint = ['sky', 'mint', 'iris'][slug.charCodeAt(0) % 3];
+export function ProjectGlyph({ index, small = false }: { index: number; small?: boolean }) {
+  const [icon, color] = (
+    [
+      ['TrainFront', 'blue'],
+      ['MountainSnow', 'green'],
+      ['Layers', 'purple'],
+    ] as const
+  )[index % 3] ?? ['Layers', 'purple'];
   return (
-    <span className={'ws-icon ' + tint}>
-      <Glyph name="FolderOpen" />
+    <span className={'projecticon ' + color + (small ? ' small' : '')}>
+      <Glyph name={icon} size={small ? 15 : 21} />
+    </span>
+  );
+}
+export function Mark({ name, color, size = 28 }: { name: string; color: string; size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" width={size} height={size} fill={color}>
+      <use href={'/design/icons.svg#' + name} />
+    </svg>
+  );
+}
+export function AgentIcon({ executor }: { executor: string }) {
+  return (
+    <span className="agenticon">
+      {executor === 'claude-code' || executor === 'agent-sdk' ? (
+        <Mark name="claude" color="#d66f47" size={23} />
+      ) : (
+        <span className="codex">
+          <Glyph name="SquareTerminal" size={21} />
+        </span>
+      )}
     </span>
   );
 }

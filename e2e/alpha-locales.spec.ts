@@ -58,6 +58,8 @@ test('DE/EN browser matrix across core alpha routes', async ({ page }) => {
 test('core routes keep long content usable with enlarged text and reduced motion', async ({
   page,
 }) => {
+  // 24 full page loads with large type across two locales and widths.
+  test.setTimeout(90000);
   const title =
     'Höhenprofile für mehrere Routen vergleichen und fehlerhafte Höhenwerte nachvollziehen';
   const diagnosticsResponse = await page.request.get('/api/diagnostics');
@@ -107,9 +109,14 @@ test('core routes keep long content usable with enlarged text and reduced motion
 test('language selector changes the document language without reload', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await page
+    .getByRole('button', { name: /Mein Arbeitsbereich|Testbesitzer/ })
+    .first()
+    .click();
   const language = page.getByLabel('Sprache');
   await expect(language).toBeVisible();
   await language.selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 });

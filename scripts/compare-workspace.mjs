@@ -1,0 +1,304 @@
+/**
+ * Compare the compiled workspace with the approved self-contained Runlane.html.
+ * Run after the web build: node scripts/compare-workspace.mjs /path/to/Runlane.html
+ * Both pages are offline. Example content exists only inside this browser test.
+ */
+/* global window, document, projects, tasks, render, Image, requestAnimationFrame */
+import { chromium } from '@playwright/test';
+import fs from 'node:fs';
+import { resolve } from 'node:path';
+import assert from 'node:assert/strict';
+const reference = process.argv[2];
+assert(reference, 'Pass the approved Runlane.html as the first argument.');
+const dir = resolve(process.argv[3] ?? 'test-results/comparison');
+fs.mkdirSync(dir, { recursive: true });
+const browserPath = process.env.CHROMIUM_PATH;
+const b = await chromium.launch(browserPath ? { executablePath: browserPath } : {});
+try {
+  const ctx = await b.newContext({
+    deviceScaleFactor: 1.5,
+    locale: 'de-DE',
+    timezoneId: 'Europe/Berlin',
+    serviceWorkers: 'block',
+  });
+  await ctx.route('**/*', (route) => route.abort());
+  const page = await ctx.newPage(),
+    ref = await ctx.newPage(),
+    stats = await ctx.newPage();
+  const report = [];
+  const errors = [];
+
+  const now = new Date('2026-12-16T08:18:00.000Z');
+  await page.clock.setFixedTime(now);
+  await ref.setContent(fs.readFileSync(reference, 'utf8'));
+  await ref.evaluate(() => document.fonts.ready);
+  await ref.addStyleTag({ content: '* {transition:none!important}' });
+  const { tasks: examples, projects: spaces } = await ref.evaluate(() => ({
+    tasks: tasks(),
+    projects: projects.map(([name], i) => ({
+      id: String(i),
+      slug: name.toLowerCase(),
+      name,
+      defaults: {},
+    })),
+  }));
+  const cards = examples.map((t) => ({
+    title: t.title,
+    id: t.id,
+    ref: t.id,
+    project_id: String(t.p),
+    role: t.key === 'review' ? 'review' : t.type === 'Abgenommen' ? 'done' : 'backlog',
+    blocked: t.key === 'fix',
+    missingBody: t.key === 'fix',
+    missingRepo: t.key === 'fix',
+    missingRunner: t.key === 'fix',
+    status: t.key === 'question' ? 'needs_input' : t.type === 'Läuft' ? 'running' : null,
+    accepted: t.type === 'Abgenommen',
+    hint: t.detail,
+  }));
+  const runs = cards
+    .filter((c) => c.status === 'running')
+    .map((card, i) => ({
+      card,
+      id: card.ref,
+      executor: i ? 'claude-code' : 'codex-cli',
+      status: 'running',
+      started_at: new Date(+now - 1000 * (i ? 381 : 768)).toISOString(),
+      activity: i ? 'editing' : 'tests',
+    }));
+  const url = 'https://github.com/radatlas.app/touren/pull/42';
+  let shot;
+  const get = (p) => {
+    if (p === 'auth/me') return { user: { name: 'Alex Keller', role: 'owner' } };
+    if (p === 'projects') return { projects: spaces };
+    if (p === 'workspace') return { cards };
+    if (p === 'approvals') return { approvals: [] };
+    if (p === 'runs') return { runs };
+    if (p === 'automation') return { spent_today_usd: 4.28, daily_budget_usd: 15 };
+    if (p === 'connections/codex-login') return { status: 'apiKey' };
+    if (p === 'connections/claude-login') return { status: 'connected' };
+    if (p === 'runners')
+      return {
+        runners: [
+          {
+            id: 'runner',
+            kind: 'embedded',
+            status: 'online',
+            name: 'studio-linux',
+            capabilities: { executors: ['claude-code', 'codex-cli'] },
+          },
+        ],
+      };
+    if (p === 'connections')
+      return {
+        connections: [
+          { type: 'google', status: 'ok', scopes: ['email'] },
+          { type: 'github', status: 'ok' },
+        ],
+      };
+    if (p === 'plugins')
+      return {
+        plugins: ['gmail', 'google-calendar'].map((plugin_id) => ({
+          plugin_id,
+          enabled: true,
+          description: { connections: [] },
+        })),
+      };
+    if (p.startsWith('projects/'))
+      return {
+        project: spaces.find((x) => x.slug === p.split('/')[1]),
+        repos: p.includes('fahrplan') ? [] : [{ name: p.split('/')[1] + '-web' }],
+      };
+    if (p.endsWith('/review'))
+      return {
+        url,
+        base: 'main',
+        sha: '7a2bd01ab',
+        previewPath: 'radatlas.app/touren/bergsee',
+        screenshots: { after: shot, before: shot },
+        checks: 'success',
+        files: [1, 2, 3].map((i) => ({
+          filename: 'file' + i,
+          additions: 1,
+          deletions: i === 3 ? 0 : 1,
+        })),
+      };
+    if (p.endsWith('/runs'))
+      return {
+        runs: p.includes('RAD-42')
+          ? [
+              {
+                id: 'review',
+                status: 'succeeded',
+                executor: 'claude-code',
+                result: {
+                  summary: 'Achse und Tooltip zeigen die Höhe jetzt in Metern an.',
+                  tests: {
+                    passed: true,
+                    output:
+                      '12 von 12 Tests bestanden\nEinheit an der Achse sichtbar\nTooltip zeigt Meter an',
+                  },
+                  open_points: ['Mobile Ansicht ungeprüft'],
+                },
+              },
+            ]
+          : [],
+        waiting_for: [],
+        capacity: { status: 'offline', executor: 'codex-cli' },
+      };
+    if (p.startsWith('cards/'))
+      return {
+        card: {
+          ...cards.find((c) => c.ref === p.split('/')[1]),
+          body: '',
+          priority: 'mittel',
+          agent_config: {},
+          kind: 'code',
+          created_at: '2026-12-16T08:02:00Z',
+          pr: p.includes('RAD-42') ? { url, number: 42, state: 'open' } : null,
+        },
+        comments: [],
+        events: [{ type: 'start_blocked', created_at: '2026-12-16T08:10:00Z' }],
+      };
+    return {};
+  };
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.log(m.text().slice(0, 100));
+  });
+  await page.route('**/*', (r) => {
+    let p = new URL(r.request().url()).pathname;
+    if (p === '/api/events') return r.fulfill({ status: 204 });
+    if (p.startsWith('/api/')) return r.fulfill({ json: get(p.slice(5)) });
+    const f =
+      resolve('apps/web/dist') +
+      (p.startsWith('/assets/') || p.startsWith('/design/') || p === '/icon.svg'
+        ? p
+        : '/index.html');
+    return r.fulfill({ path: f });
+  });
+  const geom = () =>
+    [
+      ...document.querySelectorAll(
+        'aside,aside .nav,aside small,header,.crumb,.tools,main,.hero,.welcome,.sectiontitle,.grid,.row,.job,.tile,.taskmeta,.notice,.steps,.step,.start,.property,.pad,.tabs,.preview,.test,.decide,.meta,.lane,.ticket,.filters,.product,.dock',
+      ),
+    ]
+      .filter((e) => e.offsetWidth)
+      .map((e) => [
+        e.className || e.tagName,
+        e.innerText?.trim().slice(0, 22).replaceAll('\n', ' '),
+        ...['x', 'y', 'width', 'height'].map((k) => +e.getBoundingClientRect()[k].toFixed(2)),
+      ]);
+  for (let w of [1440, 390]) {
+    for (let [k, path] of Object.entries({
+      home: '/',
+      fix: '/tasks/fahrplan/FAH-24',
+      review: '/tasks/radatlas/RAD-42',
+      board: '/board',
+      apps: '/integrations',
+      inbox: '/inbox',
+      agents: '/agents',
+    })) {
+      await ref.setViewportSize({ width: w, height: w === 1440 ? 940 : 844 });
+      await ref.evaluate((k) => {
+        render('home');
+        render(k);
+      }, k);
+      const height = Math.max(
+        w === 1440 ? 940 : 844,
+        Math.ceil(await ref.locator('main').evaluate((e) => e.getBoundingClientRect().bottom)) -
+          (w === 1440 ? 0 : 10),
+      );
+      for (const p of [ref, page]) await p.setViewportSize({ width: w, height });
+      if (k === 'review') {
+        const box = await ref.locator('.sample').boundingBox();
+        // A PR supplies a PNG, whereas the mockup embeds an HTML example. Capture only
+        // that example in device pixels. A CSS clip rounds to whole CSS pixels first.
+        const source = (await ref.screenshot()).toString('base64');
+        shot = await stats.evaluate(
+          async ({ source, box, scale }) => {
+            const img = new Image();
+            img.src = 'data:image/png;base64,' + source;
+            await img.decode();
+            const canvas = document.createElement('canvas');
+            const x = Math.round(box.x * scale);
+            const y = Math.round(box.y * scale);
+            canvas.width = Math.round((box.x + box.width) * scale) - x;
+            canvas.height = Math.round((box.y + box.height) * scale) - y;
+            canvas.getContext('2d').drawImage(img, -x, -y);
+            return canvas.toDataURL();
+          },
+          { source, box, scale: await ref.evaluate(() => window.devicePixelRatio) },
+        );
+      }
+      await page.goto('http://runlane.test' + path);
+      await page.addStyleTag({ content: '* {transition:none!important}' });
+      await page.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            'main .row,main .preview img,main .steps,main .ticket,main .product,main .job',
+          ).length > 0,
+      );
+      await page.evaluate(() => Promise.all(Array.from(document.images, (img) => img.decode())));
+      await page.evaluate(() => document.fonts.ready);
+      await page.evaluate(
+        () =>
+          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      );
+      const arr = await page.evaluate(geom),
+        expected = await ref.evaluate(geom);
+
+      const key = k + w;
+      fs.writeFileSync(resolve(dir, 'g' + key + '.json'), JSON.stringify({ arr, expected }));
+      const actual = await page.screenshot({ path: resolve(dir, 'real' + key + '.png') });
+      const design = await ref.screenshot({ path: resolve(dir, 'expected' + key + '.png') });
+      const diff = await stats.evaluate(
+        async (inputs) => {
+          const [a, b] = await Promise.all(
+            inputs.map(async (input) => {
+              const img = new Image();
+              img.src = 'data:image/png;base64,' + input;
+              await img.decode();
+              const canvas = document.createElement('canvas');
+              canvas.width = img.width;
+              canvas.height = img.height;
+              const c = canvas.getContext('2d');
+              c.drawImage(img, 0, 0);
+              return c.getImageData(0, 0, img.width, img.height).data;
+            }),
+          );
+          let different = 0;
+          for (let i = 0; i < a.length; i += 4)
+            if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) different++;
+          return { different, total: a.length / 4 };
+        },
+        [actual.toString('base64'), design.toString('base64')],
+      );
+      const maxOffset =
+        arr.length === expected.length
+          ? Math.max(
+              ...arr.flatMap((v, i) => v.slice(2).map((n, j) => Math.abs(n - expected[i][j + 2]))),
+            )
+          : null;
+      const row = {
+        view: k,
+        width: w,
+        height,
+        ...diff,
+        regions: arr.length,
+        referenceRegions: expected.length,
+        maxOffset,
+      };
+      console.log(row);
+      report.push(row);
+    }
+  }
+  fs.writeFileSync(resolve(dir, 'measurements.json'), JSON.stringify(report, null, 2));
+  assert.deepEqual(errors, []);
+  for (const row of report) {
+    assert.equal(row.regions, row.referenceRegions, row.view);
+    assert.ok(row.maxOffset <= 1, JSON.stringify(row));
+  }
+} finally {
+  await b.close();
+}

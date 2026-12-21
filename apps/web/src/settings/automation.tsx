@@ -10,7 +10,7 @@ import { api, errorText } from '../lib/api.ts';
 import { automationQuery, useAutomation, type Automation } from '../runs/api.ts';
 import { formatCost } from '../runs/format.ts';
 
-function useSave() {
+export function useSave() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (patch: Partial<Automation>) =>

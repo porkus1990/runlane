@@ -104,6 +104,7 @@ const runs: FastifyPluginAsync = async (app) => {
         const card = cards.get(run.card_id)!;
         return {
           ...runSummary(run),
+          ...(run.status === 'running' ? { activity: ctx.repos.runEvents.activity(run.id) } : {}),
           card: { id: card.id, ref: cardRef(slugs.get(card.project_id)!, card), title: card.title },
         };
       }),

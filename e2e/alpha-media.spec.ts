@@ -88,6 +88,8 @@ async function installSyntheticFixtures(page: Page, mediaCardId: string, view: s
     route.fulfill({
       json: {
         sha: 'synthetic42abcdef',
+        base: 'main',
+        checks: 'success',
         url: 'https://github.com/example/alpha-test/pull/42',
         files: [
           {
@@ -168,7 +170,9 @@ test.describe('alpha media (explicit capture)', () => {
           });
           await page.evaluate(() => document.fonts.ready);
           if (view.name === 'overview')
-            await expect(page.getByText('Radatlas', { exact: true }).first()).toBeVisible();
+            await expect(
+              page.getByRole('main').getByText('Radatlas', { exact: true }).first(),
+            ).toBeVisible();
           if (view.name === 'board')
             await expect(page.getByText('Höhenprofil verbessern', { exact: true })).toBeVisible();
           if (view.name === 'card' || view.name === 'review') {
@@ -186,12 +190,19 @@ test.describe('alpha media (explicit capture)', () => {
           }
           if (view.name === 'review') {
             await page.getByRole('button', { name: /Änderungen prüfen|Review changes/ }).click();
-            const review = page.getByRole('dialog', { name: /Änderungen prüfen|Review changes/ });
+            const review = page.getByRole('main');
+            await review.getByRole('button', { name: 'Diff', exact: true }).click();
             await expect(review.getByText('src/height.ts', { exact: false })).toBeVisible();
-            await review.getByText('src/height.ts', { exact: false }).click();
+
             await expect(review.getByText('+return `${value} m`;', { exact: true })).toBeVisible();
           }
           if (view.name === 'agents') {
+            await page.screenshot({
+              path: testInfo.outputPath('agents-overview-' + language + '-' + width + '.png'),
+            });
+            await page.goto('/agents#history');
+            await page.locator('details').first().waitFor({ state: 'attached' });
+            await expect(page.getByText('Alpha-Test-Runner', { exact: true })).toBeAttached();
             await page.evaluate(() => {
               for (const node of document.querySelectorAll('details')) node.open = true;
             });
@@ -199,6 +210,8 @@ test.describe('alpha media (explicit capture)', () => {
             await expect(
               page.getByRole('listitem').filter({ hasText: /^synthetic-claude$/ }),
             ).toBeVisible();
+            await page.goto('/agents');
+            await expect(page.getByText('Alpha-Test-Runner', { exact: true })).toBeVisible();
           }
           await page.screenshot({
             path:
