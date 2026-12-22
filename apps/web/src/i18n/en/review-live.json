@@ -1,0 +1,7 @@
+{
+  "accept": "The card will be closed. The pull request stays open.",
+  "tools": "Tools for {{pull}}",
+  "openPull": "Open pull request on GitHub",
+  "matchingRunRequired": "Rework requires a completed run for the reviewed commit.",
+  "refresh": "Reload changes"
+}

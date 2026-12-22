@@ -138,6 +138,7 @@
   "agent": "Agent",
   "missing": "Missing",
   "unassigned": "Unassigned",
+  "queuedStart": "Run queued",
   "requested": "Start requested",
   "created": "Task created",
   "ready": "Ready for the first run",

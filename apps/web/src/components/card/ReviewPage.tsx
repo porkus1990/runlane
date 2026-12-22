@@ -3,10 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
 import type { ApiCard } from '../../board/types.ts';
-import { api } from '../../lib/api.ts';
+import { api, ApiRequestError } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { isPractice } from '../../lib/practice.ts';
-import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
+import { cardRunsQuery } from '../../runs/api.ts';
 import { AgentIcon, Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Recovery } from '../Recovery.tsx';
@@ -16,6 +16,15 @@ import { ScreenshotCompare } from './ScreenshotCompare.tsx';
 import type { Changes } from './Review.tsx';
 
 type Side = 'before' | 'after';
+type Revision = Pick<Changes, 'sha' | 'url' | 'base' | 'checks'>;
+type ReviewDialog =
+  | { type: 'tools' }
+  | { type: 'accept'; target: Revision; acceptance: string }
+  | { type: 'revise'; target: Revision; runId: string };
+
+const sameRevision = (shown: Revision, current: Revision) =>
+  shown.sha === current.sha && shown.url === current.url && shown.base === current.base;
+
 type Report = Changes & {
   requireChecks?: boolean;
   previewPath?: string;
@@ -35,8 +44,8 @@ export function ReviewPage({
 }) {
   const { t } = useTranslation('workspace');
   const [mode, setMode] = useState<Side | 'diff'>('after');
-  const [dialog, setDialog] = useState('');
-  const [feedback, setFeedback] = useState('');
+  const [dialog, setDialog] = useState<ReviewDialog>();
+  const [feedback, setFeedback] = useState<{ text: string; target: Revision }>();
   const [comment, setComment] = useState('');
   const [failed, setFailed] = useState<Side>();
   const [decision, setDecision] = useState<{ type: 'accept' | 'revise'; feedback?: string }>();
@@ -59,21 +68,55 @@ export function ReviewPage({
     onSuccess: () => setComment(''),
   });
   const accept = useMutation({
-    mutationFn: ({ sha, url, base, checks }: Changes) =>
+    mutationFn: ({
+      target: { sha, url, base, checks },
+      acceptance,
+    }: {
+      target: Revision;
+      acceptance: string;
+    }) =>
       api(path + 'accept', {
         method: 'POST',
-        body: { sha, url, base, checks, acceptance: card.acceptance },
+        body: { sha, url, base, checks, acceptance },
       }),
     onSuccess: async () => {
       setDecision({ type: 'accept' });
       onDecision('accept');
-      setDialog('');
+      setDialog(undefined);
       await Promise.all(
         ['board', 'projects', 'card'].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
     },
   });
-  const revise = useRunAction();
+  const revise = useMutation({
+    mutationFn: async ({
+      runId,
+      target,
+      request,
+    }: {
+      runId: string;
+      target: Revision;
+      request: string;
+    }) => {
+      if (!isPractice) {
+        // Refresh the PR identity first, then continue the matching Runlane run.
+        const current = await api<Revision>(path + 'review');
+        if (!sameRevision(target, current)) throw new ApiRequestError(409, 'git.pr_changed');
+      }
+      await api(`/runs/${runId}/rework`, { method: 'POST', body: { feedback: request } });
+    },
+    onSuccess: (_result, { request }) => {
+      setDecision({ type: 'revise', feedback: request });
+      onDecision('revise');
+      setDialog(undefined);
+    },
+    onSettled: () =>
+      Promise.all(
+        ['runs', 'board', 'card', 'projects'].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  });
   const data = read.data;
   if (read.error || history.error) return <Recovery error={read.error ?? history.error} />;
   if (!data || !history.data) return <p>{t('common:loading')}</p>;
@@ -89,9 +132,30 @@ export function ReviewPage({
         ? latest
         : undefined;
   const result = reviewedRun?.result;
+  const openPoints = result?.open_points ?? [];
+  const confirmation = isPractice
+    ? practice?.acceptanceNote
+      ? t('review-practice:acceptWithNote', { note: practice.acceptanceNote })
+      : t('review-practice:accept')
+    : [
+        openPoints.length ? t('reviewOpenPoints', { points: openPoints.join(' · ') }) + '.' : '',
+        t('review-live:accept'),
+      ]
+        .filter(Boolean)
+        .join(' ');
   const needsChecks = data.checks === 'none' && data.requireChecks !== false;
   const pending = send.isPending || accept.isPending || revise.isPending;
   const canChange = owner && (!latest || isFinalStatus(latest.status));
+  const canAccept = canChange && !needsChecks && ['success', 'none'].includes(data.checks);
+  const canRevise = canChange && !!reviewedRun && !decision;
+  const pullLabel = 'PR #' + card.pr?.number;
+  const toolsLabel = t('review-live:tools', { pull: pullLabel });
+  const closeDialog = () => setDialog(undefined);
+  const refreshReview = () => {
+    closeDialog();
+    void read.refetch();
+    void history.refetch();
+  };
   const image = mode === 'diff' || mode === failed ? null : data.screenshots?.[mode];
   const practicePreview = mode !== 'diff' && practice?.preview === 'elevation';
   const showImage = !!image?.startsWith('data:image/png;base64,');
@@ -118,7 +182,7 @@ export function ReviewPage({
           ok: !!result.tests?.passed,
         }))
       : []),
-    ...(result?.open_points ?? []).map((label) => ({ label, ok: false })),
+    ...openPoints.map((label) => ({ label, ok: false })),
   ];
   return (
     <div className="grid detail pull-review">
@@ -201,11 +265,17 @@ export function ReviewPage({
           <div className="meta">
             <Glyph name="GitPullRequest" size={16} />
             {isPractice ? (
-              'PR #' + card.pr?.number
+              pullLabel
             ) : (
-              <a href={data.url} target="_blank" rel="noreferrer">
-                {'PR #' + card.pr?.number}
-              </a>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={toolsLabel}
+                title={toolsLabel}
+                onClick={() => setDialog({ type: 'tools' })}
+              >
+                {pullLabel}
+              </button>
             )}
             <span>·</span>
             {t('card:review.files', { count: data.files.length })}
@@ -214,37 +284,6 @@ export function ReviewPage({
             <b className="red">{'−' + data.files.reduce((sum, f) => sum + f.deletions, 0)}</b>
           </div>
         </div>
-        {mode === 'diff' && !isPractice && (
-          <div className="pad">
-            <div className="editor">
-              <ScreenshotCompare />
-            </div>
-            <details>
-              <summary>{t('card:review.comment')}</summary>
-              <p className="tiny">{t('card:review.limit')}</p>
-              <label>
-                {t('card:review.comment')}
-                <textarea
-                  value={comment}
-                  onChange={(e) => {
-                    setComment(e.target.value);
-                    send.reset();
-                  }}
-                  maxLength={20000}
-                />
-              </label>
-              <button
-                className="btn"
-                disabled={!comment.trim() || pending}
-                onClick={() => send.mutate(data)}
-              >
-                {t('card:review.post')}
-              </button>
-              {send.isSuccess && <p role="status">{t('card:review.sent')}</p>}
-              {send.error && <Recovery error={send.error} />}
-            </details>
-          </div>
-        )}
       </section>
       <section>
         <div className="panel pad">
@@ -281,22 +320,32 @@ export function ReviewPage({
                 <div className="decide">
                   <button
                     className="btn primary"
-                    disabled={pending || needsChecks || !['success', 'none'].includes(data.checks)}
-                    onClick={() => setDialog('accept')}
+                    disabled={pending || !canAccept}
+                    onClick={() => {
+                      accept.reset();
+                      setDialog({ type: 'accept', target: data, acceptance: card.acceptance });
+                    }}
                   >
                     <Glyph name="Check" size={16} />
                     {t('accept')}
                   </button>
                   <button
                     className="btn"
-                    disabled={pending || !latest}
+                    disabled={pending || !canRevise}
+                    title={canRevise ? undefined : t('review-live:matchingRunRequired')}
                     onClick={() => {
-                      if (!feedback) {
-                        setFeedback(
-                          practice?.reworkSuggestion ?? result?.open_points?.join('\n') ?? '',
-                        );
+                      if (!reviewedRun) return;
+                      revise.reset();
+                      if (!feedback || !sameRevision(feedback.target, data)) {
+                        setFeedback({
+                          text: (practice?.reworkSuggestion ?? openPoints.join('\n')).slice(
+                            0,
+                            20_000,
+                          ),
+                          target: data,
+                        });
                       }
-                      setDialog('revise');
+                      setDialog({ type: 'revise', target: data, runId: reviewedRun.id });
                     }}
                   >
                     <Glyph name="MessageCircle" size={16} />
@@ -309,61 +358,99 @@ export function ReviewPage({
           )}
         </div>
       </section>
-      {dialog === 'accept' && (
-        <Dialog workspace title={t('accept') + '?'} onClose={() => setDialog('')}>
-          <p>
-            {isPractice
-              ? practice?.acceptanceNote
-                ? t('review-practice:acceptWithNote', { note: practice.acceptanceNote })
-                : t('review-practice:accept')
-              : [
-                  result?.open_points?.length
-                    ? t('reviewOpenPoints', { points: result.open_points.join(' · ') }) + '. '
-                    : '',
-                  t('confirm'),
-                ].join('')}
-          </p>
+      {dialog?.type === 'tools' && !isPractice && (
+        <Dialog workspace title={toolsLabel} onClose={closeDialog}>
+          <a className="btn" href={data.url} target="_blank" rel="noreferrer">
+            {t('review-live:openPull')}
+          </a>
+          <div className="editor">
+            <ScreenshotCompare />
+          </div>
+          <details>
+            <summary>{t('card:review.comment')}</summary>
+            <p className="tiny">{t('card:review.limit')}</p>
+            <label>
+              {t('card:review.comment')}
+              <textarea
+                value={comment}
+                onChange={(e) => {
+                  setComment(e.target.value);
+                  send.reset();
+                }}
+                maxLength={20_000}
+              />
+            </label>
+            <button
+              className="btn"
+              disabled={!comment.trim() || pending}
+              onClick={() => send.mutate(data)}
+            >
+              {t('card:review.post')}
+            </button>
+            {send.isSuccess && <p role="status">{t('card:review.sent')}</p>}
+            {send.error && <Recovery error={send.error} />}
+          </details>
+        </Dialog>
+      )}
+      {dialog?.type === 'accept' && (
+        <Dialog workspace title={t('accept') + '?'} onClose={closeDialog}>
+          <p>{confirmation}</p>
           {accept.error && <Recovery error={accept.error} />}
+          {accept.error instanceof ApiRequestError && accept.error.code === 'git.pr_changed' && (
+            <button className="btn" onClick={refreshReview}>
+              {t('review-live:refresh')}
+            </button>
+          )}
           <button
             className="btn primary"
-            disabled={pending}
+            disabled={
+              pending ||
+              !canAccept ||
+              !sameRevision(dialog.target, data) ||
+              dialog.target.checks !== data.checks ||
+              dialog.acceptance !== card.acceptance
+            }
             onClick={() => {
               onDecisionStart();
-              accept.mutate(data);
+              accept.mutate(dialog);
             }}
           >
             {t('finish')}
           </button>
         </Dialog>
       )}
-      {dialog === 'revise' && latest && (
-        <Dialog workspace title={t('revise')} onClose={() => setDialog('')}>
+      {dialog?.type === 'revise' && (
+        <Dialog workspace title={t('revise')} onClose={closeDialog}>
           <label>
             {t('brief', { agent })}
             <textarea
               data-autofocus
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
+              maxLength={20_000}
+              required
+              value={feedback?.text ?? ''}
+              onChange={(e) => setFeedback({ text: e.target.value, target: dialog.target })}
             />
           </label>
           {revise.error && <Recovery error={revise.error} />}
+          {revise.error instanceof ApiRequestError && revise.error.code === 'git.pr_changed' && (
+            <button className="btn" onClick={refreshReview}>
+              {t('review-live:refresh')}
+            </button>
+          )}
           <button
             className="btn primary"
-            disabled={pending || !feedback.trim()}
+            disabled={
+              pending ||
+              !canRevise ||
+              !feedback?.text.trim() ||
+              !sameRevision(dialog.target, data) ||
+              dialog.runId !== reviewedRun?.id
+            }
             onClick={() => {
-              const request = feedback.trim();
+              const request = feedback?.text.trim();
               if (!request) return;
               onDecisionStart();
-              revise.mutate(
-                { type: 'rework', id: latest.id, feedback: request },
-                {
-                  onSuccess: () => {
-                    setDecision({ type: 'revise', feedback: request });
-                    onDecision('revise');
-                    setDialog('');
-                  },
-                },
-              );
+              revise.mutate({ ...dialog, request });
             }}
           >
             {isPractice ? t('review-practice:revise') : t('revise')}

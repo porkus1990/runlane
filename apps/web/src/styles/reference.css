@@ -989,7 +989,8 @@ body:has(.rl) {
   }
   input,
   textarea,
-  label select {
+  label select,
+  .connector-form select {
     display: block;
     width: 100%;
     border: 1px solid #dad7cf;
@@ -1771,4 +1772,18 @@ body:has(.rl) {
 .rl .pull-review .diff pre {
   font: inherit;
   overflow-wrap: anywhere;
+}
+
+.rl dialog.rl-modal .service-details {
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.rl dialog.rl-modal .connector-form input[type='checkbox'] {
+  display: inline-block;
+  vertical-align: middle;
+  width: 16px;
+  height: 16px;
+  margin: 0 6px 0 0;
 }

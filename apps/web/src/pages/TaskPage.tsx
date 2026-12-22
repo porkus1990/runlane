@@ -406,8 +406,16 @@ function TaskBody({
                   action.mutate(
                     { type: 'start', cardRef: card.ref },
                     {
-                      onSuccess: () =>
-                        notify(t(isPractice ? 'demo:practice.started' : 'requested')),
+                      onSuccess: ({ run }) =>
+                        notify(
+                          t(
+                            isPractice
+                              ? 'demo:practice.started'
+                              : run.status === 'queued'
+                                ? 'queuedStart'
+                                : 'requested',
+                          ),
+                        ),
                     },
                   )
                 }

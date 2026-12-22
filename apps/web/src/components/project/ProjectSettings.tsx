@@ -162,8 +162,8 @@ export function Repositories({
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="font-semibold">{t('repos')}</h3>
+    <section className={onLinked ? 'repo-setup' : 'flex flex-col gap-3'}>
+      {!onLinked && <h3 className="font-semibold">{t('repos')}</h3>}
       {repos.length === 0 && <p className="text-sm text-muted">{t('noRepos')}</p>}
       <ul className="flex flex-col gap-2">
         {repos.map((repo) => (
@@ -196,7 +196,7 @@ export function Repositories({
           </li>
         ))}
       </ul>
-      <form onSubmit={submit} className="flex flex-col gap-3">
+      <form onSubmit={submit} className={onLinked ? 'connector-form' : 'flex flex-col gap-3'}>
         <Select
           label={t('repo.provider')}
           value={provider}
@@ -230,9 +230,15 @@ export function Repositories({
             ))}
           </Select>
         )}
-        <Button type="submit" variant="secondary" disabled={add.isPending}>
-          {t('link')}
-        </Button>
+        {onLinked ? (
+          <button type="submit" className="btn primary submit" disabled={add.isPending}>
+            {t('link')}
+          </button>
+        ) : (
+          <Button type="submit" variant="secondary" disabled={add.isPending}>
+            {t('link')}
+          </Button>
+        )}
       </form>
       {error && (
         <p role="alert" className="text-danger">

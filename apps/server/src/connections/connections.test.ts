@@ -305,3 +305,28 @@ test('Claude login exposes only the boolean result', () => {
   expect(claudeState('{"loggedIn":false}')).toBe('signedOut');
   expect(claudeState('unexpected')).toBe('unknown');
 });
+
+test.each([
+  ['jira', { tenant: 'beta', email: 'alex@example.org' }],
+  ['jira', { tenant: 'alpha', email: 'sam@example.org' }],
+  ['n8n', { tenant: 'beta' }],
+] as const)('changing a %s account target requires new credentials', async (type, config) => {
+  const initial =
+    type === 'jira' ? { tenant: 'alpha', email: 'alex@example.org' } : { tenant: 'alpha' };
+  const account = await create(type, 'synthetic-key', initial);
+  const path = '/api/connections/' + account.id;
+  const same = await request('PATCH', path, { config: { ...initial, tenant: ' ALPHA ' } });
+  expect(same.statusCode).toBe(200);
+  const reject = await request('PATCH', path, { config });
+  expect(reject.statusCode).toBe(400);
+  expect(reject.json().error.code).toBe('connections.target_needs_secret');
+  expect(
+    (await request('GET', '/api/connections'))
+      .json()
+      .connections.find((item: { id: string }) => item.id === account.id).config,
+  ).toEqual(initial);
+  const update = await request('PATCH', path, { config, secret: 'replacement-key' });
+  expect(update.statusCode).toBe(200);
+  expect(update.json().connection).toMatchObject({ config, status: 'unchecked' });
+  expect(calls).toHaveLength(0);
+});

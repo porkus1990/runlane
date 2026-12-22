@@ -1,0 +1,9 @@
+{
+  "github": "Disconnecting deletes the “{{name}}” connection and its saved token from Runlane.",
+  "google": "Only this service will be disabled. Other services keep their existing Google access.",
+  "manage": "Manage access",
+  "disconnectGithub": "Disconnect",
+  "oauth": "Register the redirect URL with Google and add your OAuth client.",
+  "missingPlugin": "The required Google plugin is unavailable.",
+  "changed": "Access has changed. Open the service again."
+}

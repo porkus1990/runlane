@@ -8,17 +8,11 @@ import { meQuery } from '../lib/auth.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { Glyph, Mark } from '../components/Glyph.tsx';
 import { Badge } from '../components/home/Overview.tsx';
-import { Connect, ProviderActionsLink } from '../components/home/Connect.tsx';
+import { Connect } from '../components/home/Connect.tsx';
 import { pluginsQuery, type PluginView } from '../components/plugins/types.ts';
-import { ProviderConnections } from '../settings/connections.tsx';
-import google from '../settings/google.tsx';
-import plugins from '../settings/plugins.tsx';
+import { ServiceAccount } from '../components/home/ServiceAccount.tsx';
 
-const Google = google.component;
-const Plugins = plugins.component;
-type Target =
-  | (({ type: 'github' } | { type: 'google' }) & { name: string; icon: string; id: string })
-  | 'plugins';
+type Target = { type: 'github' | 'google'; name: string; icon: string; id: string };
 const categories = [
   'all',
   'connected',
@@ -67,10 +61,6 @@ function Catalog() {
       ]);
       setSample(undefined);
     },
-  });
-  const disable = useMutation({
-    mutationFn: (id: string) => api(`/plugins/${id}/disable`, { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries(pluginsQuery),
   });
   const list = useQuery({
     queryKey: ['connections'],
@@ -128,7 +118,6 @@ function Catalog() {
             return;
           }
           if (google) {
-            disable.reset();
             setTarget({ type: 'google', name, icon, id });
           } else if (id === 'github') setTarget({ type: 'github', name, icon, id });
           else setTool(tools.find((row) => row[0] === id));
@@ -215,59 +204,17 @@ function Catalog() {
       {target && (
         <Dialog
           workspace
-          title={target === 'plugins' ? t('plugins') : target.name}
-          accessibleTitle={
-            target !== 'plugins' && target.type === 'google'
-              ? t('connections:types.google')
-              : undefined
-          }
-          titleIcon={
-            target === 'plugins' ? undefined : (
-              <Mark name={target.icon} color={colors[target.icon]!} size={22} />
-            )
-          }
+          title={target.name}
+          titleIcon={<Mark name={target.icon} color={colors[target.icon]!} size={22} />}
           onClose={() => setTarget(null)}
         >
-          {target !== 'plugins' && <p>{t(target.id)}</p>}
-          {target !== 'plugins' && target.type === 'google' ? (
-            <>
-              <p>{t('googleHint')}</p>
-              <button
-                className="self-start text-accent underline"
-                onClick={() => setTarget('plugins')}
-              >
-                {t('plugins')}
-              </button>
-              <div className="editor">
-                <Google />
-              </div>
-              {extensions.data.plugins.some(
-                (plugin) => plugin.plugin_id === target.id && plugin.enabled,
-              ) && (
-                <button
-                  className="btn primary"
-                  disabled={disable.isPending}
-                  onClick={() => disable.mutate(target.id)}
-                >
-                  {t('disconnectService')}
-                </button>
-              )}
-              {disable.error && <p role="alert">{errorText(t, disable.error)}</p>}
-              <ProviderActionsLink type={target.type} close={() => setTarget(null)} />
-            </>
-          ) : target === 'plugins' ? (
-            <div className="editor">
-              <Plugins />
-            </div>
-          ) : (
-            <div className="editor">
-              <ProviderConnections
-                type={target.type}
-                accounts={accounts.filter((a) => a.type === target.type)}
-              />
-              <ProviderActionsLink type={target.type} close={() => setTarget(null)} />
-            </div>
-          )}
+          <p>{t(target.id)}</p>
+          <ServiceAccount
+            type={target.type}
+            accounts={accounts.filter((a) => a.type === target.type)}
+            plugin={extensions.data.plugins.find((item) => item.plugin_id === target.id)}
+            close={() => setTarget(null)}
+          />
         </Dialog>
       )}
     </>

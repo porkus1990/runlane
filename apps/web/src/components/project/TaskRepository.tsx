@@ -51,7 +51,8 @@ export function TaskRepository({
   }
   if (manual || repos.length || (!loading && !candidates.length)) {
     return (
-      <Dialog title={t('project:link')} onClose={close}>
+      <Dialog workspace title={t('linkRepo')} onClose={close}>
+        {accounts.error && <Recovery error={accounts.error} />}
         {available.error && <Recovery error={available.error} />}
         <Repositories project={project} repos={repos} onLinked={close} />
       </Dialog>

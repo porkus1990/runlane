@@ -1,6 +1,15 @@
 /** AP 0.5: login, logout and the PWA manifest. The owner comes from `owner.setup.ts`. */
-import { expect, test } from '@playwright/test';
-import { owner } from './support/owner.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { owner, signedIn } from './support/owner.ts';
+
+async function openSettings(page: Page, mobile = false) {
+  if (mobile) await page.getByRole('button', { name: 'Hauptnavigation', exact: true }).click();
+  const nav = mobile
+    ? page.getByRole('dialog', { name: 'Hauptnavigation' })
+    : page.locator('aside');
+  await nav.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  return page.getByRole('dialog', { name: 'Einstellungen', exact: true });
+}
 
 test('login with wrong and right password, then log out', async ({ page }) => {
   await page.goto('/');
@@ -15,7 +24,8 @@ test('login with wrong and right password, then log out', async ({ page }) => {
   await page.getByRole('button', { name: 'Anmelden' }).click();
   await expect(page.getByRole('heading', { name: 'Projekte', exact: true })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Einstellungen' }).click();
+  const settings = await openSettings(page);
+  await settings.getByRole('button', { name: 'Alle Einstellungen' }).click();
   await expect(page.getByText(`Angemeldet als ${owner.name} (${owner.email}).`)).toBeVisible();
 
   await page
@@ -39,6 +49,37 @@ test('phone viewport: login works without horizontal scrolling', async ({ page }
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test.describe('settings shortcuts in the signed-in workspace', () => {
+  test.use({ storageState: signedIn });
+
+  for (const mobile of [false, true]) {
+    test(`open settings shortcuts on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }) => {
+      await page.setViewportSize({ width: mobile ? 390 : 1440, height: 844 });
+      await page.goto('/inbox');
+
+      const settings = await openSettings(page, mobile);
+      await expect(settings).toBeVisible();
+      await expect(page).toHaveURL(/\/inbox$/);
+      await settings.getByRole('button', { name: 'Integrationen' }).click();
+      await expect(page).toHaveURL(/\/integrations$/);
+      await expect(page.getByRole('heading', { name: 'Integrationen', exact: true })).toBeVisible();
+
+      await openSettings(page, mobile);
+      await settings.getByRole('button', { name: 'Agenten und Limits' }).click();
+      await expect(page).toHaveURL(/\/agents$/);
+      await expect(page.getByRole('heading', { name: 'Agenten', exact: true })).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: /Neue Läufe (pausieren|zulassen)/ }),
+      ).toBeVisible();
+
+      await openSettings(page, mobile);
+      await settings.getByRole('button', { name: 'Alle Einstellungen' }).click();
+      await expect(page).toHaveURL(/\/settings$/);
+      await expect(page.getByText(`Angemeldet als ${owner.name} (${owner.email}).`)).toBeVisible();
+    });
+  }
 });
 
 test('the PWA manifest and its icons are served', async ({ request }) => {

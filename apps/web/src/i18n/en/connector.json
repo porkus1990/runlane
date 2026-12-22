@@ -1,0 +1,24 @@
+{
+  "savedAccount": "Saved account",
+  "saveAndCheck": "Save and check",
+  "optionalSecret": "Leave this blank to keep using the saved credential.",
+  "newSecretRequired": "Enter a credential for this account.",
+  "unverified": "Could not verify access. Check the account and permissions with the provider.",
+  "removed": "Account removed.",
+  "requirements": {
+    "linear": "Runlane checks your Linear user profile with your personal API key.",
+    "sentry": "Runlane uses your Sentry token to check which organizations it can access.",
+    "n8n": "Runlane checks your n8n Cloud account’s workflow list without starting a workflow.",
+    "googledrive": "Use a short-lived Google OAuth token with drive.readonly. Runlane checks the account ID.",
+    "notion": "Runlane checks your Notion integration profile. Share with the integration the pages you want to use.",
+    "jira": "Runlane checks your Jira Cloud profile with your Atlassian account email address and API token."
+  },
+  "secrets": {
+    "linear": "Personal API key",
+    "sentry": "Sentry API token",
+    "n8n": "n8n API key",
+    "googledrive": "Google Drive OAuth access token",
+    "notion": "Notion integration token",
+    "jira": "Atlassian API token"
+  }
+}

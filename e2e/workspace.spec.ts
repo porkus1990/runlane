@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createRepo } from './support/repo.ts';
 import { signedIn } from './support/owner.ts';
 test.use({ storageState: signedIn });
 
@@ -113,15 +114,19 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await pr.getByRole('button', { name: 'Diff', exact: true }).click();
     await expect(pr.locator('.diff')).toContainText('String(value)');
     await capture(page, 'review');
-    await pr.getByText('Screenshots vergleichen').click();
     const file = {
       name: 'test.png',
       mimeType: 'image/png',
       buffer: await pr.locator('.diff').screenshot(),
     };
-    await pr.getByLabel('Vorher', { exact: true }).setInputFiles(file);
-    await pr.getByLabel('Nachher', { exact: true }).setInputFiles(file);
-    await expect(pr.getByRole('img')).toHaveCount(2);
+    await pr.getByRole('button', { name: 'Werkzeuge für PR #42' }).click();
+    const tools = page.getByRole('dialog', { name: 'Werkzeuge für PR #42' });
+    await tools.getByText('Screenshots vergleichen').click();
+    await tools.getByLabel('Vorher', { exact: true }).setInputFiles(file);
+    await tools.getByLabel('Nachher', { exact: true }).setInputFiles(file);
+    await expect(tools.getByRole('img')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await expect(tools).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/board\?project=wege/);
     await expect(page.getByRole('main').getByText('PORTAL-3')).toHaveCount(0);
@@ -135,7 +140,10 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await expect(panel.getByText('Nicht gestartet', { exact: true })).toBeVisible();
     await capture(page, 'check');
     await panel.getByRole('button', { name: 'Verbinden', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Repository verknüpfen' })).toBeVisible();
+    const repo = page.getByRole('dialog', { name: 'Repository verbinden' });
+    await expect(repo.getByLabel('Anbieter')).toBeVisible();
+    await expect(repo.getByRole('button', { name: 'Repository verknüpfen' })).toBeVisible();
+    expect(await repo.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
     await page.keyboard.press('Escape');
   }
   await page.getByRole('button', { name: 'Ergänzen', exact: true }).click();
@@ -146,6 +154,19 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
   await expect(page.getByRole('button', { name: 'Ergänzen', exact: true })).toHaveCount(0);
   await page.goto('/inbox');
   await expect(entry).toContainText('Repository fehlt');
+  await entry.click();
+  await page.getByRole('button', { name: 'Verbinden', exact: true }).click();
+  const repo = page.getByRole('dialog', { name: 'Repository verbinden' });
+  await repo.getByLabel('Anbieter').selectOption('local');
+  await repo.getByLabel('Name', { exact: true }).fill('portal-web');
+  await repo.getByLabel('Ordner auf dem Runner').fill(createRepo('portal-web'));
+  await repo.getByRole('button', { name: 'Repository verknüpfen' }).click();
+  await expect(repo).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'portal-web', exact: true })).toBeVisible();
+  await Promise.all([page.waitForResponse('**/api/events'), page.goto('/inbox')]);
+  await expect(entry).toBeVisible();
+  await expect(entry).not.toContainText('Repository fehlt');
   await add('cards/' + card.id + '/move', { column_id: second.columns[0].id });
   await expect(entry).toHaveCount(0);
 });
@@ -167,7 +188,10 @@ test('integrations use live providers, preserve unchecked status and open the co
     }
     await capture(page, 'integrations');
     await page.getByRole('button', { name: /Gmail ·/ }).click();
-    await expect(page.getByRole('dialog', { name: 'Google' })).toBeVisible();
+    const gmail = page.getByRole('dialog', { name: 'Gmail' });
+    await expect(gmail.getByRole('textbox', { name: 'Client-ID' })).toBeVisible();
+    await expect(gmail.locator('input[type=password]')).toBeVisible();
+    await expect(gmail.getByRole('button', { name: 'Google-Client anlegen' })).toBeDisabled();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Code', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Gmail' })).toHaveCount(0);

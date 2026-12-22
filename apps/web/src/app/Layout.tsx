@@ -7,6 +7,7 @@ import { Language } from '../components/Language.tsx';
 import { SearchButton } from '../components/home/Finder.tsx';
 import { NewTask } from '../components/home/NewTask.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
+import { SettingsShortcuts } from '../components/home/SettingsShortcuts.tsx';
 import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
@@ -70,7 +71,7 @@ export function Layout() {
     const timeout = setTimeout(() => setNotice(''), 2800);
     return () => clearTimeout(timeout);
   }, [notice]);
-  const [practiceSettings, setPracticeSettings] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -85,7 +86,7 @@ export function Layout() {
   const close = () => {
     setMenu(false);
     setAccount(false);
-    setPracticeSettings(false);
+    setSettings(false);
   };
   const brand = (cls = '') => (
     <Link className={cls} to="/">
@@ -166,29 +167,18 @@ export function Layout() {
           <Glyph name="RotateCcw" size={16} />
           <span>{t('workspace:resetDemo')}</span>
         </button>
-        {isPractice ? (
-          <button
-            className="nav"
-            title={t('settings:nav')}
-            onClick={() => {
-              close();
-              setPracticeSettings(true);
-            }}
-          >
-            <Glyph name="Settings" />
-            <span>{t('settings:nav')}</span>
-          </button>
-        ) : (
-          <Link
-            to="/settings"
-            className={'nav ' + (path === '/settings' ? 'on' : '')}
-            onClick={close}
-            title={t('settings:nav')}
-          >
-            <Glyph name="Settings" />
-            <span>{t('settings:nav')}</span>
-          </Link>
-        )}
+        <button
+          className={'nav ' + (path === '/settings' ? 'on' : '')}
+          title={t('settings:nav')}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setMenu(false);
+            setSettings(true);
+          }}
+        >
+          <Glyph name="Settings" />
+          <span>{t('settings:nav')}</span>
+        </button>
         <div className="sep" />
         <button
           className="account"
@@ -295,35 +285,7 @@ export function Layout() {
           {nav(true)}
         </Dialog>
       )}
-      {practiceSettings && (
-        <Dialog title={t('settings:nav')} onClose={close} workspace>
-          <p>{t('demo:practice.local')}</p>
-          <button
-            className="btn"
-            onClick={() => {
-              close();
-              void navigate({ to: '/integrations' });
-            }}
-          >
-            <Glyph name="Blocks" size={16} />
-            {t('workspace:integrations')}
-          </button>
-          <button
-            className="btn"
-            onClick={() => {
-              close();
-              void navigate({ to: '/agents' });
-            }}
-          >
-            <Glyph name="Cpu" size={16} />
-            {t('demo:practice.limits')}
-          </button>
-          <button className="btn" onClick={() => location.assign('/practice/')}>
-            <Glyph name="RotateCcw" size={16} />
-            {t('workspace:resetDemo')}
-          </button>
-        </Dialog>
-      )}
+      {settings && <SettingsShortcuts owner={owner} onClose={close} />}
       {account && isPractice && (
         <Dialog title={t('demo:simulation')} onClose={close} workspace>
           <p>{t('demo:practice.local')}</p>

@@ -242,19 +242,33 @@ export function createConnectionService({
     update(id, { name, config, secret }, actor) {
       const current = find(id);
       assertStorable(current.type, secret);
-      const lastCheck = current.config['last_check'];
+      const cleaned = config === undefined ? undefined : cleanConfig(current.type, config);
       // The stored token belongs to the old server and must not be sent to a new one.
       if (
         (current.type === 'gitea' || current.type === 'gitlab') &&
-        config !== undefined &&
+        cleaned &&
         secret === undefined &&
         current.secret_ref &&
-        cleanConfig(current.type, config)['base_url'] !== current.config['base_url']
+        cleaned['base_url'] !== current.config['base_url']
       ) {
         throw new AppError(
           400,
           'connections.base_url_needs_secret',
           'Für eine neue Server-Adresse muss auch das Token neu eingegeben werden.',
+        );
+      }
+      if (
+        (current.type === 'jira' || current.type === 'n8n') &&
+        cleaned &&
+        secret === undefined &&
+        current.secret_ref &&
+        (cleaned['tenant'] !== current.config['tenant'] ||
+          (current.type === 'jira' && cleaned['email'] !== current.config['email']))
+      ) {
+        throw new AppError(
+          400,
+          'connections.target_needs_secret',
+          'Gib für das neue Ziel den Zugangsschlüssel erneut ein.',
         );
       }
       // A new token or other settings make the last check meaningless.
@@ -266,13 +280,7 @@ export function createConnectionService({
           else secret_ref = vault.store(secret);
           audit(actor, 'secret.replaced', id);
         }
-        const nextConfig =
-          config === undefined
-            ? current.config
-            : {
-                ...cleanConfig(current.type, config),
-                ...(lastCheck === undefined ? {} : { last_check: lastCheck }),
-              };
+        const nextConfig = cleaned ?? { ...current.config };
         if (stale) delete nextConfig['last_check'];
         const row = repos.connections.update(id, {
           ...(name === undefined ? {} : { name }),

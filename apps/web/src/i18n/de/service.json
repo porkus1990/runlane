@@ -1,0 +1,9 @@
+{
+  "github": "Beim Trennen löscht Runlane den Zugang „{{name}}“ und den gespeicherten Schlüssel.",
+  "google": "Du deaktivierst nur diesen Dienst. Andere Dienste behalten ihren Google-Zugriff.",
+  "manage": "Zugang verwalten",
+  "disconnectGithub": "Verbindung trennen",
+  "oauth": "Trage die Weiterleitungs-URL bei Google ein und füge deinen OAuth-Client hinzu.",
+  "missingPlugin": "Das benötigte Google-Plugin ist nicht verfügbar.",
+  "changed": "Der Zugang hat sich geändert. Öffne den Dienst erneut."
+}

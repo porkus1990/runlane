@@ -138,6 +138,7 @@
   "agent": "Agent",
   "missing": "Fehlt",
   "unassigned": "Nicht zugewiesen",
+  "queuedStart": "Lauf in der Warteschlange",
   "requested": "Start angefordert",
   "created": "Aufgabe erstellt",
   "ready": "Bereit für den ersten Lauf",
@@ -217,6 +218,6 @@
   "confirmPerformed": "Ausführung beim Anbieter bestätigt?",
   "confirmAbsent": "Sicher ausgeschlossen, dass die Aktion ausgeführt wurde? Eine Wiederholung wird dadurch möglich.",
   "resumed": "Neue Läufe zugelassen",
-  "answerSaved": "Antwort gespeichert",
+  "answerSaved": "Antwort wurde gespeichert.",
   "actionableOnly": "Nur Vorgänge, die ich bearbeiten darf"
 }

@@ -25,7 +25,7 @@ const SECRET_TEXT: Record<Type, [label: string, hint: string]> = {
   openai: ['form.secretAnthropic', 'form.secretOpenaiHint'],
 };
 
-function AddForm({ type }: { type: Type }) {
+export function AddForm({ type, workspace = false }: { type: Type; workspace?: boolean }) {
   const { t } = useTranslation('connections');
   const invalidate = useInvalidateConnections();
   const [apiRuns, setApiRuns] = useState(false);
@@ -35,8 +35,8 @@ function AddForm({ type }: { type: Type }) {
   const [baseUrl, setBaseUrl] = useState('');
   const [createRepos, setCreateRepos] = useState(false);
   const create = useMutation({
-    mutationFn: () =>
-      api('/connections', {
+    mutationFn: async () => {
+      const { connection } = await api<{ connection: PublicConnection }>('/connections', {
         method: 'POST',
         body: {
           type,
@@ -51,27 +51,29 @@ function AddForm({ type }: { type: Type }) {
                   ? {}
                   : { base_url: baseUrl, repository },
         },
-      }),
+      });
+      setSecret('');
+      if (workspace) await api(`/connections/${connection.id}/check`, { method: 'POST' });
+    },
+    onSettled: invalidate,
     onSuccess: () => {
       setName('');
-      setSecret('');
       setRepository('');
       setBaseUrl('');
       setCreateRepos(false);
       setApiRuns(false);
-      return invalidate();
     },
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate();
+    if (!create.isPending) create.mutate();
   };
   const github = type === 'github';
   const hosted = type === 'gitea' || type === 'gitlab';
   const [secretLabel, secretHint] = SECRET_TEXT[type];
 
   return (
-    <form className="flex flex-col gap-3" onSubmit={submit}>
+    <form className={workspace ? 'connector-form' : 'flex flex-col gap-3'} onSubmit={submit}>
       <Field
         label={t('form.name')}
         required
@@ -128,9 +130,19 @@ function AddForm({ type }: { type: Type }) {
         </label>
       )}
       {create.error && <p role="alert">{errorText(t, create.error)}</p>}
-      <Button type="submit" className="self-start" disabled={create.isPending}>
-        {t('form.add')}
-      </Button>
+      {workspace ? (
+        <button
+          type="submit"
+          className="btn primary submit"
+          disabled={create.isPending || !name.trim() || secret.trim().length < 8}
+        >
+          {t(create.isPending ? 'actions.checking' : 'workspace:connect')}
+        </button>
+      ) : (
+        <Button type="submit" className="self-start" disabled={create.isPending}>
+          {t('form.add')}
+        </Button>
+      )}
     </form>
   );
 }

@@ -1,0 +1,61 @@
+.rl .live-connector {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  min-width: 0;
+}
+
+.rl .live-connector p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rl .live-connector__form > p {
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.rl .live-connector__fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+
+.rl .live-connector__fields > div {
+  align-items: stretch;
+  gap: 0;
+}
+
+.rl .live-connector__fields label {
+  margin: 0;
+}
+
+.rl .live-connector__fields input,
+.rl .live-connector__fields select {
+  margin-top: 6px;
+}
+
+.rl .live-connector__verified {
+  color: #20734a;
+}
+
+.rl .live-connector__error {
+  color: #9c2525;
+}
+
+.rl .live-connector__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.rl .live-connector__actions button {
+  min-height: 36px;
+  margin-left: auto;
+  white-space: normal;
+  text-align: end;
+}

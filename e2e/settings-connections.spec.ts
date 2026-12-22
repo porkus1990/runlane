@@ -69,7 +69,7 @@ test('a connection is stored, shown masked and deleted', async ({ page }) => {
   await expect(page.getByText('Noch keine gespeicherten API-Zugänge.')).toBeVisible();
 });
 
-test('connector checks show failure, credential replacement clears the check and revoke removes access', async ({
+test('connector checks show failure, credential replacement rechecks and revoke removes access', async ({
   page,
 }) => {
   const entry = {
@@ -107,22 +107,25 @@ test('connector checks show failure, credential replacement clears the check and
   });
   await page.goto('/integrations');
   await page.getByRole('button', { name: /Notion ·/ }).click();
-  const item = page.getByRole('listitem', { name: 'Team-Wiki' });
+  const item = page.getByRole('dialog', { name: 'Notion', exact: true });
+  await expect(item.getByLabel('Kontobezeichnung')).toHaveValue('Team-Wiki');
   await expect(item).toContainText('Bot-Profil prüfen');
   await expect(item).toContainText('Für diese Verbindung nicht verfügbar');
-  await item.getByRole('button', { name: 'Prüfen' }).click();
+  await item.getByRole('button', { name: 'Zugang prüfen' }).click();
   await expect(item).toContainText('ungültig oder abgelaufen');
   await expect(item).toContainText('Zuletzt geprüft am');
-  await item.getByRole('button', { name: 'Geheimnis ersetzen' }).click();
-  await item.getByLabel('Neues Geheimnis').fill('synthetic-replacement');
-  await item.getByRole('button', { name: 'Speichern' }).click();
-  await expect(item).toContainText('Noch keine abgeschlossene Prüfung');
-  await expect(item).not.toContainText('synthetic-replacement');
+  const secret = item.getByLabel('Notion-Integrationstoken');
+  await secret.fill('synthetic-replacement');
   reply = 'ok';
-  await item.getByRole('button', { name: 'Prüfen' }).click();
+  await item.getByRole('button', { name: 'Speichern und prüfen' }).click();
+  await expect(item.getByRole('status')).toContainText('Lesezugriff');
+  await expect(secret).toHaveValue('');
+  await expect(item).not.toContainText('synthetic-replacement');
   await expect(item).toContainText('Zuletzt geprüft am');
   await expect(item).not.toContainText('ungültig oder abgelaufen');
   page.once('dialog', (dialog) => void dialog.accept());
-  await item.getByRole('button', { name: 'Löschen' }).click();
-  await expect(item).toHaveCount(0);
+  await item.getByRole('button', { name: 'Verbindung trennen' }).click();
+  await expect(item.getByRole('status')).toHaveText('Zugang entfernt.');
+  await expect(item.getByRole('button', { name: 'Verbinden' })).toBeDisabled();
+  expect(removed).toBe(true);
 });

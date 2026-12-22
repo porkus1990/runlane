@@ -69,7 +69,7 @@ function Details({ plugin }: { plugin: PluginDescription }) {
   );
 }
 
-function Entry({ plugin }: { plugin: PluginView }) {
+export function Entry({ plugin }: { plugin: PluginView }) {
   const { t } = useTranslation('plugins');
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -77,7 +77,10 @@ function Entry({ plugin }: { plugin: PluginView }) {
   const done = () => {
     setOpen(false);
     setAccepted(false);
-    return queryClient.invalidateQueries(pluginsQuery);
+    return Promise.all([
+      queryClient.invalidateQueries(pluginsQuery),
+      queryClient.invalidateQueries({ queryKey: ['google'] }),
+    ]);
   };
   const action = useMutation({
     mutationFn: async (kind: 'install' | 'enable' | 'disable' | 'remove') => {

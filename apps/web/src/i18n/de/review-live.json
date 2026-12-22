@@ -1,0 +1,7 @@
+{
+  "accept": "Die Karte wird abgeschlossen. Der Pull Request bleibt offen.",
+  "tools": "Werkzeuge für {{pull}}",
+  "openPull": "Pull Request auf GitHub öffnen",
+  "matchingRunRequired": "Für die Nachbesserung ist ein abgeschlossener Lauf zum geprüften Commit erforderlich.",
+  "refresh": "Änderungen neu laden"
+}

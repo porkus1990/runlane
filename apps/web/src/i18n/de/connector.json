@@ -1,0 +1,24 @@
+{
+  "savedAccount": "Gespeicherter Zugang",
+  "saveAndCheck": "Speichern und prüfen",
+  "optionalSecret": "Leer lassen, um den gespeicherten Zugangsschlüssel weiterzuverwenden.",
+  "newSecretRequired": "Gib für dieses Konto einen Zugangsschlüssel ein.",
+  "unverified": "Zugang konnte nicht bestätigt werden. Prüfe Konto und Berechtigungen beim Anbieter.",
+  "removed": "Zugang entfernt.",
+  "requirements": {
+    "linear": "Runlane prüft dein Linear-Benutzerprofil mit deinem persönlichen API-Schlüssel.",
+    "sentry": "Runlane prüft mit deinem Sentry-Token, auf welche Organisationen es zugreifen kann.",
+    "n8n": "Runlane prüft die Workflow-Liste deines n8n-Cloud-Kontos. Dabei startet kein Workflow.",
+    "googledrive": "Verwende ein zeitlich begrenztes Google-OAuth-Token mit drive.readonly. Runlane prüft die Kontokennung.",
+    "notion": "Runlane prüft das Profil deiner Notion-Integration. Gib der Integration die Seiten frei, die du verwenden möchtest.",
+    "jira": "Runlane prüft dein Jira-Cloud-Profil mit der E-Mail-Adresse und dem API-Token deines Atlassian-Kontos."
+  },
+  "secrets": {
+    "linear": "Persönlicher API-Schlüssel",
+    "sentry": "Sentry-API-Token",
+    "n8n": "n8n-API-Schlüssel",
+    "googledrive": "OAuth-Zugriffstoken für Google Drive",
+    "notion": "Notion-Integrationstoken",
+    "jira": "Atlassian-API-Token"
+  }
+}

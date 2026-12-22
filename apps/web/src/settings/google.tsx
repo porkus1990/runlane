@@ -94,7 +94,7 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
   );
 }
 
-function AddForm() {
+export function AddGoogleClient({ workspace = false }: { workspace?: boolean }) {
   const { t } = useTranslation('google');
   const client = useQueryClient();
   const [name, setName] = useState('Google');
@@ -114,11 +114,14 @@ function AddForm() {
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate();
+    if (!create.isPending) create.mutate();
   };
 
   return (
-    <form className="flex flex-col gap-3 border-t border-border pt-3" onSubmit={submit}>
+    <form
+      className={workspace ? 'connector-form' : 'flex flex-col gap-3 border-t border-border pt-3'}
+      onSubmit={submit}
+    >
       <Field
         label={t('form.name')}
         required
@@ -142,9 +145,21 @@ function AddForm() {
         onChange={(e) => setSecret(e.target.value)}
       />
       {create.error && <p role="alert">{errorText(t, create.error)}</p>}
-      <Button type="submit" className="self-start" disabled={create.isPending}>
-        {t('form.add')}
-      </Button>
+      {workspace ? (
+        <button
+          type="submit"
+          className="btn primary submit"
+          disabled={
+            create.isPending || !name.trim() || !clientId.trim() || secret.trim().length < 8
+          }
+        >
+          {t('form.add')}
+        </button>
+      ) : (
+        <Button type="submit" className="self-start" disabled={create.isPending}>
+          {t('form.add')}
+        </Button>
+      )}
     </form>
   );
 }
@@ -212,7 +227,7 @@ function Google() {
           ))}
         </ul>
       )}
-      <AddForm />
+      <AddGoogleClient />
     </>
   );
 }
