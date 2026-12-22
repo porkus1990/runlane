@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph.tsx';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Markdown from 'react-markdown';
@@ -5,12 +6,58 @@ import remarkGfm from 'remark-gfm';
 import { useDraft } from '../board/draft.ts';
 
 /** Rendered Markdown. Raw HTML is not rendered, so agent and imported texts are harmless. */
-export function MarkdownView({ text }: { text: string }) {
+export function MarkdownView({
+  text,
+  onCheck,
+}: {
+  text: string;
+  onCheck?: (value: string) => void;
+}) {
   return (
     <div className="markdown">
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
+          li: ({ node, children, ...props }) => {
+            // Change the marker at the original Markdown offset. Nested lists,
+            // links, whitespace and duplicate labels stay intact.
+            const offset = node?.position?.start.offset;
+            const marker =
+              onCheck &&
+              offset !== undefined &&
+              props.className?.includes('task-list-item') &&
+              text.slice(offset).match(/^(?:[-+*]|\d+[.)])\s+\[([ xX])\]/);
+            if (!marker || !onCheck || offset === undefined) return <li {...props}>{children}</li>;
+            const index = offset + marker[0].length - 2;
+            const checked = marker[1] !== ' ';
+            return (
+              <li {...props} className="tk-check">
+                <input
+                  id={'accept-' + index}
+                  aria-labelledby={'criterion-' + index}
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    onCheck(text.slice(0, index) + (checked ? ' ' : 'x') + text.slice(index + 1))
+                  }
+                />
+                <div
+                  id={'criterion-' + index}
+                  onClick={(event) => {
+                    if (
+                      (event.target as HTMLElement).closest('a,button,input,.tk-check') !==
+                        event.currentTarget.parentElement ||
+                      window.getSelection()?.toString()
+                    )
+                      return;
+                    document.getElementById('accept-' + index)?.click();
+                  }}
+                >
+                  {children}
+                </div>
+              </li>
+            );
+          },
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
           // Remote images would tell their host who is reading the card.
           img: ({ node: _node, src, alt }) => (
@@ -40,7 +87,11 @@ export function MarkdownEditor({
   label,
   value,
   onSave,
+  compact = false,
+  checklist = false,
 }: {
+  compact?: boolean;
+  checklist?: boolean;
   label: string;
   value: string;
   onSave: (next: string) => void;
@@ -51,6 +102,11 @@ export function MarkdownEditor({
   const [editing, setEditing] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
 
+  const checks = checklist
+    ? Array.from(draft.value.matchAll(/^\s*(?:[-+*]|\d+[.)])\s+\[([ xX])\](?=\s|$)/gm))
+    : [];
+  const done = checks.filter((m) => m[1] !== ' ').length;
+  const editLabel = editing ? t('editor.preview') : t('editor.edit', { field: label });
   const format = (before: string, after: string) => {
     const field = area.current!;
     const { selectionStart: start, selectionEnd: end } = field;
@@ -64,20 +120,32 @@ export function MarkdownEditor({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className={compact ? 'tk-section-heading' : 'flex items-center justify-between gap-2'}>
         <label htmlFor={id} className="font-semibold">
           {label}
         </label>
         <button
           type="button"
-          className="min-h-11 cursor-pointer rounded-control px-3 text-sm text-accent hover:bg-surface-2"
+          aria-label={editLabel}
+          title={editLabel}
+          className={
+            compact
+              ? 'cursor-pointer text-accent'
+              : 'min-h-11 cursor-pointer rounded-control px-3 text-sm text-accent hover:bg-surface-2'
+          }
           onClick={() => {
             if (editing) draft.commit();
             setEditing(!editing);
           }}
         >
-          {editing ? t('editor.preview') : t('editor.edit', { field: label })}
+          {compact && !editing ? <Glyph name="Pencil" size={15} /> : editLabel}
         </button>
+        {!editing && checks.length > 0 && (
+          <span className="tk-progress">
+            <meter min={0} max={checks.length} value={done} />
+            {t('drawer.progress', { done, total: checks.length })}
+          </span>
+        )}
       </div>
       {editing ? (
         <div
@@ -113,7 +181,7 @@ export function MarkdownEditor({
         </div>
       ) : draft.value ? (
         <div id={id} className="rounded-control border border-border p-3">
-          <MarkdownView text={draft.value} />
+          <MarkdownView text={draft.value} onCheck={checklist ? onSave : undefined} />
         </div>
       ) : (
         <p id={id} className="text-sm text-muted">

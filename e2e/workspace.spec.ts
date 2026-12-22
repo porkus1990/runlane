@@ -99,6 +99,9 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await board.getByLabel('Projekt', { exact: true }).selectOption({ label: 'Wegweiser' });
     await expect(board.getByText('PORTAL-3')).toHaveCount(0);
     await board.getByRole('link', { name: /WEGE-2/ }).click();
+    const ticket = page.getByRole('dialog', { name: 'WEGE-2' });
+    await ticket.getByRole('tab', { name: /Läufe/ }).click();
+    await ticket.getByRole('button', { name: 'Änderungen prüfen' }).click();
     const pr = page.getByRole('main');
     await expect(pr.getByRole('heading', { name: 'Prüfbericht' })).toBeVisible();
     await expect(pr.getByRole('button', { name: 'Nachher' })).toHaveAttribute(
@@ -128,7 +131,9 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await page.keyboard.press('Escape');
     await expect(tools).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/board\?project=wege/);
+    await expect(ticket).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/board\?project=wege$/);
     await expect(page.getByRole('main').getByText('PORTAL-3')).toHaveCount(0);
     await page.goto('/inbox');
     await expect(entry).toBeVisible();

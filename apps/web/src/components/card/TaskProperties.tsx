@@ -1,0 +1,298 @@
+import { useQuery, useIsMutating } from '@tanstack/react-query';
+import {
+  CARD_KINDS,
+  CARD_PRIORITIES,
+  isFinalStatus,
+  type CardPriority,
+  type CardUpdate,
+} from '@werkbank/shared';
+import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
+import { useMoveCard, useUpdateAgentConfig } from '../../board/api.ts';
+import { cardRunsQuery } from '../../runs/api.ts';
+import { meQuery } from '../../lib/auth.ts';
+import { api } from '../../lib/api.ts';
+import type { ApiCard, BoardData } from '../../board/types.ts';
+import { Glyph, initials, Mark } from '../Glyph.tsx';
+import { Recovery } from '../Recovery.tsx';
+import { Select } from '../Select.tsx';
+import { pluginsQuery, type PluginView } from '../plugins/types.ts';
+import { ModelSelect } from '../models/ModelSelect.tsx';
+import { FALLBACK_EXECUTOR } from '../models/api.ts';
+import { TaskAgent } from './TaskAgent.tsx';
+import { TextField } from './TextField.tsx';
+import { toList, fromKindValue, toKindValue, pluginKinds } from './values.ts';
+
+function Property({
+  label,
+  icon,
+  value,
+  children,
+  className = '',
+}: {
+  label: string;
+  icon: string;
+  value: ReactNode;
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={'tk-row ' + className}>
+      <span className="tk-key">
+        <Glyph name={icon} size={16} />
+        {label}
+      </span>
+      <div className="tk-choice">
+        <span className="tk-value">
+          {value}
+          {children && <Glyph name="ChevronDown" size={14} />}
+        </span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function TaskProperties({
+  card,
+  board,
+  save,
+}: {
+  card: ApiCard;
+  board: BoardData;
+  save: (patch: CardUpdate) => void;
+}) {
+  const { t } = useTranslation('card');
+  const me = useQuery(meQuery).data;
+  const runs = useQuery(cardRunsQuery(card.ref)).data;
+  const latest = runs?.runs.at(-1);
+  const move = useMoveCard(board.project.slug);
+  const agent = useUpdateAgentConfig(card.ref);
+  const saving = useIsMutating({ mutationKey: ['agent-config', card.ref] }) > 0;
+  const readOnly = board.permissions?.edit === false;
+  const active = latest && !isFinalStatus(latest.status);
+  const locked = readOnly || card.archived || !!active;
+  const config = card.agent_config;
+  const executor =
+    (active ? latest.executor : config.executor) ??
+    runs?.capacity?.executor ??
+    board.project.defaults.executor ??
+    FALLBACK_EXECUTOR;
+  const name =
+    executor === 'codex-cli'
+      ? t('drawer.codex')
+      : t('agent.names.' + executor, { defaultValue: executor });
+  const model = config.model ?? board.project.defaults.model;
+  const repo = board.repos.find((r) => r.primary) ?? board.repos[0];
+  const plugins = useQuery({
+    ...pluginsQuery,
+    enabled: !board.permissions,
+    queryFn: () => api<{ plugins: PluginView[] }>('/plugins'),
+  });
+  const kinds = pluginKinds(plugins.data?.plugins ?? []);
+  const custom = kinds.find((k) => k.id === card.custom_kind);
+  const kind =
+    custom?.label ??
+    (card.custom_kind
+      ? t('kindUnavailable', { id: card.custom_kind })
+      : t('board:kind.' + card.kind));
+  const user = me ? 'user:' + me.id : null;
+  const owner = !card.assignee
+    ? t('nobody')
+    : card.assignee === user && me
+      ? me.name
+      : card.assignee === 'agent:default'
+        ? t('actor.agent')
+        : card.assignee;
+  return (
+    <aside className="tk-details" aria-label={t('workspace:order')}>
+      <h2>{t('workspace:order')}</h2>
+      <div className="tk-agents">
+        <Property
+          label={t('workspace:agent')}
+          icon="Bot"
+          className="tk-agent"
+          value={
+            <>
+              {executor === 'claude-code' || executor === 'agent-sdk' ? (
+                <Mark name="claude" color="#ce6848" size={17} />
+              ) : (
+                <Glyph name="SquareTerminal" size={16} />
+              )}
+              <span>{name}</span>
+            </>
+          }
+        >
+          {!locked && (
+            <TaskAgent
+              board={board}
+              card={card}
+              offline={false}
+              disabled={!runs || saving}
+              effective={{ executor, name }}
+            />
+          )}
+        </Property>
+        <Property
+          label={t('agent.model')}
+          icon="Sparkles"
+          value={<span>{!model || model === 'auto' ? t('drawer.auto') : model}</span>}
+        >
+          {!locked && (
+            <ModelSelect
+              hideLabel
+              disabled={!runs || saving}
+              owner={!board.permissions}
+              label={t('agent.model')}
+              executor={executor}
+              value={config.model ?? ''}
+              onChange={(model) => agent.mutate({ model: model || null })}
+            />
+          )}
+        </Property>
+      </div>
+      <div className="tk-props">
+        {agent.error && <Recovery error={agent.error} />}
+        {move.error && <Recovery error={move.error} />}
+        <Property
+          label="Repository"
+          icon="GitBranch"
+          value={
+            <>
+              {repo?.provider === 'github' && <Mark name="github" color="#343332" size={16} />}
+              <span>{repo?.name ?? t('workspace:missing')}</span>
+            </>
+          }
+        />
+        <hr />
+        <Property
+          label={t('column')}
+          icon="Columns3"
+          value={
+            <>
+              <i className="tk-dot" />
+              <span>{board.columns.find((c) => c.id === card.column_id)?.name}</span>
+            </>
+          }
+        >
+          {!readOnly && !card.archived && (
+            <Select
+              hideLabel
+              label={t('column')}
+              value={card.column_id}
+              onChange={(e) =>
+                move.mutate({
+                  card,
+                  target: { column_id: e.target.value, after_id: null, before_id: null },
+                })
+              }
+            >
+              {board.columns.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Property>
+        <Property label={t('kind')} icon="CodeXml" value={<span>{kind}</span>}>
+          {!readOnly && (
+            <Select
+              hideLabel
+              label={t('kind')}
+              value={toKindValue(card)}
+              onChange={(e) => save(fromKindValue(e.target.value))}
+            >
+              {CARD_KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {t('board:kind.' + k)}
+                </option>
+              ))}
+              {kinds.map((k) => (
+                <option key={k.id} value={toKindValue({ kind: 'custom', custom_kind: k.id })}>
+                  {k.label}
+                </option>
+              ))}
+              {card.custom_kind && !custom && <option value={toKindValue(card)}>{kind}</option>}
+            </Select>
+          )}
+        </Property>
+        <Property
+          label={t('priority')}
+          icon="ChartNoAxesColumn"
+          value={
+            <>
+              <span className={'tk-priority ' + card.priority}>
+                <i />
+                <i />
+                <i />
+              </span>
+              {t('board:priority.' + card.priority)}
+            </>
+          }
+        >
+          {!readOnly && (
+            <Select
+              hideLabel
+              label={t('priority')}
+              value={card.priority}
+              onChange={(e) => save({ priority: e.target.value as CardPriority })}
+            >
+              {CARD_PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {t('board:priority.' + p)}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Property>
+        <Property
+          label={t('assignee')}
+          icon="User"
+          value={
+            <>
+              {card.assignee && <span className="tk-avatar">{initials(owner)}</span>}
+              <span>{owner}</span>
+            </>
+          }
+        >
+          {!readOnly && (
+            <Select
+              hideLabel
+              label={t('assignee')}
+              value={card.assignee ?? ''}
+              onChange={(e) => save({ assignee: e.target.value || null })}
+            >
+              <option value="">{t('nobody')}</option>
+              <option value="agent:default">{t('actor.agent')}</option>
+              {user && <option value={user}>{t('me')}</option>}
+              {card.assignee && card.assignee !== 'agent:default' && card.assignee !== user && (
+                <option value={card.assignee}>{card.assignee}</option>
+              )}
+            </Select>
+          )}
+        </Property>
+        <hr />
+        <div className="tk-labels">
+          <span className="tk-key">
+            <Glyph name="Tag" size={16} />
+            {t('labels')}
+          </span>
+          <div className="tk-tags">
+            {card.labels.length
+              ? card.labels.map((label) => <span key={label}>{label}</span>)
+              : t('drawer.noLabels')}
+          </div>
+          {!readOnly && (
+            <TextField
+              label={t('labels')}
+              placeholder={t('labelsHint')}
+              value={card.labels.join(', ')}
+              onSave={(value) => save({ labels: toList(value) })}
+            />
+          )}
+        </div>
+      </div>
+    </aside>
+  );
+}

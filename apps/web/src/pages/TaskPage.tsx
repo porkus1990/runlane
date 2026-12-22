@@ -1,14 +1,15 @@
-import { useConfirm } from '../components/Confirmation.tsx';
+import { api } from '../lib/api.ts';
+import { ExternalReview } from '../components/card/ExternalReview.tsx';
 import { StartCost, costBlocksStart } from '../components/run/CostPreview.tsx';
 import { isPractice } from '../lib/practice.ts';
 import { useNotice } from '../app/notice.ts';
 import { executionProfileOf, isFinalStatus } from '@werkbank/shared';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { TaskAgent } from '../components/card/TaskAgent.tsx';
-import { useDraft } from '../board/draft.ts';
+import { TaskTitle } from '../components/card/TaskTitle.tsx';
 import '../styles/task.css';
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '../lib/api.ts';
+import { useIsMutating, useQuery } from '@tanstack/react-query';
+
 import {
   Link,
   useLocation,
@@ -51,38 +52,6 @@ const TaskEditor = lazy(async () => ({
 const MarkdownView = lazy(async () => ({
   default: (await import('../components/MarkdownEditor.tsx')).MarkdownView,
 }));
-
-function TaskTitle({ title, cardRef }: { title: string; cardRef: string }) {
-  const { t } = useTranslation('card');
-  const update = useUpdateCard(cardRef);
-  const draft = useDraft(title, (value) => {
-    const next = value.trim();
-    if (next && next !== title) update.mutate({ title: next });
-  });
-  return (
-    <div className="editor task-title">
-      <textarea
-        aria-label={t('title')}
-        value={draft.value}
-        rows={1}
-        maxLength={300}
-        required
-        onChange={(event) => draft.set(event.target.value.replace(/[\r\n]+/g, ' '))}
-        onBlur={() => {
-          if (!draft.value.trim()) draft.reset();
-          else draft.commit();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-      />
-      {update.error && <Recovery error={update.error} />}
-    </div>
-  );
-}
 
 function Task() {
   const { slug, ref } = useParams({ strict: false }) as { slug: string; ref: string };
@@ -226,70 +195,6 @@ function Task() {
       ) : (
         <TaskBody key={ref} detail={detail.data} board={board.data} item={item!} />
       )}
-    </>
-  );
-}
-function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean }) {
-  const { t } = useTranslation('workspace');
-  const ask = useConfirm();
-  const client = useQueryClient();
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const runs = useQuery(cardRunsQuery(detail.card.ref));
-  const save = useMutation({
-    mutationFn: (body: { operation_id: string; performed: boolean; reason: string }) =>
-      api('/cards/' + detail.card.id + '/resolve-external', { method: 'POST', body }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['card'] }),
-  });
-  return (
-    <>
-      {detail.external_pending?.map((op) => {
-        const run = runs.data?.runs.find((r) => r.id === op.run_id);
-        if (!run || !isFinalStatus(run.status)) return null;
-        return (
-          <div key={op.id} className="notice amber" role="alert">
-            <div>
-              <h3>{t('verifyAction')}</h3>
-              <p>
-                {op.tool} · {op.id}
-              </p>
-              <p>{owner ? t('checkProvider') : t('owner')}</p>
-              {owner && (
-                <>
-                  <label className="grid gap-1">
-                    {t('externalDecisionReason')}
-                    <input
-                      className="rounded-control border border-border bg-bg p-2"
-                      maxLength={500}
-                      value={reasons[op.id] ?? ''}
-                      onChange={(event) => setReasons({ ...reasons, [op.id]: event.target.value })}
-                    />
-                  </label>
-                  <div className="options">
-                    {(op.tool === 'gmail.send' ? [true] : [true, false]).map((performed) => (
-                      <button
-                        key={String(performed)}
-                        className="btn"
-                        disabled={save.isPending || (reasons[op.id]?.trim().length ?? 0) < 8}
-                        onClick={async () => {
-                          if (await ask(t(performed ? 'confirmPerformed' : 'confirmAbsent')))
-                            save.mutate({
-                              operation_id: op.id,
-                              performed,
-                              reason: reasons[op.id]!,
-                            });
-                        }}
-                      >
-                        {t(performed ? 'performed' : 'absent')}
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-              {save.error && <Recovery error={save.error} />}
-            </div>
-          </div>
-        );
-      })}
     </>
   );
 }

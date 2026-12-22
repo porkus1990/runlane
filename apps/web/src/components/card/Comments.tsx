@@ -5,51 +5,61 @@ import { useAddComment } from '../../board/api.ts';
 import type { CardDetail } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { useRunAction } from '../../runs/api.ts';
-import { Button } from '../Button.tsx';
+import { Glyph, initials } from '../Glyph.tsx';
+import { useQuery } from '@tanstack/react-query';
+import { meQuery } from '../../lib/auth.ts';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 import { actorName, formatTime } from './actor.ts';
 
 export function Comments({ detail }: { detail: CardDetail }) {
   const { t } = useTranslation('card');
+  const me = useQuery(meQuery).data;
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-2">
-        {detail.comments.map((comment) => (
-          <li
-            key={comment.id}
-            className={`rounded-control border p-3 ${
-              comment.kind === 'question' ? 'border-warning' : 'border-border'
-            }`}
-          >
-            <p className="text-xs text-muted">
-              {actorName(t, comment.author)} · {formatTime(comment.created_at)}
-              {comment.kind !== 'comment' && ` · ${t(`comment.kind.${comment.kind}`)}`}
-            </p>
-            <MarkdownView text={comment.body} />
+    <ul>
+      {detail.comments.map((comment) => {
+        const name =
+          me && comment.author === 'user:' + me.id ? me.name : actorName(t, comment.author);
+        return (
+          <li key={comment.id} className="tk-comment">
+            <span className="tk-avatar">{initials(name)}</span>
+            <div className="min-w-0">
+              <p>
+                <b>{name}</b> {formatTime(comment.created_at)}{' '}
+                {comment.kind !== 'comment' && ' · ' + t('comment.kind.' + comment.kind)}
+              </p>
+              <MarkdownView text={comment.body} />
+            </div>
           </li>
-        ))}
-      </ul>
-    </div>
+        );
+      })}
+    </ul>
   );
 }
-
 export function CommentForm({
   detail,
   commentOnly = false,
+  drafts,
 }: {
   detail: CardDetail;
   commentOnly?: boolean;
+  drafts?: Map<string, string>;
 }) {
   const { t } = useTranslation('card');
   const add = useAddComment(detail.card.ref);
   const action = useRunAction();
   const { waiting, question } = useQuestion(detail);
   const answering = !commentOnly && (!!waiting || !!question);
-  const [body, setBody] = useState('');
+  const key = detail.card.id;
+  const [body, setBody] = useState(() => drafts?.get(key) ?? '');
+  const change = (value: string) => {
+    if (value) drafts?.set(key, value);
+    else drafts?.delete(key);
+    setBody(value);
+  };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!body.trim()) return;
-    const done = { onSuccess: () => setBody('') };
+    if (!body.trim() || add.isPending || action.isPending) return;
+    const done = { onSuccess: () => change('') };
     // The run stores the answer on the card itself.
     if (!commentOnly && waiting)
       action.mutate({ type: 'input', id: waiting.id, text: body.trim() }, done);
@@ -57,31 +67,37 @@ export function CommentForm({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      className="flex shrink-0 flex-wrap items-end gap-2 border-t border-border bg-surface p-3 sm:px-6"
-    >
+    <form onSubmit={submit} className="tk-compose">
       <textarea
         aria-label={answering ? t('comment.answer') : t('comment.new')}
         placeholder={answering ? t('comment.answer') : t('comment.new')}
         id="card-message"
         rows={1}
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }
+        }}
         value={body}
-        onChange={(e) => setBody(e.target.value)}
-        className="field-sizing-content min-h-11 max-h-[24dvh] flex-1 min-w-0 rounded-control border border-border bg-bg p-3"
+        disabled={add.isPending || action.isPending}
+        onChange={(e) => change(e.target.value)}
+        className="field-sizing-content max-h-[24dvh] flex-1 min-w-0"
       />
       {(add.error ?? action.error) && (
         <p role="alert" className="order-last w-full text-danger">
           {errorText(t, add.error ?? action.error)}
         </p>
       )}
-      <Button
+      <button
         type="submit"
-        className="brand"
+        className="btn primary"
+        aria-label={t('comment.send')}
+        title={t('comment.send')}
         disabled={add.isPending || action.isPending || !body.trim()}
       >
-        {t('comment.send')}
-      </Button>
+        <Glyph name="Send" size={16} />
+      </button>
     </form>
   );
 }

@@ -31,7 +31,8 @@ test('GitHub merge requires confirmation and disappears after success', async ({
     await route.fulfill({ status: 204 });
   });
   await page.goto('/projects/merge/MERGE-1');
-  const panel = page.getByRole('main');
+  const panel = page.locator('dialog.tk-drawer');
+  await panel.getByRole('tab', { name: /Läufe/ }).click();
   const button = (name: string) => panel.getByRole('button', { name, exact: true });
   const comments: string[] = [];
   await page.route(`**/api/cards/${card.id}/pull-request/review`, async (r) => {

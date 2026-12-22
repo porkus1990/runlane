@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate, useParams, useLocation } from '@tanstack/react-router';
+import { useNavigate, useLocation } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { ApiCard } from '../../board/types.ts';
 import { Button } from '../Button.tsx';
@@ -15,19 +15,27 @@ export interface Changes {
 let reviewOrigin: string | undefined;
 
 /** The project editor and inbox open the same review, with the original route in history. */
-export function Review({ card }: { card: ApiCard }) {
+export function useReviewReturn() {
+  const entry = useLocation({ select: (l) => l.state.__TSR_key });
+  return !!entry && entry === reviewOrigin;
+}
+
+export function Review({ card, slug }: { card: ApiCard; slug: string }) {
   const { t } = useTranslation('card');
-  const { slug } = useParams({ strict: false });
   const navigate = useNavigate();
   const entry = useLocation({ select: (l) => l.state.__TSR_key });
-  const restore = !!entry && entry === reviewOrigin;
+  const restore = useReviewReturn();
+
   useEffect(() => {
-    if (restore) reviewOrigin = undefined;
+    if (restore) {
+      reviewOrigin = undefined;
+      document.getElementById('task-review')?.focus();
+    }
   }, [restore]);
   return (
     <Button
       variant="secondary"
-      autoFocus={restore}
+      id="task-review"
       onClick={() => {
         reviewOrigin = entry;
         void navigate({

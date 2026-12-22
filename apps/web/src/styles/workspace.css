@@ -65,11 +65,6 @@
   width: 6px;
   height: 6px;
 }
-.ws-editor {
-  display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(270px, 1fr);
-  gap: 24px;
-}
 .ws-steps > div {
   display: flex;
   align-items: center;
@@ -98,10 +93,6 @@
   color: var(--accent);
 }
 @media (max-width: 800px) {
-  .ws-editor {
-    grid-template-columns: 100%;
-    gap: 16px;
-  }
   .ws-steps > div {
     padding: 11px 12px;
   }

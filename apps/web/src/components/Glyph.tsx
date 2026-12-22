@@ -72,3 +72,12 @@ export function AgentIcon({ executor }: { executor: string }) {
     </span>
   );
 }
+
+export const KIND_ICONS = {
+  code: 'CodeXml',
+  new_project: 'CirclePlus',
+  action: 'Zap',
+  research: 'Search',
+  plugin_build: 'Blocks',
+  custom: 'Layers',
+} as const;

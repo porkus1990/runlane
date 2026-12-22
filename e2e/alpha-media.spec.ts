@@ -177,7 +177,7 @@ test.describe('alpha media (explicit capture)', () => {
             await expect(page.getByText('Höhenprofil verbessern', { exact: true })).toBeVisible();
           if (view.name === 'card' || view.name === 'review') {
             await expect(
-              page.getByRole('main').getByRole('textbox', { name: /^(Titel|Title)$/ }),
+              page.getByRole('dialog').getByRole('textbox', { name: /^(Titel|Title)$/ }),
             ).toHaveValue('Höhenprofil verbessern');
           }
           if (view.name === 'card') {
@@ -189,6 +189,7 @@ test.describe('alpha media (explicit capture)', () => {
             );
           }
           if (view.name === 'review') {
+            await page.getByRole('tab', { name: /Läufe|Runs/ }).click();
             await page.getByRole('button', { name: /Änderungen prüfen|Review changes/ }).click();
             const review = page.getByRole('main');
             await review.getByRole('button', { name: 'Diff', exact: true }).click();

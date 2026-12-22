@@ -38,7 +38,9 @@ export function ExecutorSelect({
   const invalid = value.includes(',');
   const option = (id: string) => (
     <option key={id} value={id}>
-      {t(`agent.names.${id}`, { defaultValue: id })}
+      {hideLabel && id === 'codex-cli'
+        ? t('drawer.codex')
+        : t(`agent.names.${id}`, { defaultValue: id })}
     </option>
   );
   return (

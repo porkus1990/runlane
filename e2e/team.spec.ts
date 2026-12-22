@@ -49,9 +49,15 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
     await view.getByRole('main').getByRole('link', { name: 'Board', exact: true }).click();
     await expect(view).toHaveURL(/projects\/team-demo/);
     await view.getByText('Nur zur Ansicht', { exact: true }).click();
-    const card = view.getByRole('main');
+    const card = view.getByRole('dialog', { name: 'TEAM-DEMO-1' });
     await expect(card.getByText('Öffentliche Probe')).toBeVisible();
     await expect(card.getByRole('textbox')).toHaveCount(0);
+    await expect(card.getByRole('combobox')).toHaveCount(0);
+    await expect(
+      card.getByRole('button', { name: /Lauf starten|In Warteschlange stellen/ }),
+    ).toHaveCount(0);
+    await view.keyboard.press('Escape');
+    await expect(card).toHaveCount(0);
     await expect(view.getByRole('button', { name: 'Neue Karte' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Sperren', exact: true }).click();
     await page

@@ -3,7 +3,7 @@ import { runnersQuery } from '../../runs/api.ts';
 import { APPROVAL_LEVELS, type AgentConfig, type ApprovalLevel } from '@werkbank/shared';
 import { useTranslation } from 'react-i18next';
 import { LastRunModel } from '../models/LastRunModel.tsx';
-import { ModelSelect } from '../models/ModelSelect.tsx';
+
 import { Select } from '../Select.tsx';
 import { TextField } from './TextField.tsx';
 import { toList } from './values.ts';
@@ -17,14 +17,14 @@ export function AgentSettings({
   cardId,
   code,
   config,
-  inherited,
+
   onSave,
 }: {
   owner: boolean;
   cardId?: string;
   code?: boolean;
   config: AgentConfig;
-  inherited?: string | undefined;
+
   onSave: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation('card');
@@ -103,13 +103,6 @@ export function AgentSettings({
         </div>
       )}
       <div className="flex min-w-0 flex-col gap-1.5">
-        <ModelSelect
-          owner={owner}
-          label={t('agent.model')}
-          executor={config.executor ?? inherited}
-          value={config.model ?? ''}
-          onChange={(model) => set({ model })}
-        />
         {cardId && <LastRunModel cardId={cardId} />}
       </div>
       <Select

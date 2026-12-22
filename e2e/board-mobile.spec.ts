@@ -72,10 +72,10 @@ test('swipe to further columns and move a card in the task editor', async ({ pag
   await expectNoPageOverflow(page);
 
   await page.goto('/projects/handy/HANDY-1');
-  const panel = page.getByRole('main');
+  const panel = page.locator('dialog.tk-drawer');
   await panel.getByLabel('Spalte').selectOption({ label: 'Erledigt' });
   await expectNoPageOverflow(page);
-  await panel.getByRole('button', { name: 'Zurück', exact: true }).tap();
+  await panel.getByRole('button', { name: 'Schließen', exact: true }).tap();
   await expect(column(page, 'Erledigt').getByRole('listitem')).toHaveText([/Erste Karte/]);
 });
 

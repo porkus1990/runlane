@@ -40,16 +40,25 @@ test('a draft uses the selected agent on both task links and for the next run', 
   expect(stored.card.agent_config).toMatchObject({ executor: 'codex-cli', profile: 'developer' });
   expect(stored.card.agent_config.model).toBeUndefined();
   await page.goto('/projects/werkstatt/' + card.ref);
-  await expect(page).toHaveURL(/\/tasks\/werkstatt\/WERKSTATT-1\?edit=true$/);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page).toHaveURL(/\/projects\/werkstatt\/WERKSTATT-1$/);
+  await expect(page.getByRole('dialog', { name: card.ref })).toBeVisible();
   await expect(agent).toHaveValue('codex-cli');
   await agent.selectOption('claude-code');
   await expect(agent).toHaveValue('claude-code');
-  await page.getByRole('link', { name: 'Zur Aufgabe' }).click();
+  await page.goto('/tasks/werkstatt/' + card.ref);
   await expect(agent).toHaveValue('claude-code');
   await agent.selectOption('codex-cli');
   await expect(agent).toHaveValue('codex-cli');
-  const response = await page.request.post('/api/cards/' + card.ref + '/runs');
+  await page.goto('/projects/werkstatt/' + card.ref);
+  await expect(agent).toHaveValue('codex-cli');
+  const requested = page.waitForResponse(
+    (r) => r.request().method() === 'POST' && r.url().endsWith('/api/cards/' + card.ref + '/runs'),
+  );
+  await page
+    .getByRole('dialog', { name: card.ref })
+    .getByRole('button', { name: /Lauf starten|In Warteschlange stellen/ })
+    .click();
+  const response = await requested;
   expect(response.ok(), await response.text()).toBe(true);
   const { run } = await response.json();
   expect(run.executor).toBe('codex-cli');

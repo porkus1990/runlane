@@ -6,12 +6,16 @@ import { FALLBACK_EXECUTOR, modelsQuery } from './api.ts';
 /** Empty means inherited (column, project, workspace), `auto` follows the rule table. */
 export function ModelSelect({
   owner = true,
+  disabled = false,
+  hideLabel = false,
   label,
   executor,
   value,
   onChange,
 }: {
   owner?: boolean;
+  disabled?: boolean;
+  hideLabel?: boolean;
   label: string;
   executor?: string | undefined;
   value: string;
@@ -23,7 +27,13 @@ export function ModelSelect({
   // A stored name that is not in the list stays selectable.
   const options = value && value !== 'auto' && !list.includes(value) ? [value, ...list] : list;
   return (
-    <Select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select
+      disabled={disabled}
+      hideLabel={hideLabel}
+      label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
       <option value="">{t('select.inherit')}</option>
       <option value="auto">{t('select.auto')}</option>
       {options.map((model) => (

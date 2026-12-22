@@ -15,8 +15,12 @@ test('schedule a card in words and confirm it', async ({ page }) => {
   });
 
   await page.goto('/projects/zeitplan/ZEITPLAN-1');
-  const panel = page.getByRole('main');
-  await panel.getByText('Zeitplan', { exact: true }).click();
+  const panel = page.locator('dialog.tk-drawer');
+  await panel.getByText('Weitere Optionen', { exact: true }).click();
+  await panel
+    .locator('summary')
+    .filter({ hasText: /^Zeitplan$/ })
+    .click();
   await panel.getByLabel('Ausführen').selectOption('text');
   await panel.getByLabel('Wann soll die Karte laufen?').fill('jeden Montag um 8');
   await panel.getByRole('button', { name: 'Verstehen' }).click();

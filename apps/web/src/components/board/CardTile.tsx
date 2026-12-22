@@ -1,6 +1,7 @@
+import { useParams } from '@tanstack/react-router';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Glyph } from '../Glyph.tsx';
+import { Glyph, KIND_ICONS } from '../Glyph.tsx';
 import { Icon } from '../Icon.tsx';
 import { QuickActions } from './QuickActions.tsx';
 import { useQuery } from '@tanstack/react-query';
@@ -10,15 +11,6 @@ import { useTranslation } from 'react-i18next';
 import type { BoardCard } from '../../board/types.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
-
-const KIND_ICONS = {
-  code: 'CodeXml',
-  new_project: 'CirclePlus',
-  action: 'Zap',
-  research: 'Search',
-  plugin_build: 'Blocks',
-  custom: 'Layers',
-} as const;
 
 const CHECK_STYLES = {
   none: 'text-muted',
@@ -102,6 +94,7 @@ export const CardTile = memo(function CardTile({
   onOpen: (ref: string) => void;
 }) {
   const { t } = useTranslation();
+  const selected = useParams({ strict: false, select: (params) => params.card === card.ref });
   const [quick, setQuick] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     disabled: !canEdit,
@@ -112,6 +105,8 @@ export const CardTile = memo(function CardTile({
     // Long lists stay fast: cards outside the view are not laid out.
     <li className="relative [contain-intrinsic-size:auto_5rem] [content-visibility:auto]">
       <div
+        aria-haspopup="dialog"
+        aria-current={selected || undefined}
         ref={setNodeRef}
         {...(canEdit ? attributes : { role: 'button', tabIndex: 0 })}
         {...listeners}

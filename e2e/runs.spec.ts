@@ -89,7 +89,8 @@ test('drag a card to Umsetzung, watch the run and answer its question', async ({
   await expect(waiting).toContainText('Wartet auf Antwort');
 
   await waiting.click();
-  const runs = page.getByRole('main').getByRole('region', { name: 'Läufe' });
+  await page.getByRole('tab', { name: /Läufe/ }).click();
+  const runs = page.getByRole('dialog', { name: 'LAUF-1' }).getByRole('region', { name: 'Läufe' });
   await runs.getByRole('link', { name: /Lauf 1/ }).click();
   await expect(page).toHaveURL(/\/runs\//);
   await expect(page.getByRole('heading', { name: /Lauf 1: Begrüßung/ })).toBeVisible();
@@ -118,7 +119,8 @@ test('drag a card to Umsetzung, watch the run and answer its question', async ({
 
 test('rework, answer through the comments and cancel', async ({ page }) => {
   await page.goto('/projects/lauf/LAUF-1');
-  const panel = page.getByRole('main');
+  const panel = page.locator('dialog.tk-drawer');
+  await panel.getByRole('tab', { name: /Läufe/ }).click();
   const runs = panel.getByRole('region', { name: 'Läufe' });
   await runs.getByRole('button', { name: 'Nachbessern' }).click();
   await runs.getByLabel('Was soll geändert werden?').fill('Bitte höflicher.');
@@ -132,9 +134,10 @@ test('rework, answer through the comments and cancel', async ({ page }) => {
   // The comment box reaches the waiting agent as well.
   await panel.getByLabel('Rückfrage beantworten').fill('Ja.');
   await panel.getByRole('button', { name: 'Senden' }).click();
+  await panel.getByRole('tab', { name: /Läufe/ }).click();
   await expect(runs.getByRole('link', { name: /Lauf 2.*Erfolgreich/ })).toBeVisible();
 
-  await runs.getByRole('button', { name: 'Lauf starten' }).click();
+  await panel.getByRole('button', { name: 'Lauf starten' }).click();
   await expect(runs.getByRole('link', { name: /Lauf 3.*Wartet auf Antwort/ })).toBeVisible();
   await runs.getByRole('button', { name: 'Lauf abbrechen' }).click();
   await page

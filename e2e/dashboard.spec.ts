@@ -47,6 +47,7 @@ test('overview, search, agent profiles and linked subtasks', async ({ page }) =>
   await dialog.getByRole('link', { name: /RADATLAS-3/ }).click();
   await page.getByRole('link', { name: 'RADATLAS-3', exact: true }).click();
   const editor = page.getByRole('main');
+  await editor.getByText('Weitere Optionen', { exact: true }).click();
   await editor.getByText('Agent-Einstellungen').click();
   await editor.getByLabel('Agentenprofil').selectOption('tester');
   await expect(editor.getByLabel('Agentenprofil')).toHaveValue('tester');
@@ -86,7 +87,7 @@ test('new task from the overview opens the card in a column without automation',
   await expect(page).toHaveURL(/board\?project=notizen/);
   await page.getByRole('link', { name: /NOTIZEN-1/ }).click();
   await expect(page.getByText('Preis und Laufzeit gegenüberstellen')).toBeVisible();
-  await page.getByRole('link', { name: 'NOTIZEN-1', exact: true }).click();
-  await page.getByRole('main').getByLabel('Typ', { exact: true }).selectOption('research');
-  await expect(page.getByRole('main').getByLabel('Typ', { exact: true })).toHaveValue('research');
+  await expect(page.getByRole('dialog', { name: 'NOTIZEN-1' })).toBeVisible();
+  await page.getByRole('dialog').getByLabel('Typ', { exact: true }).selectOption('research');
+  await expect(page.getByRole('dialog').getByLabel('Typ', { exact: true })).toHaveValue('research');
 });

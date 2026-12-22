@@ -79,6 +79,7 @@ const refresh = (client: QueryClient) =>
 export function useUpdateCard(ref: string) {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: ['card-update', ref],
     // Changes of one card are sent one after the other.
     scope: { id: `card:${ref}` },
     // A short gap in the network (phone) must not cost the typed text.

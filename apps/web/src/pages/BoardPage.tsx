@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, Navigate, useLocation } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams, useRouter, useLocation } from '@tanstack/react-router';
+import { useCallback, useMemo, useState, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardQuery } from '../board/api.ts';
-import { NO_FILTERS } from '../board/filters.ts';
+import { matches, NO_FILTERS } from '../board/filters.ts';
 import { Board } from '../components/board/Board.tsx';
 import { IssueSync } from '../components/issues/IssueSync.tsx';
 import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
@@ -13,7 +13,11 @@ import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { useAutomation, useLiveRuns } from '../runs/api.ts';
 
-function ProjectBoard({ slug }: { slug: string }) {
+const TaskDrawer = lazy(() => import('../components/card/TaskDrawer.tsx'));
+
+function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
+  const router = useRouter();
+  const stacked = useLocation({ select: (l) => l.state.boardOverlay });
   const { t } = useTranslation('board');
   const navigate = useNavigate();
   const board = useQuery(boardQuery(slug));
@@ -40,12 +44,28 @@ function ProjectBoard({ slug }: { slug: string }) {
   const open = useCallback(
     (ref: string) =>
       void navigate({
-        to: `/tasks/${slug}/${ref}`,
-        search: { edit: true },
-        state: { fromWorkspace: '/projects/' + slug },
+        to: '/projects/' + slug + '/' + ref,
+        replace: !!card,
+        resetScroll: false,
+        state: { boardOverlay: card ? stacked : true },
       }),
-    [navigate, slug],
+    [navigate, slug, card, stacked],
   );
+  const close = () => {
+    if (stacked && router.history.canGoBack()) router.history.back();
+    else void navigate({ to: '/projects/' + slug, replace: true, resetScroll: false });
+  };
+  const order = useMemo(() => {
+    if (!card || !board.data) return [];
+    const lists = new Map(
+      board.data.columns
+        .filter((c) => !c.collapsed && (!activeFilters.role || c.role === activeFilters.role))
+        .map((c) => [c.id, [] as string[]]),
+    );
+    for (const row of board.data.cards)
+      if (matches(row, activeFilters)) lists.get(row.column_id)?.push(row.ref);
+    return Array.from(lists.values()).flat();
+  }, [board.data, activeFilters, !!card]);
   const labels = useMemo(
     () => [...new Set(board.data?.cards.flatMap((c) => c.labels))].sort(),
     [board.data],
@@ -120,21 +140,16 @@ function ProjectBoard({ slug }: { slug: string }) {
           )}
         </div>
       </Board>
+      {card && (
+        <Suspense fallback={null}>
+          <TaskDrawer slug={slug} cardRef={card} order={order} onOpen={open} onClose={close} />
+        </Suspense>
+      )}
     </div>
   );
 }
 
 export default function BoardPage() {
   const { slug, card } = useParams({ strict: false }) as { slug: string; card?: string };
-  const from = useLocation({ select: (location) => location.state.fromWorkspace });
-  if (card)
-    return (
-      <Navigate
-        replace
-        to={`/tasks/${slug}/${card}`}
-        search={{ edit: true }}
-        state={{ fromWorkspace: from ?? '/projects/' + slug }}
-      />
-    );
-  return <ProjectBoard key={slug} slug={slug} />;
+  return <ProjectBoard key={slug} slug={slug} card={card} />;
 }

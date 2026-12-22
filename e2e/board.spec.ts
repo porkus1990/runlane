@@ -133,8 +133,8 @@ test('task editor with its own URL, fields, markdown, dependencies and comments'
 }) => {
   await page.goto('/projects/buero');
   await page.getByRole('button', { name: /Angebot schreiben/ }).click();
-  await expect(page).toHaveURL(/\/tasks\/buero\/BUERO-1\?edit=true$/);
-  const panel = page.getByRole('main');
+  await expect(page).toHaveURL(/\/projects\/buero\/BUERO-1$/);
+  const panel = page.locator('dialog.tk-drawer');
 
   await panel.getByLabel('Titel', { exact: true }).fill('Angebot an Kunde schreiben');
   await panel.getByLabel('Titel', { exact: true }).press('Enter');
@@ -149,6 +149,7 @@ test('task editor with its own URL, fields, markdown, dependencies and comments'
   await panel.getByLabel('Labels', { exact: true }).fill('kunde, angebot');
   await panel.getByLabel('Zuständig').selectOption('agent:default');
 
+  await panel.getByText('Weitere Optionen', { exact: true }).click();
   await panel.getByText('Agent-Einstellungen').click();
   // `agent_config` is saved as a whole: wait for the server before the next setting builds on it.
   const modelSaved = page.waitForResponse(
@@ -171,6 +172,7 @@ test('task editor with its own URL, fields, markdown, dependencies and comments'
   await expect(
     panel.getByRole('paragraph').filter({ hasText: 'Bitte bis Freitag.' }),
   ).toBeVisible();
+  await panel.getByRole('tab', { name: /Läufe/ }).click();
   await expect(panel.getByRole('region', { name: 'Läufe' })).toBeVisible();
 
   // Everything is stored: load the card URL directly.
@@ -189,7 +191,7 @@ test('task editor with its own URL, fields, markdown, dependencies and comments'
 
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/projects\/buero$/);
-  await expect(page.locator('.task-editor')).toBeHidden();
+  await expect(page.getByRole('dialog', { name: 'BUERO-1' })).toBeHidden();
   await expect(cardIn(column(page, 'Umsetzung'), 'Wartet auf andere')).toBeVisible();
 });
 

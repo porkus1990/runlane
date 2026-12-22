@@ -1,3 +1,4 @@
+import { useConfirm } from '../Confirmation.tsx';
 import { Recovery } from '../Recovery.tsx';
 import { Review } from './Review.tsx';
 /** Runs of a card in the side panel: newest first, with the actions for the latest one. */
@@ -6,14 +7,14 @@ import { Link } from '@tanstack/react-router';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
-import { StartCheck } from './StartCheck.tsx';
+import { Glyph } from '../Glyph.tsx';
 import type { ApiCard, BoardData } from '../../board/types.ts';
 import { api } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { cardRunsQuery, useAutomation, useLiveRuns, useRunAction } from '../../runs/api.ts';
 import { formatCost } from '../../runs/format.ts';
 import { Button } from '../Button.tsx';
-import { StartCost, costBlocksStart } from '../run/CostPreview.tsx';
+import { costBlocksStart } from '../run/CostPreview.tsx';
 import { RunActions } from '../run/RunActions.tsx';
 import { StatusBadge } from '../run/StatusBadge.tsx';
 import { formatTime } from './actor.ts';
@@ -22,9 +23,11 @@ import { MergeButton } from './MergeButton.tsx';
 /** Pull request of the card (AP 2.5); the server also asks the provider every few minutes. */
 function PullRequest({
   pr,
+  slug,
   card,
   review,
 }: {
+  slug: string;
   pr: NonNullable<ApiCard['pr']>;
   card: ApiCard;
   review?: boolean;
@@ -52,7 +55,7 @@ function PullRequest({
         pr.state === 'open' &&
         /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(pr.url) && (
           <>
-            <Review card={card} />
+            <Review card={card} slug={slug} />
             {owner && <MergeButton key={pr.url} cardId={card.id} pr={pr} />}
           </>
         )}
@@ -68,7 +71,7 @@ export function CardRuns({
   review,
 }: {
   card: ApiCard;
-  board?: BoardData;
+  board: BoardData;
   readOnly?: boolean;
   review?: boolean;
 }) {
@@ -79,8 +82,6 @@ export function CardRuns({
   });
   const owner = useQuery(meQuery).data?.role === 'owner';
   const automation = useAutomation(owner);
-  const start = useRunAction();
-  const changingAgent = useIsMutating({ mutationKey: ['agent-config', card.ref] });
   useLiveRuns();
 
   const runs = data.data?.runs.toReversed() ?? [];
@@ -89,28 +90,10 @@ export function CardRuns({
     ...workspaceQuery,
     enabled: latest?.status === 'queued',
   }).data?.byId.get(card.id)?.queueReason;
-  const capacity = data.data?.capacity;
-  const queue =
-    capacity?.status === 'offline' ||
-    capacity?.status === 'busy' ||
-    automation.data?.paused ||
-    automation.data?.budget_exhausted;
   const open = latest && !isFinalStatus(latest.status);
 
   return (
     <section aria-label={t('list.title')} className="flex flex-col gap-2">
-      {!readOnly &&
-        board &&
-        data.data &&
-        !card.archived &&
-        (!open || latest?.status === 'queued') && (
-          <StartCheck
-            board={board}
-            card={card}
-            capacity={capacity}
-            queued={latest?.status === 'queued'}
-          />
-        )}
       {board && !readOnly && !card.archived && (
         <Link
           className="btn"
@@ -134,7 +117,9 @@ export function CardRuns({
       {!open && automation.data?.budget_exhausted && (
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
-      {card.pr && <PullRequest card={card} pr={card.pr} review={review} />}
+      {card.pr && (
+        <PullRequest slug={board.project.slug} card={card} pr={card.pr} review={review} />
+      )}
       {data.data && runs.length === 0 && <p className="text-sm text-muted">{t('list.empty')}</p>}
       <ul className="flex flex-col gap-2">
         {runs.map((run) => (
@@ -158,27 +143,92 @@ export function CardRuns({
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
       )}
       {!readOnly && latest && <RunActions key={latest.id} run={latest} answer={false} />}
-      {data.data?.cost_error && <p role="alert">{t('planning:errors.' + data.data.cost_error)}</p>}
-      {!readOnly && !open && !card.archived && <StartCost cost={data.data?.cost} />}
-      {!readOnly && !open && !card.archived && data.data && (
-        <Button
-          variant="primary"
-          className="self-start brand"
-          disabled={
-            changingAgent > 0 ||
-            start.isPending ||
-            !!data.data.cost_error ||
-            costBlocksStart(data.data.cost) ||
-            data.data.waiting_for.length > 0 ||
-            !card.body.trim() ||
-            (card.kind === 'code' && !board?.repos.length)
-          }
-          onClick={() => start.mutate({ type: 'start', cardRef: card.ref })}
-        >
-          {t(queue ? 'workspace:enqueue' : 'list.start')}
-        </Button>
-      )}
-      {start.error && <Recovery error={start.error} />}
     </section>
+  );
+}
+
+export function RunFooter({
+  card,
+  board,
+  close,
+}: {
+  card: ApiCard;
+  board: BoardData;
+  close?: () => void;
+}) {
+  const { t } = useTranslation('runs');
+  const data = useQuery(cardRunsQuery(card.ref));
+  const readOnly = board.permissions?.edit === false;
+  const latest = data.data?.runs.at(-1);
+  const open = latest && !isFinalStatus(latest.status);
+  const automation = useAutomation(!board.permissions);
+  const ask = useConfirm();
+  const start = useRunAction();
+  const changingAgent = useIsMutating({ mutationKey: ['agent-config', card.ref] });
+  const capacity = data.data?.capacity;
+  const queue =
+    capacity?.status === 'offline' ||
+    capacity?.status === 'busy' ||
+    automation.data?.paused ||
+    automation.data?.budget_exhausted;
+  const changingCard = useIsMutating({ mutationKey: ['card-update', card.ref] });
+  return (
+    <footer className="tk-footer">
+      {start.error && <Recovery error={start.error} />}
+      <div className="tk-actions">
+        <span className="tk-cap" role="status">
+          {capacity && (
+            <>
+              <i className={capacity.status} />
+              {t('card:drawer.' + capacity.status)}
+            </>
+          )}
+        </span>
+        {close && (
+          <button className="btn tk-dismiss" onClick={close}>
+            {t('common:close')}
+          </button>
+        )}
+        {open && !readOnly && (
+          <Button
+            disabled={start.isPending}
+            onClick={async () => {
+              if (await ask(t('actions.confirmCancel')))
+                start.mutate({ type: 'cancel', id: latest.id });
+            }}
+          >
+            <Glyph name="Pause" size={16} />
+            {t('actions.cancel')}
+          </Button>
+        )}
+        {open && readOnly && (
+          <Link className="btn primary" to={'/runs/' + latest.id}>
+            <Glyph name="Activity" size={16} />
+            {t('card:drawer.showRun')}
+          </Link>
+        )}
+        {!readOnly && !open && !card.archived && data.data && (
+          <Button
+            variant="primary"
+            className="brand"
+            disabled={
+              changingAgent > 0 ||
+              changingCard > 0 ||
+              !!data.error ||
+              start.isPending ||
+              !!data.data.cost_error ||
+              costBlocksStart(data.data.cost) ||
+              data.data.waiting_for.length > 0 ||
+              !card.body.trim() ||
+              (card.kind === 'code' && !board?.repos.length)
+            }
+            onClick={() => start.mutate({ type: 'start', cardRef: card.ref })}
+          >
+            <Glyph name="Play" size={16} />
+            {t(queue ? 'workspace:enqueue' : 'list.start')}
+          </Button>
+        )}
+      </div>
+    </footer>
   );
 }

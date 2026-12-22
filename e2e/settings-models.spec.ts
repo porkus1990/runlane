@@ -26,8 +26,7 @@ test('repair a model list in the executor field and switch providers', async ({ 
     }),
   );
   await page.goto('/projects/wahl/WAHL-1');
-  const panel = page.getByRole('main');
-  await panel.getByText('Agent-Einstellungen').click();
+  const panel = page.locator('dialog.tk-drawer');
   const executor = panel.getByLabel('Agent', { exact: true });
   const model = panel.getByLabel('Modell', { exact: true });
   await expect(panel.getByText(/Hier wurde eine Modellliste/)).toBeVisible();
