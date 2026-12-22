@@ -1,5 +1,6 @@
 import { cardComments } from '../schema/card-comments.ts';
-import { sql, and, asc, count, desc, eq, inArray, like, type SQL } from 'drizzle-orm';
+import { sql, and, asc, count, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
 import type { CardKind, CardPriority, ColumnRole } from '@werkbank/shared';
 import { generateKeyBetween } from 'fractional-indexing';
 import type { Db } from '../database.ts';
@@ -30,7 +31,29 @@ export function cardRepository(db: Db) {
   return {
     ...base,
     /** Narrow projection. Never read every prompt, log or card body just to render the inbox. */
-    workspace(projectIds: string[], page?: { offset: number; limit: number }) {
+    workspace(
+      projectIds: string[],
+      {
+        page,
+        counts,
+        actionable,
+      }: { page?: { offset: number; limit: number }; counts?: boolean; actionable?: boolean } = {},
+    ) {
+      if (!projectIds.length) return [];
+      const latest = alias(runs, 'workspace_latest');
+      // A subsequent run or explicit column change supersedes a refused start.
+      const lastAction = sql<
+        string | null
+      >`(select type from ${cardEvents} where card_id = ${cards.id} and type in ('start_blocked','run_queued','moved','archived') order by rowid desc limit 1)`;
+      // A candidate can still be suppressed by queue and dependency checks in the workspace view.
+      const candidate = actionable
+        ? or(
+            sql`${latest.status} not in ('succeeded', 'cancelled')`,
+            inArray(columns.role, ['review', 'waiting', 'blocked']),
+            sql`${latest.status} is null and json_extract(${columns.trigger}, '$.on_enter') = 'start_run'`,
+            sql`${lastAction} = 'start_blocked'`,
+          )
+        : undefined;
       return db
         .select({
           id: cards.id,
@@ -41,29 +64,36 @@ export function cardRepository(db: Db) {
           role: columns.role,
           trigger: columns.trigger,
           scheduled: sql<number>`${cards.schedule} is not null`,
-          accepted: sql<number>`coalesce((select type='accepted' from ${cardEvents} where card_id=${cards.id} and type in ('accepted','moved','run_queued') order by rowid desc limit 1),0)`,
-          runner: sql<
-            string | null
-          >`json_extract(${cards.agent_config}, '$.runner_selector.runner_id')`,
-          question: sql<
-            string | null
-          >`(select case when kind='question' then substr(body,1,160) end from ${cardComments} where card_id=${cards.id} and kind in ('question','answer') order by rowid desc limit 1)`,
-          summary: sql<
-            string | null
-          >`(select substr(json_extract(result,'$.summary'),1,160) from ${runs} where card_id=${cards.id} order by attempt desc limit 1)`,
+          accepted: counts
+            ? sql<number>`0`
+            : sql<number>`case when ${columns.role} = 'done' then coalesce((select type='accepted' from ${cardEvents} where card_id=${cards.id} and type in ('accepted','moved','run_queued') order by rowid desc limit 1),0) else 0 end`,
+          runner: counts
+            ? sql<string | null>`null`
+            : sql<
+                string | null
+              >`json_extract(${cards.agent_config}, '$.runner_selector.runner_id')`,
+          question: counts
+            ? sql<string | null>`null`
+            : sql<
+                string | null
+              >`case when ${latest.status} = 'needs_input' then (select case when kind='question' then substr(body,1,160) end from ${cardComments} where card_id=${cards.id} and kind in ('question','answer') order by rowid desc limit 1) end`,
+          summary: counts
+            ? sql<string | null>`null`
+            : sql<
+                string | null
+              >`case when ${columns.role} = 'review' then substr(json_extract(${latest.result},'$.summary'),1,160) end`,
           has_body: sql<number>`length(trim(${cards.body})) > 0`,
-          status: sql<
-            typeof runs.$inferSelect.status | null
-          >`(select status from ${runs} where card_id = ${cards.id} order by attempt desc limit 1)`,
-          // A subsequent run or explicit column change supersedes a refused start.
-          lastAction: sql<
-            string | null
-          >`(select type from ${cardEvents} where card_id = ${cards.id} and type in ('start_blocked','run_queued','moved','archived') order by rowid desc limit 1)`,
+          status: latest.status,
+          lastAction,
         })
         .from(cards)
         .innerJoin(columns, eq(cards.column_id, columns.id))
-        .where(and(eq(cards.archived, false), inArray(cards.project_id, projectIds)))
-        .orderBy(desc(cards.updated_at), desc(cards.id))
+        .leftJoin(
+          latest,
+          sql`${latest.id} = (select id from ${runs} where card_id = ${cards.id} order by attempt desc limit 1)`,
+        )
+        .where(and(eq(cards.archived, false), inArray(cards.project_id, projectIds), candidate))
+        .orderBy(...(counts ? [] : [desc(cards.updated_at), desc(cards.id)]))
         .limit(page?.limit ?? -1)
         .offset(page?.offset ?? 0)
         .all();

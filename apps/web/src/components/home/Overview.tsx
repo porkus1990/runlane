@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { openApprovalsQuery, useLiveApprovals } from '../../approvals/api.ts';
 import type { ProjectSummary } from '../../board/types.ts';
-import { attention, lane, workspaceQuery, type WorkCard } from '../../board/workspace.ts';
+import { attention, lane, overviewQuery, type WorkCard } from '../../board/workspace.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { formatDateTime, formatNumber } from '../../i18n/format.ts';
 import { Glyph, AgentIcon } from '../Glyph.tsx';
@@ -71,7 +71,7 @@ export function Overview({
   const { t } = useTranslation('workspace');
   const user = useQuery(meQuery).data;
   const owner = user?.role === 'owner';
-  const workspace = useQuery(workspaceQuery);
+  const workspace = useQuery(overviewQuery);
   const approvals = useQuery(openApprovalsQuery);
   const runs = useQuery(active);
   useLiveRuns();
@@ -236,7 +236,7 @@ export function Overview({
 export function Jobs({ showPause = true }: { showPause?: boolean }) {
   const { t } = useTranslation('workspace');
   const runs = useQuery(active);
-  const workspace = useQuery(workspaceQuery);
+  const workspace = useQuery(overviewQuery);
   const budget = useAutomation(useQuery(meQuery).data?.role === 'owner');
   const work = runs.data?.filter((r) => isWorking(r.status) || r.status === 'queued') ?? [];
   const data = budget.data;

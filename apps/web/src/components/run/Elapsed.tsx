@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { RunSummary } from '../../runs/api.ts';
 import { formatDuration } from '../../runs/format.ts';
-import { isFinalStatus } from '@werkbank/shared';
+import { isFinalStatus } from '@werkbank/shared/run-status';
 export function Elapsed({
   run,
   clock,

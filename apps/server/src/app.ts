@@ -112,7 +112,15 @@ export async function buildApp({
   await registerModules(app);
 
   const hasWeb = existsSync(join(config.webDist, 'index.html'));
-  if (hasWeb) await app.register(fastifyStatic, { root: config.webDist });
+  if (hasWeb)
+    await app.register(fastifyStatic, {
+      root: config.webDist,
+      setHeaders(reply, file) {
+        // Only Vite's hashed output is safe to reuse without revalidation across deployments.
+        if (/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.(?:js|css)$/.test(file))
+          reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    });
 
   app.setNotFoundHandler((request, reply) => {
     // Client-side routes of the web app get the index page.

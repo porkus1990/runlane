@@ -1,9 +1,8 @@
 import { Button } from '../components/Button.tsx';
 import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
-import { attention, workspaceQuery } from '../board/workspace.ts';
+import { attention, overviewQuery, type WorkCard } from '../board/workspace.ts';
 import { isWorking } from '../runs/format.ts';
-import { WorkBadge } from '../components/home/Overview.tsx';
-import { Overview } from '../components/home/Overview.tsx';
+import { Badge, Overview, WorkBadge } from '../components/home/Overview.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 
@@ -14,15 +13,20 @@ import { meQuery } from '../lib/auth.ts';
 import { projectsQuery } from '../board/api.ts';
 
 import type { ProjectSummary } from '../board/types.ts';
-import { Badge } from '../components/home/Overview.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { errorText } from '../lib/api.ts';
 
-function Tile({ project, index }: { project: ProjectSummary; index: number }) {
+function Tile({
+  project,
+  index,
+  cards,
+}: {
+  project: ProjectSummary;
+  index: number;
+  cards: WorkCard[] | undefined;
+}) {
   const { t } = useTranslation('workspace');
-  const work = useQuery(workspaceQuery).data;
-  const cards = work ? (work.byProject.get(project.id) ?? []) : undefined;
   const urgent = cards?.find(attention);
   const running = cards?.filter((c) => c.status && isWorking(c.status)).length;
   return (
@@ -50,6 +54,7 @@ function Tile({ project, index }: { project: ProjectSummary; index: number }) {
 function Home() {
   const { t } = useTranslation('home');
   const projects = useQuery(projectsQuery);
+  const work = useQuery(overviewQuery).data;
   const admin = useQuery(meQuery).data?.role === 'owner';
 
   const [creating, setCreating] = useState(false);
@@ -106,7 +111,12 @@ function Home() {
       )}
       <div className="projectgrid">
         {projects.data?.map((project, index) => (
-          <Tile index={index} key={project.id} project={project} />
+          <Tile
+            index={index}
+            key={project.id}
+            project={project}
+            cards={work ? (work.byProject.get(project.id) ?? []) : undefined}
+          />
         ))}
       </div>
       {creating && <NewProjectDialog onClose={() => setCreating(false)} />}

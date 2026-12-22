@@ -38,15 +38,38 @@ export const workspaceQuery = queryOptions({
       }
       offset = 'next' in row ? row.next : null;
     } while (offset !== null);
-    const byProject = new Map<string, WorkCard[]>();
-    for (const c of cards) {
-      const list = byProject.get(c.project_id);
-      if (list) list.push(c);
-      else byProject.set(c.project_id, [c]);
-    }
-    return { cards, byId: new Map(cards.map((c) => [c.id, c])), byProject };
+    return indexWork(cards);
   },
 });
+
+/** The overview renders work that needs attention and active jobs, not every card. */
+export const overviewQuery = queryOptions({
+  queryKey: ['projects', 'workspace', 'overview'],
+  queryFn: async ({ signal }) => {
+    const data = await api<{ rows: WorkRow[] } | { cards: WorkCard[] }>(
+      '/workspace?view=overview',
+      { signal },
+    );
+    const work = indexWork('cards' in data ? data.cards : data.rows.map(unpackWork));
+    return {
+      ...work,
+      count: work.cards.filter(attention).length,
+      queued: work.cards.some((c) => c.status === 'queued'),
+    };
+  },
+});
+
+function indexWork(cards: WorkCard[]) {
+  const byProject = new Map<string, WorkCard[]>();
+  const byId = new Map<string, WorkCard>();
+  for (const card of cards) {
+    byId.set(card.id, card);
+    const list = byProject.get(card.project_id);
+    if (list) list.push(card);
+    else byProject.set(card.project_id, [card]);
+  }
+  return { cards, byId, byProject };
+}
 
 export function lane(c: WorkCard) {
   if (attention(c)) return 'attention';

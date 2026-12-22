@@ -1,42 +1,10 @@
 import { z } from 'zod';
 import { baseShape, idSchema, timestampSchema } from '../common.ts';
 
-export const RUN_STATUSES = [
-  'queued',
-  'claimed',
-  'preparing',
-  'running',
-  'awaiting_approval',
-  'needs_input',
-  'succeeded',
-  'failed',
-  'cancelled',
-  'timed_out',
-] as const;
+import { RUN_STATUSES } from '../run-status.ts';
+export * from '../run-status.ts';
+
 export const runStatusSchema = z.enum(RUN_STATUSES);
-export type RunStatus = z.infer<typeof runStatusSchema>;
-
-/** State machine of a run (PLAN 5.6). Only the server changes the status. */
-export const RUN_TRANSITIONS: Readonly<Record<RunStatus, readonly RunStatus[]>> = {
-  queued: ['claimed', 'cancelled', 'failed'],
-  claimed: ['preparing', 'failed', 'cancelled'],
-  preparing: ['running', 'failed', 'cancelled', 'timed_out'],
-  running: ['awaiting_approval', 'needs_input', 'succeeded', 'failed', 'cancelled', 'timed_out'],
-  awaiting_approval: ['running', 'failed', 'cancelled', 'timed_out'],
-  needs_input: ['running', 'failed', 'cancelled', 'timed_out'],
-  succeeded: [],
-  failed: [],
-  cancelled: [],
-  timed_out: [],
-};
-
-export function canTransition(from: RunStatus, to: RunStatus): boolean {
-  return RUN_TRANSITIONS[from].includes(to);
-}
-
-export function isFinalStatus(status: RunStatus): boolean {
-  return RUN_TRANSITIONS[status].length === 0;
-}
 
 export const runUsageSchema = z.object({
   input_tokens: z.number().int().nonnegative().optional(),

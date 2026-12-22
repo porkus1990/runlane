@@ -14,7 +14,8 @@ import type { ApiCard, BoardCard, BoardData, CardDetail, ProjectSummary } from '
 
 export const projectsQuery = queryOptions({
   queryKey: ['projects'],
-  queryFn: () => api<{ projects: ProjectSummary[] }>('/projects').then((r) => r.projects),
+  queryFn: ({ signal }) =>
+    api<{ projects: ProjectSummary[] }>('/projects', { signal }).then((r) => r.projects),
 });
 
 /** Cards of all projects that wait for the owner. */
