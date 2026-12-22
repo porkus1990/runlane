@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="de">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Runlane · Bildvergleich Solo und Team</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0 auto;
+      padding: 26px 4vw;
+      background: #f4f6fb;
+      color: #142139;
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      max-width: 2050px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header b {
+      font-size: 21px;
+      letter-spacing: -0.7px;
+    }
+    header span {
+      font-size: 12px;
+      letter-spacing: 1.9px;
+      color: #51617b;
+      text-transform: uppercase;
+    }
+    h1 {
+      font-size: clamp(23px, 3vw, 36px);
+      line-height: 1.1;
+      letter-spacing: -1px;
+      margin: 20px 0 10px;
+    }
+    p {
+      color: #4b5970;
+      margin: 6px 0 16px;
+    }
+    .control {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin: 15px 0;
+    }
+    select,
+    button {
+      font: inherit;
+      border: 1px solid #c7d0de;
+      border-radius: 10px;
+      padding: 8px 13px;
+      background: white;
+      color: inherit;
+      max-width: 100%;
+      cursor: pointer;
+    }
+    select:focus,
+    button:focus {
+      outline: 2px solid #1963ef;
+      outline-offset: 1px;
+    }
+    button:hover,
+    button[aria-pressed='true'] {
+      background: #e3edff;
+      border-color: #4275dc;
+      color: #114dab;
+    }
+    #which {
+      flex: 1;
+      min-width: 170px;
+    }
+    .panel {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(520px, 100%), 1fr));
+      gap: 16px;
+    }
+    article {
+      padding: 12px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 6px #16386513;
+      min-width: 0;
+    }
+    article h2 {
+      font-size: 16px;
+      margin: 0 0 10px;
+    }
+    .shot {
+      display: block;
+      width: 100%;
+      height: auto;
+      margin: auto;
+      cursor: zoom-in;
+      border: 1px solid #edf1f8;
+    }
+    .mobile {
+      max-width: 450px;
+    }
+    dialog {
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      max-width: 96vw;
+      max-height: 96vh;
+      overflow: auto;
+    }
+    dialog button {
+      position: sticky;
+      top: 2px;
+      left: 2px;
+      display: block;
+    }
+    dialog::backdrop {
+      background: #152542a6;
+    }
+    #state {
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: #fff0d4;
+      color: #703c00;
+      font-weight: 650;
+    }
+    #state.ok {
+      background: #dcf7ed;
+      color: #006344;
+    }
+    #state.open {
+      background: #fee2e5;
+      color: #8f1335;
+    }
+    #why {
+      word-break: break-word;
+    }
+    footer {
+      margin-top: 22px;
+      color: #546682;
+      font-size: 13px;
+      border-top: 1px solid #ced8e7;
+      padding-top: 12px;
+    }
+  </style>
+  <header><b>Runlane</b><span>Solo und Team · Bildvergleich</span></header>
+  <h1>Vorlage und App im Vergleich</h1>
+  <p id="summary"></p>
+  <div class="control">
+    <select id="group" aria-label="Ergebnis">
+      <option value="">Alle Ergebnisse</option>
+      <option value="different">Abweichungen</option>
+      <option value="uncompared">Ohne Bildpaar</option>
+      <option value="identical">Pixelgleich</option></select
+    ><select id="width" aria-label="Gerät">
+      <option value="">Alle Größen</option>
+      <option value="1440">Desktop</option>
+      <option value="390">Mobil</option></select
+    ><select id="which" aria-label="Ansicht"></select
+    ><button id="prev" aria-label="Vorheriges Bild">←</button
+    ><button id="next" aria-label="Nächstes Bild">→</button>
+  </div>
+  <div class="control">
+    <span id="state" role="status"></span
+    ><button aria-pressed="false" id="toggle">Unterschiede anzeigen</button>
+  </div>
+  <p id="why"></p>
+  <main class="panel"></main>
+  <dialog><button>Schließen</button><img alt="Bild in Originalgröße" /></dialog>
+  <footer>
+    Die Bilddateien sind eingebettet. Anklicken öffnet die Originalgröße. Der Test verwendet lokale
+    Beispieldaten, Chromium, deutsche Sprache und eine Pixeldichte von 1,5. Rote Pixel kennzeichnen
+    Abweichungen. Ein Zwischenstand gilt als ungeprüft. Die Prüfungen der HTML-Hauptansichten mit
+    variabler Seitenhöhe und der PDF-Bilder stehen separat im Abnahmebericht.
+  </footer>
+  <script type="application/json" id="evidence">
+    []
+  </script>
+  <script>
+    const rows = JSON.parse(document.getElementById('evidence').textContent);
+    const get = (id) => document.getElementById(id),
+      txt = (id, t) => (get(id).textContent = t),
+      sel = get('which'),
+      panel = document.querySelector('main'),
+      dlg = document.querySelector('dialog'),
+      show = get('toggle');
+    const count = (status) => rows.filter((r) => r.status === status).length;
+    txt(
+      'summary',
+      rows.length +
+        ' Vorlagen · ' +
+        count('identical') +
+        ' pixelgleich · ' +
+        count('different') +
+        ' mit Abweichungen · ' +
+        count('uncompared') +
+        ' ohne Bildpaar',
+    );
+    let list = [];
+    function picture(title, data, mobile) {
+      if (!data) return;
+      const el = document.createElement('article'),
+        h = document.createElement('h2'),
+        img = document.createElement('img');
+      h.textContent = title;
+      img.src = 'data:image/png;base64,' + data;
+      img.alt = title;
+      img.tabIndex = 0;
+      img.className = mobile ? 'shot mobile' : 'shot';
+      img.onclick = () => {
+        dlg.querySelector('img').src = img.src;
+        dlg.showModal();
+      };
+      img.onkeydown = (e) => {
+        if (e.key === 'Enter') img.click();
+      };
+      el.append(h, img);
+      panel.append(el);
+    }
+    function render() {
+      panel.replaceChildren();
+      let r = list[sel.selectedIndex];
+      show.hidden = !r?.diff;
+      get('state').className =
+        r?.status === 'identical' ? 'ok' : r?.status === 'uncompared' ? 'open' : '';
+      if (!r) {
+        txt('state', 'Keine passenden Bilder');
+        txt('why', '');
+        return;
+      }
+      txt(
+        'state',
+        r.status === 'identical'
+          ? 'Pixelgleich'
+          : r.status === 'uncompared'
+            ? 'Kein vergleichbares App-Bild'
+            : r.different.toLocaleString('de-DE') + ' abweichende Pixel',
+      );
+      txt('why', r.reason || '');
+      const mobile = r.width === 390;
+      picture('HTML-Vorlage', r.ref, mobile);
+      const diff = r.diff && show.getAttribute('aria-pressed') === 'true';
+      picture(
+        diff ? 'Pixelabweichungen' : r.app ? 'Runlane · App' : 'Zwischenstand · keine Abnahme',
+        diff ? r.diff : r.app || r.attempt,
+        mobile,
+      );
+    }
+    function filter() {
+      list = rows.filter(
+        (r) =>
+          (!get('group').value || r.status === get('group').value) &&
+          (!get('width').value || String(r.width) === get('width').value),
+      );
+      sel.replaceChildren(
+        ...list.map(
+          (r, i) =>
+            new Option(
+              i + 1 + ' / ' + list.length + '  ·  ' + r.label + '  ·  ' + r.width + ' px',
+              r.key,
+            ),
+        ),
+      );
+      render();
+    }
+    get('group').onchange = get('width').onchange = filter;
+    sel.onchange = render;
+    get('prev').onclick = () => {
+      sel.selectedIndex = (sel.selectedIndex + list.length - 1) % list.length;
+      render();
+    };
+    get('next').onclick = () => {
+      sel.selectedIndex = (sel.selectedIndex + 1) % list.length;
+      render();
+    };
+    show.onclick = () => {
+      const on = show.getAttribute('aria-pressed') === 'false';
+      show.setAttribute('aria-pressed', String(on));
+      show.textContent = on ? 'App anzeigen' : 'Unterschiede anzeigen';
+      render();
+    };
+    dlg.querySelector('button').onclick = () => dlg.close();
+    filter();
+  </script>
+</html>
