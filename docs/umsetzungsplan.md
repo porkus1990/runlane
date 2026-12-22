@@ -2,6 +2,8 @@
 
 Ausgangsstand `306d8c6` · [Gesamtanalyse](gesamtanalyse.md) · [Arbeitsbereich](workspace.md) · [Unternehmensbetrieb](enterprise-plan.md)
 
+**Zwischenstand `a4457ce`** · Die sieben Hauptansichten bestehen den Bildvergleich bei beiden Breiten. In den Paketen 01–08 sind Änderungen umgesetzt und lokal geprüft. Der [Abnahmebericht](abnahme-p0.md) trennt die Nachweise von den offenen Punkten. Die Häkchen beziehen sich auf das gesamte Abnahmekriterium eines Pakets.
+
 Die Kontrollkästchen stehen für die noch ausstehende Abnahme. Für jeden Abschluss das Testprotokoll und den Commit beim Paket ergänzen. Die Rollen bezeichnen die vorgeschlagene Zuständigkeit. Die Zielwerte sind Vorschläge für den Pilotversuch.
 
 ## 1. Erster Schritt zur 1:1-Abnahme
@@ -50,7 +52,7 @@ Die sieben Hauptansichten sind im Stand 306d8c6 umgesetzt. Alle 14 Aufnahmen zei
 
   Ein Abbruch nach einer externen Aktion erzeugt keine zweite Wirkung. Fehler und Zeitüberschreitung bleiben auch bei eigenen Spalten sichtbar, bis der Folgeversuch gelingt.
 
-**Für die visuelle Freigabe zählen alle Referenzfälle. Die bisherige Toleranz von einem CSS-Pixel genügt dafür nicht. Start, Wartezeit und Wiederholung decken die ersten drei Tests der Erstanalyse ab.**
+**Für die visuelle Freigabe zählen alle Referenzfälle. Der Vergleich verwendet inzwischen keine Pixeltoleranz mehr. Start, Wartezeit und Wiederholung decken die ersten drei Tests der Erstanalyse ab.**
 
 *Erstanalyse 01–03  /  Gesamtanalyse 2, 5 und 8  /  scripts/compare-workspace.mjs*
 

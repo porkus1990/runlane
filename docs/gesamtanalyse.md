@@ -4,6 +4,8 @@ Vergleich des Arbeitsbereichs im Branch `feature/runlane-workspace` mit der Erst
 
 Der [Umsetzungsplan](umsetzungsplan.md) ordnet die offenen Punkte in 16 Arbeitspakete mit Abhängigkeiten und Abnahmekriterien.
 
+Der [Abnahmebericht der ersten beiden Phasen](abnahme-p0.md) ergänzt diese Bestandsaufnahme um die neuen Messungen und Tests zum Stand `a4457ce`. Die folgenden Werte bleiben als Ausgangsstand erhalten.
+
 ## 1. Wann kann ich Runlane vertrauen?
 
 Der größte Fortschritt ist sichtbar, wenn etwas schiefgeht. Ein verhinderter Start bleibt auffindbar. Für ein Team zählt als Nächstes, ob jede angezeigte Entscheidung zu einer belegbaren Aktion führt.

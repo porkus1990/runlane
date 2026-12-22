@@ -1,0 +1,14 @@
+{
+  "browser": "156.0.8078.79",
+  "args": [
+    "--disable-gpu-rasterization",
+    "--disable-partial-raster",
+    "--run-all-compositor-stages-before-draw"
+  ],
+  "deviceScaleFactor": 1.5,
+  "locale": "de-DE",
+  "timezone": "Europe/Berlin",
+  "font": "Inter",
+  "reference": "docs/reference/Runlane.html",
+  "clock": "2026-12-16T08:18:00.000Z"
+}

@@ -1,0 +1,142 @@
+[
+  {
+    "view": "home",
+    "width": 1440,
+    "height": 940,
+    "different": 0,
+    "total": 3045600,
+    "regions": 30,
+    "referenceRegions": 30,
+    "maxOffset": 0
+  },
+  {
+    "view": "fix",
+    "width": 1440,
+    "height": 940,
+    "different": 0,
+    "total": 3045600,
+    "regions": 31,
+    "referenceRegions": 31,
+    "maxOffset": 0
+  },
+  {
+    "view": "review",
+    "width": 1440,
+    "height": 940,
+    "different": 0,
+    "total": 3045600,
+    "regions": 28,
+    "referenceRegions": 28,
+    "maxOffset": 0
+  },
+  {
+    "view": "board",
+    "width": 1440,
+    "height": 940,
+    "different": 0,
+    "total": 3045600,
+    "regions": 29,
+    "referenceRegions": 29,
+    "maxOffset": 0
+  },
+  {
+    "view": "apps",
+    "width": 1440,
+    "height": 961,
+    "different": 0,
+    "total": 3114720,
+    "regions": 26,
+    "referenceRegions": 26,
+    "maxOffset": 0
+  },
+  {
+    "view": "inbox",
+    "width": 1440,
+    "height": 940,
+    "different": 0,
+    "total": 3045600,
+    "regions": 19,
+    "referenceRegions": 19,
+    "maxOffset": 0
+  },
+  {
+    "view": "agents",
+    "width": 1440,
+    "height": 940,
+    "different": 0,
+    "total": 3045600,
+    "regions": 20,
+    "referenceRegions": 20,
+    "maxOffset": 0
+  },
+  {
+    "view": "home",
+    "width": 390,
+    "height": 1371,
+    "different": 0,
+    "total": 1203345,
+    "regions": 18,
+    "referenceRegions": 18,
+    "maxOffset": 0
+  },
+  {
+    "view": "fix",
+    "width": 390,
+    "height": 1309,
+    "different": 0,
+    "total": 1148940,
+    "regions": 19,
+    "referenceRegions": 19,
+    "maxOffset": 0
+  },
+  {
+    "view": "review",
+    "width": 390,
+    "height": 1081,
+    "different": 0,
+    "total": 948870,
+    "regions": 16,
+    "referenceRegions": 16,
+    "maxOffset": 0
+  },
+  {
+    "view": "board",
+    "width": 390,
+    "height": 1778,
+    "different": 0,
+    "total": 1560195,
+    "regions": 17,
+    "referenceRegions": 17,
+    "maxOffset": 0
+  },
+  {
+    "view": "apps",
+    "width": 390,
+    "height": 1544,
+    "different": 0,
+    "total": 1354860,
+    "regions": 14,
+    "referenceRegions": 14,
+    "maxOffset": 0
+  },
+  {
+    "view": "inbox",
+    "width": 390,
+    "height": 844,
+    "different": 0,
+    "total": 740610,
+    "regions": 7,
+    "referenceRegions": 7,
+    "maxOffset": 0
+  },
+  {
+    "view": "agents",
+    "width": 390,
+    "height": 844,
+    "different": 0,
+    "total": 740610,
+    "regions": 8,
+    "referenceRegions": 8,
+    "maxOffset": 0
+  }
+]

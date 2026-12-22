@@ -1,0 +1,72 @@
+[
+  {
+    "page": 1,
+    "view": "home",
+    "width": 390,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 1,
+    "view": "home",
+    "width": 1440,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 2,
+    "view": "fix",
+    "width": 390,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 2,
+    "view": "fix",
+    "width": 1440,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 3,
+    "view": "review",
+    "width": 1440,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 3,
+    "view": "review",
+    "width": 390,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 4,
+    "view": "board",
+    "width": 390,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 4,
+    "view": "board",
+    "width": 1440,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 5,
+    "view": "apps",
+    "width": 1440,
+    "html": 0,
+    "app": 0
+  },
+  {
+    "page": 5,
+    "view": "apps",
+    "width": 390,
+    "html": 0,
+    "app": 0
+  }
+]
