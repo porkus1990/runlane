@@ -52,7 +52,13 @@ export function reserveExternal(ctx: AppContext, runId: string, tool: string, fi
       chain.has(String(e.payload.run_id)) &&
       !released.has(e.id),
   );
-  if (duplicate || unresolved(events).some((e) => e.payload.fingerprint === fingerprint))
+  if (
+    duplicate ||
+    unresolved(events).some(
+      (e) =>
+        e.payload.fingerprint === fingerprint || (tool === 'gmail.send' && e.payload.tool === tool),
+    )
+  )
     throw needsReview();
   const started = ctx.repos.cardEvents.create({
     card_id: run.card_id,
@@ -93,6 +99,7 @@ export function resolveExternal(
         runnerHub(ctx).hasAssignedRun(run.id)
       )
         throw needsReview();
+      if (event.payload.tool === 'gmail.send' && !performed) throw needsReview();
       const payload = {
         run_id: run.id,
         operation_id: operationId,

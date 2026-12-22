@@ -1,10 +1,15 @@
 import { test, expect } from 'vitest';
 import { checkWorkspace, workspaceConfig } from './workspace.ts';
 const config = { tenant: 'demo', email: 'alex@example.org' };
+const sentry = {
+  organization: 'demo-org',
+  sentryProject: 'frontend',
+  project: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+};
 const token = 'synthetic-key';
 test.each([
   ['linear', 'api.linear.app', { data: { viewer: { id: '1' } } }],
-  ['sentry', 'sentry.io', [{ id: 'org' }]],
+  ['sentry', 'sentry.io', { id: '32', slug: 'frontend' }],
   ['notion', 'api.notion.com', { id: '1' }],
   ['googledrive', 'www.googleapis.com', { user: { permissionId: '1' } }],
   ['jira', 'demo.atlassian.net', { accountId: '1' }],
@@ -27,14 +32,16 @@ test.each([
       expect(init?.method).toBe(type === 'linear' ? 'POST' : 'GET');
       return Response.json(payload);
     };
-    expect((await checkWorkspace(type, token, config, fetcher)).code).toBe('ok');
+    const target = type === 'sentry' ? sentry : config;
+    expect((await checkWorkspace(type, token, target, fetcher)).code).toBe('ok');
     expect(seen[0]?.origin).toBe('https://' + host);
+    if (type === 'sentry') expect(seen[0]?.pathname).toBe('/api/0/projects/demo-org/frontend/');
     expect(
-      (await checkWorkspace(type, token, config, async () => new Response(null, { status: 401 })))
+      (await checkWorkspace(type, token, target, async () => new Response(null, { status: 401 })))
         .code,
     ).toBe('invalid_token');
     expect(
-      (await checkWorkspace(type, token, config, async () => Response.json({ errors: ['denied'] })))
+      (await checkWorkspace(type, token, target, async () => Response.json({ errors: ['denied'] })))
         .code,
     ).not.toBe('ok');
   },
@@ -44,4 +51,24 @@ test('only a tenant label can be stored, no user supplied destination or secret 
     expect(() => workspaceConfig(type, { tenant: 'invalid.example.org' })).toThrow();
     expect(workspaceConfig(type, { ...config, token })).not.toHaveProperty('token');
   }
+});
+test('Sentry requires a bound project and rejects a different provider project', async () => {
+  expect(() =>
+    workspaceConfig('sentry', { ...sentry, organization: 'foreign.example.org' }),
+  ).toThrow();
+  expect(() => workspaceConfig('sentry', { ...sentry, token })).toThrow();
+  expect(
+    (
+      await checkWorkspace('sentry', token, {}, async () => {
+        throw new Error('unbound Sentry made a request');
+      })
+    ).code,
+  ).toBe('unexpected');
+  expect(
+    (
+      await checkWorkspace('sentry', token, sentry, async () =>
+        Response.json({ id: '33', slug: 'foreign' }),
+      )
+    ).code,
+  ).toBe('unexpected');
 });

@@ -50,6 +50,9 @@ export const pluginManifestSchema = z.object({
       z.object({
         effect: toolEffectSchema,
         approval_preview: z.enum(['email', 'event', 'diff', 'json']).optional(),
+        approval_required: z.literal(true).optional(),
+        /** At least one of these Google OAuth scopes must be granted for this tool. */
+        google_scopes: z.array(z.string().min(1)).min(1).optional(),
       }),
     )
     .default({}),

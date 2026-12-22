@@ -1,5 +1,6 @@
 import { result, type CheckResult } from './types.ts';
 import { AppError } from '../errors.ts';
+import { sentryProject, sentryProjectPath, sentryTarget, storedSentryTarget } from './sentry.ts';
 
 import { selectedEndpoint, selectedTypes, selectedConfig } from './selected.ts';
 export const workspaceTypes = [
@@ -12,8 +13,12 @@ export const workspaceTypes = [
   'jira',
 ];
 
-export function workspaceConfig(type: string, input: Record<string, unknown>) {
+export function workspaceConfig(
+  type: string,
+  input: Record<string, unknown>,
+): Record<string, string> {
   if (selectedTypes.includes(type)) return selectedConfig(type, input);
+  if (type === 'sentry') return sentryTarget.parse(input);
   if (type !== 'jira' && type !== 'n8n') return {};
   // Credentials are only sent to a single tenant on the provider's cloud domain.
   const tenant = String(input['tenant'] ?? '')
@@ -35,7 +40,8 @@ export async function checkWorkspace(
   config: Record<string, unknown>,
   fetcher: typeof fetch,
 ): Promise<CheckResult> {
-  const { tenant, email } = workspaceConfig(type, config);
+  const sentry = type === 'sentry' ? storedSentryTarget(config) : undefined;
+  const { tenant, email } = type === 'sentry' ? {} : workspaceConfig(type, config);
   let headers: Record<string, string> = {
     Authorization: 'Bearer ' + secret,
     Accept: 'application/json',
@@ -60,7 +66,8 @@ export async function checkWorkspace(
         body = JSON.stringify({ query: 'query RunlaneViewer { viewer { id } }' });
         break;
       case 'sentry':
-        url = 'https://sentry.io/api/0/organizations/';
+        if (!sentry) return result('unexpected');
+        url = 'https://sentry.io/api/0' + sentryProjectPath(sentry);
         break;
       case 'googledrive':
         url = 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)';
@@ -113,8 +120,8 @@ export async function checkWorkspace(
     const verified =
       type === 'linear'
         ? data.data?.viewer?.id && !data.errors?.length
-        : type === 'sentry'
-          ? Array.isArray(data)
+        : sentry
+          ? sentryProject.safeParse(data).data?.slug === sentry.sentryProject
           : type === 'n8n'
             ? Array.isArray(data.data)
             : type === 'googledrive'

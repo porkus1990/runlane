@@ -49,6 +49,7 @@
     "no_scopes": "Enable a plugin that needs Google, such as Gmail, first.",
     "not_connected": "Google is disconnected.",
     "invalid_grant": "Google authorization expired or was revoked. Reconnect.",
+    "scope_changed": "Google permissions changed. Reconnect Google.",
     "invalid_client": "Google rejected the client ID or secret.",
     "unreachable": "Google is unreachable.",
     "failed": "Google reported an error."

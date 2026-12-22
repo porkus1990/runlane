@@ -15,6 +15,10 @@ import {
   useInvalidateConnections,
 } from '../components/connections/ConnectionAccount.tsx';
 import { api, errorText } from '../lib/api.ts';
+import {
+  emptySentryTarget,
+  SentryTargetFields,
+} from '../components/connections/SentryTargetFields.tsx';
 
 const channels = ['slack', 'teams', 'discord'];
 
@@ -34,6 +38,8 @@ type Preview = {
   token: string;
   knowledge: boolean;
   version: string;
+  url: string;
+  sentryChange?: 'regression' | 'increase';
   conflict: boolean;
   title: string;
   body: string;
@@ -111,7 +117,8 @@ function Source({ conn }: { conn: PublicConnection }) {
   const { t } = useTranslation('flows');
   const client = useQueryClient();
   const projects = useQuery(projectsQuery);
-  const [project, setProject] = useState('');
+  const sentry = conn.type === 'sentry';
+  const [project, setProject] = useState(sentry ? String(conn.config['project'] ?? '') : '');
   const [key, setKey] = useState('');
   const [tab, setTab] = useState('');
   const input = { connection: conn.id, project, key, ...(tab && { tab }) };
@@ -135,6 +142,9 @@ function Source({ conn }: { conn: PublicConnection }) {
   });
   const busy = preview.isPending || save.isPending;
   const failure = preview.error ?? save.error ?? projects.error;
+  const target = projects.data?.find((p) => p.id === project && !p.archived);
+  if (sentry && (!project || !conn.config['organization'] || !conn.config['sentryProject']))
+    return <p role="alert">{t('errors.sentry_target')}</p>;
   return (
     <form
       className="grid min-w-0 gap-3"
@@ -152,26 +162,35 @@ function Source({ conn }: { conn: PublicConnection }) {
           preview.reset();
         }}
       >
-        <Select
-          required
-          label={t('project')}
-          value={project}
-          onChange={(e) => setProject(e.target.value)}
-        >
-          <option value="">{t('choose')}</option>
-          {projects.data
-            ?.filter((p) => !p.archived)
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-        </Select>
+        {sentry ? (
+          <p>
+            {t('project')} {target?.name} · {String(conn.config['organization'])}/
+            {String(conn.config['sentryProject'])}
+          </p>
+        ) : (
+          <Select
+            required
+            label={t('project')}
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+          >
+            <option value="">{t('choose')}</option>
+            {projects.data
+              ?.filter((p) => !p.archived)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </Select>
+        )}
         <Field
           label={t('keys.' + conn.type)}
           required
           value={key}
-          maxLength={180}
+          maxLength={sentry ? 20 : 180}
+          inputMode={sentry ? 'numeric' : undefined}
+          pattern={sentry ? '[1-9][0-9]*' : undefined}
           onChange={(e) => {
             setTab('');
             setKey(e.target.value);
@@ -179,7 +198,7 @@ function Source({ conn }: { conn: PublicConnection }) {
         />
       </fieldset>
       <div>
-        <Button variant="secondary" type="submit" disabled={busy}>
+        <Button variant="secondary" type="submit" disabled={busy || (sentry && !target)}>
           {t('preview')}
         </Button>
       </div>
@@ -205,12 +224,18 @@ function Source({ conn }: { conn: PublicConnection }) {
               ))}
             </Select>
           )}
-          <p>{t(item.knowledge ? 'private' : 'shared')}</p>
+          <p>{t(sentry ? 'sentry.metadata' : item.knowledge ? 'private' : 'shared')}</p>
+          {item.sentryChange && <p role="status">{t('sentry.' + item.sentryChange)}</p>}
           <div className="space-y-2 break-words rounded-control bg-surface-2 p-3">
             <strong>
               {item.ref} {item.title}
             </strong>
             <p className="max-h-60 overflow-auto whitespace-pre-wrap">{item.body}</p>
+            {sentry && (
+              <a className="underline" href={item.url} target="_blank" rel="noreferrer">
+                {t('sentry.open')}
+              </a>
+            )}
             {item.excerpt && (
               <details>
                 <summary>{t('excerpt')}</summary>
@@ -426,6 +451,7 @@ function Add() {
   const [tenant, setTenant] = useState('');
   const [scope, setScope] = useState('');
   const [discordTarget, setDiscordTarget] = useState({ project: '', guild: '', channel: '' });
+  const [sentryTarget, setSentryTarget] = useState(emptySentryTarget);
   const projects = useQuery({ ...projectsQuery, enabled: type === 'discord' });
   const emailRequired = ['jira', 'confluence', 'zendesk'].includes(type);
   const targetRequired = emailRequired || type === 'freshdesk' || type === 'hubspot';
@@ -445,6 +471,7 @@ function Add() {
                 ...(bounded && { scope }),
                 ...(emailRequired && { email }),
                 ...(targetRequired && { tenant }),
+                ...(type === 'sentry' && sentryTarget),
               },
             },
           }),
@@ -473,6 +500,7 @@ function Add() {
               setScope('');
               setTenant('');
               setDiscordTarget({ project: '', guild: '', channel: '' });
+              setSentryTarget(emptySentryTarget);
               setType(e.target.value);
             }}
           >
@@ -513,6 +541,12 @@ function Add() {
               maxLength={120}
               value={scope}
               onChange={(e) => setScope(e.target.value)}
+            />
+          )}
+          {type === 'sentry' && (
+            <SentryTargetFields
+              target={sentryTarget}
+              change={(field, value) => setSentryTarget({ ...sentryTarget, [field]: value })}
             />
           )}
           {type === 'discord' && (

@@ -45,6 +45,17 @@ export function cardRepository(db: Db) {
       const lastAction = sql<
         string | null
       >`(select type from ${cardEvents} where card_id = ${cards.id} and type in ('start_blocked','run_queued','moved','archived') order by rowid desc limit 1)`;
+      const gmailPending = sql<number>`exists (
+        select 1 from card_events started join runs delivery_run on delivery_run.id = json_extract(started.payload, '$.run_id')
+        where started.card_id = ${cards.id} and started.type = 'external_started'
+          and json_extract(started.payload, '$.tool') = 'gmail.send'
+          and delivery_run.status in ('succeeded','failed','cancelled','timed_out')
+          and not exists (
+            select 1 from card_events settled where settled.card_id = started.card_id
+              and settled.type in ('external_confirmed','external_resolved')
+              and json_extract(settled.payload, '$.operation_id') = started.id
+          )
+      )`;
       // A candidate can still be suppressed by queue and dependency checks in the workspace view.
       const candidate = actionable
         ? or(
@@ -52,6 +63,7 @@ export function cardRepository(db: Db) {
             inArray(columns.role, ['review', 'waiting', 'blocked']),
             sql`${latest.status} is null and json_extract(${columns.trigger}, '$.on_enter') = 'start_run'`,
             sql`${lastAction} = 'start_blocked'`,
+            gmailPending,
           )
         : undefined;
       return db
@@ -85,6 +97,7 @@ export function cardRepository(db: Db) {
           has_body: sql<number>`length(trim(${cards.body})) > 0`,
           status: latest.status,
           lastAction,
+          gmailPending,
         })
         .from(cards)
         .innerJoin(columns, eq(cards.column_id, columns.id))

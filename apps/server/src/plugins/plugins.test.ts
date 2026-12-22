@@ -142,6 +142,22 @@ describe('plugins of a run', () => {
     });
   });
 
+  test('Discord credentials remain server-only even if a plugin requests them', async () => {
+    const location = copyTemplate('discord-scope', {
+      connections: [{ type: 'discord' }],
+      mcp: {
+        command: 'node',
+        args: ['./src/mcp.ts'],
+        env: { TOKEN: '${connection.discord.secret}' },
+      },
+    });
+    await call('POST', '/api/plugins', { source: 'local-path', location });
+    await enable('discord-scope', 'local-path', location);
+    const result = pluginRuntime(app.ctx).forRun(run(['discord-scope.template.hello']));
+    expect(result.config).toBeNull();
+    expect(result.skipped[0]).toContain('nur für Runlane freigegeben');
+  });
+
   test('a missing connection skips the plugin with a reason', async () => {
     const location = copyTemplate('needs-token', {
       connections: [{ type: 'example' }],

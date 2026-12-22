@@ -94,7 +94,7 @@
     "notion": "Integration with read access to the selected page. Top-level text only.",
     "jira": "Jira Cloud API token to read issues and optionally comment.",
     "linear": "Personal API key for issue access and optional comments.",
-    "sentry": "Sentry token with read access to issue groups. No individual events.",
+    "sentry": "Sentry token with project:read and event:read for the selected organization and project.",
     "slack": "Slack bot token with chat:write. The bot must belong to the channel.",
     "teams": "Delegated Microsoft Graph token with ChannelMessage.Send. Renew the account on expiry.",
     "figma": "Personal token for frame dimensions and layers. No image export.",
@@ -113,6 +113,9 @@
     "stale": "Account, card or source changed or is locked. Refresh the source and check the preview again.",
     "denied": "Access denied. Check provider permissions and project role.",
     "unavailable": "Source unavailable. Check ID, permissions, format and size.",
+    "sentry_auth": "Sentry rejected the read token. Renew the connection in Integrations.",
+    "sentry_rate": "Sentry is limiting requests. Wait before trying again.",
+    "sentry_target": "Set the Sentry organization, Sentry project and destination project in Integrations.",
     "unknown": "Delivery unknown. Verify receipt with the recipient, then open the message preview again.",
     "rejected": "The provider rejected the message. Check the target, write permissions and account limits. Nothing was retried.",
     "discord_disabled": "Enable replies for this Discord channel before previewing a message.",
@@ -128,6 +131,14 @@
   "uncertain": "Delivery needs verification",
   "providerTenant": "Subdomain or HubSpot portal ID",
   "readOnly": "Read-only preview. Live verification pending.",
+  "sentry": {
+    "organization": "Sentry organization slug",
+    "sentryProject": "Sentry project slug",
+    "metadata": "The card shows the group ID, occurrence count, last seen time, release and status.",
+    "open": "Open group in Sentry",
+    "regression": "Regression detected.",
+    "increase": "More occurrences since the last import."
+  },
   "scope": {
     "figma": "File key",
     "asana": "Project ID",

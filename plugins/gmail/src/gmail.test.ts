@@ -98,11 +98,52 @@ describe('tools', () => {
     expect(decode((calls[1]!.body as { raw: string }).raw)).toContain('To: max@example.org');
   });
 
+  test('sends one approved draft revision with its thread and exact visible content', async () => {
+    const { calls, fetcher } = fake(({ url }) =>
+      Response.json({ id: url.pathname.endsWith('/drafts') ? 'draft-1' : 'sent-1' }),
+    );
+    const reply = {
+      ...mail,
+      cc: ['copy@example.org'],
+      bcc: ['blind@example.org'],
+      thread_id: 'thread-1',
+      in_reply_to: '<original@example.org>',
+      references: ['<original@example.org>'],
+    };
+    expect(await use(fetcher, 'gmail.create_draft', reply)).toMatchObject({
+      text: '{"draft_id":"draft-1"}',
+    });
+    expect(await use(fetcher, 'gmail.send', { ...reply, draft_id: 'draft-1' })).toMatchObject({
+      text: '{"message_id":"sent-1"}',
+    });
+    expect(calls.map((call) => call.url.pathname)).toEqual([
+      '/gmail/v1/users/me/drafts',
+      '/gmail/v1/users/me/drafts/send',
+    ]);
+    expect(calls[1]!.body).toEqual({ id: 'draft-1', ...(calls[0]!.body as object) });
+    const { message } = calls[1]!.body as { message: { raw: string; threadId: string } };
+    expect(message.threadId).toBe('thread-1');
+    expect(decode(message.raw)).toContain(
+      'In-Reply-To: <original@example.org>\r\nReferences: <original@example.org>',
+    );
+  });
+
+  test('a successful HTTP response without a message ID is an unconfirmed delivery', async () => {
+    const { calls, fetcher } = fake(() => Response.json({}));
+    expect(await use(fetcher, 'gmail.send', { ...mail, draft_id: 'draft-1' })).toMatchObject({
+      isError: true,
+      text: expect.stringContaining('Gmail delivery is unconfirmed'),
+    });
+    expect(calls).toHaveLength(1);
+  });
+
   test('send refuses fields the preview would not show and bad addresses', async () => {
     const { calls, fetcher } = fake(() => Response.json({ id: 'x' }));
     for (const input of [
       { ...mail, from: 'boss@example.org' },
       { ...mail, to: ['x@y.de, z@y.de'] },
+      { ...mail, draft_id: '../messages' },
+      { ...mail, thread_id: 'thread-1' },
     ]) {
       expect((await use(fetcher, 'gmail.send', input)).isError).toBe(true);
     }

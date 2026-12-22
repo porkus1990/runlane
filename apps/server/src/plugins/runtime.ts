@@ -7,10 +7,11 @@ import { join } from 'node:path';
 import type { GatewayConfig, Upstream } from '@werkbank/mcp-gateway';
 import { tokenMarker } from '@werkbank/mcp-gateway/token';
 import { PLACEHOLDER } from '@werkbank/plugin-sdk';
-import type { ApprovalLevel, PluginManifest } from '@werkbank/shared';
+import type { ApprovalLevel, PluginManifest, PublicConnection } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { includesDocuments } from '../connections/google.ts';
 import { workspaceTypes } from '../connections/workspace.ts';
+import { revision } from '../flows/http.ts';
 import { createPluginService, type PluginService } from './service.ts';
 import { pluginTokens, tokenUrls } from './tokens.ts';
 
@@ -33,6 +34,13 @@ export interface RunPlugins {
 
 class Unavailable extends Error {}
 
+const liveGrants = new WeakMap<GatewayConfig, (tool: string) => boolean>();
+const grantBindings = new WeakMap<GatewayConfig, Map<string, string>>();
+export const toolStillGranted = (config: GatewayConfig, tool: string) =>
+  liveGrants.get(config)?.(tool) ?? true;
+export const toolGrantBinding = (config: GatewayConfig, tool: string) =>
+  grantBindings.get(config)?.get(tool);
+
 export function createPluginRuntime(ctx: AppContext, service: PluginService) {
   /** Fills `${connection.<type>.<field>}` from the first connection of that type. */
   function resolve(
@@ -40,11 +48,22 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
     manifest: PluginManifest,
     runId: string,
     secrets: Set<string>,
+    google?: PublicConnection,
+    grant?: () => boolean,
   ): string {
     return value.replace(PLACEHOLDER, (placeholder, path: string) => {
       const [, type = '', field = ''] = path.split('.');
       // A server-side connector is never an MCP plugin credential.
-      if ([...workspaceTypes, 'github_app', 'automation_webhook', 'slack', 'teams'].includes(type))
+      if (
+        [
+          ...workspaceTypes,
+          'github_app',
+          'automation_webhook',
+          'slack',
+          'teams',
+          'discord',
+        ].includes(type)
+      )
         throw new Unavailable('Dieser Zugang ist nur für Runlane freigegeben.');
       const needed = manifest.connections.find((c) => c.type === type)?.scopes ?? [];
       const connections = ctx.connections
@@ -54,7 +73,10 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
             type !== 'google' ||
             (!includesDocuments(c.scopes) && needed.every((scope) => c.scopes.includes(scope))),
         );
-      const connection = connections.find((c) => c.status === 'ok') ?? connections[0];
+      const connection =
+        (type === 'google' ? google : undefined) ??
+        connections.find((c) => c.status === 'ok') ??
+        connections[0];
       if (!connection && type === 'google')
         throw new Unavailable(
           'Google ist nicht verbunden oder es fehlen Rechte. Bitte unter Einstellungen verbinden.',
@@ -63,7 +85,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       // The token itself must not end up in the MCP config, which the agent can read: the gateway
       // gets a one-time ticket and fetches the token when it starts the plugin.
       if (type === 'google' && field === 'access_token') {
-        const ticket = pluginTokens(ctx).issue(runId, connection.id);
+        const ticket = pluginTokens(ctx).issue(runId, connection.id, grant);
         // A Google token counts as a secret like any other: such a run gets no shell (D-270).
         secrets.add(ticket);
         return tokenMarker(tokenUrls(ctx), ticket);
@@ -89,11 +111,16 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
     manifest: PluginManifest,
     runId: string,
     secrets: Set<string>,
+    google?: PublicConnection,
+    grant?: () => boolean,
   ): Upstream['server'] {
     const mcp = manifest.mcp!;
     const fill = (values: Record<string, string>) =>
       Object.fromEntries(
-        Object.entries(values).map(([k, v]) => [k, resolve(v, manifest, runId, secrets)]),
+        Object.entries(values).map(([k, v]) => [
+          k,
+          resolve(v, manifest, runId, secrets, google, grant),
+        ]),
       );
     return 'url' in mcp
       ? { url: mcp.url, headers: fill(mcp.headers) }
@@ -105,6 +132,9 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       const plugins: Upstream[] = [];
       const skipped: string[] = [];
       const secrets = new Set<string>();
+      const guards = new Map<string, () => boolean>();
+      const bindings = new Map<string, string>();
+      const allowed = new Set(tools);
       for (const id of new Set(tools.map((tool) => tool.split('.')[0]!))) {
         const active = service.active(id);
         if (!active?.manifest.mcp) {
@@ -112,15 +142,62 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
           continue;
         }
         try {
+          const scoped = Object.values(active.manifest.tools).some((tool) => tool.google_scopes);
+          const requested = tools.filter((tool) => tool.startsWith(`${id}.`));
+          const permits = (tool: string, connection: PublicConnection) => {
+            const scopes = active.manifest.tools[tool]?.google_scopes;
+            return scopes?.some((scope) => connection.scopes.includes(scope)) ?? false;
+          };
+          const google = scoped
+            ? ctx.connections
+                .list('google')
+                .find(
+                  (connection) =>
+                    connection.status === 'ok' &&
+                    !includesDocuments(connection.scopes) &&
+                    requested.some((tool) => permits(tool, connection)),
+                )
+            : undefined;
+          if (scoped && !google)
+            throw new Unavailable('Google-Zugriff fehlt. / Google access is missing.');
+          let grant: (() => boolean) | undefined;
+          if (google) {
+            const stamp = revision(ctx, google.id);
+            grant = () => {
+              try {
+                const current = service.active(id);
+                return (
+                  !!current &&
+                  current.record.config['manifest_digest'] ===
+                    active.record.config['manifest_digest'] &&
+                  ctx.connections.get(google.id).status === 'ok' &&
+                  revision(ctx, google.id) === stamp
+                );
+              } catch {
+                return false;
+              }
+            };
+            for (const tool of requested) {
+              if (!permits(tool, google)) {
+                allowed.delete(tool);
+                skipped.push(`${tool}: Google-Berechtigung fehlt. / Google permission is missing.`);
+                continue;
+              }
+              guards.set(tool, grant);
+              bindings.set(tool, stamp);
+            }
+          }
           plugins.push({
             id,
             dir: active.dir,
             builtin: active.record.source === 'builtin',
-            server: server(active.manifest, runId, secrets),
+            server: server(active.manifest, runId, secrets, google, grant),
             tools: active.manifest.tools,
           });
         } catch (error) {
           if (!(error instanceof Unavailable)) throw error;
+          for (const tool of tools.filter((tool) => tool.startsWith(`${id}.`)))
+            allowed.delete(tool);
           skipped.push(`Plugin ${id}: ${error.message}`);
         }
       }
@@ -129,10 +206,12 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
         run_id: runId,
         card_id: cardId,
         approval_level: approvalLevel,
-        tools,
+        tools: [...allowed],
         plugins,
         log_file: join(ctx.config.dataDir, 'logs', 'plugin-calls', `${runId}.jsonl`),
       };
+      liveGrants.set(config, (tool) => guards.get(tool)?.() ?? true);
+      grantBindings.set(config, bindings);
       return { config, secretive: secrets.size > 0, skipped };
     },
   };

@@ -39,6 +39,7 @@ const signals = {
   waiting: ['amber', 'Clock3', 'openCard'],
   review: ['purple', 'GitPullRequest', 'check'],
   approval: ['amber', 'ShieldCheck', 'check'],
+  gmailDelivery: ['amber', 'CircleAlert', 'check'],
 } as const;
 
 export function Badge({ text, color }: { text: string; color: string }) {
@@ -91,15 +92,16 @@ export function Overview({
     const reason = attention(c);
     const project = projectMap.get(c.project_id);
     if (!reason || !project) return [];
-    const open = approvalsByCard.get(c.id);
+    const open = reason === 'gmailDelivery' ? undefined : approvalsByCard.get(c.id);
     const actionable =
       open?.can_decide !== false &&
       (owner ||
-        Boolean(
-          open || reason === 'approval' || reason === 'review'
-            ? project.permissions?.review
-            : project.permissions?.edit,
-        ));
+        (reason !== 'gmailDelivery' &&
+          Boolean(
+            open || reason === 'approval' || reason === 'review'
+              ? project.permissions?.review
+              : project.permissions?.edit,
+          )));
     const to = '/tasks/' + project.slug + '/' + c.ref;
     return [
       {
@@ -155,7 +157,11 @@ export function Overview({
               </div>
               <h3>{c.title}</h3>
               <div className="muted">
-                {c.queueReason ? t('queue.' + c.queueReason) : c.hint || t(detail)}
+                {reason === 'gmailDelivery'
+                  ? t('gmailDeliveryHint')
+                  : c.queueReason
+                    ? t('queue.' + c.queueReason)
+                    : c.hint || t(detail)}
               </div>
             </div>
             <span className="go">

@@ -8,12 +8,20 @@ export interface ToolInfo {
   effect: ToolEffect;
   known: boolean;
   approvalPreview: string | null;
+  approvalRequired?: true | undefined;
 }
 
 /** Matches the name the plugin's server uses against the manifest, with or without prefix. */
 export function describeTool(
   pluginId: string,
-  tools: Record<string, { effect: ToolEffect; approval_preview?: string | undefined }>,
+  tools: Record<
+    string,
+    {
+      effect: ToolEffect;
+      approval_preview?: string | undefined;
+      approval_required?: true | undefined;
+    }
+  >,
   name: string,
 ): ToolInfo {
   const id = name.startsWith(`${pluginId}.`) ? name : `${pluginId}.${name}`;
@@ -24,12 +32,13 @@ export function describeTool(
     effect: entry?.effect ?? 'external',
     known: entry !== undefined,
     approvalPreview: entry?.approval_preview ?? null,
+    ...(entry?.approval_required && { approvalRequired: true }),
   };
 }
 
 /** A tool nobody declared needs an approval even at level `none`. */
 export function needsApproval(level: ApprovalLevel, tool: ToolInfo): boolean {
-  if (!tool.known || level === 'every_step') return true;
+  if (!tool.known || tool.approvalRequired || level === 'every_step') return true;
   // Before the plan is approved nothing may change; the server lets the rest pass afterwards.
   if (level === 'plan') return tool.effect !== 'read';
   return level !== 'none' && tool.effect === 'external';

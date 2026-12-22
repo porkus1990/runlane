@@ -14,6 +14,7 @@ export interface ApprovalRequest {
   preview: string | null;
   /** The concrete call, e.g. recipient, subject and text of a mail. */
   input: Record<string, unknown>;
+  binding?: string;
 }
 
 export interface ApprovalAnswer {

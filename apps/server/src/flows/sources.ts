@@ -5,6 +5,7 @@ import type { Actor } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { client, digest, invalid, stale, unavailable, type Client } from './http.ts';
+import { readSentry, sentrySnapshot } from './sentry.ts';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,180}$/);
 const required = z.string().trim().min(1);
@@ -53,6 +54,7 @@ export type Source = {
   privateText?: boolean;
   tabs?: { id: string; title: string }[];
   selectedTab?: string;
+  sentry?: z.infer<typeof sentrySnapshot>;
 };
 
 async function read({ call, conn, tenant }: Client, key: string, tab?: string): Promise<Source> {
@@ -116,30 +118,6 @@ async function read({ call, conn, tenant }: Client, key: string, tab?: string): 
         title: i.fields.summary,
         body: i.fields.status.name + '\n\n' + textTree(i.fields.description),
         url: 'https://' + tenant + '.atlassian.net/browse/' + i.key,
-      };
-    }
-    case 'sentry': {
-      if (!/^\d+$/.test(key)) throw invalid();
-      const i = z
-        .object({
-          id,
-          shortId: id,
-          title: required,
-          lastSeen: required,
-          count: z.union([z.number(), z.string()]),
-          status: required,
-          permalink: z.string().regex(/^https:\/\/(?:[a-z0-9-]+\.)?sentry\.io\//),
-          lastRelease: z.object({ version: required }).nullish(),
-        })
-        .parse(await call('/issues/' + key + '/'));
-      // Do not import stack traces, events, request data, cookies or user records.
-      return {
-        id: i.id,
-        key: i.shortId,
-        title: i.title.replace(/\b\S+@\S+\.\S+/g, '[…]'),
-        version: i.lastSeen,
-        body: [i.status, '× ' + i.count, 'Release ' + (i.lastRelease?.version ?? '—')].join('\n'),
-        url: i.permalink,
       };
     }
     case 'notion': {
@@ -207,12 +185,18 @@ export async function source(
   actor: Actor,
   key: string,
   tab?: string,
+  project?: string,
 ) {
   const c = client(ctx, connection, actor);
   try {
     const selected = selectedTypes.includes(c.conn.type);
     if (selected && tab) throw invalid();
-    const item = selected ? await selectedSource(c, key) : await read(c, key, tab);
+    if (c.conn.type === 'sentry' && tab) throw invalid();
+    const item: Source = selected
+      ? await selectedSource(c, key)
+      : c.conn.type === 'sentry'
+        ? await readSentry(c, key, project)
+        : await read(c, key, tab);
     c.fresh();
     const clean = (s: string) =>
       ctx.redactor
@@ -233,7 +217,9 @@ export async function source(
       version: clean(item.version),
       provider: c.conn.type,
       stamp: c.stamp,
-      tenant: selected ? digest([c.tenant, c.conn.config['scope']]) : (c.tenant ?? ''),
+      tenant:
+        item.sentry?.scope ??
+        (selected ? digest([c.tenant, c.conn.config['scope']]) : (c.tenant ?? '')),
     };
   } catch (error) {
     if (error instanceof AppError) throw error;

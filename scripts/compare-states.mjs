@@ -534,6 +534,13 @@ try {
       }
     }
     if (path === 'connections' && method === 'POST' && body.secret?.length >= 8) {
+      if (body.type === 'sentry') {
+        assert.deepEqual(body.config, {
+          organization: 'demo-org',
+          sentryProject: 'frontend',
+          project: spaces[0].id,
+        });
+      }
       const account = {
         ...makeConnection(body.type, body.name),
         config: body.config,
@@ -1017,6 +1024,13 @@ try {
                 await dialog
                   .getByRole('textbox', { name: /Cloud-Subdomain/ })
                   .fill('runlane-fixture');
+              }
+              if (type === 'sentry') {
+                await dialog.getByLabel('Sentry-Organisationsslug').fill('demo-org');
+                await dialog.getByLabel('Sentry-Projektslug').fill('frontend');
+                await dialog
+                  .getByRole('combobox', { name: 'Zielprojekt' })
+                  .selectOption({ index: 1 });
               }
               if (type === 'jira')
                 await dialog.getByRole('textbox', { name: /E-Mail/ }).fill('fixture@example.test');

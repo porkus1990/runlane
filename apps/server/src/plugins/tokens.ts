@@ -15,6 +15,7 @@ interface Entry {
   connectionId: string;
   once: boolean;
   stamp: string;
+  grant?: (() => boolean) | undefined;
 }
 
 /** The public address first; loopback covers the embedded runner if that is not reachable. */
@@ -40,11 +41,11 @@ function createPluginTokens(ctx: AppContext) {
   };
 
   return {
-    issue(runId: string, connectionId: string): string {
+    issue(runId: string, connectionId: string, grant?: () => boolean): string {
       for (const [ticket, entry] of entries) {
         if (!active(entry.runId)) entries.delete(ticket);
       }
-      return add({ runId, connectionId, stamp: revision(ctx, connectionId), once: true });
+      return add({ runId, connectionId, stamp: revision(ctx, connectionId), once: true, grant });
     },
 
     /** `null` if the ticket is unknown, spent or its run is over. */
@@ -55,14 +56,19 @@ function createPluginTokens(ctx: AppContext) {
       if (entry.once) entries.delete(ticket);
       const valid = () =>
         active(entry.runId) &&
+        (entry.grant?.() ?? true) &&
         !!ctx.repos.connections.get(entry.connectionId)?.secret_ref &&
         !includesDocuments(ctx.connections.get(entry.connectionId).scopes) &&
         entry.stamp === revision(ctx, entry.connectionId);
       if (!valid()) return null;
-      const access_token = await ctx.connections.googleAccessToken(entry.connectionId, {
-        actor: `agent:${entry.runId}`,
-        purpose: 'plugin.run',
-      });
+      const access_token = await ctx.connections.googleAccessToken(
+        entry.connectionId,
+        {
+          actor: `agent:${entry.runId}`,
+          purpose: 'plugin.run',
+        },
+        entry.grant !== undefined,
+      );
       if (!valid()) return null;
       const renew = entry.once ? add({ ...entry, once: false }) : ticket;
       return { access_token, renew };

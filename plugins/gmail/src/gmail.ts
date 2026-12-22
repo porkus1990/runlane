@@ -4,6 +4,7 @@
  * https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/get
  * https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send
  * https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/create
+ * https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/send
  */
 import { createGoogleClient, type GoogleClient } from '@werkbank/plugin-sdk';
 

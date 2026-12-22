@@ -9,7 +9,8 @@ import { buildApp } from '../app.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import { hashToken } from '../auth/tokens.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
-import { readLinked } from './links.ts';
+import { linkFor, readLinked } from './links.ts';
+import { digest } from './http.ts';
 
 let app: FastifyInstance, dir: string, cookies: Record<string, string>, project: string;
 const calls: { url: string; body: string; auth: string }[] = [];
@@ -21,6 +22,9 @@ let version = 'v1',
   rotate = '';
 let jiraComment: { key: string; value: unknown }[] | undefined;
 let loseJiraReceipt = false;
+let sentryStatus = 'unresolved';
+let sentryHttp: number | undefined;
+const sentryEvents = 'discard-sentry-event';
 const page = '10000000000000000000000000000001';
 const mock: typeof fetch = async (input, init) => {
   expect(init?.redirect).toBe('error');
@@ -108,18 +112,32 @@ const mock: typeof fetch = async (input, init) => {
       },
     });
   }
-  if (url === 'https://sentry.io/api/0/issues/42/')
+  if (url === 'https://sentry.io/api/0/projects/demo-org/frontend/')
+    return Response.json({ id: '32', slug: 'frontend' });
+  if (/^https:\/\/sentry\.io\/api\/0\/organizations\/demo-org\/issues\/4[23]\/$/.test(url)) {
+    if (sentryHttp) {
+      return new Response(sentryHttp === 204 ? null : sentryEvents, {
+        status: sentryHttp,
+        headers: { 'Retry-After': '8' },
+      });
+    }
     return Response.json({
-      id: '42',
+      id: url.split('/').at(-2),
       shortId: 'ERR-2',
-      title: 'Error a@test.net token=12345678',
-      status: 'open',
-      lastSeen: version,
-      count: '12',
+      title: 'Error ' + sentryEvents,
+      status: sentryStatus,
+      lastSeen: version === 'v1' ? '2026-01-01T10:00:00Z' : '2026-01-01T10:01:00Z',
+      count: version === 'v1' ? '12' : '18',
       lastRelease: { version: 'rel-' + version },
-      permalink: 'https://sentry.io/issues/42/',
-      request: { cookies: 'discard-me' },
+      permalink: 'https://demo-org.sentry.io/issues/42/',
+      project: url.endsWith('/42/')
+        ? { id: '32', slug: 'frontend' }
+        : { id: '33', slug: 'foreign' },
+      latestEvent: { exception: sentryEvents },
+      stacktrace: sentryEvents,
+      request: { cookies: sentryEvents },
     });
+  }
   if (url.startsWith('https://api.notion.com/v1/pages/'))
     return Response.json({
       id: page,
@@ -172,6 +190,8 @@ beforeEach(async () => {
   revoke = fail = false;
   jiraComment = undefined;
   loseJiraReceipt = false;
+  sentryStatus = 'unresolved';
+  sentryHttp = undefined;
   rotate = '';
   dir = await mkdtemp(join(tmpdir(), 'runlane-flow-'));
   app = await createTestApp({ WERKBANK_DATA: dir, WERKBANK_BACKUP: '0' }, undefined, mock);
@@ -199,7 +219,9 @@ const connect = (type: string) =>
           ? { tenant: 'acme', email: 'test@example.com' }
           : type === 'google'
             ? { client_id: 'client' }
-            : {},
+            : type === 'sentry'
+              ? { organization: 'demo-org', sentryProject: 'frontend', project }
+              : {},
       secret,
     },
     'system',
@@ -263,13 +285,77 @@ test.each(['linear', 'jira'])(
 );
 test('Sentry recurrence updates the original group and excludes raw event fields', async () => {
   const connection = connect('sentry');
-  const { card } = await link(connection, '42');
+  sentryStatus = 'resolved';
+  const { card, preview } = await link(connection, '42');
+  expect(preview.url).toBe('https://demo-org.sentry.io/issues/42/');
+  expect(preview.body).toContain('× 12');
+  expect(preview.body).not.toContain(sentryEvents);
+  sentryStatus = 'unresolved';
   version = 'v2';
+  expect(await link(connection, '42')).toMatchObject({
+    card,
+    preview: { sentryChange: 'regression' },
+  });
   expect((await link(connection, '42')).card).toEqual(card);
   const rows = app.ctx.repos.cards.list();
   expect(rows).toHaveLength(1);
   expect(rows[0]?.body).toContain('rel-v2');
-  expect(JSON.stringify(rows)).not.toMatch(/discard-me|12345678|a@test.net/);
+  expect(rows[0]?.body).toContain('× 18');
+  expect(rows[0]?.body).toContain('Regression');
+  expect(
+    JSON.stringify([rows, app.ctx.repos.auditLog.list(), app.ctx.repos.settings.list()]),
+  ).not.toContain(sentryEvents);
+  const foreign = await post('preview', { connection, project, key: '43' }, 404);
+  expect(JSON.stringify(foreign)).not.toMatch(/foreign|ERR-2|discard-sentry-event/);
+});
+test('Sentry marks more occurrences and adopts an existing connection’s legacy card', async () => {
+  const connection = connect('sentry');
+  const { card } = await link(connection, '42');
+  const row = app.ctx.repos.cards.list()[0]!;
+  const linkRow = linkFor(app.ctx, row.id)!;
+  const scope = linkRow.sentry!.scope;
+  const { sentry: _sentry, ...oldLink } = linkRow;
+  const key = 'flow.item.' + digest([project, 'sentry', scope, '42']);
+  app.ctx.repos.settings.delete(app.ctx.repos.settings.findByKey(key)!.id);
+  app.ctx.repos.settings.setValue('flow.item.' + digest([project, 'sentry', '', '42']), row.id);
+  app.ctx.repos.settings.setValue('flow.card.' + row.id, oldLink);
+  expect((await link(connection, '42')).card).toEqual(card);
+  version = 'v2';
+  expect(await link(connection, '42')).toMatchObject({
+    card,
+    preview: { sentryChange: 'increase' },
+  });
+  expect(app.ctx.repos.cards.list()).toHaveLength(1);
+  expect(app.ctx.repos.cards.list()[0]?.body).toContain('↑ × 18');
+});
+test('Sentry refuses missing bindings, wrong Runlane project and revoked provider access', async () => {
+  const connection = connect('sentry');
+  const input = { connection, project, key: '42' };
+  const other = (await post('/api/projects', { name: 'Other', slug: 'other' }, 201)).project.id;
+  await post('preview', { ...input, project: other }, 404);
+  expect(calls).toHaveLength(0);
+  const preview = await post('preview', input);
+  for (const [status, code] of [
+    [401, 'flows.sentry_auth'],
+    [403, 'flows.denied'],
+    [429, 'flows.sentry_rate'],
+    [204, 'flows.unavailable'],
+  ] as const) {
+    sentryHttp = status;
+    const result = await post(
+      'import',
+      { ...input, token: preview.token },
+      status === 204 ? 502 : status,
+    );
+    expect(result.error.code).toBe(code);
+    expect(JSON.stringify(result)).not.toContain(sentryEvents);
+    if (status === 429) expect(result.error.details).toEqual({ retryAfter: 8 });
+  }
+  expect(app.ctx.repos.cards.list()).toHaveLength(0);
+  const { id } = app.ctx.repos.connections.update(connection, { config: {} })!;
+  const callCount = calls.length;
+  await post('preview', { ...input, connection: id }, 422);
+  expect(calls).toHaveLength(callCount);
 });
 test.each([
   ['google', 'doc1'],

@@ -6,7 +6,7 @@
 import { createGateway, type Gateway, type GatewayOptions } from '@werkbank/mcp-gateway';
 import type { Run } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
-import type { RunPlugins } from './runtime.ts';
+import { toolGrantBinding, toolStillGranted, type RunPlugins } from './runtime.ts';
 
 type Config = NonNullable<RunPlugins['config']>;
 
@@ -33,7 +33,12 @@ export function createPluginHost() {
       if (gateway) return gateway;
       const wanted = prepared.get(run.id) ?? config();
       if (!wanted) return null;
-      gateway = createGateway({ ...options, config: wanted });
+      gateway = createGateway({
+        ...options,
+        config: wanted,
+        toolStillGranted: (tool) => toolStillGranted(wanted, tool),
+        toolGrantBinding: (tool) => toolGrantBinding(wanted, tool),
+      });
       running.set(run.id, gateway);
       gateway.catch(() => running.delete(run.id));
       return gateway;

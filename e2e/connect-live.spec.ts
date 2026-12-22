@@ -24,7 +24,7 @@ test.beforeEach(async ({ baseURL, page }) => {
 
 async function createAccount(
   request: APIRequestContext,
-  type: 'linear' | 'jira',
+  type: 'linear' | 'jira' | 'sentry',
   secret: string,
   config: Record<string, string> = {},
 ) {
@@ -245,5 +245,44 @@ test('inline Gmail setup requests consent and disabling the plugin keeps the sha
   } finally {
     await removeAccount(page.request, account.id);
     await page.request.delete('/api/plugins/gmail');
+  }
+});
+test('mobile Sentry target changes require a replacement token and persist in the project', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const projectResponse = await page.request.post('/api/projects', {
+    data: { name: 'Sentry-Test', slug: 'sentry-target' },
+  });
+  expect(projectResponse.ok()).toBe(true);
+  const project = (await projectResponse.json()).project.id;
+  const config = { organization: 'demo-org', sentryProject: 'frontend', project };
+  const account = await createAccount(page.request, 'sentry', 'synthetic-sentry-key-old1', config);
+  try {
+    const attempts = await blockProviderChecks(page, account.id);
+    const dialog = await openAccount(page, 'Sentry', account);
+    const organization = dialog.getByLabel('Sentry-Organisationsslug');
+    const sentryProject = dialog.getByLabel('Sentry-Projektslug');
+    const secret = dialog.locator('input[type=password]');
+    await expect(organization).toHaveValue(config.organization);
+    await expect(dialog.getByRole('combobox', { name: 'Zielprojekt' })).toHaveValue(project);
+    await expect(sentryProject).toHaveValue('frontend');
+    await expect(secret).toHaveJSProperty('required', false);
+    await sentryProject.fill('backend');
+    await expect(secret).toHaveJSProperty('required', true);
+    const save = dialog.getByRole('button', { name: 'Speichern und prüfen', exact: true });
+    await expect(save).toBeDisabled();
+    await secret.fill('synthetic-sentry-key-new2');
+    await save.click();
+    await expect(dialog.getByRole('alert')).toHaveText('Der Server ist nicht erreichbar.');
+    expect(attempts).toEqual(['POST']);
+    expect(await readAccount(page.request, account.name)).toMatchObject({
+      id: account.id,
+      config: { ...config, sentryProject: 'backend' },
+      secret_hint: '…new2',
+    });
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  } finally {
+    await removeAccount(page.request, account.id);
   }
 });

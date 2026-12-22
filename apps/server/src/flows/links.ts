@@ -5,6 +5,7 @@ import { cardRef, findProject } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { denied, digest, invalid, revision, stale } from './http.ts';
 import { source } from './sources.ts';
+import { sentryChange, sentrySnapshot } from './sentry.ts';
 
 const linkSchema = z.object({
   card: z.string(),
@@ -16,6 +17,7 @@ const linkSchema = z.object({
   local: z.string(),
   remote: z.string(),
   knowledge: z.boolean(),
+  sentry: sentrySnapshot.optional(),
 });
 const localHash = ({ title, body }: { title: string; body: string }) => digest([title, body]);
 export const linkFor = (ctx: AppContext, id: string) =>
@@ -26,12 +28,19 @@ export async function inspect(
   actor: Actor,
   input: { connection: string; project: string; key: string; tab?: string | undefined },
 ) {
-  const item = await source(ctx, input.connection, actor, input.key, input.tab);
-  const scope = item.provider === 'google' ? 'googledrive' : item.provider;
   const project = findProject(ctx, input.project);
+  if (project.archived) throw stale();
+  const item = await source(ctx, input.connection, actor, input.key, input.tab, project.id);
+  const scope = item.provider === 'google' ? 'googledrive' : item.provider;
   const identity = digest([project.id, scope, item.tenant, item.id]);
   const key = 'flow.item.' + identity;
-  const bound = ctx.repos.settings.findByKey(key)?.value;
+  const scoped = ctx.repos.settings.findByKey(key)?.value;
+  const legacyKey = item.sentry && 'flow.item.' + digest([project.id, scope, '', item.id]);
+  const legacy = legacyKey && ctx.repos.settings.findByKey(legacyKey)?.value;
+  const legacyLink = typeof legacy === 'string' ? linkFor(ctx, legacy) : undefined;
+  const bound =
+    scoped ??
+    (legacyLink?.connection === input.connection && !legacyLink.sentry ? legacy : undefined);
   const externalRef = {
     provider: item.provider,
     type: item.privateText ? 'source' : 'issue',
@@ -41,7 +50,6 @@ export async function inspect(
   const current = typeof bound === 'string' ? ctx.repos.cards.get(bound) : undefined;
   const prev = current && linkFor(ctx, current.id);
   if (
-    project.archived ||
     (bound &&
       (!prev ||
         !current ||
@@ -52,19 +60,23 @@ export async function inspect(
         (current.external_ref.provider !== item.provider &&
           ![item.provider, current.external_ref.provider].every((t) =>
             ['google', 'googledrive'].includes(t),
-          ))))
+          )))) ||
+    (item.sentry && prev?.sentry && item.version < prev.version)
   )
     throw stale();
   const column = ctx.repos.columns
     .listByProject(project.id)
     .find((c) => c.role === 'backlog' && c.trigger?.on_enter !== 'start_run');
   if (!current && !column) throw invalid();
+  const change = item.sentry && sentryChange(item.sentry, prev?.sentry);
+  const body = change === 'increase' ? item.body.replace('\n× ', '\n↑ × ') : item.body;
   const fields = {
     title: item.title,
     body: [
       item.provider + ' · ' + item.key + ' · ' + item.version,
       item.url,
-      item.privateText ? 'Runlane MCP · read_source' : item.body,
+      item.privateText ? 'Runlane MCP · read_source' : body,
+      ...(change === 'regression' ? ['Regression'] : []),
     ].join('\n\n'),
   };
   const conflict = Boolean(
@@ -93,6 +105,7 @@ export async function inspect(
     selectedTab: item.selectedTab,
     excerpt: item.privateText ? item.body.slice(0, 3200) : undefined,
     knowledge: !!item.privateText,
+    sentryChange: change,
     conflict,
     token,
     ref: current && cardRef(project, current),
@@ -114,7 +127,8 @@ export async function inspect(
           // Recheck under the write lock. Two imports can finish their provider reads together.
           const now = ctx.repos.settings.findByKey(key)?.value;
           if (
-            now !== bound ||
+            now !== scoped ||
+            (legacyKey && ctx.repos.settings.findByKey(legacyKey)?.value !== legacy) ||
             digest(ctx.repos.projects.get(project.id)) !== digest(project) ||
             (current &&
               (digest(ctx.repos.cards.get(current.id)) !== digest(current) ||
@@ -142,6 +156,7 @@ export async function inspect(
             local: localHash(card),
             remote,
             knowledge: !!item.privateText,
+            ...(item.sentry && { sentry: { ...item.sentry, change } }),
           });
           ctx.repos.auditLog.create({
             action: current ? 'flow.refreshed' : 'flow.linked',

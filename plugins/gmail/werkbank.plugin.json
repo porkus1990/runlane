@@ -19,9 +19,21 @@
     "env": { "GOOGLE_TOKEN": "${connection.google.access_token}" }
   },
   "tools": {
-    "gmail.search": { "effect": "read" },
-    "gmail.create_draft": { "effect": "internal" },
-    "gmail.send": { "effect": "external", "approval_preview": "email" }
+    "gmail.search": {
+      "effect": "read",
+      "google_scopes": ["https://www.googleapis.com/auth/gmail.readonly"]
+    },
+    "gmail.create_draft": {
+      "effect": "internal",
+      "approval_preview": "email",
+      "google_scopes": ["https://www.googleapis.com/auth/gmail.compose"]
+    },
+    "gmail.send": {
+      "effect": "external",
+      "approval_preview": "email",
+      "approval_required": true,
+      "google_scopes": ["https://www.googleapis.com/auth/gmail.send"]
+    }
   },
   "card_kinds": [
     {

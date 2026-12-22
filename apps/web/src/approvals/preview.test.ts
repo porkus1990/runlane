@@ -3,11 +3,20 @@ import { edited, preview } from './preview.ts';
 
 describe('preview', () => {
   test('a mail shows every field, unknown ones too', () => {
-    const input = { to: ['a@x.de', 'b@x.de'], subject: 'Hallo', body: 'Text', attach: ['c.pdf'] };
+    const input = {
+      to: ['a@x.de', 'b@x.de'],
+      subject: 'Hallo',
+      body: 'Text',
+      attach: ['c.pdf'],
+      thread_id: 'fixture-thread',
+      draft_id: 'fixture-draft',
+    };
     const shown = preview({ tool: 'gmail.send', preview: 'email', input });
     expect(shown.fields.map((f) => [f.label, f.value])).toEqual([
       ['to', 'a@x.de, b@x.de'],
       ['subject', 'Hallo'],
+      ['thread_id', 'fixture-thread'],
+      ['draft_id', 'fixture-draft'],
     ]);
     expect(shown.body?.value).toBe('Text');
     expect(shown.rest).toEqual({ attach: ['c.pdf'] });
@@ -35,4 +44,25 @@ describe('preview', () => {
       s: 'y',
     });
   });
+});
+
+test('shows the event time zone, attendees and elapsed minutes across a clock change', () => {
+  const shown = preview({
+    tool: 'google-calendar.create_event',
+    preview: 'event',
+    input: {
+      title: 'Calendar fixture',
+      start: '2026-10-25T02:10:00+02:00',
+      end: '2026-10-25T02:40:00+01:00',
+      time_zone: 'Europe/Berlin',
+      attendees: ['participant@example.org'],
+    },
+  });
+  expect(shown.fields).toEqual(
+    expect.arrayContaining([
+      { label: 'time_zone', key: 'time_zone', value: 'Europe/Berlin' },
+      { label: 'attendees', key: 'attendees', value: 'participant@example.org' },
+      { label: 'duration_minutes', key: 'event_duration', value: '90', readOnly: true },
+    ]),
+  );
 });

@@ -49,6 +49,7 @@
     "no_scopes": "Aktiviere zuerst ein Plugin, das Google braucht (z. B. Gmail).",
     "not_connected": "Google ist noch nicht verbunden.",
     "invalid_grant": "Google hat die Anmeldung zurückgezogen oder sie ist abgelaufen. Bitte neu verbinden.",
+    "scope_changed": "Die Google-Berechtigungen haben sich geändert. Bitte neu verbinden.",
     "invalid_client": "Google lehnt Client-ID oder Client-Schlüssel ab.",
     "unreachable": "Google ist nicht erreichbar.",
     "failed": "Google meldet einen Fehler."

@@ -94,7 +94,7 @@
     "notion": "Integration mit Lesezugriff auf die ausgewählte Seite. Nur Text der obersten Ebene.",
     "jira": "Jira Cloud API-Token zum Lesen von Tickets und optional zum Kommentieren.",
     "linear": "Persönlicher API-Schlüssel für Ticketzugriff und optional Kommentare.",
-    "sentry": "Sentry-Token mit Lesezugriff auf Fehlergruppen. Keine einzelnen Ereignisse.",
+    "sentry": "Sentry-Token mit project:read und event:read für die gewählte Organisation und das gewählte Projekt.",
     "slack": "Slack-Bot-Token mit chat:write. Der Bot muss Mitglied des Kanals sein.",
     "teams": "Delegiertes Microsoft-Graph-Token mit ChannelMessage.Send. Bei Ablauf Zugang erneuern.",
     "figma": "Persönlicher Token für Frame-Maße und Ebenen. Kein Bildexport.",
@@ -113,6 +113,9 @@
     "stale": "Zugang, Karte oder Quelle hat sich geändert oder ist gesperrt. Aktualisiere die Quelle und prüfe die Vorschau erneut.",
     "denied": "Kein Zugriff. Prüfe die Freigabe beim Dienst und die Projektrolle.",
     "unavailable": "Quelle nicht lesbar. Prüfe ID, Berechtigungen, Dateityp und Größe.",
+    "sentry_auth": "Sentry hat das Lesetoken abgelehnt. Erneuere den Zugang unter Integrationen.",
+    "sentry_rate": "Sentry begrenzt die Anfragen. Warte vor dem nächsten Versuch.",
+    "sentry_target": "Lege unter Integrationen die Sentry-Organisation, das Sentry-Projekt und das Zielprojekt fest.",
     "unknown": "Versand unklar. Prüfe beim Empfänger, ob die Nachricht angekommen ist. Öffne dann die Versandvorschau erneut.",
     "rejected": "Der Dienst hat den Versand abgelehnt. Prüfe Ziel, Schreibrechte und Kontolimits. Es wurde nichts erneut versendet.",
     "discord_disabled": "Schalte Antworten für diesen Discord-Kanal ein, bevor du die Versandvorschau erstellst.",
@@ -128,6 +131,14 @@
   "uncertain": "Ungeklärter Versand",
   "providerTenant": "Subdomain oder HubSpot-Portal-ID",
   "readOnly": "Nur Lesezugriff. Prüfung mit echtem Konto ausstehend.",
+  "sentry": {
+    "organization": "Sentry-Organisationsslug",
+    "sentryProject": "Sentry-Projektslug",
+    "metadata": "Die Karte zeigt Gruppen-ID, Häufigkeit, letzte Sichtung, Release und Zustand.",
+    "open": "Gruppe in Sentry öffnen",
+    "regression": "Regression erkannt.",
+    "increase": "Mehr Vorkommnisse seit der letzten Übernahme."
+  },
   "scope": {
     "figma": "Dateischlüssel",
     "asana": "Projekt-ID",

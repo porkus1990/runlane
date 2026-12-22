@@ -24,6 +24,9 @@ export interface GatewayOptions {
   log?: CallLog;
   /** Reserve before the upstream write. Only a positive reply confirms it. */
   reserveExternal?: (tool: string, fingerprint: string) => () => void;
+  /** Recheck a tool's current connection and plugin grant before forwarding. */
+  toolStillGranted?: (tool: string) => boolean;
+  toolGrantBinding?: (tool: string) => string | undefined;
   /** Removes what the server knows to be secret from the results the agent gets. */
   redact?: (text: string) => string;
   /** Diagnostics; secrets are already removed. */
@@ -148,6 +151,7 @@ export async function createGateway(options: GatewayOptions): Promise<Gateway> {
     let args = input;
     let decision: CallRecord['decision'] = 'allowed';
     if (needsApproval(config.approval_level, entry.info)) {
+      const binding = options.toolGrantBinding?.(entry.info.id);
       let answer: ApprovalAnswer | null = null;
       let reason = 'Es gibt noch keinen Freigabedienst.';
       if (approvals) {
@@ -161,6 +165,7 @@ export async function createGateway(options: GatewayOptions): Promise<Gateway> {
               effect: entry.info.effect,
               preview: entry.info.approvalPreview,
               input,
+              ...(binding ? { binding } : {}),
             },
             signal,
           );
@@ -182,7 +187,7 @@ export async function createGateway(options: GatewayOptions): Promise<Gateway> {
         return failure(`Nicht ausgeführt: ${entry.info.id} braucht eine Freigabe. ${reason}`);
       }
       args = answer.input ?? input;
-      if (answer.hash !== callHash(entry.plugin.id, entry.info.id, args)) {
+      if (answer.hash !== callHash(entry.plugin.id, entry.info.id, args, binding)) {
         record('denied', null, 'Freigabe passt nicht zum Aufruf.');
         return failure(`Nicht ausgeführt: Die Freigabe passt nicht zu diesem Aufruf.`);
       }
@@ -215,6 +220,10 @@ export async function createGateway(options: GatewayOptions): Promise<Gateway> {
     signal: AbortSignal,
   ): Promise<CallToolResult> {
     try {
+      if (options.toolStillGranted?.(entry.info.id) === false) {
+        record('denied', null, 'Google-Zugriff geändert. / Google access changed.');
+        return failure('Google-Zugriff geändert. / Google access changed.');
+      }
       const confirm =
         entry.info.effect === 'external'
           ? options.reserveExternal?.(entry.info.id, callHash(entry.plugin.id, entry.info.id, args))
@@ -249,7 +258,11 @@ export async function createGateway(options: GatewayOptions): Promise<Gateway> {
     }
     const record = recorder(entry, tool, started, input);
     const locked = hardLock(tool, entry.info.effect, input);
-    if (locked || hash !== callHash(plugin_id, tool, input) || signal.aborted) {
+    if (
+      locked ||
+      hash !== callHash(plugin_id, tool, input, options.toolGrantBinding?.(tool)) ||
+      signal.aborted
+    ) {
       record('denied', null, locked ?? 'Freigabe passt nicht zum Aufruf.');
       return failure(`Nicht ausgeführt: ${locked ?? 'Die Freigabe passt nicht zum Aufruf.'}`);
     }

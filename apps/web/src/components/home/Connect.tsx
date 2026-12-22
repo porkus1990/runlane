@@ -14,6 +14,7 @@ import {
   useInvalidateConnections,
   workspaceProviderTypes,
 } from '../connections/ConnectionAccount.tsx';
+import { SentryTargetFields, type SentryTarget } from '../connections/SentryTargetFields.tsx';
 import './Connect.css';
 
 export function ProviderActionsLink({ type, close }: { type: string; close: () => void }) {
@@ -31,10 +32,18 @@ export function ProviderActionsLink({ type, close }: { type: string; close: () =
 type Tool = (typeof workspaceProviderTypes)[number];
 type Accounts = { connections: PublicConnection[] };
 type Saved = { connection: PublicConnection };
-type Draft = { name?: string; tenant?: string; email?: string; secret?: string };
+type Draft = {
+  name?: string;
+  tenant?: string;
+  email?: string;
+  secret?: string;
+} & Partial<SentryTarget>;
 const hosts = { jira: '.atlassian.net', n8n: '.app.n8n.cloud' } as const;
 const tenantPattern = String.raw`[A-Za-z0-9](?:[A-Za-z0-9\-]{0,61}[A-Za-z0-9])?`;
-const configString = (account: PublicConnection | undefined, field: 'tenant' | 'email') => {
+const configString = (
+  account: PublicConnection | undefined,
+  field: 'tenant' | 'email' | keyof SentryTarget,
+) => {
   const value = account?.config[field];
   return typeof value === 'string' ? value : '';
 };
@@ -91,8 +100,22 @@ export function Connect({
   const tenant = draft.tenant ?? storedTenant;
   const email = draft.email ?? storedEmail;
   const secret = draft.secret ?? '';
+  const storedSentry = {
+    organization: configString(account, 'organization'),
+    sentryProject: configString(account, 'sentryProject'),
+    project: configString(account, 'project'),
+  };
+  const sentry = {
+    organization: draft.organization ?? storedSentry.organization,
+    sentryProject: draft.sentryProject ?? storedSentry.sentryProject,
+    project: draft.project ?? storedSentry.project,
+  };
   const changedTarget = Boolean(
-    host && (tenant.trim().toLowerCase() !== storedTenant || email.trim() !== storedEmail),
+    (host && (tenant.trim().toLowerCase() !== storedTenant || email.trim() !== storedEmail)) ||
+    (type === 'sentry' &&
+      (sentry.organization !== storedSentry.organization ||
+        sentry.sentryProject !== storedSentry.sentryProject ||
+        sentry.project !== storedSentry.project)),
   );
   const wantsUpdate = Boolean(
     account && (secret || changedTarget || label.trim() !== account.name),
@@ -118,7 +141,8 @@ export function Connect({
   const save = useMutation({
     mutationKey,
     mutationFn: async () => {
-      const config = host ? { tenant, ...(type === 'jira' ? { email } : {}) } : {};
+      const config =
+        type === 'sentry' ? sentry : host ? { tenant, ...(type === 'jira' ? { email } : {}) } : {};
       let current = account;
       if (!current || wantsUpdate) {
         const { connection } = await api<Saved>(
@@ -234,6 +258,7 @@ export function Connect({
                 onChange={(event) => edit('email', event.target.value)}
               />
             )}
+            {type === 'sentry' && <SentryTargetFields target={sentry} change={edit} />}
             <Field
               label={t(`secrets.${type}`)}
               type="password"

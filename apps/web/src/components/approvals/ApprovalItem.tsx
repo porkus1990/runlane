@@ -56,7 +56,10 @@ function initialValues(shown: Preview, request: Record<string, unknown>) {
   if (shown.kind === 'json' || shown.kind === 'diff') {
     return { json: JSON.stringify(input, null, 2) };
   }
-  const entries = [...shown.fields, ...(shown.body ? [shown.body] : [])];
+  const entries = [
+    ...shown.fields.filter((field) => !field.readOnly),
+    ...(shown.body ? [shown.body] : []),
+  ];
   return Object.fromEntries(entries.map((f) => [f.key, f.value])) as Record<string, string>;
 }
 

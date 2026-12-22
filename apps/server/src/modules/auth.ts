@@ -72,9 +72,10 @@ const auth: FastifyPluginAsync = async (app) => {
     return { ok: true };
   });
 
-  app.get('/api/auth/me', { config: { sessionOnly: true } }, async (request) => ({
-    user: request.auth?.kind === 'session' ? request.auth.user : null,
-  }));
+  app.get('/api/auth/me', { config: { sessionOnly: true } }, async (request, reply) => {
+    reply.header('Cache-Control', 'private, no-store');
+    return { user: request.auth?.kind === 'session' ? request.auth.user : null };
+  });
 };
 
 export default auth;

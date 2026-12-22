@@ -24,7 +24,11 @@ export const upstreamSchema = z.object({
   /** `tools` of the manifest; what is missing here counts as unknown. */
   tools: z.record(
     z.string(),
-    z.object({ effect: toolEffectSchema, approval_preview: z.string().optional() }),
+    z.object({
+      effect: toolEffectSchema,
+      approval_preview: z.string().optional(),
+      approval_required: z.literal(true).optional(),
+    }),
   ),
 });
 export type Upstream = z.infer<typeof upstreamSchema>;

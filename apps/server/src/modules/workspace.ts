@@ -72,6 +72,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         hint: status === 'needs_input' ? row.question : role === 'review' ? row.summary : null,
         missingBody: blocked && !row.has_body,
         missingRepo: blocked && missingRepo,
+        ...(row.gmailPending ? { gmailPending: true } : {}),
       };
     });
     if (view === 'counts')

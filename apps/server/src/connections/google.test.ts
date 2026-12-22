@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createGateway, type GatewayConfig } from '@werkbank/mcp-gateway';
 import { resolveTokens } from '@werkbank/mcp-gateway/token';
 import { pluginRuntime } from '../plugins/runtime.ts';
+import { reserveExternal } from '../runs/external.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
 const tmp = mkdtempSync(join(tmpdir(), 'werkbank-google-'));
@@ -241,6 +242,16 @@ describe('tokens of a run', () => {
     }
   });
 
+  test('the run config releases only the requested Gmail tools and protects send', () => {
+    const config = forRun(createRun().id).config!;
+    expect(config.tools).toEqual(['gmail.search', 'gmail.send']);
+    expect(config.plugins[0]?.tools['gmail.send']).toMatchObject({
+      effect: 'external',
+      approval_preview: 'email',
+      approval_required: true,
+    });
+  });
+
   test('dedicated document access cannot be delegated through an ordinary plugin ticket', async () => {
     const run = createRun();
     const ticket = pluginTokens(app.ctx).issue(run.id, id);
@@ -251,10 +262,82 @@ describe('tokens of a run', () => {
     expect(await pluginTokens(app.ctx).redeem(ticket)).toBeNull();
   });
 
-  test('without the needed scopes the plugin is skipped', () => {
-    app.ctx.repos.connections.update(id, { scopes: scopes.slice(0, 1) });
+  test('Gmail exposes only tools with their own granted scopes', () => {
+    app.ctx.repos.connections.update(id, {
+      scopes: ['https://www.googleapis.com/auth/gmail.readonly'],
+    });
+    const { config, skipped } = forRun(createRun().id);
+    expect(config?.tools).toEqual(['gmail.search']);
+    expect(skipped).toEqual([expect.stringContaining('gmail.send')]);
+  });
+
+  test('Drive-only grants expose no Gmail tools', () => {
+    app.ctx.repos.connections.update(id, {
+      scopes: ['https://www.googleapis.com/auth/drive.readonly'],
+    });
     const { config, skipped } = forRun(createRun().id);
     expect(config).toBeNull();
     expect(skipped[0]).toContain('Google');
+  });
+
+  test('disabling Gmail cancels outstanding Gmail tickets and preserves Calendar', async () => {
+    const calendarScope = 'https://www.googleapis.com/auth/calendar.events';
+    app.ctx.repos.connections.update(id, { scopes: [...scopes, calendarScope] });
+    const origin = { source: 'builtin', location: 'google-calendar' };
+    const { plugin } = (await call('POST', '/api/plugins/preview', origin)).json();
+    await call('POST', '/api/plugins', origin);
+    const enabled = await call('POST', '/api/plugins/google-calendar/enable', {
+      digest: plugin.digest,
+      permissions: plugin.permissions,
+    });
+    expect(enabled.json().plugin.enabled).toBe(true);
+    const run = createRun();
+    const gmail = gmailEnv(forRun(run.id).config!);
+    expect((await call('POST', '/api/plugins/gmail/disable')).statusCode).toBe(200);
+    await expect(resolveTokens(gmail, { renew: true })).rejects.toThrow('403');
+    const calendar = pluginRuntime(app.ctx).forRun({
+      runId: run.id,
+      cardId: null,
+      tools: ['gmail.search', 'google-calendar.list_events'],
+      approvalLevel: 'external',
+    });
+    expect(calendar.config?.plugins.map((plugin) => plugin.id)).toEqual(['google-calendar']);
+    expect(app.ctx.connections.get(id).scopes).toContain(calendarScope);
+  });
+
+  test('an unresolved Gmail write appears in the workspace inbox and blocks repeat sends', async () => {
+    const run = createRun();
+    reserveExternal(app.ctx, run.id, 'gmail.send', 'first-attempt');
+    expect(() => reserveExternal(app.ctx, run.id, 'gmail.send', 'changed-input')).toThrow();
+    app.ctx.repos.runs.update(run.id, { status: 'succeeded' });
+    const item = (await call('GET', '/api/workspace?view=overview'))
+      .json()
+      .rows.find((row: unknown[]) => row[0] === run.card_id);
+    expect(item?.[6]).toMatchObject({ gmailPending: true });
+    const detail = (await call('GET', '/api/cards/' + run.card_id)).json();
+    const operationId = detail.external_pending[0].id;
+    expect(
+      (
+        await call('POST', '/api/cards/' + run.card_id + '/resolve-external', {
+          operation_id: operationId,
+          performed: false,
+          reason: 'Unconfirmed delivery',
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect(
+      (
+        await call('POST', '/api/cards/' + run.card_id + '/resolve-external', {
+          operation_id: operationId,
+          performed: true,
+          reason: 'Verified receipt fixture',
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (await call('GET', '/api/workspace?view=overview'))
+        .json()
+        .rows.some((row: unknown[]) => row[0] === run.card_id),
+    ).toBe(false);
   });
 });

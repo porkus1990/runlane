@@ -16,8 +16,8 @@ function canonical(value: unknown): string {
   return JSON.stringify(value ?? null);
 }
 
-export function callHash(pluginId: string, tool: string, input: unknown): string {
+export function callHash(pluginId: string, tool: string, input: unknown, binding?: string): string {
   return createHash('sha256')
-    .update(canonical([pluginId, tool, input]))
+    .update(canonical(binding ? [pluginId, tool, input, binding] : [pluginId, tool, input]))
     .digest('hex');
 }

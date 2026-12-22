@@ -8,7 +8,7 @@ Der Ausbau startet bei `76c5479d7796f2c2b1ff64adfb6862e56d3e4c27`. Die Änderung
 2. **Ausführung**. Das Projektprofil entscheidet über den Zugriff. „Ohne Shell“ verlangt einen kompatiblen Runner und schließt unsichere Repository-Zugänge aus. Für Isolation fehlt noch ein attestierter VM-Dienst. Ein abgelehnter Start wechselt nicht selbständig in ein schwächeres Profil.
 3. **Kosten**. Die strikte Budgetkontrolle braucht eine aktuelle Preisversion und eine technisch durchsetzbare Obergrenze. Der lokale Testausführer demonstriert Reservierung, Ablauf, Abrechnung und Sperre. Geplante Zuweisungen an echte Anbieter bleiben bis zu einem belastbaren Nachweis gesperrt. Bestehende normale Läufe ohne strikten Modus können weiterhin Kosten verursachen. Vorschau und nachträgliche Messung sind keine Garantie.
 4. **Rückfragen und Modelle**. Ein Agent kann Antwortoptionen mit Empfehlung und Konsequenzen senden. Die Antwort bleibt bearbeitbar. Die Modellübersicht zählt Wiederholungen und fehlende Kosten getrennt. Ein Vergleich braucht mindestens 20 vergleichbare Fälle je Gruppe und ändert keine Auswahl automatisch.
-5. **Verbindungen**. Unter Einstellungen zeigt „Konnektoren und Nachweise“ alle K/V-Paare und die Browserprüfung. „Tickets, Wissen und Chat“ bietet eine Vorschau für ausgewählte Quellen. Der Import einer unbekannten Quelle begründet keine Schreibfreigabe. [Anleitung zu Quellen und Versand](quellen-und-versand.md) und [Discord](discord.md).
+5. **Verbindungen**. Unter Einstellungen zeigt „Konnektoren und Nachweise“ alle K/V-Paare und die Browserprüfung. „Tickets, Wissen und Chat“ bietet eine Vorschau für ausgewählte Quellen. Der Import einer unbekannten Quelle begründet keine Schreibfreigabe. [Quellen und Versand](quellen-und-versand.md), [Discord](discord.md), [Sentry](sentry.md), [Gmail](gmail.md) und [Kalender](google-calendar.md).
 6. **Anmeldung**. Vor dem Aktivieren verpflichtender OIDC-Anmeldung müssen bestätigter MFA-Kontext und frische Anmeldezeit verfügbar sein. Prüfe den Rückweg mit einem zweiten Administrator. [Betriebsgrenzen und OIDC](enterprise.md).
 
 7. **Übergabe**. Bei der Abnahme lassen sich Kriterien, Tests, Prüfsummen und versionierte Ergebnisse für Nachfolger freigeben. Ein Widerruf stoppt die weitere Verwendung. Den Ausgangs-Commit gibt der Prüfer an. Für eine unabhängige Bestätigung am echten Repository fehlen noch Anbieterbelege.
@@ -18,7 +18,7 @@ Der Ausbau startet bei `76c5479d7796f2c2b1ff64adfb6862e56d3e4c27`. Die Änderung
 
 | Ziel | Build und lokale Prüfung | Herausgeber und Rückweg | Entscheidung |
 |---|---|---|---|
-| Linux x64 | Entwicklungsarchiv, Einrichtung, Neustart und Kopplung lokal geprüft | Kein veröffentlichter signierter Kandidat. Rückkehr mit Nutzdaten je Kandidat ausstehend | Lokaler Test |
+| Linux x64 | Entwicklungsarchiv, Einrichtung, Neustart und Kopplung lokal geprüft. Updateprobe mit identischer Binärdatei und simulierter Vorgängerversion | Kein veröffentlichter signierter Kandidat. Rückkehr mit einem echten Vorgänger ausstehend | Lokaler Test |
 | Linux ARM64 | Nativer Lauf ausstehend | Signatur und Rückkehr offen | Offen |
 | Windows x64 | Nativer Lauf und Dienstrechte ausstehend | Signatur und Rückkehr offen | Offen |
 | WSL | Fallback simuliert. Eigene Installation ausstehend | Dienst und Rückkehr offen | Offen |
@@ -37,6 +37,7 @@ Vor einem Upgrade eine Datenkopie und die zugehörigen Schlüssel sichern. Die n
 - [Lokale Messungen und Anbieterbelege](plan-evidence.md) und [Bildzustände](state-evidence.md) dokumentieren getrennte Nachweisarten. Ein grüner Kontoabruf belegt weder Versand noch Widerruf.
 - `node scripts/check-readme-media.mjs` prüft die Dateiverweise der beiden README-Sprachen.
 - Nach dem Web-Build prüft `node scripts/measure-overview.mjs --pilot` zwei Serien mit je 100 Navigationen und zehn frischen Browserkontexten, Ressourcenzahlen und übertragenen Bytes. Die kalten Kontexte messen leeren Browsercache bei laufendem Server. Für einen belastbaren Vergleich den gleichen Rechner ohne konkurrierende Tests verwenden.
+- JavaScript und CSS ab 1 KiB stehen beim Web-Build in Brotli und gzip zur Verfügung, wenn die komprimierte Datei kleiner ist. Der Webserver berücksichtigt `Accept-Encoding`, liefert für ältere Clients das Original und hält angemeldete Nutzerdaten aus dem öffentlichen Asset-Cache heraus.
 - `node scripts/measure-board.mjs` verwendet 100, 1.000 und 10.000 synthetische Karten. Laufzeitberichte und private Belege bleiben außerhalb der Versionsverwaltung.
 
 Die [Paketliste](arbeitspakete.md) unterscheidet den vorhandenen Umfang und die ausstehende Abnahme je Auftrag.

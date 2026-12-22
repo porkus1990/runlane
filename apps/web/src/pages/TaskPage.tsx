@@ -159,7 +159,7 @@ function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean 
                     />
                   </label>
                   <div className="options">
-                    {[true, false].map((performed) => (
+                    {(op.tool === 'gmail.send' ? [true] : [true, false]).map((performed) => (
                       <button
                         key={String(performed)}
                         className="btn"

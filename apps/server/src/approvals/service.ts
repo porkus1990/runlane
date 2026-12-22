@@ -24,6 +24,10 @@ export const gateRequestSchema = z.object({
   effect: toolEffectSchema,
   preview: z.string().max(50).nullable().default(null),
   input: z.record(z.string(), z.unknown()),
+  binding: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 export type GateRequest = z.infer<typeof gateRequestSchema>;
 
@@ -78,7 +82,7 @@ export function createApprovalService(ctx: AppContext) {
       assertRunKnowledgeCurrent(ctx, run.id);
       const locked = hardLock(call.tool, call.effect, call.input);
       if (locked) return { decision: 'rejected', note: locked };
-      const hash = callHash(call.plugin_id, call.tool, call.input);
+      const hash = callHash(call.plugin_id, call.tool, call.input, call.binding);
       const same = approvalsOfChain(ctx, run).filter((a) => a.request.hash === hash);
       const granted = same.find(usable);
       if (granted) return use(granted);
@@ -106,7 +110,7 @@ export function createApprovalService(ctx: AppContext) {
         };
       }
       const approval = runs.requestApproval(run.id, {
-        kind: call.preview === 'email' ? 'send' : 'tool_call',
+        kind: call.preview === 'email' && call.effect === 'external' ? 'send' : 'tool_call',
         title: call.tool,
         text: '',
         request: {
@@ -115,6 +119,7 @@ export function createApprovalService(ctx: AppContext) {
           effect: call.effect,
           preview: call.preview ?? 'json',
           input: call.input,
+          ...(call.binding ? { binding: call.binding } : {}),
           hash,
         },
       });
@@ -202,7 +207,7 @@ export function createApprovalService(ctx: AppContext) {
             ...request,
             input,
             original_input: request.input,
-            hash: callHash(str(request.plugin_id), tool, input),
+            hash: callHash(str(request.plugin_id), tool, input, str(request.binding)),
           };
         } else {
           const text = str(input.text);

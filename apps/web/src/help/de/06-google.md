@@ -21,6 +21,8 @@ Eine Karte vom Typ „Aktion“ anlegen, in „Werkzeuge“ z. B. `gmail.search,
 
 ## Google Kalender
 
-Das Plugin „Google Kalender“ liest Termine und legt sie nach [Freigabe](/help/freigaben) an; ändern, löschen und Serien kann es nicht. Zusätzlich zu den Schritten oben: im Google-Projekt die **Google Calendar API** aktivieren, unter „Datenzugriff“ das Recht `calendar.events` hinzufügen, das Plugin aktivieren und unter [Einstellungen](/settings) → „Google“ **neu verbinden**. In der Karte die Werkzeuge `google-calendar.list_events, google-calendar.create_event` eintragen. Eingeladene Personen bekommen von Google eine Einladung.
+Aktiviere zusätzlich die **Google Calendar API**, füge `calendar.events` hinzu, aktiviere das Kalender-Plugin und verbinde Google unter [Einstellungen](/settings) erneut. Wähle auf der Aktionskarte die benötigten Werkzeuge. `google-calendar.list_events` listet Termine. `google-calendar.preview_event` zeigt Zeit, Zeitzone, Dauer, Teilnehmer und bei Schreibrecht Konflikte. `google-calendar.create_event` erstellt einen Einzeltermin nach [Einzelbestätigung](/help/freigaben). Google sendet Einladungen an die Teilnehmer.
 
-Zum Deaktivieren schaltest du das Plugin unter Einstellungen aus und entfernst dort die Verbindung. Soll Google die Berechtigung ebenfalls entziehen, widerrufe sie im Google-Konto. Gmail-Sendungen und Kalendereinladungen erreichen die Empfänger tatsächlich.
+Zum Verschieben und Löschen übernimm zuerst mit `google-calendar.read_event` die aktuelle Revision. `google-calendar.move_event` und `google-calendar.delete_event` verlangen diese Revision und eine Einzelbestätigung. Bei Serien und einzelnen Wiederholungen kannst du die Termindaten ansehen.
+
+Zum Trennen des Kalenders in Runlane schaltest du nur das Kalender-Plugin unter Einstellungen aus. Gmail verwendet die bestehende Google-Verbindung weiter.

@@ -117,6 +117,7 @@ export async function buildApp({
   if (hasWeb)
     await app.register(fastifyStatic, {
       root: config.webDist,
+      preCompressed: true,
       setHeaders(reply, file) {
         // Start same-origin reads while the browser loads the first scripts.
         // Each request is still authenticated by guard. Never introduce API
@@ -137,7 +138,7 @@ export async function buildApp({
           );
         }
         // Only Vite's hashed output is safe to reuse without revalidation across deployments.
-        if (/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.(?:js|css)$/.test(file))
+        if (/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.(?:js|css)(?:\.(?:br|gz))?$/.test(file))
           reply.header('Cache-Control', 'public, max-age=31536000, immutable');
       },
     });

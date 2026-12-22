@@ -9,7 +9,7 @@ Diese Liste unterscheidet laufende Entwicklung, offene Arbeit und blockierte Abn
 | A01 Arbeitsstand und Beweisliste einfrieren | in Arbeit | Lokale Referenz bei 76c5479, Mess- und Bildprotokolle vorhanden. Endstand separat nachweisen. | [solo-baseline.mjs](../scripts/solo-baseline.mjs) |
 | A02 Reproduzierbare Solo-Pakete herstellen | in Arbeit | Archiv mit Abhängigkeitsliste, Versions- und Architekturprüfung. Reproduzierbarkeit auf den übrigen Zielsystemen fehlt. | [verify.test.mjs](../deploy/solo/verify.test.mjs) |
 | A03 Herausgeber und Aktualisierungen verifizieren | in Arbeit | Prüfpfad für Paket und Inventar vorhanden. Herausgeber, Schlüsselrotation und Plattformsignaturen ausstehend. | [verify.test.mjs](../deploy/solo/verify.test.mjs) |
-| A04 Linux als lokale Referenz installieren | in Arbeit | Linux x64 lokal mit Eigentümerkonto, Neustart und Kopplung geprüft. Rückkehr zum signierten Vorgänger offen. | [smoke.mjs](../deploy/solo/smoke.mjs) |
+| A04 Linux als lokale Referenz installieren | in Arbeit | Linux x64 mit Eigentümerkonto, Neustart und Kopplung geprüft. Update und Rückkehr mit demselben lokalen Programm und simulierter Vorversion getestet. Signierter Vorgänger fehlt. | [smoke.mjs](../deploy/solo/smoke.mjs) |
 | A05 Windows nativ abnehmen | blockiert | Native Windows-Umgebung, Dienstrechte und Signatur fehlen. | [smoke.mjs](../deploy/solo/smoke.mjs) |
 | A06 WSL getrennt von Windows abnehmen | blockiert | Fallback lokal simuliert. Getrennter WSL-Test mit echtem Systemdienst fehlt. | [smoke.mjs](../deploy/solo/smoke.mjs) |
 | A07 macOS auf Intel und Apple Silicon abnehmen | blockiert | Intel- und ARM-Macs sowie Signatur und Notarisierung fehlen. | [smoke.mjs](../deploy/solo/smoke.mjs) |
@@ -17,7 +17,7 @@ Diese Liste unterscheidet laufende Entwicklung, offene Arbeit und blockierte Abn
 | A09 Erster vollständiger Solo-Auftrag | blockiert | Kein Echtkonto oder Kostenrahmen. Auftrag, Rückfrage und Merge nur mit Testdaten geprüft. | [solo-team.test.ts](../apps/server/src/solo-team.test.ts) |
 | A10 Teamablauf unter gleichzeitiger Last | blockiert | Gemeinsames externes Ziel und reale parallele Sitzungen fehlen. | [solo-team.test.ts](../apps/server/src/solo-team.test.ts) |
 | A11 Fünf Personen und sechs Alltagssituationen | blockiert | Auswertung für 30 Beobachtungen, Einwilligungen und Zeitziele lokal geprüft. Nutzerstudie mit fünf Personen ausstehend. | [pilot-evidence.test.mjs](../scripts/pilot-evidence.test.mjs) |
-| A12 Ladezeit, Offline-Verhalten und Bildfehler absichern | in Arbeit | Messskripte für zwei Serien und frische Browserkontexte sowie Board bis 10.000 Karten. Abnahme am Referenzrechner offen. | [measure-overview.mjs](../scripts/measure-overview.mjs) |
+| A12 Ladezeit, Offline-Verhalten und Bildfehler absichern | in Arbeit | Board bis 10.000 Karten und zwei Serien mit je 100 Navigationen. Komprimierte Web-Assets. Wiederholung am unbelasteten Referenzsystem ausstehend. | [measure-overview.mjs](../scripts/measure-overview.mjs) |
 | A13 Freigabematrix für den ersten Piloten | in Arbeit | Plattformentscheidungen dokumentiert. Kein signierter Freigabekandidat. | [umsetzungsstand.md](../docs/umsetzungsstand.md) |
 ## Sicherheit, Kosten und Betrieb
 
@@ -65,7 +65,7 @@ Diese Liste unterscheidet laufende Entwicklung, offene Arbeit und blockierte Abn
 | Paket | Stand | Umfang und offene Abnahme | Prüfpfad |
 |---|---|---|---|
 | E01 Alle Vorlagen und Zustände verbindlich zuordnen | in Arbeit | Alle 134 Referenzprüfsummen lokal bestätigt. Die hinzugekommenen Planungs- und Kostenansichten haben keine gesondert freigegebene Vorlage. | [state-registry.test.mjs](../scripts/state-registry.test.mjs) |
-| E02 Pixelvergleich und Browserbedienung stabilisieren | in Arbeit | Bildvergleich, Browseraktionen und Prüfung wiederholter Messungen. Strenge Wiederholbarkeit in allen Ansichten ausstehend. | [check-repeat-stability.test.py](../scripts/check-repeat-stability.test.py) |
+| E02 Pixelvergleich und Browserbedienung stabilisieren | in Arbeit | Lokaler Zwischenstand mit 102 von 134 pixelgleichen Bildern und 38 bestandenen Sonderfallprüfungen. Drei vollständige Wiederholungen und die finale Gesamtserie fehlen. | [check-repeat-stability.test.py](../scripts/check-repeat-stability.test.py) |
 | E03 Playwright als isolierten Prüfauftrag anbieten | in Arbeit | Lokaler Chromium-Auftrag mit fünf bestandenen Tests und Nachweis im Review. Isolierter produktiver Worker und automatische Vergabe fehlen. | [worker.test.mjs](../deploy/browser-check/worker.test.mjs) |
 | E04 Private Vorschau je Pull Request | in Arbeit | Review kann eine an die PR-Revision gebundene Aufnahme lesen. Automatischer Build, private interaktive Vorschau und Bereinigung fehlen. | [git.test.ts](../apps/server/src/git/git.test.ts) |
 | E05 Vorher, Nachher und Differenz in der echten Prüfung | in Arbeit | Browserergebnis mit Profil, Prüfzeit und Bild im angemeldeten Review. Geschützte interaktive Vorschau und vollständige Vergleichsserie fehlen. | [git.test.ts](../apps/server/src/git/git.test.ts) |
@@ -95,9 +95,9 @@ Diese Liste unterscheidet laufende Entwicklung, offene Arbeit und blockierte Abn
 | K06 Allgemeine Webhooks entwickeln und lokal prüfen | in Arbeit | Zustellung und Schutz vor unklaren Wiederholungen überarbeitet. Erweiterte Fehler- und Anbieterfälle offen. | [webhooks.test.ts](../apps/server/src/automation/webhooks.test.ts) |
 | K07 Linear entwickeln und lokal prüfen | in Arbeit | Ticketvorschau und Kommentarweg mit Vorgang und Quittung. Vollständiger Zwei-Wege-Abgleich offen. | [flows.test.ts](../apps/server/src/flows/flows.test.ts) |
 | K08 Jira Cloud entwickeln und lokal prüfen | in Arbeit | Ticketvorschau und Kommentarweg mit Vorgang und Quittung. Vollständiger Zwei-Wege-Abgleich offen. | [flows.test.ts](../apps/server/src/flows/flows.test.ts) |
-| K09 Sentry entwickeln und lokal prüfen | offen | Sentry-Gruppen bereits lesbar. Gesamter Release- und Ereignisabgleich offen. | [flows.test.ts](../apps/server/src/flows/flows.test.ts) |
-| K10 Gmail entwickeln und lokal prüfen | offen | Vorhandenes Google-Plugin. Vollständige im Plan genannte Schreib- und Entzugsprüfung fehlt. | [gmail.test.ts](../plugins/gmail/src/gmail.test.ts) |
-| K11 Google Kalender entwickeln und lokal prüfen | offen | Vorhandenes Google-Plugin. Vollständige im Plan genannte Schreib- und Entzugsprüfung fehlt. | [calendar.test.ts](../plugins/google-calendar/src/calendar.test.ts) |
+| K09 Sentry entwickeln und lokal prüfen | in Arbeit | Organisations- und Projektbindung, Gruppenzähler, letzte Sichtung, Release, Regression und datensparsame Karten lokal geprüft. Neustart und V09 offen. | [flows.test.ts](../apps/server/src/flows/flows.test.ts) |
+| K10 Gmail entwickeln und lokal prüfen | in Arbeit | OAuth-Rechte pro Werkzeug, Entwurf, gebundene Versandfreigabe und Klärung bei fehlender Quittung. Browser, Neustart und V10 offen. | [gmail.test.ts](../plugins/gmail/src/gmail.test.ts) |
+| K11 Google Kalender entwickeln und lokal prüfen | in Arbeit | Kalenderrechte, Terminüberschneidungen, Bestätigung und Version geprüft. Zeitumstellung lokal getestet. Dauerhafte Klärung nach Neustart und V11 offen. | [calendar.test.ts](../plugins/google-calendar/src/calendar.test.ts) |
 | K12 Google Drive entwickeln und lokal prüfen | in Arbeit | Drive und Docs mit Versionsbindung und Tab-Auswahl. Erweiterte Konformitätsprüfungen fehlen. | [flows.test.ts](../apps/server/src/flows/flows.test.ts) |
 | K13 Google Docs entwickeln und lokal prüfen | in Arbeit | Drive und Docs mit Versionsbindung und Tab-Auswahl. Erweiterte Konformitätsprüfungen fehlen. | [documents.test.ts](../apps/server/src/flows/documents.test.ts) |
 | K14 Notion entwickeln und lokal prüfen | in Arbeit | Verschachtelte Notion-Blöcke und Tabellen. Unterseiten und weiterführende Bezüge begrenzt. | [documents.test.ts](../apps/server/src/flows/documents.test.ts) |

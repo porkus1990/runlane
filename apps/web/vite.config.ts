@@ -1,4 +1,6 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -27,7 +29,30 @@ export default defineConfig({
       catalogProblems(catalog('de'), catalog('en')).length === 0,
     ),
   },
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    {
+      name: 'runlane-static-compression',
+      apply: 'build',
+      // Compress only static bundles once. User-specific responses never enter these files.
+      writeBundle({ dir }, bundle) {
+        if (!dir) return;
+        for (const name of Object.keys(bundle)) {
+          if (!/^assets\/[A-Za-z0-9._-]+\.(?:js|css)$/.test(name)) continue;
+          const path = join(dir, name);
+          const source = readFileSync(path);
+          if (source.length < 1024) continue;
+          const br = brotliCompressSync(source, {
+            params: { [constants.BROTLI_PARAM_QUALITY]: 5 },
+          });
+          const gzip = gzipSync(source, { level: 6 });
+          if (br.length < source.length) writeFileSync(path + '.br', br);
+          if (gzip.length < source.length) writeFileSync(path + '.gz', gzip);
+        }
+      },
+    },
+  ],
   // The catalogs and framework change less often than the product. Keep their cache
   // keys stable across UI edits without pulling the editor or terminal into the entry.
   build: {

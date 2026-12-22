@@ -44,7 +44,17 @@ const baseline = readFileSync(
   .filter((row) => Number(row[4]) > 0);
 assert.equal(baseline.length, 38);
 assert.equal(new Set(baseline.map(([id]) => id)).size, 38);
-const inputs = { linear: 2, sentry: 2, n8n: 3, googledrive: 2, notion: 2, jira: 4 };
+// The operator-scoped Sentry flow adds two text inputs and one project selector.
+// Historical captures can be checked explicitly without changing the new contract.
+const legacySentry = process.env.RUNLANE_HISTORICAL_SENTRY === '1';
+const inputs = {
+  linear: 2,
+  sentry: legacySentry ? 2 : 5,
+  n8n: 3,
+  googledrive: 2,
+  notion: 2,
+  jira: 4,
+};
 const output = [
   'Zustand;Ansicht;Breite in CSS-Pixeln;Pixel vorher;Pixel aktuell;Breite Vorlage;Breite App;Höhe Vorlage;Höhe App;Neue Eingabefelder;Geprüfte Schreibzugriffe mit API-Testdaten',
 ];
@@ -59,13 +69,30 @@ for (const [id, label, viewport, , previous] of baseline) {
   } else {
     assert(layout, 'Use --layout for ' + id);
     const { actual, expected, changed } = layout;
-    assert.deepEqual(changed, [], id);
+    const projectSelect = provider === 'sentry' && !legacySentry;
+    if (projectSelect) {
+      assert.deepEqual(actual.shared, expected.shared, id);
+      const selects = actual.controls.filter((c) => c.tag === 'SELECT');
+      assert.equal(selects.length, 1, id);
+      assert(
+        selects[0].width > 0 &&
+          selects[0].height > 0 &&
+          selects[0].left >= 0 &&
+          selects[0].left + selects[0].width <= actual.width,
+        id,
+      );
+      assert.deepEqual(
+        actual.controls.filter((c) => c.tag !== 'SELECT'),
+        expected.controls,
+        id,
+      );
+    } else assert.deepEqual(changed, [], id);
     assert(actual.shared.centeredX && actual.shared.noHorizontalOverflow, id);
     if (!name.endsWith('-sent') && name !== 'started') {
       assert(actual.shared.centeredY, id);
       assert.equal(actual.width, expected.width, id);
     }
-    assert.equal(actual.inputs - expected.inputs, fields, id);
+    assert.equal(actual.inputs - expected.inputs + Number(projectSelect), fields, id);
     if (fields) assert(actual.height > expected.height, id);
     else assert.equal(actual.height, expected.height, id);
   }

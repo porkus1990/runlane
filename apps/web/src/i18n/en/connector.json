@@ -7,7 +7,7 @@
   "removed": "Account removed.",
   "requirements": {
     "linear": "Runlane checks your Linear user profile with your personal API key.",
-    "sentry": "Runlane uses your Sentry token to check which organizations it can access.",
+    "sentry": "Runlane uses your Sentry token to check read access to the selected Sentry project.",
     "n8n": "Runlane checks your n8n Cloud account’s workflow list without starting a workflow.",
     "googledrive": "Use a short-lived Google OAuth token with drive.readonly. Runlane checks the account ID.",
     "notion": "Runlane checks your Notion integration profile. Share with the integration the pages you want to use.",

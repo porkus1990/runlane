@@ -10,6 +10,8 @@
   "allProjects": "Alle Projekte",
   "toBoard": "Zum Board",
   "attention": "Braucht dich",
+  "gmailDelivery": "Gmail-Versand unklar",
+  "gmailDeliveryHint": "Versandbeleg in Gmail prüfen und in der Aufgabe bestätigen.",
   "open": "Offen",
   "running": "Umsetzung",
   "done": "Erledigt",

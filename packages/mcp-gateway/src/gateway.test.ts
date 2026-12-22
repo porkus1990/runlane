@@ -69,6 +69,19 @@ const text = (result: unknown) => (result as { content: { text: string }[] }).co
 describe('policy', () => {
   const tools = { 'p.read': { effect: 'read' as const }, send: { effect: 'external' as const } };
 
+  test('a Gmail write declared as approval-required remains gated under level none', () => {
+    const info = describeTool(
+      'gmail',
+      { send: { effect: 'external', approval_required: true } },
+      'send',
+    );
+    expect(needsApproval('none', info)).toBe(true);
+    const mail = { to: ['fixture@example.org'], subject: 'Fixture', body: 'Fixture' };
+    expect(callHash('gmail', 'gmail.send', mail, 'old-grant')).not.toBe(
+      callHash('gmail', 'gmail.send', mail, 'new-grant'),
+    );
+  });
+
   test('matches names with and without prefix; unknown tools are external', () => {
     expect(describeTool('p', tools, 'read')).toMatchObject({ id: 'p.read', effect: 'read' });
     expect(describeTool('p', tools, 'p.send')).toMatchObject({ id: 'p.send', known: false });

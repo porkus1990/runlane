@@ -9,6 +9,8 @@ export interface Mail {
   bcc?: string[] | undefined;
   subject: string;
   body: string;
+  in_reply_to?: string | undefined;
+  references?: string[] | undefined;
 }
 
 const base64 = (text: string) => Buffer.from(text, 'utf8').toString('base64');
@@ -29,9 +31,17 @@ function encodeSubject(subject: string): string {
   return words.map((word) => `=?UTF-8?B?${base64(word)}?=`).join('\r\n ');
 }
 
-export function buildRaw({ to, cc = [], bcc = [], subject, body }: Mail): string {
+export function buildRaw({
+  to,
+  cc = [],
+  bcc = [],
+  subject,
+  body,
+  in_reply_to,
+  references = [],
+}: Mail): string {
   // A line break in a header value would add headers, e.g. a hidden recipient.
-  for (const value of [...to, ...cc, ...bcc, subject]) {
+  for (const value of [...to, ...cc, ...bcc, subject, in_reply_to ?? '', ...references]) {
     if (/[\r\n]/.test(value)) throw new Error('Empfänger und Betreff dürfen nur eine Zeile sein.');
   }
   const lines = [
@@ -39,6 +49,7 @@ export function buildRaw({ to, cc = [], bcc = [], subject, body }: Mail): string
     ...(cc.length ? [`Cc: ${cc.join(', ')}`] : []),
     ...(bcc.length ? [`Bcc: ${bcc.join(', ')}`] : []),
     `Subject: ${encodeSubject(subject)}`,
+    ...(in_reply_to ? [`In-Reply-To: ${in_reply_to}`, `References: ${references.join(' ')}`] : []),
     'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8',
     'Content-Transfer-Encoding: base64',

@@ -1,5 +1,6 @@
 import { stripeSecret, selectedTypes } from './selected.ts';
 import { checkWorkspace, workspaceConfig, workspaceTypes } from './workspace.ts';
+import { storedSentryTarget } from './sentry.ts';
 /**
  * Connections and their secrets, available as `app.ctx.connections`. Other parts of the server
  * (GitHub adapter, run service) get a secret with `getSecret` and never touch the vault directly.
@@ -54,7 +55,7 @@ export interface ConnectionService {
     actor: Actor,
   ): Promise<{ connection: PublicConnection; scopes: string[] }>;
   /** A fresh access token of a connected `google` connection. It is never stored. */
-  googleAccessToken(id: string, access: SecretAccess): Promise<string>;
+  googleAccessToken(id: string, access: SecretAccess, verifyScopes?: boolean): Promise<string>;
   /** Decrypts everything once, so that the redactor knows all stored values. */
   registerSecrets(): { failed: number };
 }
@@ -234,6 +235,8 @@ export function createConnectionService({
     create({ type, name, config, secret }, actor) {
       assertStorable(type, secret);
       const cleaned = cleanConfig(type, config);
+      if (type === 'sentry' && repos.projects.get(String(cleaned['project']))?.archived !== false)
+        throw notFound();
       const created = db.transaction(() => {
         const secret_ref = secret ? vault.store(secret) : null;
         const row = repos.connections.create({ type, name, config: cleaned, secret_ref });
@@ -248,6 +251,12 @@ export function createConnectionService({
       const current = find(id);
       assertStorable(current.type, secret);
       const cleaned = config === undefined ? undefined : cleanConfig(current.type, config);
+      if (
+        current.type === 'sentry' &&
+        cleaned &&
+        repos.projects.get(String(cleaned['project']))?.archived !== false
+      )
+        throw notFound();
       // The stored token belongs to the old server and must not be sent to a new one.
       if (
         (current.type === 'gitea' || current.type === 'gitlab') &&
@@ -277,11 +286,16 @@ export function createConnectionService({
         );
       }
       if (
-        selectedTypes.includes(current.type) &&
+        (selectedTypes.includes(current.type) || current.type === 'sentry') &&
         cleaned &&
         secret === undefined &&
         current.secret_ref &&
-        JSON.stringify(cleaned) !== JSON.stringify(workspaceConfig(current.type, current.config))
+        JSON.stringify(cleaned) !==
+          JSON.stringify(
+            current.type === 'sentry'
+              ? storedSentryTarget(current.config)
+              : workspaceConfig(current.type, current.config),
+          )
       ) {
         throw new AppError(
           400,
@@ -328,6 +342,10 @@ export function createConnectionService({
       const initial = find(id);
       const unchanged = revision(initial);
       const { type, config, scopes } = initial;
+      if (type === 'sentry') {
+        const target = storedSentryTarget(config);
+        if (target && repos.projects.get(target.project)?.archived !== false) throw notFound();
+      }
       if (
         !workspaceTypes.includes(type) &&
         !['github', 'gitea', 'gitlab', 'anthropic', 'openai', 'google'].includes(type)
@@ -412,7 +430,7 @@ export function createConnectionService({
       return { connection: toPublic(row), scopes };
     },
 
-    async googleAccessToken(id, access) {
+    async googleAccessToken(id, access, verifyScopes) {
       const connection = find(id);
       const unchanged = revision(connection);
       const secret = googleSecret(secretOf(id, access));
@@ -420,7 +438,7 @@ export function createConnectionService({
         throw new AppError(409, 'google.not_connected', 'Google ist noch nicht verbunden.');
       }
       try {
-        const { access_token } = await refreshAccessToken(
+        const { access_token, scope } = await refreshAccessToken(
           {
             clientId: clientIdOf(connection),
             clientSecret: secret.client_secret,
@@ -430,6 +448,19 @@ export function createConnectionService({
         );
         redactor.addSecret(access_token);
         unchanged();
+        if (verifyScopes && scope !== undefined) {
+          const effective = new Set(scope.split(/\s+/).filter(Boolean));
+          if (
+            effective.size !== connection.scopes.length ||
+            !connection.scopes.every((granted) => effective.has(granted))
+          ) {
+            throw new AppError(
+              403,
+              'google.scope_changed',
+              'Google-Berechtigungen haben sich geändert. Bitte neu verbinden. / Google permissions changed. Reconnect Google.',
+            );
+          }
+        }
         return access_token;
       } catch (error) {
         if ((error as AppError).code === 'google.invalid_grant') {

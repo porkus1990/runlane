@@ -43,7 +43,7 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
   const fresh = () => {
     if (stamp !== revision(ctx, id)) throw stale();
   };
-  const { email, tenant } = workspaceConfig(conn.type, conn.config);
+  const { email, tenant } = conn.type === 'sentry' ? {} : workspaceConfig(conn.type, conn.config);
   const origins: Record<string, string> = {
     linear: 'https://api.linear.app/graphql',
     jira: 'https://' + tenant + '.atlassian.net/rest/api/3',
@@ -64,6 +64,8 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
     opts: { body?: unknown; write?: boolean; docs?: boolean; text?: boolean } = {},
   ): Promise<unknown> {
     fresh();
+    if (conn.type === 'sentry' && (opts.write || opts.docs || opts.body || opts.text))
+      throw denied();
     const access = { actor, purpose: opts.write ? 'flows.send' : 'flows.read' };
     if (conn.type === 'google' && !conn.scopes.includes(DRIVE_SCOPE)) throw denied();
     token ??=
@@ -99,6 +101,17 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
       );
       if (!response.ok || !response.body) {
         await response.body?.cancel();
+        if (conn.type === 'sentry') fresh();
+        if (conn.type === 'sentry' && response.status === 401)
+          throw new AppError(401, 'flows.sentry_auth', 'Sentry hat das Lesetoken abgelehnt.');
+        if (conn.type === 'sentry' && response.status === 404) throw notFound();
+        if (conn.type === 'sentry' && response.status === 429) {
+          const value = response.headers.get('retry-after');
+          const delay = value && /^\d{1,8}$/.test(value) ? Number(value) : undefined;
+          throw new AppError(429, 'flows.sentry_rate', 'Sentry begrenzt die Anfragen.', {
+            retryAfter: delay,
+          });
+        }
         if (conn.type === 'discord' && response.status === 429) {
           const value = response.headers.get('retry-after');
           const delay = value && /^\d{1,8}(?:\.\d{1,3})?$/.test(value) ? Number(value) : undefined;

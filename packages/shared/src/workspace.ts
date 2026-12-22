@@ -17,10 +17,21 @@ export interface WorkCard {
   missingRunner?: boolean;
   missingBody: boolean;
   missingRepo: boolean;
+  gmailPending?: boolean;
 }
 export function attention(
   c: WorkCard,
-): 'unstarted' | 'question' | 'approval' | 'failed' | 'review' | 'waiting' | 'blocked' | null {
+):
+  | 'unstarted'
+  | 'question'
+  | 'approval'
+  | 'failed'
+  | 'review'
+  | 'waiting'
+  | 'blocked'
+  | 'gmailDelivery'
+  | null {
+  if (c.gmailPending) return 'gmailDelivery';
   if (c.status === 'queued' && c.queueReason) return 'waiting';
   if (c.pending) return null;
   if (c.blocked) return 'unstarted';

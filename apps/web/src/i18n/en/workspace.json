@@ -10,6 +10,8 @@
   "allProjects": "All projects",
   "toBoard": "View board",
   "attention": "Needs you",
+  "gmailDelivery": "Gmail delivery unconfirmed",
+  "gmailDeliveryHint": "Check for proof of delivery in Gmail and confirm it on the task.",
   "open": "Open",
   "running": "In progress",
   "done": "Done",

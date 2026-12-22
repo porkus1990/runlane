@@ -7,7 +7,7 @@
   "removed": "Zugang entfernt.",
   "requirements": {
     "linear": "Runlane prüft dein Linear-Benutzerprofil mit deinem persönlichen API-Schlüssel.",
-    "sentry": "Runlane prüft mit deinem Sentry-Token, auf welche Organisationen es zugreifen kann.",
+    "sentry": "Runlane prüft mit deinem Sentry-Token den Lesezugriff auf das gewählte Sentry-Projekt.",
     "n8n": "Runlane prüft die Workflow-Liste deines n8n-Cloud-Kontos. Dabei startet kein Workflow.",
     "googledrive": "Verwende ein zeitlich begrenztes Google-OAuth-Token mit drive.readonly. Runlane prüft die Kontokennung.",
     "notion": "Runlane prüft das Profil deiner Notion-Integration. Gib der Integration die Seiten frei, die du verwenden möchtest.",

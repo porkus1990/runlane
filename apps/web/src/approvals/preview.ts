@@ -9,6 +9,7 @@ export interface Field {
   label: string;
   /** Key in the input. */
   key: string;
+  readOnly?: true;
 }
 
 export interface Preview {
@@ -27,6 +28,8 @@ const LAYOUT: Record<'email' | 'event', { fields: Record<string, string[]>; body
       cc: ['cc'],
       bcc: ['bcc'],
       subject: ['subject'],
+      thread_id: ['thread_id'],
+      draft_id: ['draft_id'],
     },
     body: ['body', 'text', 'message'],
   },
@@ -35,6 +38,8 @@ const LAYOUT: Record<'email' | 'event', { fields: Record<string, string[]>; body
       title: ['title', 'summary'],
       start: ['start'],
       end: ['end'],
+      time_zone: ['time_zone'],
+      calendar_id: ['calendar_id'],
       location: ['location'],
       attendees: ['attendees'],
     },
@@ -75,6 +80,7 @@ export function preview(request: Record<string, unknown>): Preview {
       const found = take(keys);
       if (found) result.fields.push({ label, ...found });
     }
+    if (format === 'event') addEventDuration(result);
     result.body = take(layout.body);
   } else if (format === 'diff') {
     result.body = take(['diff', 'patch']);
@@ -89,6 +95,24 @@ export function preview(request: Record<string, unknown>): Preview {
     }
   }
   return result;
+}
+
+function addEventDuration(result: Preview) {
+  const start = result.fields.find((field) => field.key === 'start')?.value;
+  const end = result.fields.find((field) => field.key === 'end')?.value;
+  const fullDate = /^\d{4}-\d{2}-\d{2}$/;
+  const offset = /(?:Z|[+-]\d{2}:\d{2})$/;
+  if (!start || !end) return;
+  const allDay = fullDate.test(start) && fullDate.test(end);
+  if (!allDay && !(offset.test(start) && offset.test(end))) return;
+  const duration = Date.parse(end) - Date.parse(start);
+  if (!(duration > 0)) return;
+  result.fields.push({
+    label: allDay ? 'duration_days' : 'duration_minutes',
+    key: 'event_duration',
+    value: String(duration / (allDay ? 86_400_000 : 60_000)),
+    readOnly: true,
+  });
 }
 
 /** The input with the edited values; lists stay lists. */

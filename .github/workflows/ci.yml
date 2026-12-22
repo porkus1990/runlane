@@ -25,6 +25,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - name: Check offline evidence, package verification and isolated release rules
+        run: |
+          node --test scripts/*.test.mjs deploy/enterprise/*.test.mjs deploy/solo/*.test.mjs deploy/preview/*.test.mjs
+          node scripts/check-readme-media.mjs
       - run: pnpm build
       - run: deploy/enterprise/check-backup.sh
       - run: pnpm exec playwright install --with-deps chromium
