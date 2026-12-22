@@ -29,6 +29,7 @@ for phase in seed upgrade restart rollback; do
  echo "$phase healthy in $((SECONDS-started))s"
  docker exec -i "$container" node --input-type=module - "$phase" <<'JS'
 import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
 const phase=process.argv[2];
 let cookie='';
 async function api(path,body){
@@ -38,13 +39,43 @@ async function api(path,body){
  return res.json()
 }
 await api('auth/login',{email:process.env.WERKBANK_OWNER_EMAIL,password:process.env.WERKBANK_OWNER_PASSWORD});
+// Record only public metadata in the disposable test volume. Alpha 1 predates
+// project-scoped tokens and the team API. On rollback its own contract applies.
+const baseline = '/data/upgrade-test-baseline.json';
+async function state() {
+ const {tokens} = await api('api-tokens');
+ assert.equal(tokens.length,1);
+ const [token] = tokens;
+ assert(token.id);
+ assert.equal(token.name,'old');
+ assert.deepEqual(token.scopes,['api:read']);
+ const {cards} = await api('projects/migration/board');
+ assert(cards.every(card=>card.id));
+ assert.equal(new Set(cards.map(card=>card.id)).size,cards.length);
+ return {
+   token: {id:token.id, name:token.name, scopes:token.scopes, project_id:token.project_id},
+   cards: cards.map(card=>card.id).sort(),
+ };
+}
 if(phase==='seed'){
  const {columns}=await api('projects',{slug:'migration',name:'Migration'});
  for(let i=0;i<100;i++)await api('projects/migration/cards',{column_id:columns[0].id,title:'Example '+i});
  await api('api-tokens',{name:'old',scopes:['api:read']});
+ const original=await state();
+ assert.equal(original.cards.length,100);
+ writeFileSync(baseline,JSON.stringify(original));
 }else{
- assert.equal((await api('api-tokens')).tokens[0].project_id,null);
- assert.equal((await api('team')).members.length,0);
+ const original=JSON.parse(readFileSync(baseline,'utf8'));
+ const current=await state();
+ assert.equal(current.token.id,original.token.id);
+ if(phase==='rollback'){
+   assert.deepEqual(current.cards,original.cards);
+   assert.equal(current.token.project_id,original.token.project_id);
+ }else{
+   assert.equal(current.token.project_id,null);
+   assert.equal((await api('team')).members.length,0);
+   assert(original.cards.every(id=>current.cards.includes(id)));
+ }
  const samples=[];
  const start=performance.now();
  await Promise.all(Array.from({length:10},async()=>{
