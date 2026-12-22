@@ -1,6 +1,8 @@
 # Runlane im Vergleich mit dem interaktiven Entwurf
 
-Der aktuelle Quellstand liegt auf [feature/runlane-workspace](https://github.com/porkus1990/runlane/tree/feature/runlane-workspace). Die [frühere Auswertung](abnahme-ausbau.md) dokumentiert den Ausgangspunkt bei `03f8dc4`. Bereits verteilte Alpha-3-Archive enthalten diese späteren Änderungen noch nicht.
+Die folgende Auswertung dokumentiert den [Übungsbereich](https://github.com/porkus1990/runlane/tree/c4d6a37b7face8bf2cdc9d285d76a9176b0d5057) vor der anschließenden Überarbeitung des angemeldeten Arbeitsbereichs. Die [frühere Auswertung](abnahme-ausbau.md) dokumentiert den Ausgangspunkt bei `03f8dc4`. Bereits verteilte Alpha-3-Archive enthalten diese späteren Änderungen noch nicht.
+
+Für den angemeldeten Arbeitsbereich gilt die [gesonderte Live-Prüfung](abnahme-live.md).
 
 ## Ausprobieren
 

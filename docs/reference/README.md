@@ -2,9 +2,13 @@
 
 `Runlane.html` und `Runlane-Mockups.pdf` sind die unveränderten Originale. Das HTML enthält Inter, die Symbole und alle Beispieldaten. Die PDF enthält zehn PNGs für die ersten fünf Ansichten. Posteingang und Agenten sind nur im HTML enthalten. Eine Abweichung zwischen den Vorlagen ist ein Befund und darf nicht durch Überschreiben des Originals verschwinden.
 
+## Angemeldeter Arbeitsbereich
+
+Die [aktuelle Live-Auswertung](../abnahme-live.md) und die [38 Messreihen](live-states.csv) vergleichen die zuvor abweichenden Zustände mit den Originalen. Die Option `--layout` ergänzt den Vollbildvergleich um eine unabhängige Messung der Dialoge und Statusmeldungen.
+
 ## Interaktiver Übungsbereich
 
-Der [aktuelle Bericht](../abnahme-praxis.md) und die [Tabelle mit allen Zuständen](praxis-states.csv) trennen den Übungsbereich vom angemeldeten Betrieb. In der installierten App führt `/practice/` in die lokale Übung. Für diese Prüfung kommen die Beispieldaten aus der Anwendung selbst. Der Test bricht bei einem externen Aufruf oder einer Anfrage an `/api/` ab. Das HTML dient als unabhängige Vorlage.
+Der [Bericht zur Übung](../abnahme-praxis.md) und die [Tabelle mit allen Zuständen](praxis-states.csv) trennen den Übungsbereich vom angemeldeten Betrieb. In der installierten App führt `/practice/` in die lokale Übung. Für diese Prüfung kommen die Beispieldaten aus der Anwendung selbst. Der Test bricht bei einem externen Aufruf oder einer Anfrage an `/api/` ab. Das HTML dient als unabhängige Vorlage.
 
 ```sh
 pnpm --filter @werkbank/web build

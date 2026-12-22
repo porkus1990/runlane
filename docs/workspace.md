@@ -2,6 +2,8 @@
 
 Die [Gesamtanalyse](gesamtanalyse.md) vergleicht den Arbeitsbereich mit der ersten Produktprüfung. Sie enthält die Ergebnisse des Bildvergleichs, die Grenzen der Integrationen und die noch offenen Abnahmetests.
 
+Die [Live-Prüfung der 38 Ansichten](abnahme-live.md) enthält den Vergleich der angemeldeten App mit den interaktiven Vorlagen für Desktop und Smartphone.
+
 ## Von der Übersicht zur Entscheidung
 
 Die **Übersicht** zeigt offene Entscheidungen, laufende Aufträge und die Warteschlange. Die Schaltfläche „Braucht dich“ blendet Prüfungen aus, wenn du dich auf Rückfragen und Hindernisse konzentrieren möchtest. Im **Posteingang** öffnest du die Aufgabe oder eine ausstehende Freigabe. Die Aufgabenkennung und „Auftragsdetails“ führen zum vollständigen Karteneditor. Die Zahl in der Navigation zählt Karten.
@@ -31,10 +33,10 @@ Ein abgewiesener Start erzeugt ein Ereignis im Kartenverlauf. Der Hinweis bleibt
 
 **Vorher** und **Nachher** laden die im Pull Request geänderten Dateien `.runlane/before.png` und `.runlane/after.png` über die GitHub-API für den geprüften Commit. Pro PNG gelten höchstens 1 MiB und 16 Millionen Pixel. Eine optionale Zeile `Runlane-Preview: example.org/start` im PR-Text liefert die sichtbare Beschriftung. Die angegebene Adresse wird nicht aufgerufen. Nimm nur Bilder ohne vertrauliche Inhalte ins Repository auf. Runlane führt beim Öffnen keinen Projektcode aus und erstellt die Bilder nicht selbst.
 
-Fehlt ein Bild, erklärt die Seite den Grund für die Codeansicht. **Diff** zeigt Änderungen, Kommentarfeld und einen optionalen lokalen Screenshot-Vergleich. Die ausgewählten Bilder bleiben im Browser und werden beim Schließen verworfen. GitHub kann große Änderungen kürzen.
+Fehlt ein Bild, erklärt die Seite den Grund für die Codeansicht. **Diff** zeigt die Änderungen. Über die PR-Nummer unter der Vorschau erreichst du das Kommentarfeld, den Pull Request auf GitHub und den lokalen Screenshot-Vergleich. Die ausgewählten Bilder bleiben im Browser und werden beim Schließen verworfen. GitHub kann große Änderungen kürzen.
 
 - **Auf GitHub kommentieren** veröffentlicht den eingegebenen Kommentar am Pull Request.
-- **Nachbesserung anfordern** startet mit deinem Feedback einen weiteren Agentenlauf, wenn ein abgeschlossener Lauf vorliegt.
+- **Nachbesserung anfordern** übernimmt offene Punkte als editierbaren Entwurf. Vor dem Start prüft Runlane, ob der letzte erfolgreiche Lauf und der aktuelle Pull Request noch zum geprüften Commit gehören.
 - **Abnehmen** verschiebt die Karte nach Bestätigung in eine Abschlussspalte ohne Startautomatik. Dabei prüft der Server den Pull Request, Commit, Zielbranch und Checkstatus erneut. Offene oder fehlgeschlagene Checks und laufende Aufträge verhindern die Abnahme. Der Pull Request bleibt offen.
 - **Mergen** ist eine gesonderte Aktion mit eigener Bestätigung.
 
@@ -42,13 +44,17 @@ Abnahme und Merge sind dem Besitzerkonto vorbehalten. Die bestehenden Projektrol
 
 ## Integrationen
 
-Die fünf Bereiche unter **Einstellungen** lassen sich nach Dienst, Funktion und Überschrift durchsuchen. Filtern erhält angefangene Formulare. Im Posteingang können Mitglieder die Liste auf Vorgänge beschränken, die sie mit ihrer Rolle bearbeiten dürfen.
+Öffne **Einstellungen** über die Seitenleiste oder das mobile Menü. Als Besitzer kannst du direkt zu **Integrationen** oder **Agenten und Limits** wechseln. **Alle Einstellungen** öffnet die vollständige Seite mit den für dein Konto verfügbaren Funktionen.
+
+Die fünf Bereiche unter **Alle Einstellungen** lassen sich nach Dienst, Funktion und Überschrift durchsuchen. Filtern erhält angefangene Formulare. Im Posteingang können Mitglieder die Liste auf Vorgänge beschränken, die sie mit ihrer Rolle bearbeiten dürfen.
 
 [GitHub App und n8n](integrations.md) und [Tickets, Wissen und Chat](quellen-und-versand.md) erklären die Einrichtung, erlaubte Aktionen, Freigaben und den Widerruf.
 
 Die neun Karten entsprechen dem Entwurf. GitHub, Gmail und Google Kalender nutzen die bestehenden Zugänge. Für die beiden Google-Dienste sind ein aktiviertes Plugin und die erforderlichen OAuth-Berechtigungen nötig. GitLab, Gitea oder Forgejo, Anthropic, OpenAI und zusätzliche Plugins bleiben in den Einstellungen erreichbar.
 
-Das Besitzerkonto kann sechs weitere Zugänge anlegen, prüfen und löschen. Die Geheimnisse liegen im vorhandenen Tresor. Der Filter „Verbunden“ beruht auf der letzten erfolgreichen Prüfung. Eine erneute Prüfung erfolgt über „Verwalten“. Der Verbindungsdialog erklärt die Grenzen. Diese Prüfungen synchronisieren keine Tickets oder Dokumente und starten keine Workflows.
+Bei GitHub, Gmail und Google Kalender zeigt **Zugang verwalten** die Konten und Prüfoptionen im Dialog. Bei Google gilt die Deaktivierung nur für das gewählte Plugin. Das Konto bleibt für weitere Dienste erhalten.
+
+Das Besitzerkonto kann sechs weitere Zugänge im jeweiligen Dialog anlegen, prüfen und löschen. Für einen Wechsel der Jira-E-Mail oder der Jira- beziehungsweise n8n-Subdomain muss der Zugangsschlüssel erneut eingegeben werden. Die Geheimnisse liegen im vorhandenen Tresor. Der Filter „Verbunden“ beruht auf der letzten erfolgreichen Prüfung. Eine erneute Prüfung erfolgt über „Verwalten“. Der Verbindungsdialog erklärt die Grenzen. Diese Prüfungen synchronisieren keine Tickets oder Dokumente und starten keine Workflows.
 
 | Dienst | Zugang und Leseprüfung |
 |---|---|

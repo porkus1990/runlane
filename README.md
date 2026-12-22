@@ -2,16 +2,38 @@
 
 [English](README.en.md)
 
-Runlane ist ein selbst gehostetes Kanban-Board für KI-Agenten. Du beschreibst eine Aufgabe auf einer Karte und schiebst sie nach **Umsetzung**. Ein Runner führt sie aus. Rückfragen beantwortest du direkt auf der Karte. Bei Code-Aufgaben prüfst du das Ergebnis auf einem eigenen Branch oder in einem Pull Request.
+Runlane ist ein selbst gehosteter Arbeitsbereich für KI-Agenten. Die Übersicht zeigt dir, welche Aufträge gerade laufen, wo ein Agent eine Antwort braucht und welche Änderungen du prüfen kannst.
 
 **Alpha für vertrauenswürdige Projekte.** Der eingebaute Runner ist standardmäßig deaktiviert. Verwende einen eigenen Runner ohne Zugriff auf Serverdaten. Beim Upgrade von Alpha 1 ist eine erneute Anmeldung erforderlich. [Teamzugriff, SSO und Betriebsgrenzen](docs/enterprise.md). Lies vor dem ersten Agentenlauf die [Sicherheitshinweise](SECURITY.md).
 
 <picture>
-  <source media="(max-width: 600px)" srcset="docs/media/alpha/de/overview-390.png">
-  <img src="docs/media/alpha/de/overview-1440.png" alt="Runlane-Projektübersicht mit synthetischen Beispieldaten für Radatlas">
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/de/home-390.png">
+  <img src="docs/media/workspace/de/home-1440.png" alt="Runlane · Übersicht mit offenen Aufgaben und laufenden Agenten">
 </picture>
 
-[Arbeitsbereich, Startcheck und Abnahme](docs/workspace.md) · [Produktseite und Demo-Rundgang](site/alpha/index.html)
+Der angemeldete Arbeitsbereich mit Beispieldaten. Öffne das Board, um Aufgaben zu verteilen, oder prüfe einen Pull Request direkt auf der Karte.
+
+<details>
+<summary>Board ansehen</summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/de/board-390.png">
+  <img src="docs/media/workspace/de/board-1440.png" alt="Runlane · Projektboard mit Aufträgen in verschiedenen Phasen">
+</picture>
+
+</details>
+
+<details>
+<summary>Integrationen ansehen</summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/de/apps-390.png">
+  <img src="docs/media/workspace/de/apps-1440.png" alt="Runlane · Integrationen mit GitHub, Gmail, Google Kalender und weiteren Diensten">
+</picture>
+
+</details>
+
+[Arbeitsbereich und Startcheck](docs/workspace.md) · [Bildvergleich und Funktionstests](docs/abnahme-live.md)
 
 [Solo installieren](docs/solo-install.md) · [Umzug, Teamprofil und Updates](docs/team-upgrade.md) · [Offline-Betrieb und Pilotnachweise](docs/solo-test.md)
 

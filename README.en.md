@@ -2,16 +2,38 @@
 
 [Deutsch](README.md)
 
-Runlane is a self-hosted Kanban board for AI agents. Describe a task on a card, move it to the column that starts runs, and follow the agent's progress. Answer questions and review approvals in the app. For Code cards, review the result on a dedicated branch or in a pull request.
+Runlane is a self-hosted workspace for AI agents. See which tasks are running, answer questions from agents and review changes across projects.
 
 Runlane is in alpha and intended for trusted projects. The embedded runner is disabled by default. Use a separate worker without access to server files. Upgrading from Alpha 1 ends existing browser sessions. See [team access and deployment](docs/en/enterprise.md). See [security and privacy](docs/en/security.md) before running an agent.
 
 <picture>
-  <source media="(max-width: 600px)" srcset="docs/media/alpha/en/overview-390.png">
-  <img src="docs/media/alpha/en/overview-1440.png" alt="Runlane project overview with synthetic sample data for Radatlas">
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/en/home-390.png">
+  <img src="docs/media/workspace/en/home-1440.png" alt="Runlane · Overview with open tasks and active agents">
 </picture>
 
-[Product page and demo walkthrough](site/alpha/en.html)
+The signed-in workspace with sample data. Open the board to assign tasks or review a pull request directly on its card.
+
+<details>
+<summary>View the board</summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/en/board-390.png">
+  <img src="docs/media/workspace/en/board-1440.png" alt="Runlane · Project board showing tasks at each stage">
+</picture>
+
+</details>
+
+<details>
+<summary>View integrations</summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/en/apps-390.png">
+  <img src="docs/media/workspace/en/apps-1440.png" alt="Runlane · Integrations including GitHub, Gmail and Google Calendar">
+</picture>
+
+</details>
+
+[Workspace and setup checks (German)](docs/workspace.md) · [Visual and functional checks (German)](docs/abnahme-live.md)
 
 **Try the sample workspace** Choose **Open sample workspace** in the account menu or visit `/practice/` in a running installation. Prepare a task, answer a question and review the result. Reloading resets the exercise. The sample project uses German example data and never connects to real services.
 

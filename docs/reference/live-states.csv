@@ -1,0 +1,39 @@
+Zustand;Ansicht;Breite in CSS-Pixeln;Pixel vorher;Pixel aktuell;Breite Vorlage;Breite App;Höhe Vorlage;Höhe App;Neue Eingabefelder;Geprüfte Schreibzugriffe mit API-Testdaten
+settings-1440;Einstellungen;1440;2826080;9594;460;460;280.71875;280.71875;0;
+collapse-1440;Seitenleiste eingeklappt;1440;117;0;;;;;0;
+ready-1-1440;Beschreibung hinterlegt;1440;22;0;;;;;0;PATCH /api/cards/FAH-24
+edit-1-1440;Repository bearbeiten;1440;2090;2090;460;460;286.484375;286.484375;0;PATCH /api/cards/FAH-24 | POST /api/projects/0/repos | PATCH /api/cards/FAH-24/agent-config | POST /api/cards/FAH-24/runs
+started-1440;Gestartet;1440;16994;7547;181.859375;187.703125;41.234375;41.234375;0;PATCH /api/cards/FAH-24 | POST /api/projects/0/repos | PATCH /api/cards/FAH-24/agent-config | POST /api/cards/FAH-24/runs
+yes-sent-1440;Ja gesendet;1440;16808;3416;198.828125;197.578125;41.234375;41.234375;0;POST /api/runs/question/input
+no-sent-1440;Nein gesendet;1440;16808;3416;198.828125;197.578125;41.234375;41.234375;0;POST /api/runs/question/input
+diff-1440;Änderungen;1440;78277;0;;;;;0;
+accept-1440;Abnahme;1440;10941;11171;460;460;180.25;180.25;0;POST /api/cards/RAD-42/pull-request/accept
+revise-1440;Nachbesserung;1440;8368;8368;460;460;305.109375;305.109375;0;POST /api/runs/review/rework
+service-github-1440;GitHub · Verbindung;1440;497321;12531;460;460;210.9375;210.9375;0;DELETE /api/connections/connection-github
+service-gmail-1440;Gmail · Verbindung;1440;1097494;11838;460;460;210.9375;210.9375;0;POST /api/plugins/gmail/disable
+service-googlecalendar-1440;Google Kalender · Verbindung;1440;1098793;11838;460;460;210.9375;210.9375;0;POST /api/plugins/google-calendar/disable
+service-linear-1440;Linear · Verbindung;1440;623651;542340;460;460;210.9375;371.5;2;POST /api/connections | POST /api/connections/connection-linear/check
+service-sentry-1440;Sentry · Verbindung;1440;590373;542360;460;460;210.9375;371.5;2;POST /api/connections | POST /api/connections/connection-sentry/check
+service-n8n-1440;n8n · Verbindung;1440;775725;685309;460;460;210.9375;472.46875;3;POST /api/connections | POST /api/connections/connection-n8n/check
+service-googledrive-1440;Google Drive · Verbindung;1440;593358;544529;460;460;210.9375;371.5;2;POST /api/connections | POST /api/connections/connection-googledrive/check
+service-notion-1440;Notion · Verbindung;1440;590638;544376;460;460;210.9375;371.5;2;POST /api/connections | POST /api/connections/connection-notion/check
+service-jira-1440;Jira · Verbindung;1440;922951;831193;460;460;210.9375;551.75;4;POST /api/connections | POST /api/connections/connection-jira/check
+settings-390;Einstellungen;390;629670;9735;356;356;278.015625;278.015625;0;
+search-390;Suche;390;24260;0;;;;;0;
+search-filtered-390;Suchergebnisse;390;24809;0;;;;;0;
+edit-1-390;Repository bearbeiten;390;2101;2101;356;356;283.78125;283.78125;0;PATCH /api/cards/FAH-24 | POST /api/projects/0/repos | PATCH /api/cards/FAH-24/agent-config | POST /api/cards/FAH-24/runs
+started-390;Gestartet;390;16460;7501;181.859375;187.703125;41.234375;41.234375;0;PATCH /api/cards/FAH-24 | POST /api/projects/0/repos | PATCH /api/cards/FAH-24/agent-config | POST /api/cards/FAH-24/runs
+yes-sent-390;Ja gesendet;390;29234;1756;195;195;60.46875;60.46875;0;POST /api/runs/question/input
+no-sent-390;Nein gesendet;390;29234;1756;195;195;60.46875;60.46875;0;POST /api/runs/question/input
+diff-390;Änderungen;390;27360;0;;;;;0;
+accept-390;Abnahme;390;11383;11077;356;356;199.234375;199.234375;0;POST /api/cards/RAD-42/pull-request/accept
+revise-390;Nachbesserung;390;8325;8325;356;356;302.40625;302.40625;0;POST /api/runs/review/rework
+service-github-390;GitHub · Verbindung;390;411180;12261;356;356;229.921875;229.921875;0;DELETE /api/connections/connection-github
+service-gmail-390;Gmail · Verbindung;390;615969;12198;356;356;229.921875;229.921875;0;POST /api/plugins/gmail/disable
+service-googlecalendar-390;Google Kalender · Verbindung;390;616931;12198;356;356;229.921875;229.921875;0;POST /api/plugins/google-calendar/disable
+service-linear-390;Linear · Verbindung;390;416943;348553;356;356;229.921875;368.796875;2;POST /api/connections | POST /api/connections/connection-linear/check
+service-sentry-390;Sentry · Verbindung;390;416478;348259;356;356;229.921875;368.796875;2;POST /api/connections | POST /api/connections/connection-sentry/check
+service-n8n-390;n8n · Verbindung;390;513587;449920;356;356;229.921875;469.765625;3;POST /api/connections | POST /api/connections/connection-n8n/check
+service-googledrive-390;Google Drive · Verbindung;390;435055;370659;356;356;229.921875;390.484375;2;POST /api/connections | POST /api/connections/connection-googledrive/check
+service-notion-390;Notion · Verbindung;390;417070;370637;356;356;229.921875;390.484375;2;POST /api/connections | POST /api/connections/connection-notion/check
+service-jira-390;Jira · Verbindung;390;619998;556749;356;356;229.921875;570.734375;4;POST /api/connections | POST /api/connections/connection-jira/check

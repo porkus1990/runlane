@@ -4,6 +4,7 @@
  */
 /* global document, projects, tasks, render, run, Image, window */
 import { chromium } from '@playwright/test';
+import { inspectLayout } from './live-layout.mjs';
 import fs from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -675,10 +676,10 @@ try {
     paused: 'Neue Läufe pausiert',
     resumed: 'Neue Läufe zugelassen',
     'start-paused': 'Neue Läufe pausiert',
-    started: practice ? 'Simulierter Lauf gestartet' : 'Start angefordert',
+    started: practice ? 'Simulierter Lauf gestartet' : 'Lauf in der Warteschlange',
     'answer-empty': 'Bitte eine Antwort eingeben.',
-    'yes-sent': practice ? 'Antwort gespeichert · Demo' : 'Antwort gespeichert',
-    'no-sent': practice ? 'Antwort gespeichert · Demo' : 'Antwort gespeichert',
+    'yes-sent': practice ? 'Antwort gespeichert · Demo' : 'Antwort wurde gespeichert.',
+    'no-sent': practice ? 'Antwort gespeichert · Demo' : 'Antwort wurde gespeichert.',
     'draft-created': 'Entwurf im Board gespeichert',
   };
   const writeReport = () =>
@@ -804,17 +805,14 @@ try {
         } else if (action === 'settings') {
           if (width <= 1000) await click(page.locator('header button.mob'));
           const nav = width <= 1000 ? dialog : page.locator('aside');
-          if (practice) {
-            await click(nav.getByRole('button', { name: 'Einstellungen', exact: true }));
-            await wait(dialog.getByRole('heading', { name: 'Einstellungen' }));
-            await wait(dialog.getByRole('button', { name: 'Agenten und Limits' }));
-          } else {
-            await click(nav.getByRole('link', { name: 'Einstellungen', exact: true }));
-            await wait(main.getByRole('heading', { name: 'Einstellungen', exact: true }));
-            await wait(main.getByRole('button', { name: 'Mitglied anlegen', exact: true }));
-            await wait(main.getByRole('listitem', { name: 'studio-linux', exact: true }));
-            await wait(main.getByText('Gmail', { exact: true }).first());
-          }
+          await click(nav.getByRole('button', { name: 'Einstellungen', exact: true }));
+          await wait(dialog.getByRole('heading', { name: 'Einstellungen' }));
+          await wait(dialog.getByRole('button', { name: 'Agenten und Limits' }));
+          await wait(
+            dialog.getByRole('button', {
+              name: practice ? 'Demo zurücksetzen' : 'Alle Einstellungen',
+            }),
+          );
         } else if (action === 'title') {
           await dialog.getByRole('textbox', { name: 'Titel' }).fill('Abfahrten speichern');
         } else if (/^step[0-2]$/.test(action)) {
@@ -967,7 +965,7 @@ try {
               );
             } else if (index === 0) {
               await confirmRemoval(
-                dialog.getByRole('button', { name: 'Löschen', exact: true }).first(),
+                dialog.getByRole('button', { name: 'Verbindung trennen', exact: true }),
               );
               await wait(product(index).getByRole('button', { name: /Verbinden$/ }));
               assertMutation('DELETE', 'connections/connection-github');
@@ -990,10 +988,12 @@ try {
               await dialog.locator('input[type="password"]').fill('offline-test-token');
               await click(dialog.getByRole('button', { name: 'Verbinden', exact: true }));
               await wait(product(index).getByRole('button', { name: /Verwalten$/ }));
+              await wait(product(index).getByText('Verbunden', { exact: true }));
+              await wait(dialog.getByRole('status').filter({ hasText: 'Lesezugriff' }));
               assertMutation('POST', 'connections');
               assertMutation('POST', `connections/connection-${type}/check`);
             }
-            if (!practice)
+            if (!practice && index >= 3)
               await click(dialog.getByRole('button', { name: 'Schließen', exact: true }));
           } else {
             throw new Error(`No verified production flow for ${previousAction}, submit`);
@@ -1028,8 +1028,13 @@ try {
           encoding: 'utf8',
         }),
       );
+      const layout =
+        !practice && process.argv.includes('--layout')
+          ? await inspectLayout(ref, page, entry)
+          : undefined;
       report.push({
         name,
+        layout,
         width,
         height,
         status: diff.different ? 'different' : 'identical',
