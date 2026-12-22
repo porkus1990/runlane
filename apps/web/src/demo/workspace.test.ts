@@ -32,6 +32,9 @@ test('blocked start requires description, repository, runner and active automati
   request('/projects/0/repos', 'POST', { provider: 'github', name: 'fahrplan-web' });
   expect(start()).toBeUndefined();
   request('/cards/FAH-24/agent-config', 'PATCH', { runner_selector: { runner_id: 'runner' } });
+  expect(request('/projects/0/repos/fahrplan', 'DELETE')).toBeNull();
+  expect(start()).toBeUndefined();
+  request('/projects/0/repos', 'POST', { provider: 'github', name: 'fahrplan-web' });
   request('/automation', 'PATCH', { paused: true });
   expect(start()).toBeUndefined();
   request('/automation', 'PATCH', { paused: false });

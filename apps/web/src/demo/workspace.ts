@@ -350,6 +350,18 @@ export function createPracticeWorkspace(now = Date.now()) {
       repos.set(added.id, []);
       return { project: added };
     }
+    if (
+      method === 'DELETE' &&
+      group === 'projects' &&
+      project &&
+      resource === 'repos' &&
+      repos.get(project.id)?.some((repo) => repo.id === action)
+    ) {
+      repos.set(project.id, []);
+      for (const card of cards)
+        if (card.project_id === project.id && card.blocked) card.missingRepo = true;
+      return null;
+    }
     if (method === 'POST' && group === 'projects' && project) {
       if (
         resource === 'cards' &&

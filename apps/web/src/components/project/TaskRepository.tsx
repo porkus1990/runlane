@@ -1,6 +1,7 @@
 import { isPractice } from '../../lib/practice.ts';
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { Project, ProjectRepo, PublicConnection } from '@werkbank/shared';
 import { api } from '../../lib/api.ts';
@@ -45,6 +46,9 @@ export function TaskRepository({
   const selected = picked || (candidates.length === 1 ? candidates[0]!.key : '');
   const repo = candidates.find((candidate) => candidate.key === selected);
   const loading = accounts.isPending || (!!connection && available.isPending);
+  if (isPractice && (repos.length || (!loading && !candidates.length))) {
+    return <PracticeRepository project={project} linked={repos[0]} close={close} />;
+  }
   if (manual || repos.length || (!loading && !candidates.length)) {
     return (
       <Dialog title={t('project:link')} onClose={close}>
@@ -89,7 +93,7 @@ export function TaskRepository({
                     candidate.default_branch}
                 </option>
               ))}
-              <option value="manual">{t('manualRepository')}</option>
+              {!isPractice && <option value="manual">{t('manualRepository')}</option>}
             </select>
           </label>
           <p>{t('oneRepository')}</p>
@@ -98,6 +102,55 @@ export function TaskRepository({
             {t(isPractice ? 'demo:practice.simulate' : 'project:link')}
           </button>
         </form>
+      )}
+    </Dialog>
+  );
+}
+
+// A sample task can only be connected to the bundled repository. Never offer
+// account or local checkout fields while a learner is exploring that project.
+function PracticeRepository({
+  project,
+  linked,
+  close,
+}: {
+  project: Project;
+  linked: ProjectRepo | undefined;
+  close: () => void;
+}) {
+  const { t } = useTranslation('workspace');
+  const client = useQueryClient();
+  const disconnect = useMutation({
+    mutationFn: (id: string) =>
+      api('/projects/' + project.id + '/repos/' + id, { method: 'DELETE' }),
+    onSuccess: async () => {
+      await Promise.all(
+        ['board', 'projects', 'runs'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      );
+      close();
+    },
+  });
+  return (
+    <Dialog workspace title={t('linkRepo')} onClose={close}>
+      <p>{t('demo:practice.noCredentials')}</p>
+      {linked ? (
+        <>
+          <p>
+            {linked.owner}/{linked.name}
+          </p>
+          {disconnect.error && <Recovery error={disconnect.error} />}
+          <button
+            className="btn"
+            disabled={disconnect.isPending}
+            onClick={() => disconnect.mutate(linked.id)}
+          >
+            {t('demo:practice.disconnect')}
+          </button>
+        </>
+      ) : (
+        <Link className="btn primary" to="/integrations">
+          {t('integrations')}
+        </Link>
       )}
     </Dialog>
   );
