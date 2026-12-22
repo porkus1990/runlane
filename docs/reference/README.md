@@ -10,10 +10,11 @@ Zuerst die Abhängigkeiten installieren und die Web-App bauen. Die Vergleiche la
 pnpm --filter @werkbank/web build
 node scripts/compare-workspace.mjs
 python3 scripts/compare-reference-pdf.py
-node scripts/reference-states.mjs
+node scripts/reference-states.mjs test-results/visual/reference
+node scripts/compare-states.mjs docs/reference/Runlane.html test-results/visual
 ```
 
-Der zweite Vergleich benötigt Python 3, PyMuPDF und Pillow. Als Eingabe dienen die im ersten Schritt entstandenen Bilder. Der PDF-Test öffnet die eingebetteten PNGs aus dem Original und prüft deren Abmessungen sowie jeden RGB-Wert gegen die Web-App und das HTML. Seitenbeschriftungen und Ränder der Präsentation gehören nicht zur App.
+Der PDF-Vergleich benötigt Python 3, PyMuPDF und Pillow. Als Eingabe dienen die im ersten Schritt entstandenen Bilder. Der PDF-Test öffnet die eingebetteten PNGs aus dem Original und prüft deren Abmessungen sowie jeden RGB-Wert gegen die Web-App und das HTML. Seitenbeschriftungen und Ränder der Präsentation gehören nicht zur App. Der Zustandsvergleich verwendet Python 3 und Pillow für die pixelgenaue Prüfung der PNGs.
 
 Der HTML-Vergleich schreibt unter `test-results/comparison` je Fall die Bilder `expected`, `real` und `diff`, die Geometrie, `measurements.json` und `environment.json`. Der PDF-Vergleich ergänzt `pdf.json`. Ein einzelner Farbunterschied führt zum Fehler. Ein Diagnosebericht ohne Freigabe lässt sich mit `node scripts/compare-workspace.mjs docs/reference/Runlane.html test-results/comparison --report-only` erzeugen.
 
@@ -29,6 +30,33 @@ Der Test fixiert Browserzeit, Sprache, Zeitzone und Pixeldichte. Chromium zeichn
 | Startschritte, Pause, Rückfrage, Antwort und Ergebnisentscheidung | Dieselben Fenster, einschließlich Bestätigungen | HTML-Referenzen |
 | Filter und neun Integrationsdialoge vor und nach Umschalten | Dieselben Fenster | HTML-Referenzen |
 
-`scripts/reference-states.mjs` führt die Aktionen im interaktiven Entwurf aus. Unter `test-results/reference` enthält `states.json` die exakten Aktionsfolgen, Dialogtitel, Fenstergrößen und Dateien. 68 Fälle ergeben 134 Bilder. Die eingeklappte Seitenleiste gilt nur für Desktop und das mobile Menü nur für Mobilgeräte. Die 134 Bilder schließen die Grundansichten in fester Fensterhöhe ein. Sie sind keine zusätzlichen bestandenen Vergleiche.
+`scripts/reference-states.mjs` führt die Aktionen im interaktiven Entwurf aus. Unter `test-results/visual/reference` enthält `states.json` die exakten Aktionsfolgen, Dialogtitel, Fenstergrößen und Dateien. 68 Fälle ergeben 134 Bilder. Die eingeklappte Seitenleiste gilt nur für Desktop und das mobile Menü nur für Mobilgeräte. Die 134 Bilder schließen die Grundansichten in fester Fensterhöhe ein. Der [Abnahmebericht](../abnahme-solo-team.md) enthält das Vergleichsergebnis und den Freigabestand.
 
-Für die noch fehlenden App-Paare zuerst Start- und Prüfentscheidungen mit denselben Daten erfassen, dann Rückfragen, die übrigen Aufgaben und die neun Integrationen. Die Vorlage simuliert beispielsweise das Verbinden eines Kontos ohne Zugangsdaten. Die App muss weiterhin eine echte Berechtigungsprüfung durchführen. Solche Unterschiede einzeln dokumentieren und zur Abnahme vorlegen.
+Die Vorlage simuliert das Verbinden eines Kontos ohne Zugangsdaten. Die App prüft die Berechtigungen beim Anbieter. Abweichungen zwischen Vorlage und App werden im Abnahmebericht einzeln erfasst.
+
+Der Zustandsvergleich `compare-states.mjs` verwendet den Katalog unter `test-results/visual/reference`. Er öffnet die gebaute App mit isolierten API-Beispieldaten. Jede Aufnahme beginnt mit dem gleichen gespeicherten Zustand. Die Interaktionen laufen über die Bedienelemente. Der Test prüft bei Änderungen den API-Aufruf und anschließend den sichtbaren Zustand. Für erfolgreich erreichte Zustände schreibt er jeweils `expected`, `real` und `diff` sowie die Anzahl abweichender Pixel. `states-measurements.json` listet nicht zugeordnete oder fehlgeschlagene Aktionen gesondert als `uncompared`; `attempt`-Bilder zeigen ausschließlich den erreichten Zwischenstand und zählen nicht als Vergleich. Der Prozess endet bei offenen Zuständen, Browserfehlern oder einem einzigen abweichenden Pixel mit Fehlerstatus.
+
+`VISUAL_DIST` kann auf ein separates Web-Build zeigen. `VISUAL_REFERENCE` erlaubt die Wiederverwendung desselben Referenzkatalogs in einem anderen Ausgabeverzeichnis. `VISUAL_CASE` wählt Fälle per regulärem Ausdruck nach Name oder `name@fensterbreite` aus. Beide Skripte verwenden dieselben Chromium-Flags, dieselbe feste Zeit und dieselbe Pixeldichte.
+
+| Zustand | Verhalten der App für den Vergleich |
+|---|---|
+| Beschreibung, Repository, Runner | Beschreibung sowie GitHub-Besitzer und Repository eingeben, die vorhandene Verbindung wählen und einen berechtigten Runner zuweisen. |
+| Aktive Aufgabe FAH-23 | Die Vorlage zeigt bei FAH-23 ein Repository und bei FAH-24 im gleichen Projekt eine fehlende Verknüpfung. Die App verwendet eine gemeinsame Repository-Liste für das Projekt. |
+| Start, Pause und Rückfrage | Die API nimmt einen Start in die Warteschlange auf. Die Pause gilt für den Arbeitsbereich. Eine gespeicherte Antwort setzt die Arbeit über einen Folgelauf fort. |
+| Abnahme und Nachbesserung | Die App verlässt nach der Entscheidung die Prüfansicht. Sie prüft bei der Abnahme Revision und Checks und lässt den Pull Request offen. |
+| Integrationen | Verbundene Konten werden über ihre Kontoverwaltung getrennt. Gmail und Kalender teilen die Google-Verbindung. Neue Konten erfordern Eingaben und eine Zugangsprüfung. Im Vergleich liefert eine lokale API die Prüfergebnisse zu Testdaten. |
+| Einstellungen | Der Link öffnet die Einstellungen der App. Die Vorlage öffnet einen Dialog für die Bedienung des Prototyps. |
+
+Die Abweichungen zwischen diesen Abläufen und dem Entwurf bleiben im Bericht sichtbar.
+
+## Bildpaare offline ansehen
+
+Nach dem Zustandsvergleich erzeugt der folgende Befehl eine einzelne HTML-Datei mit den unveränderten Aufnahmen. Das funktioniert auch bei einem fehlgeschlagenen Pixelvergleich. Nicht erreichte Zustände erscheinen separat. Die Datei enthält die Bilder selbst und benötigt beim Betrachten keine Verbindung zum Server.
+
+```sh
+node scripts/report-states.mjs test-results/visual/reference test-results/vergleich.html test-results/visual
+```
+
+Weitere Ordner mit gezielten Nachläufen können in zeitlicher Reihenfolge angehängt werden. Für denselben Zustand und dieselbe Fensterbreite gilt immer das letzte Ergebnis, auch bei einer Abweichung. Für einen überprüfbaren Bericht die einzelnen Messprotokolle aufbewahren.
+
+Die [Einzelliste für Solo und Team](solo-team-states.csv) nennt zu jeder Vorlage die Fensterbreite, die Zahl der abweichenden Pixel und den nächsten Prüfpunkt. Die Pfade in den letzten drei Spalten beziehen sich auf das separat bereitgestellte ZIP mit den Bildpaaren.

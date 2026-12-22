@@ -2,7 +2,7 @@
  * Generate the offline HTML state catalogue. Reference images alone are NOT a
  * successful app comparison. The strict comparison is in compare-workspace.mjs.
  */
-/* global run, render, projects, tasks, products, document, steps */
+/* global run, render, projects, tasks, products, document, steps, window */
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -10,9 +10,12 @@ import assert from 'node:assert/strict';
 
 const out = resolve(process.argv[2] ?? 'test-results/reference');
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch(
-  process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {},
-);
+const args = [
+  '--disable-gpu-rasterization',
+  '--disable-partial-raster',
+  '--run-all-compositor-stages-before-draw',
+];
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args });
 try {
   const clock = '2026-12-16T08:18:00.000Z';
   const settings = { locale: 'de-DE', timezoneId: 'Europe/Berlin', deviceScaleFactor: 1.5 };
@@ -99,19 +102,24 @@ try {
         }
         await document.fonts.ready;
       }, entry);
-      const dialog = await page.evaluate(
-        () => document.querySelector('dialog[open] h2')?.textContent ?? null,
-      );
+      const { dialog, scrollY } = await page.evaluate(() => ({
+        dialog: document.querySelector('dialog[open] h2')?.textContent ?? null,
+        scrollY: window.scrollY,
+      }));
       const file = entry.name + '-' + width + '.png';
       await page.screenshot({ path: resolve(out, file), caret: 'hide', animations: 'disabled' });
-      reference.push({ ...entry, width, height, file, dialog });
+      reference.push({ ...entry, width, height, file, dialog, scrollY });
     }
   }
   assert.deepEqual(errors, []);
   assert.equal(new Set(reference.map((item) => item.file)).size, reference.length);
   writeFileSync(
     resolve(out, 'states.json'),
-    JSON.stringify({ browser: browser.version(), clock, settings, inventory, reference }, null, 2),
+    JSON.stringify(
+      { browser: browser.version(), args, clock, settings, inventory, reference },
+      null,
+      2,
+    ),
   );
   console.log('HTML reference states:', cases.length, 'captures:', reference.length);
 } finally {
