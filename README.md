@@ -15,6 +15,8 @@ Runlane ist ein selbst gehostetes Kanban-Board für KI-Agenten. Du beschreibst e
 
 [Solo installieren](docs/solo-install.md) · [Umzug, Teamprofil und Updates](docs/team-upgrade.md) · [Offline-Betrieb und Pilotnachweise](docs/solo-test.md)
 
+**Mit Beispieldaten ausprobieren** Öffne in der laufenden App über das Kontomenü **Arbeitsbereich mit Beispieldaten öffnen** oder rufe `/practice/` direkt auf. Du kannst Aufträge vorbereiten, Rückfragen beantworten und Änderungen prüfen. Ein Neuladen setzt die Übung zurück. [Vergleich mit der Vorlage](docs/abnahme-praxis.md).
+
 Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `WERKBANK_*` und den Compose-Dienst `werkbank`.
 
 ## Lokal starten

@@ -13,6 +13,8 @@ Runlane is in alpha and intended for trusted projects. The embedded runner is di
 
 [Product page and demo walkthrough](site/alpha/en.html)
 
+**Try the sample workspace** Choose **Open sample workspace** in the account menu or visit `/practice/` in a running installation. Prepare a task, answer a question and review the result. Reloading resets the exercise. The sample project uses German example data and never connects to real services.
+
 Existing installations use the same `WERKBANK_*` configuration names and `werkbank` Compose service.
 
 ## Start locally

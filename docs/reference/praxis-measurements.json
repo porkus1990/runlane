@@ -1,0 +1,364 @@
+{
+  "sourceSHA256": {
+    "Runlane.html": "697018f45d1504458240107640981eae4d7043194a1b87a370c8e7de616c63fa",
+    "Runlane-Mockups.pdf": "0fd90f693c29e180b98d98379a88f7865b7846a7c930eb3483eeaacc477d246f"
+  },
+  "practice": {
+    "browser": "156.0.8078.79",
+    "args": [
+      "--disable-gpu-rasterization",
+      "--disable-gpu",
+      "--disable-partial-raster",
+      "--run-all-compositor-stages-before-draw"
+    ],
+    "clock": "2026-12-16T08:18:00.000Z",
+    "settings": {
+      "locale": "de-DE",
+      "timezoneId": "Europe/Berlin",
+      "deviceScaleFactor": 1.5
+    },
+    "imagePairs": 134,
+    "byteIdentical": 134,
+    "pixelDelta": 0,
+    "checksums": "praxis-checksums.csv"
+  },
+  "regularApp": {
+    "html": [
+      {
+        "view": "home",
+        "width": 1440,
+        "height": 940,
+        "different": 0,
+        "total": 3045600,
+        "regions": 30,
+        "referenceRegions": 30,
+        "maxOffset": 0
+      },
+      {
+        "view": "fix",
+        "width": 1440,
+        "height": 940,
+        "different": 0,
+        "total": 3045600,
+        "regions": 31,
+        "referenceRegions": 31,
+        "maxOffset": 0
+      },
+      {
+        "view": "review",
+        "width": 1440,
+        "height": 940,
+        "different": 0,
+        "total": 3045600,
+        "regions": 28,
+        "referenceRegions": 28,
+        "maxOffset": 0
+      },
+      {
+        "view": "board",
+        "width": 1440,
+        "height": 940,
+        "different": 0,
+        "total": 3045600,
+        "regions": 29,
+        "referenceRegions": 29,
+        "maxOffset": 0
+      },
+      {
+        "view": "apps",
+        "width": 1440,
+        "height": 961,
+        "different": 0,
+        "total": 3114720,
+        "regions": 26,
+        "referenceRegions": 26,
+        "maxOffset": 0
+      },
+      {
+        "view": "inbox",
+        "width": 1440,
+        "height": 940,
+        "different": 0,
+        "total": 3045600,
+        "regions": 19,
+        "referenceRegions": 19,
+        "maxOffset": 0
+      },
+      {
+        "view": "agents",
+        "width": 1440,
+        "height": 940,
+        "different": 0,
+        "total": 3045600,
+        "regions": 20,
+        "referenceRegions": 20,
+        "maxOffset": 0
+      },
+      {
+        "view": "home",
+        "width": 390,
+        "height": 1371,
+        "different": 0,
+        "total": 1203345,
+        "regions": 18,
+        "referenceRegions": 18,
+        "maxOffset": 0
+      },
+      {
+        "view": "fix",
+        "width": 390,
+        "height": 1309,
+        "different": 0,
+        "total": 1148940,
+        "regions": 19,
+        "referenceRegions": 19,
+        "maxOffset": 0
+      },
+      {
+        "view": "review",
+        "width": 390,
+        "height": 1081,
+        "different": 0,
+        "total": 948870,
+        "regions": 16,
+        "referenceRegions": 16,
+        "maxOffset": 0
+      },
+      {
+        "view": "board",
+        "width": 390,
+        "height": 1778,
+        "different": 0,
+        "total": 1560195,
+        "regions": 17,
+        "referenceRegions": 17,
+        "maxOffset": 0
+      },
+      {
+        "view": "apps",
+        "width": 390,
+        "height": 1544,
+        "different": 0,
+        "total": 1354860,
+        "regions": 14,
+        "referenceRegions": 14,
+        "maxOffset": 0
+      },
+      {
+        "view": "inbox",
+        "width": 390,
+        "height": 844,
+        "different": 0,
+        "total": 740610,
+        "regions": 7,
+        "referenceRegions": 7,
+        "maxOffset": 0
+      },
+      {
+        "view": "agents",
+        "width": 390,
+        "height": 844,
+        "different": 0,
+        "total": 740610,
+        "regions": 8,
+        "referenceRegions": 8,
+        "maxOffset": 0
+      }
+    ],
+    "pdf": [
+      {
+        "page": 1,
+        "view": "home",
+        "width": 390,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 1,
+        "view": "home",
+        "width": 1440,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 2,
+        "view": "fix",
+        "width": 390,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 2,
+        "view": "fix",
+        "width": 1440,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 3,
+        "view": "review",
+        "width": 1440,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 3,
+        "view": "review",
+        "width": 390,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 4,
+        "view": "board",
+        "width": 390,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 4,
+        "view": "board",
+        "width": 1440,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 5,
+        "view": "apps",
+        "width": 1440,
+        "html": 0,
+        "app": 0
+      },
+      {
+        "page": 5,
+        "view": "apps",
+        "width": 390,
+        "html": 0,
+        "app": 0
+      }
+    ]
+  },
+  "overviewBeforeResourceHints": [
+    {
+      "probe": "overview-navigation",
+      "chromium": "156.0.8078.79",
+      "trials": 100,
+      "cards": 1000,
+      "seededRuns": 520,
+      "fixture": "one visible measurement project plus one one-card control project",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "firstMs": 669.9,
+      "p95Ms": 876.3,
+      "underOneSecond": 97,
+      "targetPassed": true
+    },
+    {
+      "probe": "overview-navigation",
+      "chromium": "156.0.8078.79",
+      "trials": 100,
+      "cards": 1000,
+      "seededRuns": 520,
+      "fixture": "one visible measurement project plus one one-card control project",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "firstMs": 1531.2,
+      "p95Ms": 1089.5,
+      "underOneSecond": 94,
+      "targetPassed": false
+    }
+  ],
+  "overviewNavigation": [
+    {
+      "probe": "overview-navigation",
+      "chromium": "156.0.8078.79",
+      "trials": 100,
+      "cards": 1000,
+      "seededRuns": 520,
+      "fixture": "one visible measurement project plus one one-card control project",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "firstMs": 1029.8,
+      "p95Ms": 643.7,
+      "underOneSecond": 99,
+      "targetPassed": true
+    },
+    {
+      "probe": "overview-navigation",
+      "chromium": "156.0.8078.79",
+      "trials": 100,
+      "cards": 1000,
+      "seededRuns": 520,
+      "fixture": "one visible measurement project plus one one-card control project",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "firstMs": 1056.9,
+      "p95Ms": 700.8,
+      "underOneSecond": 98,
+      "targetPassed": true
+    }
+  ],
+  "board": [
+    {
+      "n": 100,
+      "old": 108884,
+      "current": 47195,
+      "savedPct": 56.66,
+      "board": 32765,
+      "workspace": 14404,
+      "boardMs": 24,
+      "workspaceMs": 20,
+      "counts": 26,
+      "overview": 11
+    },
+    {
+      "n": 1000,
+      "old": 1073928,
+      "current": 456039,
+      "savedPct": 57.54,
+      "board": 313568,
+      "workspace": 142445,
+      "boardMs": 118,
+      "workspaceMs": 59,
+      "counts": 26,
+      "overview": 11
+    },
+    {
+      "n": 10000,
+      "old": 10746026,
+      "current": 4577278,
+      "savedPct": 57.4,
+      "board": 3165608,
+      "workspace": 1411644,
+      "boardMs": 923,
+      "workspaceMs": 889,
+      "counts": 26,
+      "overview": 11
+    }
+  ],
+  "live": [
+    {
+      "probe": "live-update-and-reconnection",
+      "cards": 1000,
+      "live": 40,
+      "missedDuringDisconnect": 60,
+      "verified": 100,
+      "reconnects": 1
+    },
+    {
+      "probe": "membership-revocation",
+      "oldSession": "401 and redirected to login",
+      "renewedSession": "403 on project and card, empty workspace",
+      "staleCards": 0,
+      "visibleForeignProjects": 0
+    }
+  ]
+}
