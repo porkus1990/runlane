@@ -192,3 +192,87 @@ test('integrations use live providers, preserve unchecked status and open the co
   await page.getByRole('button', { name: 'Verbunden', exact: true }).click();
   await expect(page.getByRole('article').filter({ hasText: 'Linear' })).toHaveCount(0);
 });
+
+test('review switches independent PNGs, falls back on decode errors and blocks missing CI', async ({
+  page,
+}) => {
+  const project = await page.request.post('/api/projects', {
+    data: { name: 'Preview', slug: 'preview' },
+  });
+  const { columns } = await project.json();
+  const created = await page.request.post('/api/projects/preview/cards', {
+    data: { title: 'Review stand', column_id: columns[4].id },
+  });
+  const { card } = await created.json();
+  const url = 'https://github.com/example/preview/pull/42';
+  await page.route('**/api/cards/PREVIEW-1', async (r) => {
+    const response = await r.fetch();
+    const data = await response.json();
+    data.card.pr = { number: 42, url, state: 'open', checks: 'none' };
+    await r.fulfill({ response, json: data });
+  });
+  await page.goto('/board');
+  const screenshots = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 300;
+    canvas.height = 120;
+    const c = canvas.getContext('2d')!;
+    const make = (color: string) => {
+      c.fillStyle = color;
+      c.fillRect(0, 0, 300, 120);
+      return canvas.toDataURL();
+    };
+    return { before: make('red'), after: make('green') };
+  });
+  await page.route('**/api/cards/' + card.id + '/pull-request/review', async (r) => {
+    await r.fulfill({
+      json: {
+        url,
+        sha: 'a'.repeat(40),
+        base: 'main',
+        checks: 'none',
+        requireChecks: true,
+        files: [{ filename: 'app.ts', patch: '+green', additions: 1, deletions: 0 }],
+        screenshots,
+      },
+    });
+  });
+  await page.route('**/api/cards/PREVIEW-1/runs', (r) =>
+    r.fulfill({
+      json: {
+        runs: [
+          {
+            status: 'succeeded',
+            result: {
+              revision: 'b'.repeat(40),
+              pr_url: url,
+              summary: 'stale tests',
+              tests: { passed: true, output: 'stale test result' },
+            },
+          },
+        ],
+        waiting_for: [],
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  const open = () => page.goto('/tasks/preview/PREVIEW-1?review=true');
+  await open();
+  const main = page.getByRole('main');
+  const image = main.locator('.preview img');
+  await expect(image).toHaveAttribute('src', screenshots.after);
+  await expect(image).toHaveJSProperty('naturalWidth', 300);
+  await expect(main.getByText('stale test result')).toHaveCount(0);
+  await expect(main.getByText(/nicht eindeutig zugeordnet/)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Ergebnis abnehmen' })).toBeDisabled();
+  await main.getByRole('button', { name: 'Vorher', exact: true }).click();
+  await expect(image).toHaveAttribute('src', screenshots.before);
+  await main.getByRole('button', { name: 'Diff', exact: true }).click();
+  await expect(main.locator('.diff')).toContainText('+green');
+  screenshots.after = 'data:image/png;base64,QQ==';
+  await page.reload();
+  await expect(main.locator('.diff')).toContainText('green');
+  await expect(main.getByText(/fehlt ein Vorschaubild/)).toBeVisible();
+  await main.getByRole('button', { name: 'Vorher', exact: true }).click();
+  await expect(image).toHaveAttribute('src', screenshots.before);
+});

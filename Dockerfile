@@ -50,8 +50,10 @@ FROM tools AS runtime
 COPY --from=base /usr/local/lib/node_modules/pnpm/pnpm /usr/local/bin/pnpm
 ENV WERKBANK_PLUGIN_INSTALLER=pnpm
 RUN pnpm --version && ! command -v npm
-COPY --from=prod /app ./
-COPY --from=build /app/apps/web/dist ./apps/web/dist
+# Checkouts created with umask 077 still need to be readable by the node user.
+# Keep the application root-owned and preserve executable bits.
+COPY --from=prod --chmod=u=rwX,go=rX /app ./
+COPY --from=build --chmod=u=rwX,go=rX /app/apps/web/dist ./apps/web/dist
 ENV NODE_ENV=production \
   WERKBANK_REVISION=${WERKBANK_REVISION} \
   WERKBANK_HOST=0.0.0.0 \

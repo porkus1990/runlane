@@ -15,7 +15,10 @@ export function useSave() {
   return useMutation({
     mutationFn: (patch: Partial<Automation>) =>
       api<Automation>('/automation', { method: 'PATCH', body: patch }),
-    onSuccess: (state) => client.setQueryData(automationQuery.queryKey, state),
+    onSuccess: (state) => {
+      client.setQueryData(automationQuery.queryKey, state);
+      void client.invalidateQueries({ queryKey: ['projects', 'workspace'] });
+    },
   });
 }
 

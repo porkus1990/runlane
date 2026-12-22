@@ -56,6 +56,19 @@ describe('github', () => {
       { code: 'rejected' },
     );
   });
+  test('optional CSS capture size is parsed as numbers and invalid dimensions are ignored', async () => {
+    for (const [size, expected] of [
+      ['324x212.78125', { width: 324, height: 212.78125 }],
+      ['0x0', undefined],
+      ['9x99999', undefined],
+      ['100% auto', undefined],
+    ] as const) {
+      const { provider } = fake({
+        'GET /repos/octo/demo/pulls/7': [200, { ...rawPr, body: 'Runlane-Preview-Size: ' + size }],
+      });
+      expect((await provider.getPullRequest(repo, 7)).previewSize).toEqual(expected);
+    }
+  });
   test('a merged pull request is not just closed', async () => {
     const { provider, calls } = fake({ 'GET /repos/octo/demo/pulls/7': [200, rawPr] });
     expect(await provider.getPullRequest(repo, 7)).toMatchObject({ state: 'merged', number: 7 });

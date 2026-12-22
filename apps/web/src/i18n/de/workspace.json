@@ -181,5 +181,28 @@
   "searchHint": "Aufgaben, Projekte oder Seiten …",
   "signedIn": "Codex und Claude Code sind angemeldet.",
   "tests": "Führt Tests aus",
-  "editing": "Bearbeitet Dateien"
+  "editing": "Bearbeitet Dateien",
+  "lastChecked": "Zuletzt geprüft am {{date}}",
+  "scopeCheck": "Leseprüfung · {{target}}",
+  "access_linear": "Benutzerprofil",
+  "access_jira": "Benutzerprofil",
+  "access_notion": "Bot-Profil",
+  "access_sentry": "Organisationen",
+  "access_googledrive": "Kontokennung",
+  "access_n8n": "Workflow-Liste",
+  "previousRevision": "Der letzte Lauf ist diesem Commit nicht eindeutig zugeordnet. Seine Testergebnisse gelten hier nicht.",
+  "queue": {
+    "offline": "Kein passender Runner online",
+    "busy": "Kapazität belegt",
+    "paused": "Neue Läufe pausiert",
+    "budget": "Tagesbudget erreicht"
+  },
+  "verifyAction": "Externe Aktion prüfen",
+  "checkProvider": "Prüfe beim Anbieter, ob diese Aktion ausgeführt wurde. Bestätige nur ein bekanntes Ergebnis. Es wird kein Lauf gestartet.",
+  "performed": "Ausgeführt",
+  "absent": "Nicht ausgeführt",
+  "confirmPerformed": "Ausführung beim Anbieter bestätigt?",
+  "confirmAbsent": "Sicher ausgeschlossen, dass die Aktion ausgeführt wurde? Eine Wiederholung wird dadurch möglich.",
+  "resumed": "Neue Läufe zugelassen",
+  "answerSaved": "Antwort gespeichert"
 }

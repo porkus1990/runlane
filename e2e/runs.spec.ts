@@ -46,7 +46,6 @@ const script = {
     result: {
       summary: 'Begrüßung als **gruss.txt** angelegt.',
       files_changed: ['gruss.txt'],
-      tests: { command: 'pnpm test', passed: true, output: '3 Tests grün' },
       open_points: ['Übersetzung ins Englische'],
     },
   },
@@ -58,7 +57,11 @@ test('drag a card to Umsetzung, watch the run and answer its question', async ({
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const { columns } = await api('/projects', { slug: 'lauf', name: 'Laufprojekt' });
+  const { columns } = await api('/projects', {
+    slug: 'lauf',
+    name: 'Laufprojekt',
+    defaults: { test_command: 'grep -qx Hallo gruss.txt' },
+  });
   await api('/projects/lauf/repos', {
     provider: 'local',
     name: 'lauf',

@@ -55,6 +55,11 @@ export const runResultSchema = z.object({
   /** What is missing if it was not. */
   missing: z.string().optional(),
   pr_url: z.url().optional(),
+  /** Recorded by the runner on the published branch before executing tests. */
+  revision: z
+    .string()
+    .regex(/^[0-9a-f]{40,64}$/)
+    .optional(),
   files_changed: z.array(z.string()).optional(),
   tests: z
     .object({ command: z.string(), passed: z.boolean(), output: z.string().optional() })

@@ -59,4 +59,16 @@ Das Besitzerkonto kann sechs weitere Zugänge anlegen, prüfen und löschen. Die
 
 `GET /api/workspace` liest aus sichtbaren, aktiven Projekten. Offene Rückfragen und Ergebniszusammenfassungen können einen Auszug von bis zu 160 Zeichen liefern. Kartenbeschreibungen, Prompts und vollständige Protokolle bleiben außerhalb der Übersicht. `POST /api/cards/:id/pull-request/accept` prüft URL, Commit, Zielbranch und Checkstatus. Es ist keine Datenbankmigration nötig.
 
-`e2e/workspace.spec.ts` prüft Desktop und Mobil mit einer lokalen Datenbank und simuliertem GitHub. Nach dem Web-Build erzeugt `node scripts/compare-workspace.mjs /pfad/Runlane.html` aus dem freigegebenen lokalen HTML und der gebauten App einen reproduzierbaren Bildvergleich unter `test-results/comparison`. Für ein eigenes Chromium kann `CHROMIUM_PATH` gesetzt werden. Der Vergleich benutzt feste Beispieldaten, Uhrzeit und eine aus dem Beispiel gerenderte Grafik als Testdatei. Er protokolliert unterschiedliche Pixel und die maximale Positions- oder Größenabweichung der ausgewählten Elemente in CSS-Pixeln. Ein erfolgreicher Geometrietest erlaubt bis zu einem CSS-Pixel Abweichung. Er belegt keine vollständige Pixelidentität.
+`e2e/workspace.spec.ts` prüft Desktop und Mobil mit einer lokalen Datenbank und simuliertem GitHub. Die [Anleitung zum Bildvergleich](reference/README.md) beschreibt den strengen Vergleich mit HTML und PDF sowie die weiterhin offenen Dialogvergleiche.
+
+## Warten, Wiederholen und Abgleichen
+
+Eine eingereihte Aufgabe zeigt Pause, erschöpftes Tagesbudget, fehlende Runner oder belegte Kapazität an. Die Einstellung der Spalte bestimmt weiterhin, ob die Startautomatik alle Pflichtfelder verlangt. Der manuelle Start prüft sie immer.
+
+Für externe Plugin-Aktionen im Server-Gateway speichert Runlane vor dem Aufruf eine Vorgangs-ID. Bei fehlender Bestätigung bleibt die Karte für einen neuen Versuch gesperrt. Prüfe im Zielsystem zuerst die tatsächliche Wirkung. Als Besitzer kannst du den Vorgang in der Aufgabe als **Ausgeführt** oder **Nicht ausgeführt** bestätigen. Im Zweifel offen lassen. Die Bestätigung startet keinen Lauf. Gleiche bestätigte Aufrufe bleiben innerhalb der Versuchskette gesperrt. Direkte Shell-Befehle, Git-Push und andere Wege außerhalb des Gateways haben diesen Schutz nicht.
+
+## Prüfregeln pro Projekt
+
+Ohne ausdrückliche Ausnahme im Projekt blockieren fehlende GitHub-Checks sowohl Abnahme als auch Merge. Das gilt auch für vorhandene Projekte. Laufende und fehlgeschlagene Checks blockieren in beiden Einstellungen. Änderungen der Regel werden protokolliert. Die Prüfung umfasst den von GitHub zurückgemeldeten Checkstatus. Branch-Schutz und verbindliche CI-Regeln im Repository bleiben wichtig.
+
+Runlane zeigt Tests eines erfolgreichen Laufs im Prüfbericht nur bei passender PR-URL und Commit-ID. Der konfigurierte Runner-Befehl liefert das Testergebnis. Ändern sich zwischen Ansicht und Abnahme die Akzeptanzkriterien, muss die Ansicht aktualisiert werden. Für Screenshots mit gebrochenen CSS-Abmessungen kann die PR-Beschreibung eine Zeile wie `Runlane-Preview-Size: 324x212.78125` enthalten. Die tatsächliche Bildgröße hat Vorrang, wenn das Seitenverhältnis nicht passt.

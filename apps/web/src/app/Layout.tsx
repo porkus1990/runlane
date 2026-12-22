@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Notice } from './notice.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useMatches, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -33,10 +34,18 @@ export function Layout() {
   const owner = user?.role === 'owner';
   const projectList = useQuery(projectsQuery);
   const projects = projectList.data ?? [];
-  const count = useQuery(workspaceQuery).data?.cards.filter(attention).length;
+  const count = useQuery({
+    ...workspaceQuery,
+    refetchInterval: (query) =>
+      query.state.data?.cards.some((c) => c.status === 'queued') ? 15000 : false,
+  }).data?.cards.filter(attention).length;
   const client = useQueryClient();
   const navigate = useNavigate();
   useLiveBoard();
+  useServerEvent(
+    'runner',
+    () => void client.invalidateQueries({ queryKey: workspaceQuery.queryKey }),
+  );
   useServerEvent('run', () => void client.invalidateQueries({ queryKey: workspaceQuery.queryKey }));
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
@@ -51,6 +60,12 @@ export function Layout() {
   const project = projects.find((p) =>
     path === '/board' ? p.slug === selected : path.split('/')[2] === p.slug,
   );
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = setTimeout(() => setNotice(''), 2800);
+    return () => clearTimeout(timeout);
+  }, [notice]);
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -234,7 +249,9 @@ export function Layout() {
           </div>
         </header>
         <main className={detail || primary.some((e) => e.path === path) ? '' : 'editor'}>
-          <Outlet />
+          <Notice.Provider value={setNotice}>
+            <Outlet />
+          </Notice.Provider>
         </main>
         <nav className="dock" aria-label={t('workspace:shortcuts')}>
           {primary.map((e) => (
@@ -249,6 +266,9 @@ export function Layout() {
           ))}
         </nav>
       </section>
+      <div id="toast" className={notice ? 'show' : ''} aria-live="polite" aria-atomic="true">
+        {notice}
+      </div>
       {menu && (
         <Dialog title={t('nav.label')} onClose={close} workspace>
           {nav(true)}

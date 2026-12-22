@@ -27,5 +27,7 @@
   "setupCommand": "Einrichtung vor dem Lauf",
   "testCommand": "Tests nach dem Lauf",
   "saveCommands": "Befehle speichern",
-  "saved": "Gespeichert."
+  "saved": "Gespeichert.",
+  "requireChecks": "Erfolgreiche GitHub-Checks für Abnahme und Merge voraussetzen",
+  "independent": "Externe Agentenaktionen von einer anderen Person als dem Auftraggeber freigeben lassen"
 }

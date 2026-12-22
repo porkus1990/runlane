@@ -18,6 +18,8 @@ const PROVIDERS = ['github', 'gitea', 'gitlab', 'local'] as const;
 function Commands({ project }: { project: Project }) {
   const { t } = useTranslation('project');
   const client = useQueryClient();
+  const [independent, setIndependent] = useState(!!project.defaults.independent_approval);
+  const [requireChecks, setRequireChecks] = useState(project.defaults.require_pr_checks !== false);
   const [setup, setSetup] = useState(project.defaults.setup_command ?? '');
   const [test, setTest] = useState(project.defaults.test_command ?? '');
   const save = useMutation({
@@ -25,6 +27,8 @@ function Commands({ project }: { project: Project }) {
       const { setup_command: _setup, test_command: _test, ...rest } = project.defaults;
       const defaults = {
         ...rest,
+        require_pr_checks: requireChecks,
+        independent_approval: independent,
         ...(setup.trim() ? { setup_command: setup.trim() } : {}),
         ...(test.trim() ? { test_command: test.trim() } : {}),
       };
@@ -43,6 +47,24 @@ function Commands({ project }: { project: Project }) {
       <p className="text-sm text-muted">{t('commandsHint')}</p>
       <Field label={t('setupCommand')} value={setup} onChange={(e) => setSetup(e.target.value)} />
       <Field label={t('testCommand')} value={test} onChange={(e) => setTest(e.target.value)} />
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={requireChecks}
+          onChange={(e) => setRequireChecks(e.target.checked)}
+        />
+        {t('requireChecks')}
+      </label>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={independent}
+          onChange={(e) => setIndependent(e.target.checked)}
+        />
+        {t('independent')}
+      </label>
       <Button type="submit" variant="secondary" disabled={save.isPending}>
         {t('saveCommands')}
       </Button>

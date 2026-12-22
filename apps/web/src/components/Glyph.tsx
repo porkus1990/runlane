@@ -1,3 +1,11 @@
+import icons from './icons.svg?raw';
+
+// Only static, build-time icon paths are inserted. Never interpret a service's name as markup.
+const symbols = new Map(
+  Array.from(icons.matchAll(/<symbol id="([^"]+)"[^>]*>(.*?)<\/symbol>/gs), (m) => [m[1]!, m[2]!]),
+);
+const paths = (name: string) => ({ __html: symbols.get(name) ?? '' });
+
 export function Glyph({ name, size = 18 }: { name: string; size?: number }) {
   return (
     <svg
@@ -10,9 +18,8 @@ export function Glyph({ name, size = 18 }: { name: string; size?: number }) {
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-    >
-      <use href={'/design/icons.svg#' + name} />
-    </svg>
+      dangerouslySetInnerHTML={paths(name)}
+    />
   );
 }
 
@@ -32,9 +39,14 @@ export function ProjectGlyph({ index, small = false }: { index: number; small?: 
 }
 export function Mark({ name, color, size = 28 }: { name: string; color: string; size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" width={size} height={size} fill={color}>
-      <use href={'/design/icons.svg#' + name} />
-    </svg>
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      width={size}
+      height={size}
+      fill={color}
+      dangerouslySetInnerHTML={paths(name)}
+    />
   );
 }
 export function AgentIcon({ executor }: { executor: string }) {

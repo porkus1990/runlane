@@ -8,3 +8,5 @@ pnpm-lock.yaml
 packages/db/drizzle
 .claude
 *.md
+# Versioned input, keep the approved mockup byte-for-byte.
+docs/reference/Runlane.html

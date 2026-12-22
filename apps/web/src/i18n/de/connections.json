@@ -106,6 +106,7 @@
     "no_secret": "Für diese Verbindung fehlt das Geheimnis.",
     "no_check": "Für diesen Verbindungstyp gibt es noch keine Prüfung.",
     "invalid_base_url": "Die Server-Adresse muss mit https:// beginnen (http:// nur für localhost) und darf weder Zugangsdaten noch „?“ oder „#“ enthalten.",
-    "base_url_needs_secret": "Für eine neue Server-Adresse muss auch das Token neu eingegeben werden."
+    "base_url_needs_secret": "Für eine neue Server-Adresse muss auch das Token neu eingegeben werden.",
+    "changed": "Zugang wurde geändert. Prüfe ihn erneut."
   }
 }

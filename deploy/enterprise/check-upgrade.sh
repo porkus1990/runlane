@@ -5,20 +5,28 @@ set -euo pipefail
 export WERKBANK_OWNER_EMAIL=owner@example.org WERKBANK_OWNER_PASSWORD
 WERKBANK_OWNER_PASSWORD=$(openssl rand -hex 24)
 volume=$(docker volume create)
+snapshot=
 container=
 cleanup(){
  if [[ -n $container ]]; then docker rm -fv "$container" >/dev/null; fi
+ if [[ -n $snapshot ]]; then docker volume rm "$snapshot" >/dev/null; fi
  docker volume rm "$volume" >/dev/null
 }
 trap cleanup EXIT
-for phase in seed upgrade restart; do
+snapshot=$(docker volume create)
+for phase in seed upgrade restart rollback; do
+ started=$SECONDS
+ data=$volume
+ if [[ $phase == rollback ]]; then data=$snapshot; fi
  image=${RUNLANE_SERVER_IMAGE:-runlane:local-enterprise-acceptance}
- if [[ $phase == seed ]]; then image=$RUNLANE_PRIOR_IMAGE; fi
- container=$(docker run --network none --cap-drop ALL --security-opt no-new-privileges -d -e WERKBANK_EMBEDDED_RUNNER=0 -e WERKBANK_OWNER_EMAIL -e WERKBANK_OWNER_PASSWORD -v "$volume:/data" "$image")
+ if [[ $phase == seed || $phase == rollback ]]; then image=$RUNLANE_PRIOR_IMAGE; fi
+ container=$(docker run --network none --cap-drop ALL --security-opt no-new-privileges -d -e WERKBANK_EMBEDDED_RUNNER=0 -e WERKBANK_OWNER_EMAIL -e WERKBANK_OWNER_PASSWORD -v "$data:/data" "$image")
  for i in {1..30}; do
    if [[ $(docker inspect --format '{{.State.Health.Status}}' "$container") == healthy ]]; then break; fi
    sleep 1
  done
+ [[ $(docker inspect --format '{{.State.Health.Status}}' "$container") == healthy ]]
+ echo "$phase healthy in $((SECONDS-started))s"
  docker exec -i "$container" node --input-type=module - "$phase" <<'JS'
 import assert from 'node:assert/strict';
 const phase=process.argv[2];
@@ -43,14 +51,24 @@ if(phase==='seed'){
   for(let i=0;i<20;i++){
    const t=performance.now();
    const board=await api('projects/migration/board');
-   assert.equal(board.cards.length,100);
+   assert.equal(board.cards.length,phase==='restart'?101:100);
    samples.push(performance.now()-t);
   }
  }));
+ if(phase==='upgrade'){
+   const board=await api('projects/migration/board');
+   await api('projects/migration/cards',{column_id:board.cards[0].column_id,title:'Post-upgrade sample'});
+ }
  console.log({phase,requests:samples.length,ms:Math.round(performance.now()-start),p95:Math.round(samples.sort((a,b)=>a-b)[189])});
 }
 JS
- if [[ $phase == upgrade ]]; then docker kill "$container" >/dev/null; fi
+ if [[ $phase == upgrade ]]; then docker kill "$container" >/dev/null; else docker stop "$container" >/dev/null; fi
+ if [[ $phase == seed ]]; then
+   # Only the disposable test volume contains a generated local test key.
+   # The live rollback uses the separately secured key and snapshot.
+   docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges \
+     -v "$volume:/source:ro" -v "$snapshot:/data" "$image" cp -R /source/. /data/
+ fi
  docker rm -fv "$container" >/dev/null
  container=
 done

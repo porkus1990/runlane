@@ -9,12 +9,15 @@ import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
 import { AgentIcon, Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Recovery } from '../Recovery.tsx';
+import { ReviewImage } from './ReviewImage.tsx';
 import { ScreenshotCompare } from './ScreenshotCompare.tsx';
 import type { Changes } from './Review.tsx';
 
 type Side = 'before' | 'after';
 type Report = Changes & {
+  requireChecks?: boolean;
   previewPath?: string;
+  previewSize?: { width: number; height: number };
   screenshots?: Partial<Record<Side, string>>;
   title?: string;
 };
@@ -29,7 +32,7 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
   const client = useQueryClient();
   const history = useQuery(cardRunsQuery(card.ref));
   const latest = history.data?.runs.at(-1);
-  const result = latest?.result;
+
   const path = '/cards/' + card.id + '/pull-request/';
   const read = useQuery({
     queryKey: ['review', card.id, card.pr?.url],
@@ -45,7 +48,10 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
   });
   const accept = useMutation({
     mutationFn: ({ sha, url, base, checks }: Changes) =>
-      api(path + 'accept', { method: 'POST', body: { sha, url, base, checks } }),
+      api(path + 'accept', {
+        method: 'POST',
+        body: { sha, url, base, checks, acceptance: card.acceptance },
+      }),
     onSuccess: async () => {
       await Promise.all(
         ['board', 'projects', 'card'].map((key) => client.invalidateQueries({ queryKey: [key] })),
@@ -57,6 +63,12 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
   const data = read.data;
   if (read.error || history.error) return <Recovery error={read.error ?? history.error} />;
   if (!data || !history.data) return <p>{t('common:loading')}</p>;
+  const current =
+    latest?.status === 'succeeded' &&
+    latest.result?.revision === data.sha &&
+    latest.result.pr_url === data.url;
+  const result = current ? latest?.result : undefined;
+  const needsChecks = data.checks === 'none' && data.requireChecks !== false;
   const pending = send.isPending || accept.isPending || revise.isPending;
   const canChange = owner && (!latest || isFinalStatus(latest.status));
   const image = mode === 'diff' || mode === failed ? null : data.screenshots?.[mode];
@@ -70,7 +82,12 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
   const lines = (result?.tests?.output?.trim() || '').split('\n').filter(Boolean);
   const checks = [
     ...(!result?.tests || data.checks !== 'success'
-      ? [{ label: t('board:checks.' + data.checks), ok: data.checks === 'success' }]
+      ? [
+          {
+            label: needsChecks ? t('git:errors.checks_required') : t('board:checks.' + data.checks),
+            ok: data.checks === 'success',
+          },
+        ]
       : []),
     ...(result?.tests
       ? (lines.length ? lines.slice(0, 8) : [result.tests.command]).map((label) => ({
@@ -108,10 +125,11 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
                 <i />
                 {(data.previewPath ?? new URL(data.url).pathname.slice(1)).replaceAll('/', ' / ')}
               </div>
-              <img
+              <ReviewImage
+                key={mode}
+                size={data.previewSize}
                 src={image}
                 alt={t(mode)}
-                style={{ width: '100%' }}
                 onError={() => {
                   if (mode !== 'diff') setFailed(mode);
                 }}
@@ -155,13 +173,13 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
           <div className="meta">
             <Glyph name="GitPullRequest" size={16} />
             <a href={data.url} target="_blank" rel="noreferrer">
-              PR #{card.pr?.number}
+              {'PR #' + card.pr?.number}
             </a>
             <span>·</span>
             {t('card:review.files', { count: data.files.length })}
             <span>·</span>
-            <b className="green">+{data.files.reduce((sum, f) => sum + f.additions, 0)}</b>
-            <b className="red">−{data.files.reduce((sum, f) => sum + f.deletions, 0)}</b>
+            <b className="green">{'+' + data.files.reduce((sum, f) => sum + f.additions, 0)}</b>
+            <b className="red">{'−' + data.files.reduce((sum, f) => sum + f.deletions, 0)}</b>
           </div>
           {mode === 'diff' && (
             <>
@@ -198,7 +216,7 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
           <h2>{t('report')}</h2>
           <div className="flex reviewer">
             <AgentIcon executor={executor ?? ''} />
-            {agent} <em>· {data.sha.slice(0, 7)}</em>
+            {agent} <em>{'· ' + data.sha.slice(0, 7)}</em>
           </div>
           <hr />
           {checks.map(({ label, ok }, i) => (
@@ -207,6 +225,7 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
               <span>{label}</span>
             </div>
           ))}
+          {!current && latest?.result && <p className="tiny">{t('previousRevision')}</p>}
           {card.acceptance && (
             <p className="tiny">
               {t('card:acceptance')} · {card.acceptance}
@@ -218,7 +237,7 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
               <div className="decide">
                 <button
                   className="btn primary"
-                  disabled={pending || !['success', 'none'].includes(data.checks)}
+                  disabled={pending || needsChecks || !['success', 'none'].includes(data.checks)}
                   onClick={() => setDialog('accept')}
                 >
                   <Glyph name="Check" size={16} />

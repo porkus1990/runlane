@@ -35,6 +35,7 @@ export interface CardDetail {
   card: ApiCard;
   comments: CardComment[];
   events: CardEvent[];
+  external_pending?: { id: string; tool: string; run_id: string }[];
   dependencies: CardLink[];
   dependents: CardLink[];
 }

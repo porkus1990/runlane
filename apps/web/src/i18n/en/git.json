@@ -7,6 +7,7 @@
     "merge_rejected": "GitHub rejected the merge. Check conflicts, draft status, approvals, and merge method.",
     "merge_unknown": "GitHub did not confirm the merge. Refresh the PR status before trying again.",
     "no_webhook": "This connection has no webhook.",
-    "bad_signature": "The webhook signature is invalid."
+    "bad_signature": "The webhook signature is invalid.",
+    "checks_required": "This project requires successful GitHub checks. Check CI and read permissions."
   }
 }

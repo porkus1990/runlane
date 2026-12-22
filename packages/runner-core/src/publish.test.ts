@@ -90,6 +90,7 @@ describe('publish', () => {
     expect(outcome.status).toBe('succeeded');
     expect(outcome.result).toMatchObject({
       pr_url: 'https://example.org/example/demo/pull/1',
+      revision: remoteHead(workspace.branch),
       files_changed: ['x.txt'],
       tests: { passed: true, output: 'token=[]' },
     });

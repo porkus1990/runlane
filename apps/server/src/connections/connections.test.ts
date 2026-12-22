@@ -178,6 +178,24 @@ describe('secrets', () => {
   });
 });
 
+test('a late successful check cannot approve a replacement credential', async () => {
+  answers = allGranted();
+  const { id } = await create();
+  const service = app.ctx.connections;
+  const original = service.check(id, 'system');
+  service.update(id, { secret: PAT + 'new' }, 'system');
+  await expect(original).rejects.toMatchObject({ code: 'connections.changed' });
+  expect(service.get(id)).toMatchObject({ status: 'unchecked', last_checked_at: null, scopes: [] });
+  expect((await service.check(id, 'system')).result.code).toBe('ok');
+});
+test('deleting the connection while checking never recreates it', async () => {
+  const { id } = await create();
+  const call = app.ctx.connections.check(id, 'system');
+  app.ctx.connections.delete(id, 'system');
+  await expect(call).rejects.toMatchObject({ statusCode: 404 });
+  expect(app.ctx.connections.list()).toEqual([]);
+});
+
 describe('github check', () => {
   test('all rights present, on the first private repository', async () => {
     answers = allGranted();

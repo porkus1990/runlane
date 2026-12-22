@@ -3,6 +3,7 @@
  * plugin gateway of the run (AP 6.7a). Neither uses the login of the API: the only credential is
  * the run token of `mcp/access.ts`, and it is worth nothing elsewhere.
  */
+import { reserveExternal } from '../runs/external.ts';
 import { Readable } from 'node:stream';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
@@ -73,6 +74,7 @@ const mcp: FastifyPluginAsync = async (app) => {
   /** The gateway asks the approval service directly, always with the current state of the run. */
   const gatewayFor = (run: Run) =>
     host.open(run, () => runs.pluginConfig(run), {
+      reserveExternal: (tool, fingerprint) => reserveExternal(ctx, run.id, tool, fingerprint),
       approvals: {
         request: async (call) => approvals.gate(runs.get(run.id), call),
         take: async (approvalId) => approvals.take(runs.get(run.id), approvalId),

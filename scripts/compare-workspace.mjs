@@ -8,12 +8,19 @@ import { chromium } from '@playwright/test';
 import fs from 'node:fs';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
-const reference = process.argv[2];
+const reference = process.argv[2] ?? 'docs/reference/Runlane.html';
 assert(reference, 'Pass the approved Runlane.html as the first argument.');
 const dir = resolve(process.argv[3] ?? 'test-results/comparison');
 fs.mkdirSync(dir, { recursive: true });
 const browserPath = process.env.CHROMIUM_PATH;
-const b = await chromium.launch(browserPath ? { executablePath: browserPath } : {});
+// Redraw complete frames on both sides. Partial rasterization can change the
+// rounding of SVG edges when the app replaces a loading indicator with content.
+const args = [
+  '--disable-gpu-rasterization',
+  '--disable-partial-raster',
+  '--run-all-compositor-stages-before-draw',
+];
+const b = await chromium.launch({ executablePath: browserPath, args });
 try {
   const ctx = await b.newContext({
     deviceScaleFactor: 1.5,
@@ -30,7 +37,11 @@ try {
 
   const now = new Date('2026-12-16T08:18:00.000Z');
   await page.clock.setFixedTime(now);
-  await ref.setContent(fs.readFileSync(reference, 'utf8'));
+  await ref.route('http://reference.test/', (r) =>
+    r.fulfill({ contentType: 'text/html', path: resolve(reference) }),
+  );
+  await ref.clock.setFixedTime(now);
+  await ref.goto('http://reference.test/');
   await ref.evaluate(() => document.fonts.ready);
   await ref.addStyleTag({ content: '* {transition:none!important}' });
   const { tasks: examples, projects: spaces } = await ref.evaluate(() => ({
@@ -67,7 +78,7 @@ try {
       activity: i ? 'editing' : 'tests',
     }));
   const url = 'https://github.com/radatlas.app/touren/pull/42';
-  let shot;
+  let shot, previewSize;
   const get = (p) => {
     if (p === 'auth/me') return { user: { name: 'Alex Keller', role: 'owner' } };
     if (p === 'projects') return { projects: spaces };
@@ -113,9 +124,10 @@ try {
       return {
         url,
         base: 'main',
-        sha: '7a2bd01ab',
+        sha: '7a2bd01ab'.padEnd(40, '0'),
         previewPath: 'radatlas.app/touren/bergsee',
-        screenshots: { after: shot, before: shot },
+        previewSize,
+        screenshots: { after: shot },
         checks: 'success',
         files: [1, 2, 3].map((i) => ({
           filename: 'file' + i,
@@ -132,6 +144,8 @@ try {
                 status: 'succeeded',
                 executor: 'claude-code',
                 result: {
+                  revision: '7a2bd01ab'.padEnd(40, '0'),
+                  pr_url: url,
                   summary: 'Achse und Tooltip zeigen die Höhe jetzt in Metern an.',
                   tests: {
                     passed: true,
@@ -177,6 +191,20 @@ try {
         : '/index.html');
     return r.fulfill({ path: f });
   });
+  // Wait for rasterization to settle independently on both pages. No pixel
+  // tolerance: two consecutive frames from the same document must be identical.
+  const capture = async (doc, file) => {
+    let previous = await doc.screenshot();
+    for (let i = 0; i < 5; i++) {
+      const current = await doc.screenshot();
+      if (previous.equals(current)) {
+        fs.writeFileSync(resolve(dir, file), current);
+        return current;
+      }
+      previous = current;
+    }
+    throw new Error('Unstable screenshot: ' + file);
+  };
   const geom = () =>
     [
       ...document.querySelectorAll(
@@ -210,8 +238,18 @@ try {
           (w === 1440 ? 0 : 10),
       );
       for (const p of [ref, page]) await p.setViewportSize({ width: w, height });
+      // Measure at the target width, then load both documents at the final viewport.
+      // No previous dialog state, scroll position or responsive layout can carry over.
+      await ref.goto('http://reference.test/');
+      await ref.evaluate((k) => {
+        render('home');
+        render(k);
+      }, k);
+      await ref.evaluate(() => document.fonts.ready);
+      await ref.addStyleTag({ content: '* {transition:none!important}' });
       if (k === 'review') {
         const box = await ref.locator('.sample').boundingBox();
+        previewSize = { width: box.width, height: box.height };
         // A PR supplies a PNG, whereas the mockup embeds an HTML example. Capture only
         // that example in device pixels. A CSS clip rounds to whole CSS pixels first.
         const source = (await ref.screenshot()).toString('base64');
@@ -241,17 +279,27 @@ try {
       );
       await page.evaluate(() => Promise.all(Array.from(document.images, (img) => img.decode())));
       await page.evaluate(() => document.fonts.ready);
-      await page.evaluate(
-        () =>
-          new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      // Force layout at the final viewport with all font and image resources
+      // already present, regardless of which document finished loading first.
+      await Promise.all(
+        [ref, page].map(async (doc) => {
+          await doc.setViewportSize({ width: w, height: height + 1 });
+          await doc.setViewportSize({ width: w, height });
+          await doc.evaluate(
+            () =>
+              new Promise((done) =>
+                requestAnimationFrame(() => requestAnimationFrame(() => done())),
+              ),
+          );
+        }),
       );
       const arr = await page.evaluate(geom),
         expected = await ref.evaluate(geom);
 
       const key = k + w;
       fs.writeFileSync(resolve(dir, 'g' + key + '.json'), JSON.stringify({ arr, expected }));
-      const actual = await page.screenshot({ path: resolve(dir, 'real' + key + '.png') });
-      const design = await ref.screenshot({ path: resolve(dir, 'expected' + key + '.png') });
+      const actual = await capture(page, 'real' + key + '.png');
+      const design = await capture(ref, 'expected' + key + '.png');
       const diff = await stats.evaluate(
         async (inputs) => {
           const [a, b] = await Promise.all(
@@ -267,13 +315,30 @@ try {
               return c.getImageData(0, 0, img.width, img.height).data;
             }),
           );
+          if (a.length !== b.length) throw new Error('Different bitmap sizes');
           let different = 0;
+          const canvas = document.createElement('canvas');
+          const source = new Image();
+          source.src = 'data:image/png;base64,' + inputs[0];
+          await source.decode();
+          canvas.width = source.width;
+          canvas.height = source.height;
+          const c = canvas.getContext('2d');
+          const pixels = c.createImageData(canvas.width, canvas.height);
           for (let i = 0; i < a.length; i += 4)
-            if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) different++;
-          return { different, total: a.length / 4 };
+            if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) {
+              different++;
+              pixels.data[i] = 230;
+              pixels.data[i + 1] = 57;
+              pixels.data[i + 2] = 20;
+              pixels.data[i + 3] = 255;
+            }
+          c.putImageData(pixels, 0, 0);
+          return { different, total: a.length / 4, bitmap: canvas.toDataURL().split(',')[1] };
         },
         [actual.toString('base64'), design.toString('base64')],
       );
+      fs.writeFileSync(resolve(dir, 'diff' + key + '.png'), Buffer.from(diff.bitmap, 'base64'));
       const maxOffset =
         arr.length === expected.length
           ? Math.max(
@@ -284,7 +349,8 @@ try {
         view: k,
         width: w,
         height,
-        ...diff,
+        different: diff.different,
+        total: diff.total,
         regions: arr.length,
         referenceRegions: expected.length,
         maxOffset,
@@ -294,10 +360,30 @@ try {
     }
   }
   fs.writeFileSync(resolve(dir, 'measurements.json'), JSON.stringify(report, null, 2));
+  fs.writeFileSync(
+    resolve(dir, 'environment.json'),
+    JSON.stringify(
+      {
+        browser: b.version(),
+        args,
+        deviceScaleFactor: 1.5,
+        locale: 'de-DE',
+        timezone: 'Europe/Berlin',
+        font: 'Inter',
+        reference,
+        clock: now.toISOString(),
+      },
+      null,
+      2,
+    ),
+  );
   assert.deepEqual(errors, []);
   for (const row of report) {
     assert.equal(row.regions, row.referenceRegions, row.view);
-    assert.ok(row.maxOffset <= 1, JSON.stringify(row));
+    if (!process.argv.includes('--report-only')) {
+      assert.equal(row.different, 0, JSON.stringify(row));
+      assert.equal(row.maxOffset, 0, JSON.stringify(row));
+    }
   }
 } finally {
   await b.close();

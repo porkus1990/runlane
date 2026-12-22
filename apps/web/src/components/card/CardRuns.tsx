@@ -3,6 +3,7 @@ import { Review } from './Review.tsx';
 /** Runs of a card in the side panel: newest first, with the actions for the latest one. */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { workspaceQuery } from '../../board/workspace.ts';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
 import { StartCheck } from './StartCheck.tsx';
@@ -82,6 +83,10 @@ export function CardRuns({
 
   const runs = data.data?.runs.toReversed() ?? [];
   const latest = runs[0];
+  const reason = useQuery({
+    ...workspaceQuery,
+    enabled: latest?.status === 'queued',
+  }).data?.byId.get(card.id)?.queueReason;
   const capacity = data.data?.capacity;
   const queue =
     capacity?.status === 'offline' ||
@@ -111,10 +116,11 @@ export function CardRuns({
           {t('list.waitingFor', { refs: data.data.waiting_for.join(', ') })}
         </p>
       )}
-      {(!open || latest?.status === 'queued') && automation.data?.paused && (
-        <p className="text-sm text-warning">{t('paused')}</p>
+      {latest?.status === 'queued' && reason && (
+        <p className="text-sm text-warning">{t('workspace:queue.' + reason)}</p>
       )}
-      {(!open || latest?.status === 'queued') && automation.data?.budget_exhausted && (
+      {!open && automation.data?.paused && <p className="text-sm text-warning">{t('paused')}</p>}
+      {!open && automation.data?.budget_exhausted && (
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
       {card.pr && <PullRequest card={card} pr={card.pr} review={review} />}

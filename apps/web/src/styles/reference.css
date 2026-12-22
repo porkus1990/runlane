@@ -1,5 +1,8 @@
 /* The workspace uses the typography and breakpoints of Runlane.html. Project editors
    and provider setup forms retain their own component styles. */
+body:has(.rl) {
+  background: #fcfcfa;
+}
 @scope (.rl) to (.editor,dialog:not(.rl-modal)) {
   :scope {
     min-height: 100dvh;
@@ -21,6 +24,7 @@
     flex: none;
   }
   select {
+    color-scheme: normal;
     font-feature-settings: normal;
     text-align: start;
     text-indent: 0;
@@ -1611,6 +1615,13 @@
   }
   :scope .account b {
     flex: none;
+  }
+  /* Allow glyphs to extend past the text box at fractional pixel ratios.
+     Keep ellipsis for labels which actually exceed the available space. */
+  .nav span,
+  .flex strong {
+    padding-inline: 1px;
+    margin-inline: -1px;
   }
   .account div,
   .nav span,

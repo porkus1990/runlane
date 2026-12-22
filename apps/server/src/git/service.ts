@@ -218,10 +218,26 @@ export class GitService {
       )
         throw stale();
       const checks = rollupChecks(await provider.listChecks(repo, found.head_sha));
+      // GitHub checks the expected head SHA atomically, but not the target branch.
+      // Re-read the PR after the network round trip for checks and before writing.
+      if (confirmation || review?.action === 'comment') {
+        const latest = await provider.getPullRequest(repo, pr.number);
+        if (
+          latest.head_sha !== found.head_sha ||
+          latest.base !== found.base ||
+          latest.state !== 'open' ||
+          latest.url !== found.url
+        )
+          throw stale();
+      }
       const current = this.#ctx.repos.cards.get(card.id);
       if (!current || current.archived || current.pr?.url !== pr.url || current.pr.state !== 'open')
         throw stale();
+      const activeProject = this.#ctx.repos.projects.get(project.id);
+      if (!activeProject || activeProject.archived) throw stale();
+      const requireChecks = activeProject.defaults.require_pr_checks !== false;
       const preview = {
+        requireChecks,
         url: pr.url,
         sha: found.head_sha,
         base: found.base,
@@ -252,6 +268,7 @@ export class GitService {
           throw stale();
         return {
           ...preview,
+          ...(found.previewSize ? { previewSize: found.previewSize } : {}),
           ...(found.previewPath ? { previewPath: found.previewPath } : {}),
           ...(Object.keys(screenshots).length ? { screenshots } : {}),
           files: files.map((f) =>
@@ -279,6 +296,8 @@ export class GitService {
         !provider.mergePullRequest
       )
         throw stale();
+      if (checks === 'none' && requireChecks)
+        throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
       await provider.mergePullRequest(repo, pr.number, found.head_sha, confirmation.method);
       this.#ctx.repos.auditLog.create({
         actor,

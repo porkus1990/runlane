@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { PublicConnection } from '@werkbank/shared';
 import { api, errorText } from '../../lib/api.ts';
+import { formatDateTime } from '../../i18n/format.ts';
 import { Dialog } from '../Dialog.tsx';
 
 export function Connect({
@@ -50,6 +51,7 @@ export function Connect({
   return (
     <Dialog workspace title={name} onClose={close}>
       <p>{t('verifyOnly')}</p>
+      <p>{t('scopeCheck', { target: t('access_' + type) })}</p>
       {accounts.map((c) => (
         <div key={c.id}>
           <hr />
@@ -57,6 +59,9 @@ export function Connect({
             {c.name} ·{' '}
             {t(c.status === 'ok' ? 'connected' : c.status === 'error' ? 'error' : 'unchecked')}
           </strong>
+          {c.last_checked_at && (
+            <p>{t('lastChecked', { date: formatDateTime(c.last_checked_at) })}</p>
+          )}
           <button
             className="btn"
             disabled={save.isPending}

@@ -24,6 +24,12 @@ export function recordBlockedStart(ctx: AppContext, card: Card) {
   });
 }
 
+/** Manual and column starts share validation. Only an explicit column rule may skip fields. */
+export function prerequisites(ctx: AppContext, card: Card, requireFields = true) {
+  const missing = requireFields ? missingFields(ctx, card) : [];
+  return { missing, waiting: missing.length ? [] : openDependencies(ctx, card) };
+}
+
 /** German names of what is missing; empty if the card is complete. */
 export function missingFields(ctx: AppContext, card: Card): string[] {
   const missing: string[] = [];

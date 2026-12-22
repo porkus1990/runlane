@@ -19,7 +19,8 @@
     "prepare_failed": "Preparation failed.",
     "executor_error": "The executor reported an error.",
     "secret_unavailable": "The repository credentials are missing.",
-    "not_completed": "The agent did not complete the task."
+    "not_completed": "The agent did not complete the task.",
+    "external_unknown": "Outcome of the external action is unknown. Check with the provider."
   },
   "list": {
     "title": "Runs",
@@ -135,7 +136,8 @@
     "not_finished": "This run cannot be retried.",
     "not_ready": "The card is incomplete.",
     "not_waiting": "This run is not waiting for an answer.",
-    "runner_offline": "The runner is currently disconnected."
+    "runner_offline": "The runner is currently disconnected.",
+    "external_unknown": "Review the external action on the task before retrying."
   },
   "control": {
     "interrupt": "Interrupt",

@@ -4,6 +4,7 @@
  * until its end; while a runner works on it the job's lease is renewed, an expired lease fails the
  * run. Other modules get the service with `runService(app.ctx)`.
  */
+import { ensureReconciled, unresolved } from './external.ts';
 import { createRepositories } from '@werkbank/db';
 import { callHash, GATEWAY_SERVER_NAME, type GatewayConfig } from '@werkbank/mcp-gateway';
 import { buildPrompt } from '@werkbank/prompts';
@@ -187,6 +188,7 @@ export class RunService implements Dispatcher {
     if (this.openRun(card.id)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
+    ensureReconciled(ctx, card.id);
     const earlier = ctx.repos.runs.listByCard(card.id);
     const zone = ctx.repos.settings.getValue('timezone');
     const today = dayKey(new Date(), zone);
@@ -210,7 +212,11 @@ export class RunService implements Dispatcher {
     }
 
     const { parent = null, feedback, answer, approval, trigger } = options;
-    const level = options.level ?? approvalLevel(card, project, trigger?.approval_level);
+    const requestedLevel = options.level ?? approvalLevel(card, project, trigger?.approval_level);
+    const level =
+      project.defaults.independent_approval && requestedLevel === 'none'
+        ? 'external'
+        : requestedLevel;
     const config = card.agent_config;
     const model =
       config.model ??
@@ -639,6 +645,11 @@ export class RunService implements Dispatcher {
       return;
     }
     const updated = this.#ctx.repos.runs.update(run.id, { usage, result, session_ref })!;
+    if (unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length) {
+      this.#fail(updated, 'external_unknown');
+      this.#checkBudget();
+      return;
+    }
     if (message.status === 'succeeded' && this.#openQuestion(run.id)) {
       this.#park(updated);
       this.#checkBudget();
@@ -1177,9 +1188,21 @@ export class RunService implements Dispatcher {
   #lose(run: Run): void {
     if (isFinalStatus(run.status)) return;
     const parent = run.parent_run_id ? this.#ctx.repos.runs.get(run.parent_run_id) : undefined;
-    const retry = parent?.exit_reason !== 'runner_lost';
-    this.#store(run, { type: 'status', payload: { status: 'failed', reason: 'runner_lost' } });
-    const failed = this.#end(run, 'failed', 'runner_lost', !retry);
+    const history = this.#ctx.repos.cardEvents.listByCard(run.card_id);
+    const pending = unresolved(history).length > 0;
+    const external = history.some(
+      (e) => e.type === 'external_started' && e.payload.run_id === run.id,
+    );
+    // Never replay a run which may have changed an external service. Also
+    // cover older runners that consumed an approval without sending a receipt.
+    const retry =
+      !pending &&
+      !external &&
+      !approvalsOfChain(this.#ctx, run).some((a) => a.request.used_at) &&
+      parent?.exit_reason !== 'runner_lost';
+    const reason = pending ? 'external_unknown' : 'runner_lost';
+    this.#store(run, { type: 'status', payload: { status: 'failed', reason } });
+    const failed = this.#end(run, 'failed', reason, !retry);
     if (!retry) return;
     try {
       this.enqueue(failed.card_id, { actor: 'system', parent: failed });
@@ -1196,6 +1219,42 @@ export class RunService implements Dispatcher {
       lease_until: new Date(now + LEASE_MS).toISOString(),
       ...(claimed ? { attempts: job.attempts + 1 } : {}),
     });
+  }
+
+  /** Snapshot dispatch constraints once per workspace request. Return no project names,
+   * cost figures or runner identifiers to members of the project. */
+  queueReasons(projects: ReadonlyMap<string, Project>) {
+    const { repos } = this.#ctx;
+    const queued = repos.runs.listByStatus(['queued']);
+    const reasons = new Map<string, 'paused' | 'budget' | 'busy' | 'offline'>();
+    if (!queued.length) return reasons;
+    const state = automationState(this.#ctx);
+    const active = repos.runs.listByStatus(ACTIVE_STATUSES).filter((r) => !this.#parked(r));
+    const perProject = new Map<string, number>();
+    for (const run of active) {
+      const id = repos.cards.get(run.card_id)?.project_id;
+      if (id) perProject.set(id, (perProject.get(id) ?? 0) + 1);
+    }
+    const runners = repos.runners.list().filter((r) => r.status !== 'offline');
+    for (const run of queued) {
+      const card = repos.cards.get(run.card_id);
+      const project = card && projects.get(card.project_id);
+      if (!card || card.archived || !project) continue;
+      if (state.paused) reasons.set(card.id, 'paused');
+      else if (state.budget_exhausted) reasons.set(card.id, 'budget');
+      else {
+        const hosts = runners.filter((r) => this.#matches(r, run, card, project));
+        if (!hosts.length) reasons.set(card.id, 'offline');
+        else if (
+          !hosts.some((r) => r.status === 'online') ||
+          active.length >= state.max_parallel ||
+          (perProject.get(project.id) ?? 0) >= (project.defaults.max_parallel_runs ?? 1) ||
+          repos.runs.listByCard(card.id).some((r) => runnerHub(this.#ctx).hasAssignedRun(r.id))
+        )
+          reasons.set(card.id, 'busy');
+      }
+    }
+    return reasons;
   }
 
   /** Dry check for a manual code run. Queueing remains possible while runners are offline. */
@@ -1239,7 +1298,13 @@ export class RunService implements Dispatcher {
   #matches(runner: Runner, run: Pick<Run, 'executor'>, card: Card, project: Project): boolean {
     if (runner.kind === 'remote' && runner.token_id) {
       const token = this.#ctx.repos.apiTokens.get(runner.token_id);
-      if (!token || (token.project_id && token.project_id !== project.id)) return false;
+      if (
+        !token ||
+        !token.scopes.includes('runner') ||
+        (token.expires_at && Date.parse(token.expires_at) <= Date.now()) ||
+        (token.project_id && token.project_id !== project.id)
+      )
+        return false;
     }
     if (!runner.capabilities.executors.includes(run.executor)) return false;
     // Runner selection is about machines; the cloud is chosen by its executor (D-253).

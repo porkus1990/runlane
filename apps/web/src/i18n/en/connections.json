@@ -106,6 +106,7 @@
     "no_secret": "This connection has no secret.",
     "no_check": "Checks are not available for this connection type yet.",
     "invalid_base_url": "The server URL must start with https:// (http:// is allowed only for localhost) and cannot contain credentials, “?” or “#”.",
-    "base_url_needs_secret": "Re-enter the token when changing the server URL."
+    "base_url_needs_secret": "Re-enter the token when changing the server URL.",
+    "changed": "Connection changed. Check it again."
   }
 }

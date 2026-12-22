@@ -72,6 +72,21 @@ test.each(['viewer', 'developer', 'lead', 'reviewer'])(
       card,
     ]);
     expect((await read('/api/projects/alpha/board')).statusCode).toBe(200);
+    expect((await read('/api/workspace')).json().cards.map((c: { id: string }) => c.id)).toEqual([
+      card,
+    ]);
+    for (const op of ['accept', 'merge']) {
+      expect(
+        (
+          await app.inject({
+            method: 'POST',
+            url: '/api/cards/' + card + '/pull-request/' + op,
+            cookies,
+            payload: {},
+          })
+        ).statusCode,
+      ).toBe(403);
+    }
     for (const url of [
       '/api/projects/bravo/board',
       '/api/cards/BRAVO-1',
@@ -124,6 +139,54 @@ test.each(['viewer', 'developer', 'lead', 'reviewer'])(
     expect((await read('/api/auth/me')).statusCode).toBe(401);
   },
 );
+test('independent external approval follows the initiating user through a continuation', async () => {
+  await grant('reviewer');
+  const cookies = await login();
+  app.ctx.repos.projects.update(project, { defaults: { independent_approval: true } });
+  const user = app.ctx.repos.users.findByEmail(OWNER.email)!;
+  const first = app.ctx.repos.runs.create({
+    card_id: card,
+    attempt: 1,
+    executor: 'fake',
+    prompt: 'original',
+    status: 'succeeded',
+  });
+  app.ctx.repos.cardEvents.create({
+    card_id: card,
+    actor: 'user:' + user.id,
+    type: 'run_queued',
+    payload: { run_id: first.id },
+  });
+  const next = app.ctx.repos.runs.create({
+    card_id: card,
+    attempt: 2,
+    executor: 'fake',
+    prompt: 'follow',
+    status: 'running',
+    parent_run_id: first.id,
+  });
+  const approval = app.ctx.repos.approvals.create({
+    kind: 'send',
+    run_id: next.id,
+    card_id: card,
+    request: { hash: 'test', effect: 'external' },
+    expires_at: new Date(Date.now() + 300000).toISOString(),
+  });
+  const decide = (session: Record<string, string>) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/approvals/' + approval.id + '/decision',
+      cookies: session,
+      payload: { hash: 'test', decision: 'approved' },
+    });
+  const own = await decide(owner);
+  expect(own.json().error.code).toBe('approvals.independent');
+  expect(app.ctx.repos.approvals.get(approval.id)?.status).toBe('pending');
+  const other = await decide(cookies);
+  expect(other.statusCode, other.body).toBe(200);
+  expect(app.ctx.repos.approvals.get(approval.id)?.decided_by).toBe('user:' + member);
+});
+
 test('disable a member, revoke a single session and preserve the owner', async () => {
   const cookies = await login();
   const otherCookies = await login();
@@ -188,6 +251,9 @@ test('API and runner tokens stay in one project and cascade on deletion', async 
   enqueue(other);
   expect(await service.claim(runner)).toBeNull();
   enqueue(card);
+  app.ctx.repos.apiTokens.update(key.token.id, { expires_at: '2000-01-01T00:00:00.000Z' });
+  expect(await service.claim(runner)).toBeNull();
+  app.ctx.repos.apiTokens.update(key.token.id, { expires_at: null });
   expect((await service.claim(runner))?.card.id).toBe(card);
   app.ctx.repos.projects.delete(project);
   expect(app.ctx.repos.apiTokens.list()).toHaveLength(0);
@@ -239,6 +305,7 @@ test('monitoring is authenticated and exports aggregate gauges only', async () =
   });
   expect(metrics.statusCode).toBe(200);
   expect(metrics.body).toContain('runlane_runners_online 0');
+  expect(metrics.body).toContain('runlane_runs_lost_last_hour 0');
   expect(metrics.body).not.toContain('alpha');
   expect(metrics.body).not.toContain(account.email);
   const first = (await app.inject({ url: '/api/audit-log/export?limit=1', cookies: owner })).json();

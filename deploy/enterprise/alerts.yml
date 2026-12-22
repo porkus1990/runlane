@@ -24,3 +24,10 @@ groups:
         expr: runlane_failed_runs_last_hour >= 5
         labels: { severity: warning }
         annotations: { summary: 'At least five failed runs in the past hour' }
+      - alert: RunlaneRunnerLost
+        expr: runlane_runs_lost_last_hour > 0
+        labels: { severity: warning }
+        annotations:
+          {
+            summary: 'A runner lost a job in the last hour. Check external actions before retrying.',
+          }

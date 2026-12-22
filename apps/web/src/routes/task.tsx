@@ -1,5 +1,8 @@
+import { useNotice } from '../app/notice.ts';
+import { isFinalStatus } from '@werkbank/shared';
 import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api } from '../lib/api.ts';
 import { Link, useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { defineRoute } from '../app/route.ts';
@@ -80,11 +83,61 @@ function Task() {
         <WorkBadge card={item} />
       </div>
       <h1>{card.title}</h1>
+      {!!detail.data.external_pending?.length && (
+        <ExternalReview detail={detail.data} owner={!board.data.permissions} />
+      )}
       {review ? (
         <ReviewPage key={ref} card={card} close={back} />
       ) : (
         <TaskBody key={ref} detail={detail.data} board={board.data} item={item} />
       )}
+    </>
+  );
+}
+function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean }) {
+  const { t } = useTranslation('workspace');
+  const client = useQueryClient();
+  const runs = useQuery(cardRunsQuery(detail.card.ref));
+  const save = useMutation({
+    mutationFn: (body: { operation_id: string; performed: boolean }) =>
+      api('/cards/' + detail.card.id + '/resolve-external', { method: 'POST', body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['card'] }),
+  });
+  return (
+    <>
+      {detail.external_pending?.map((op) => {
+        const run = runs.data?.runs.find((r) => r.id === op.run_id);
+        if (!run || !isFinalStatus(run.status)) return null;
+        return (
+          <div key={op.id} className="notice amber" role="alert">
+            <div>
+              <h3>{t('verifyAction')}</h3>
+              <p>
+                {op.tool} · {op.id}
+              </p>
+              <p>{owner ? t('checkProvider') : t('owner')}</p>
+              {owner && (
+                <div className="options">
+                  {[true, false].map((performed) => (
+                    <button
+                      key={String(performed)}
+                      className="btn"
+                      disabled={save.isPending}
+                      onClick={() => {
+                        if (confirm(t(performed ? 'confirmPerformed' : 'confirmAbsent')))
+                          save.mutate({ operation_id: op.id, performed });
+                      }}
+                    >
+                      {t(performed ? 'performed' : 'absent')}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {save.error && <Recovery error={save.error} />}
+            </div>
+          </div>
+        );
+      })}
     </>
   );
 }
@@ -100,6 +153,7 @@ function TaskBody({
   const { t } = useTranslation('workspace');
   const { card } = detail;
   const navigate = useNavigate();
+  const notify = useNotice();
   const editor = '/projects/' + board.project.slug + '/' + card.ref;
   const canEdit = board.permissions?.edit !== false;
   const owner = !board.permissions;
@@ -205,20 +259,14 @@ function TaskBody({
         {item.blocked ? (
           <>
             <p>{t('stepsDone', { progress })}</p>
-            {blocked && (
-              <p>
-                {time(blocked.created_at)} · {t('requested')}
-              </p>
-            )}
+            {blocked && <p>{time(blocked.created_at) + ' · ' + t('requested')}</p>}
           </>
         ) : (
           <p>
             {card.ref} · {latest ? t('runs:status.' + latest.status) : t('draft')}
           </p>
         )}
-        <p>
-          {time(card.created_at)} · {t('created')}
-        </p>
+        <p>{time(card.created_at) + ' · ' + t('created')}</p>
       </div>
     </section>
   );
@@ -293,7 +341,12 @@ function TaskBody({
               <button
                 className="btn primary"
                 disabled={!canStart}
-                onClick={() => action.mutate({ type: 'start', cardRef: card.ref })}
+                onClick={() =>
+                  action.mutate(
+                    { type: 'start', cardRef: card.ref },
+                    { onSuccess: () => notify(t('requested')) },
+                  )
+                }
               >
                 <Glyph name="Play" size={16} />
                 {t(busy ? 'enqueue' : 'start')}
@@ -421,7 +474,12 @@ function TaskBody({
               onClick={() =>
                 action.mutate(
                   { type: 'input', id: waiting.id, text: text.trim() },
-                  { onSuccess: () => void navigate({ to: '/' }) },
+                  {
+                    onSuccess: () => {
+                      notify(t('answerSaved'));
+                      void navigate({ to: '/' });
+                    },
+                  },
                 )
               }
             >

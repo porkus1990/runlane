@@ -8,7 +8,7 @@ import type { CardEntered } from '../board/hooks.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { ISSUE_SYNC_ACTOR } from '../issues/actor.ts';
-import { missingFields, openDependencies, recordBlockedStart } from './ready.ts';
+import { prerequisites, recordBlockedStart } from './ready.ts';
 import type { RunService } from './service.ts';
 
 export const TRIGGER_JOB = 'card.entered';
@@ -109,13 +109,12 @@ export class Triggers {
 
     const note = (body: string) =>
       void addComment(ctx, card.id, { body, kind: 'comment' }, 'system');
-    const missing = trigger.require_ready ? missingFields(ctx, card) : [];
+    const { missing, waiting } = prerequisites(ctx, card, !!trigger.require_ready);
     if (missing.length > 0) {
       recordBlockedStart(ctx, card);
       note(`Unvollständig: Es fehlt ${missing.join(', ')}.`);
       return done();
     }
-    const waiting = openDependencies(ctx, card);
     if (waiting.length > 0) {
       if (!notified) note(`Wartet auf ${waiting.join(', ')}.`);
       ctx.repos.jobs.update(job.id, {

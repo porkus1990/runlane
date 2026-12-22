@@ -8,9 +8,10 @@ import { onCardEntered } from '../board/hooks.ts';
 import { cardRef, findCard } from '../board/common.ts';
 import { AppError, parse } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
-import { missingFields, openDependencies, recordBlockedStart } from '../runs/ready.ts';
+import { prerequisites, openDependencies, recordBlockedStart } from '../runs/ready.ts';
 import { runService, runSummary } from '../runs/service.ts';
 import { automationPatchSchema, automationState, RUNS_PER_CARD_KEY } from '../runs/settings.ts';
+import { resolveExternal } from '../runs/external.ts';
 import { Triggers } from '../runs/triggers.ts';
 
 const TICK_MS = 10_000;
@@ -134,17 +135,30 @@ const runs: FastifyPluginAsync = async (app) => {
     };
   });
 
+  app.post<Id>(
+    '/api/cards/:id/resolve-external',
+    { config: { ownerOnly: true } },
+    async (request, reply) => {
+      const { card } = findCard(ctx, request.params.id);
+      const input = parse(
+        z.strictObject({ operation_id: idSchema, performed: z.boolean() }),
+        request.body,
+      );
+      resolveExternal(ctx, card.id, input.operation_id, input.performed, actorOf(request));
+      return reply.status(204).send();
+    },
+  );
+
   /** Starts a run by hand, independent of the column. */
   app.post<Id>('/api/cards/:id/runs', async (request, reply) => {
     const { card } = findCard(ctx, request.params.id);
-    const missing = missingFields(ctx, card);
+    const { missing, waiting } = prerequisites(ctx, card);
     if (missing.length > 0) {
       recordBlockedStart(ctx, card);
       throw new AppError(409, 'runs.not_ready', `Unvollständig: Es fehlt ${missing.join(', ')}.`, {
         missing,
       });
     }
-    const waiting = openDependencies(ctx, card);
     if (waiting.length > 0) {
       recordBlockedStart(ctx, card);
       throw new AppError(409, 'runs.blocked_by', `Wartet auf ${waiting.join(', ')}.`, { waiting });

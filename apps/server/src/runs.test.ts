@@ -7,6 +7,7 @@ import { createFakeExecutor, type FakeScript, type RunnerAgent } from '@werkbank
 import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
 import type { Card, Column, Run } from '@werkbank/shared';
 import { startEmbeddedRunner } from './runners/embedded.ts';
+import { reserveExternal } from './runs/external.ts';
 import { runnerHub } from './runners/hub.ts';
 import { LEASE_MS, runService } from './runs/service.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
@@ -415,6 +416,81 @@ describe('lost runners', () => {
       limits: { max_parallel: 1, resources: {} },
     });
 
+  test('the workspace explains blocked claims and clears the reason at handoff', async () => {
+    const service = runService(app.ctx);
+    const host = fakeHost();
+    const c = await card({});
+    service.enqueue(c.id, { actor: 'system' });
+    const row = async () =>
+      (await api('GET', '/api/workspace')).cards.find((x: Card) => x.id === c.id);
+    app.ctx.repos.runners.update(host.id, { status: 'offline' });
+    expect((await row()).queueReason).toBe('offline');
+    app.ctx.repos.runners.update(host.id, { status: 'busy' });
+    expect((await row()).queueReason).toBe('busy');
+    await api('PATCH', '/api/automation', { daily_budget_usd: 0 });
+    expect((await row()).queueReason).toBe('budget');
+    await api('PATCH', '/api/automation', { paused: true });
+    expect((await row()).queueReason).toBe('paused');
+    expect(await service.claim(host)).toBeNull();
+    await api('PATCH', '/api/automation', { paused: false, daily_budget_usd: null });
+    app.ctx.repos.runners.update(host.id, { status: 'online' });
+    expect(await service.claim(host)).not.toBeNull();
+    const claimed = await row();
+    expect(claimed.status).toBe('claimed');
+    expect(claimed).not.toHaveProperty('queueReason');
+  });
+  test('manual start and move agree after reload, duplicate starts only queue one job', async () => {
+    const c = await card({}, { body: '' });
+    const path = '/api/cards/' + c.id + '/runs';
+    const row = async () =>
+      (await api('GET', '/api/workspace')).cards.find((x: Card) => x.id === c.id);
+    await api('POST', path, {}, 409);
+    expect(await row()).toMatchObject({ blocked: true, missingBody: true });
+    await move(c.id, 'Umsetzung');
+    expect(await row()).toMatchObject({ blocked: true, missingBody: true });
+    await api('PATCH', '/api/cards/' + c.id, { body: 'Test' });
+    const replies = await Promise.all(
+      [0, 1].map(() => app.inject({ method: 'POST', url: path, cookies, payload: {} })),
+    );
+    expect(replies.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(runsOf(c.id)).toHaveLength(1);
+    expect((await row()).blocked).toBe(false);
+  });
+
+  test('a lost external acknowledgement blocks replay until the owner reconciles it', async () => {
+    const service = runService(app.ctx);
+    const host = fakeHost();
+    const c = await card({});
+    service.enqueue(c.id, { actor: 'system' });
+    const { run } = (await service.claim(host))!;
+    const confirm = reserveExternal(app.ctx, run.id, 'calendar.send', 'unittest');
+    expect(() => reserveExternal(app.ctx, run.id, 'calendar.send', 'unittest')).toThrow();
+    await service.runnerLost(host.id);
+    expect(runsOf(c.id).map((r) => r.exit_reason)).toEqual(['external_unknown']);
+    expect(() => service.retry(run.id, 'system')).toThrow();
+    const item = await api('GET', '/api/cards/' + c.id);
+    const operation_id = item.external_pending[0].id;
+    const payload = { operation_id, performed: true };
+    const url = '/api/cards/' + c.id + '/resolve-external';
+    expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(204);
+    expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(409);
+    confirm();
+    expect(runsOf(c.id)).toHaveLength(1);
+    const follow = service.retry(run.id, 'system');
+    expect(() => reserveExternal(app.ctx, follow.id, 'calendar.send', 'unittest')).toThrow();
+  });
+
+  test('a confirmed external action suppresses automatic requeue after runner loss', async () => {
+    const service = runService(app.ctx);
+    const host = fakeHost();
+    const c = await card({});
+    service.enqueue(c.id, { actor: 'system' });
+    const { run } = (await service.claim(host))!;
+    reserveExternal(app.ctx, run.id, 'calendar.send', 'unittest')();
+    await service.runnerLost(host.id);
+    expect(runsOf(c.id).map((r) => r.status)).toEqual(['failed']);
+    expect((await api('GET', '/api/cards/' + c.id)).external_pending).toEqual([]);
+  });
   test('an expired lease fails the run and queues it once more', async () => {
     const service = runService(app.ctx);
     const host = fakeHost();

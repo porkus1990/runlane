@@ -163,6 +163,30 @@ export function createApprovalService(ctx: AppContext) {
         throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
       }
 
+      const project = ctx.repos.projects.get(card.project_id)!;
+      if (
+        decision.decision === 'approved' &&
+        project.defaults.independent_approval &&
+        approval.kind !== 'plan' &&
+        (approval.kind !== 'tool_call' || approval.request.effect !== 'read')
+      ) {
+        // A continuation after a question or approval must not erase the initiator.
+        const events = ctx.repos.cardEvents.listByCard(card.id);
+        let source = ctx.repos.runs.get(approval.run_id);
+        const visited = new Set<string>();
+        while (source && !visited.has(source.id)) {
+          const id = source.id;
+          visited.add(id);
+          const origin = events.find((e) => e.type === 'run_queued' && e.payload.run_id === id);
+          if (origin?.actor === actor)
+            throw new AppError(
+              403,
+              'approvals.independent',
+              'Eine andere Person muss diese Aktion freigeben.',
+            );
+          source = source.parent_run_id ? ctx.repos.runs.get(source.parent_run_id) : undefined;
+        }
+      }
       let request = approval.request;
       if (decision.decision === 'approved' && decision.input) {
         const input = ctx.redactor.redactDeep(decision.input);

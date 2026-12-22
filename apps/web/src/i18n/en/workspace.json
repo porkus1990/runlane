@@ -181,5 +181,28 @@
   "searchHint": "Tasks, projects or pages …",
   "signedIn": "Codex and Claude Code are signed in.",
   "tests": "Running tests",
-  "editing": "Editing files"
+  "editing": "Editing files",
+  "lastChecked": "Last checked on {{date}}",
+  "scopeCheck": "Read check · {{target}}",
+  "access_linear": "User profile",
+  "access_jira": "User profile",
+  "access_notion": "Bot profile",
+  "access_sentry": "Organizations",
+  "access_googledrive": "Account ID",
+  "access_n8n": "Workflow list",
+  "previousRevision": "The last run could not be tied to this commit. Its test results do not apply here.",
+  "queue": {
+    "offline": "No matching runner online",
+    "busy": "Capacity in use",
+    "paused": "New runs paused",
+    "budget": "Daily budget reached"
+  },
+  "verifyAction": "Review external action",
+  "checkProvider": "Check whether the provider performed this action. Only confirm a known outcome. No run will start.",
+  "performed": "Performed",
+  "absent": "Not performed",
+  "confirmPerformed": "Did you verify that the provider performed the action?",
+  "confirmAbsent": "Have you ruled out that the action occurred? This allows a retry.",
+  "resumed": "New runs enabled",
+  "answerSaved": "Answer saved"
 }

@@ -46,6 +46,7 @@
     "decided": "A decision has already been made.",
     "changed": "The request does not match the display. Reload the page.",
     "not_expired": "This approval has not expired.",
-    "locked": "This action is blocked and cannot be approved."
+    "locked": "This action is blocked and cannot be approved.",
+    "independent": "A different person must approve this action."
   }
 }

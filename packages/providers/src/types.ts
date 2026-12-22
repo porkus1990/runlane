@@ -64,6 +64,7 @@ export interface PrInfo {
   head: string;
   head_sha: string;
   previewPath?: string;
+  previewSize?: { width: number; height: number };
   base: string;
 }
 

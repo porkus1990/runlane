@@ -62,15 +62,20 @@ const operations: FastifyPluginAsync = async (app) => {
           now - Date.parse(r.last_seen_at) < RUNNER_LOST_AFTER_MS,
       );
     const budget = automationState(ctx);
+    const since = new Date(now - 3600000).toISOString();
     const counts = ctx.db.$client
       .prepare(
-        "SELECT count(*) FILTER(WHERE status='queued') AS queued, count(*) FILTER(WHERE status IN ('failed','timed_out') AND finished_at>=?) AS failures FROM runs",
+        `SELECT count(*) FILTER(WHERE status='queued') AS queued,
+                count(*) FILTER(WHERE status IN ('failed','timed_out') AND finished_at>=?) AS failures,
+                count(*) FILTER(WHERE exit_reason IN ('runner_lost','external_unknown') AND finished_at>=?) AS lost
+           FROM runs`,
       )
-      .get(new Date(now - 3600000).toISOString()) as { queued: number; failures: number };
+      .get(since, since) as { queued: number; failures: number; lost: number };
     const metrics = {
       runners_online: online.length,
       queued_runs: counts.queued,
       failed_runs_last_hour: counts.failures,
+      runs_lost_last_hour: counts.lost,
       spent_today_usd: budget.spent_today_usd,
       budget_warning: Number(budget.budget_warning),
       backup_enabled: Number(config.backupEnabled),

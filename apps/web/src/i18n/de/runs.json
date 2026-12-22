@@ -19,7 +19,8 @@
     "prepare_failed": "Die Vorbereitung ist gescheitert.",
     "executor_error": "Der Ausführer hat einen Fehler gemeldet.",
     "secret_unavailable": "Das Zugangsgeheimnis des Repos fehlt.",
-    "not_completed": "Der Agent hat die Aufgabe nicht erledigt."
+    "not_completed": "Der Agent hat die Aufgabe nicht erledigt.",
+    "external_unknown": "Ergebnis der externen Aktion unklar. Prüfe den Vorgang beim Anbieter."
   },
   "list": {
     "title": "Läufe",
@@ -135,7 +136,8 @@
     "not_finished": "Dieser Lauf kann nicht wiederholt werden.",
     "not_ready": "Die Karte ist unvollständig.",
     "not_waiting": "Der Lauf wartet nicht auf eine Antwort.",
-    "runner_offline": "Der Runner ist gerade nicht verbunden."
+    "runner_offline": "Der Runner ist gerade nicht verbunden.",
+    "external_unknown": "Externe Aktion in der Aufgabe prüfen, bevor du den Lauf erneut startest."
   },
   "control": {
     "interrupt": "Unterbrechen",

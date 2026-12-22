@@ -60,6 +60,9 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     const result: RunResult = { ...(outcome.result ?? { summary: card.title }) };
     // Only the runner may name a pull request.
     delete result.pr_url;
+    delete result.revision;
+    // An agent-supplied test claim is not a result of the configured runner command.
+    delete result.tests;
     const openPoints = [...(result.open_points ?? [])];
 
     try {
@@ -99,7 +102,10 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       const names = await mirror(['diff', '--name-only', `${base}...${head}`]);
       result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
 
+      result.revision = await mirror(['rev-parse', head]);
       await test(assignment, workspace, result, openPoints, log, signal);
+      if ((await mirror(['rev-parse', head])) !== result.revision)
+        throw new Error('Der Branch wurde während des Tests geändert.');
 
       // Without a host there is nothing to send to, unless the remote is a folder on this machine.
       if (repo.provider === 'local' && !isAbsolute(workspace.remoteUrl)) {

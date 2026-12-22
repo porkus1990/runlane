@@ -11,6 +11,7 @@ export interface WorkCard {
   status: RunStatus | null;
   role: ColumnRole;
   pending: boolean;
+  queueReason?: 'offline' | 'busy' | 'budget' | 'paused';
   scheduled: boolean;
   blocked: boolean;
   accepted?: boolean;
@@ -36,6 +37,7 @@ export const workspaceQuery = queryOptions({
 export function attention(
   c: WorkCard,
 ): 'unstarted' | 'question' | 'approval' | 'failed' | 'review' | 'waiting' | 'blocked' | null {
+  if (c.status === 'queued' && c.queueReason) return 'waiting';
   if (c.pending) return null;
   if (c.blocked) return 'unstarted';
   if (c.status === 'needs_input') return 'question';

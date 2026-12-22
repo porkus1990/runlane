@@ -20,6 +20,8 @@ const guarded = (defaults: Project['defaults']) => [
   defaults.test_command || null,
   defaults.setup_command || null,
   defaults.approval_level ?? null,
+  defaults.require_pr_checks !== false,
+  defaults.independent_approval === true,
 ];
 
 type Id = { Params: { id: string } };
@@ -112,6 +114,25 @@ const projects: FastifyPluginAsync = async (app) => {
     }
     if (Object.keys(patch).length === 0) return { project };
     const updated = repos.projects.update(project.id, patch as Partial<Project>)!;
+    if (
+      (project.defaults.require_pr_checks !== false) !==
+      (updated.defaults.require_pr_checks !== false)
+    ) {
+      repos.auditLog.create({
+        actor: actorOf(request),
+        action: 'project.check_policy_changed',
+        target: project.id,
+        details: { required: updated.defaults.require_pr_checks !== false },
+      });
+    }
+    if (!!project.defaults.independent_approval !== !!updated.defaults.independent_approval) {
+      repos.auditLog.create({
+        actor: actorOf(request),
+        action: 'project.approval_policy_changed',
+        target: project.id,
+        details: { independent: !!updated.defaults.independent_approval },
+      });
+    }
     publishProject('project.updated', updated);
     return { project: updated };
   });

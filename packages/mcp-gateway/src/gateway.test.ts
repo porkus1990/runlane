@@ -48,10 +48,12 @@ async function start(
   patch: Partial<GatewayConfig> = {},
   approvals?: ApprovalRequester,
   records: CallRecord[] = [],
+  reserveExternal?: (tool: string, fingerprint: string) => () => void,
 ): Promise<Client> {
   const gateway: Gateway = await createGateway({
     config: config(patch),
     approvals: approvals ?? null,
+    ...(reserveExternal ? { reserveExternal } : {}),
     log: (record) => records.push(record),
   });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -116,6 +118,27 @@ describe('gateway', () => {
     expect(records).toEqual([
       expect.objectContaining({ tool: 'template.hello', decision: 'allowed', status: 'ok' }),
     ]);
+  });
+
+  test('reserves an external effect before forwarding and confirms only once', async () => {
+    const order: string[] = [];
+    const client = await start({ approval_level: 'none' }, undefined, [], (tool, key) => {
+      if (order.length) throw new Error('Already reserved');
+      order.push(tool, key);
+      return () => order.push('confirmed');
+    });
+    const data = { text: 'hello' };
+    await client.callTool({ name: 'template_hello', arguments: { name: 'Max' } });
+    expect(order).toEqual([]);
+    const msg = { name: 'template_publish', arguments: data };
+    expect(text(await client.callTool(msg))).toContain('hello');
+    expect(order).toEqual([
+      'template.publish',
+      callHash('template', 'template.publish', data),
+      'confirmed',
+    ]);
+    expect(text(await client.callTool(msg))).toContain('Already reserved');
+    expect(order).toHaveLength(3);
   });
 
   test('asks with the concrete call and uses the changed input; secrets are not logged', async () => {

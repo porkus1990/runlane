@@ -1,3 +1,4 @@
+import { useNotice } from '../app/notice.ts';
 import { Link, useLocation } from '@tanstack/react-router';
 import { meQuery } from '../lib/auth.ts';
 import { useQuery } from '@tanstack/react-query';
@@ -190,6 +191,7 @@ function Agents() {
   const hosts = useQuery({ ...runnersQuery, enabled: owner, refetchInterval: 15000 });
   const state = useAutomation(owner);
   const save = useSave();
+  const notify = useNotice();
   const login = useQuery({
     enabled: owner,
     queryKey: ['codex-login'],
@@ -268,7 +270,13 @@ function Agents() {
             <button
               className="btn"
               disabled={!state.data || save.isPending}
-              onClick={() => save.mutate({ paused: !state.data?.paused })}
+              onClick={() => {
+                const paused = !state.data?.paused;
+                save.mutate(
+                  { paused },
+                  { onSuccess: () => notify(t(paused ? 'queue.paused' : 'resumed')) },
+                );
+              }}
             >
               <Glyph name={state.data?.paused ? 'Play' : 'Pause'} size={16} />
               {t(state.data?.paused ? 'resume' : 'pause')}

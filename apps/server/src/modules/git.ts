@@ -119,6 +119,7 @@ const git: FastifyPluginAsync = async (app) => {
         base: z.string().min(1),
         url: z.string().url(),
         checks: z.enum(['success', 'none']),
+        acceptance: z.string().default(''),
       }),
       Buffer.isBuffer(request.body) ? json(request.body.toString()) : null,
     );
@@ -129,6 +130,7 @@ const git: FastifyPluginAsync = async (app) => {
     if (
       !reviewed ||
       reviewed.sha !== target.sha ||
+      card.acceptance !== target.acceptance ||
       reviewed.base !== target.base ||
       reviewed.checks !== target.checks ||
       reviewed.url !== target.url ||
@@ -138,6 +140,8 @@ const git: FastifyPluginAsync = async (app) => {
       card.archived
     )
       throw new AppError(409, 'git.pr_changed', 'PR geändert. Bitte erneut prüfen.');
+    if (reviewed.checks === 'none' && project.defaults.require_pr_checks !== false)
+      throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
     if (runService(app.ctx).openRun(card.id))
       throw new AppError(409, 'runs.active', 'Ein Lauf ist noch aktiv.');
     const done = app.ctx.repos.columns
@@ -151,13 +155,24 @@ const git: FastifyPluginAsync = async (app) => {
         card_id: card.id,
         actor,
         type: 'accepted',
-        payload: { sha: target.sha, number: card.pr.number },
+        payload: {
+          sha: target.sha,
+          number: card.pr.number,
+          base: target.base,
+          checks: target.checks,
+          acceptance: card.acceptance,
+        },
       });
       app.ctx.repos.auditLog.create({
         actor,
         action: 'git.accepted',
         target: card.id,
-        details: { sha: target.sha, number: card.pr.number },
+        details: {
+          sha: target.sha,
+          number: card.pr.number,
+          base: target.base,
+          checks: target.checks,
+        },
       });
     }
     return reply.status(204).send();

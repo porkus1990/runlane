@@ -87,22 +87,71 @@ describe('pull requests', () => {
     });
     const state = (state: 'success' | 'pending') =>
       provider.setChecks(pr.head_sha, [{ name: 'CI', state, url: null }]);
-    const accept = (sha = pr.head_sha) =>
+    const accept = (sha = pr.head_sha, acceptance = '') =>
       app.inject({
         method: 'POST',
         url: `/api/cards/${id}/pull-request/accept`,
         cookies,
-        payload: { url, sha, base: 'main', checks: 'success' },
+        payload: { url, sha, base: 'main', checks: 'success', acceptance },
       });
     state('pending');
     expect((await accept()).statusCode).toBe(409);
     state('success');
     expect((await accept('outdated')).statusCode).toBe(409);
     expect(role(id)).toBe('review');
-    const result = await accept();
+    app.ctx.repos.cards.update(id, { acceptance: 'Neues Kriterium' });
+    expect((await accept()).statusCode).toBe(409);
+    const result = await accept(pr.head_sha, 'Neues Kriterium');
     expect(result.statusCode, result.body).toBe(204);
     expect(role(id)).toBe('done');
     expect(stored(id).pr?.state).toBe('open');
+  });
+  test('no checks blocks both writes by default and only an explicit project exception permits them', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = pr.url.replace('example.org', 'github.com');
+    provider.pulls[0]!.url = url;
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url } });
+    provider.setChecks(pr.head_sha, []);
+    let writes = 0;
+    Object.assign(provider, {
+      pullFiles: async () => [],
+      mergePullRequest: async () => {
+        writes++;
+        provider.merge(pr.number);
+      },
+    });
+    const write = (op: 'merge' | 'accept') =>
+      app.inject({
+        method: 'POST',
+        url: `/api/cards/${id}/pull-request/${op}`,
+        cookies,
+        payload: {
+          url,
+          sha: pr.head_sha,
+          base: 'main',
+          checks: 'none',
+          ...(op === 'merge' ? { method: 'merge' } : {}),
+        },
+      });
+    for (const op of ['accept', 'merge'] as const) {
+      const blocked = await write(op);
+      expect(blocked.statusCode, blocked.body).toBe(409);
+      expect(blocked.json().error.code).toBe('git.checks_required');
+    }
+    expect(writes).toBe(0);
+    expect(role(id)).toBe('review');
+    const changed = await app.inject({
+      method: 'PATCH',
+      url: '/api/projects/demo',
+      cookies,
+      payload: { defaults: { require_pr_checks: false } },
+    });
+    expect(changed.statusCode, changed.body).toBe(200);
+    expect((await write('accept')).statusCode).toBe(204);
+    expect(writes).toBe(0);
+    expect((await write('merge')).statusCode).toBe(204);
+    expect(writes).toBe(1);
   });
   test('owner confirms a GitHub merge for the exact reviewed commit and target', async () => {
     const { newCard } = await setup();
@@ -245,6 +294,9 @@ describe('pull requests', () => {
       provider.merge(number);
       throw new Error('simulated response timeout after receipt');
     };
+    // The test project explicitly permits the no-checks path for this race.
+    const project = app.ctx.repos.projects.get(stored(id).project_id)!;
+    app.ctx.repos.projects.update(project.id, { defaults: { require_pr_checks: false } });
     const first = merge();
     try {
       await expect.poll(() => calls).toBe(1);

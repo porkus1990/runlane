@@ -13,6 +13,9 @@ export const projectDefaultsSchema = z.object({
   model: z.string().optional(),
   approval_level: approvalLevelSchema.optional(),
   branch_prefix: z.string().optional(),
+  /** Require successful GitHub checks for local acceptance and merge unless explicitly waived. */
+  require_pr_checks: z.boolean().optional(),
+  independent_approval: z.boolean().optional(),
   test_command: z.string().optional(),
   setup_command: z.string().optional(),
   max_parallel_runs: z.number().int().positive().optional(),

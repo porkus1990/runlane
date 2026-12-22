@@ -41,6 +41,8 @@ export function Badge({ text, color }: { text: string; color: string }) {
 }
 export function WorkBadge({ card }: { card: WorkCard }) {
   const { t } = useTranslation('workspace');
+  if (card.status === 'queued' && card.queueReason)
+    return <Badge text={t('queue.' + card.queueReason)} color="amber" />;
   const reason = attention(card);
   const col = lane(card);
   if (reason) return <Badge color={signals[reason][0]} text={t(reason)} />;
@@ -125,7 +127,9 @@ export function Overview({
                 <span className="ref">{c.ref}</span>
               </div>
               <h3>{c.title}</h3>
-              <div className="muted">{c.hint || t(detail)}</div>
+              <div className="muted">
+                {c.queueReason ? t('queue.' + c.queueReason) : c.hint || t(detail)}
+              </div>
             </div>
             <span className="go">
               {t(action)}
@@ -204,6 +208,7 @@ export function Overview({
 export function Jobs() {
   const { t } = useTranslation('workspace');
   const runs = useQuery(active);
+  const workspace = useQuery(workspaceQuery);
   const budget = useAutomation(useQuery(meQuery).data?.role === 'owner');
   const work = runs.data?.filter((r) => isWorking(r.status) || r.status === 'queued') ?? [];
   const data = budget.data;
@@ -221,7 +226,7 @@ export function Jobs() {
         </p>
       )}
       {work.map((r) => (
-        <RunRow key={r.id} run={r} />
+        <RunRow key={r.id} run={r} queueReason={workspace.data?.byId.get(r.card.id)?.queueReason} />
       ))}
       {budget.error && (
         <p role="alert" className="empty">
@@ -233,8 +238,8 @@ export function Jobs() {
           <div className="between">
             <span>{t('home:desk.today')}</span>
             <strong>
-              {formatCost(data.spent_today_usd).replace(/\s/g, ' ')}{' '}
-              {limit != null && <em>/ {formatNumber(limit)} $</em>}
+              {formatCost(data.spent_today_usd).replace(/\s/g, ' ') + ' '}
+              {limit != null && <em>{'/ ' + formatNumber(limit) + ' $'}</em>}
             </strong>
           </div>
           {limit != null && limit > 0 && (
@@ -252,7 +257,13 @@ export function Jobs() {
     </div>
   );
 }
-export function RunRow({ run: r }: { run: Entry }) {
+export function RunRow({
+  run: r,
+  queueReason,
+}: {
+  run: Entry;
+  queueReason?: WorkCard['queueReason'];
+}) {
   const { t } = useTranslation();
   return (
     <Link className="job" to={'/runs/' + r.id}>
@@ -271,8 +282,12 @@ export function RunRow({ run: r }: { run: Entry }) {
       </div>
       <h4>{r.card.title}</h4>
       <em>
-        <span className="live" />
-        {r.activity ? t('workspace:' + r.activity) : t('runs:status.' + r.status)}
+        {isWorking(r.status) && <span className="live" />}
+        {r.status === 'queued' && queueReason
+          ? t('workspace:queue.' + queueReason)
+          : r.activity
+            ? t('workspace:' + r.activity)
+            : t('runs:status.' + r.status)}
       </em>
     </Link>
   );

@@ -7,6 +7,7 @@
     "merge_rejected": "GitHub lehnt den Merge ab. Prüfe Konflikte, Entwurfsstatus, Freigaben und Merge-Methode.",
     "merge_unknown": "Keine Bestätigung von GitHub. Aktualisiere vor einem erneuten Versuch den PR-Status.",
     "no_webhook": "Für diese Verbindung gibt es keinen Webhook.",
-    "bad_signature": "Die Signatur des Webhooks stimmt nicht."
+    "bad_signature": "Die Signatur des Webhooks stimmt nicht.",
+    "checks_required": "Dieses Projekt verlangt erfolgreiche GitHub-Checks. Prüfe die CI und die Leserechte."
   }
 }

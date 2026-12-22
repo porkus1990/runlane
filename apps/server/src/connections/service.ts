@@ -148,6 +148,25 @@ export function createConnectionService({
     return connection;
   };
 
+  // The vault replaces a secret in place. Its reference and even the timestamp
+  // can be unchanged after rotation. Re-read the stored revision after network I/O.
+  const revision = (row: Connection) => {
+    const version = row.secret_ref ? repos.secrets.get(row.secret_ref)?.iv : undefined;
+    const config = JSON.stringify(row.config);
+    return () => {
+      const current = find(row.id);
+      if (
+        row.secret_ref !== current.secret_ref ||
+        (current.secret_ref && repos.secrets.get(current.secret_ref)?.iv !== version) ||
+        JSON.stringify(current.config) !== config ||
+        current.last_checked_at !== row.last_checked_at ||
+        current.status !== row.status
+      )
+        throw new AppError(409, 'connections.changed', 'Verbindung geändert. Bitte erneut prüfen.');
+      return current;
+    };
+  };
+
   const reveal = (secretRef: string): string => {
     try {
       return vault.reveal(secretRef);
@@ -277,7 +296,9 @@ export function createConnectionService({
     },
 
     async check(id, actor) {
-      const { type, config, scopes } = find(id);
+      const initial = find(id);
+      const unchanged = revision(initial);
+      const { type, config, scopes } = initial;
       if (
         !workspaceTypes.includes(type) &&
         !['github', 'gitea', 'gitlab', 'anthropic', 'openai', 'google'].includes(type)
@@ -308,7 +329,7 @@ export function createConnectionService({
         outcome = await checkModels(type === 'openai' ? 'openai' : 'anthropic', secret, fetcher);
       // The repository name and similar come from the foreign service.
       const checked = redactor.redactDeep(outcome);
-      const current = find(id); // may have been deleted meanwhile
+      const current = unchanged();
       const row = repos.connections.update(id, {
         status: checked.code === 'ok' ? 'ok' : 'error',
         scopes: checked.scopes,
@@ -323,6 +344,7 @@ export function createConnectionService({
 
     async connectGoogle(id, { code, verifier, redirectUri }, actor) {
       const connection = find(id);
+      const unchanged = revision(connection);
       const secret = googleSecret(secretOf(id, { actor, purpose: 'google.connect' }));
       const tokens = await exchangeCode(
         {
@@ -340,7 +362,7 @@ export function createConnectionService({
       }
       redactor.addSecret(tokens.refresh_token);
       const scopes = tokens.scope?.split(' ').filter(Boolean) ?? [];
-      const current = find(id);
+      const current = unchanged();
       if (!current.secret_ref || current.type !== 'google') throw notFound();
       const stored = encodeGoogleSecret({
         client_secret: secret.client_secret,
@@ -363,6 +385,7 @@ export function createConnectionService({
 
     async googleAccessToken(id, access) {
       const connection = find(id);
+      const unchanged = revision(connection);
       const secret = googleSecret(secretOf(id, access));
       if (connection.type !== 'google' || !secret.refresh_token) {
         throw new AppError(409, 'google.not_connected', 'Google ist noch nicht verbunden.');
@@ -377,9 +400,11 @@ export function createConnectionService({
           fetcher,
         );
         redactor.addSecret(access_token);
+        unchanged();
         return access_token;
       } catch (error) {
         if ((error as AppError).code === 'google.invalid_grant') {
+          unchanged();
           repos.connections.update(id, { status: 'error' });
         }
         throw error;

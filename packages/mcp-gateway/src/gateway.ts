@@ -22,6 +22,8 @@ export interface GatewayOptions {
   config: GatewayConfig;
   approvals?: ApprovalRequester | null;
   log?: CallLog;
+  /** Reserve before the upstream write. Only a positive reply confirms it. */
+  reserveExternal?: (tool: string, fingerprint: string) => () => void;
   /** Removes what the server knows to be secret from the results the agent gets. */
   redact?: (text: string) => string;
   /** Diagnostics; secrets are already removed. */
@@ -213,7 +215,12 @@ export async function createGateway(options: GatewayOptions): Promise<Gateway> {
     signal: AbortSignal,
   ): Promise<CallToolResult> {
     try {
+      const confirm =
+        entry.info.effect === 'external'
+          ? options.reserveExternal?.(entry.info.id, callHash(entry.plugin.id, entry.info.id, args))
+          : undefined;
       const result = await entry.client.callTool({ name: entry.name, arguments: args }, { signal });
+      if (!result.isError) confirm?.();
       record(decision, result.isError ? 'error' : 'ok', null, args);
       return clean(result);
     } catch (error) {

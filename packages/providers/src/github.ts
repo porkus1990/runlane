@@ -138,7 +138,17 @@ const toRepo = (r: RawRepo): RepoInfo => ({
 // A text label only. Never fetch a URL supplied by the pull request.
 function previewLabel(body?: string | null) {
   const path = body?.match(/^Runlane-Preview: (?:https:\/\/)?([a-z0-9._/-]{1,120})\s*$/im)?.[1];
-  return path ? { previewPath: path } : {};
+  const size = body?.match(
+    /^Runlane-Preview-Size: ([0-9]{1,5}(?:\.[0-9]{1,6})?)x([0-9]{1,5}(?:\.[0-9]{1,6})?)[ \t]*\r?$/im,
+  );
+  const width = Number(size?.[1]),
+    height = Number(size?.[2]);
+  return {
+    ...(path ? { previewPath: path } : {}),
+    ...(width >= 1 && height >= 1 && width <= 16384 && height <= 16384
+      ? { previewSize: { width, height } }
+      : {}),
+  };
 }
 const toPr = (p: RawPr): PrInfo => ({
   number: p.number,

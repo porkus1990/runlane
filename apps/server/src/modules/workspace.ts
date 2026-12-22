@@ -2,6 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { isFinalStatus } from '@werkbank/shared';
 import { visible } from '../auth/access.ts';
 import { cardRef } from '../board/common.ts';
+import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
 
 /** Cross-project view. Column names and automation settings remain project-specific. */
@@ -14,6 +15,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         .filter((p) => !p.archived && visible(ctx, request.auth, p.id))
         .map((p) => [p.id, p]),
     );
+    const reasons = runService(ctx).queueReasons(projects);
     const pending = new Set(ctx.repos.jobs.listByType(TRIGGER_JOB).map((j) => j.payload.card_id));
     const withRepo = new Set(ctx.repos.projectRepos.list().map((r) => r.project_id));
     const cards = ctx.repos.cards.workspace([...projects.keys()]).map((row) => {
@@ -40,6 +42,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         title,
         role,
         status,
+        ...(status === 'queued' && reasons.has(id) ? { queueReason: reasons.get(id) } : {}),
         blocked,
         pending: !active && pending.has(id),
         scheduled: !!row.scheduled,

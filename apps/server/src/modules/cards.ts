@@ -1,4 +1,5 @@
 /** Cards, comments and history (PLAN 5.2). The logic lives in `board/cards.ts`. */
+import { unresolved } from '../runs/external.ts';
 import { visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -74,6 +75,7 @@ const cards: FastifyPluginAsync = async (app) => {
 
   app.get<Id>('/api/cards/:id', async (request) => {
     const { card, project } = findCard(ctx, request.params.id);
+    const events = repos.cardEvents.listByCard(card.id);
     const summary = (other: Card) => ({
       id: other.id,
       ref: cardRef(project, other),
@@ -85,7 +87,12 @@ const cards: FastifyPluginAsync = async (app) => {
     return {
       card: apiCard(project, card),
       comments: repos.cardComments.listByCard(card.id),
-      events: repos.cardEvents.listByCard(card.id),
+      events,
+      external_pending: unresolved(events).map((e) => ({
+        id: e.id,
+        tool: e.payload.tool,
+        run_id: e.payload.run_id,
+      })),
       dependencies: card.depends_on.flatMap((id) => {
         const other = repos.cards.get(id);
         return other?.project_id === project.id ? [summary(other)] : [];

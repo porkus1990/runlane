@@ -27,5 +27,7 @@
   "setupCommand": "Setup before the run",
   "testCommand": "Tests after the run",
   "saveCommands": "Save commands",
-  "saved": "Saved."
+  "saved": "Saved.",
+  "requireChecks": "Require successful GitHub checks for acceptance and merge",
+  "independent": "Require a second person to approve external agent actions"
 }
