@@ -1,18 +1,27 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { runtimePath } from './paths.mjs';
+import { releaseMetadataLimit, targetPath, verifyPackageContents } from './inventory.mjs';
+import { archiveDigest } from './verify.mjs';
 
 const archive = process.argv[2];
 if (!archive || process.argv.length > 3)
   throw new Error('Usage: node deploy/solo/smoke.mjs PATH_TO_SOLO_ARCHIVE');
-const stage = mkdtempSync(join(tmpdir(), 'runlane-solo-smoke-'));
-const app = join(stage, 'isolated app');
-const data = join(stage, 'isolated data');
+const windows = process.platform === 'win32';
 const exec = promisify(execFile);
 
 async function listener() {
@@ -28,10 +37,17 @@ const listenerForPort = await listener();
 const port = listenerForPort.address().port;
 await new Promise((resolve) => listenerForPort.close(resolve));
 const origin = `http://127.0.0.1:${port}`;
+const stage = mkdtempSync(join(tmpdir(), 'runlane-solo-smoke-'));
+const app = join(stage, 'isolated app ü');
+const data = join(stage, 'isolated data ü');
+const systemTools = join(stage, 'system-tools');
 const baseEnv = { ...process.env };
-for (const key of Object.keys(baseEnv)) if (key.startsWith('WERKBANK_')) delete baseEnv[key];
+for (const key of Object.keys(baseEnv)) {
+  if (/^(WERKBANK_|NODE_OPTIONS$|NODE_PATH$|PATH$)/i.test(key)) delete baseEnv[key];
+}
 const env = {
   ...baseEnv,
+  PATH: systemTools,
   WERKBANK_DATA: data,
   WERKBANK_PORT: String(port),
   WERKBANK_LOG_LEVEL: 'debug',
@@ -39,9 +55,8 @@ const env = {
 };
 
 function run(args, overrides = {}) {
-  const windows = process.platform === 'win32';
-  const command = windows ? runtimePath(app) : join(app, 'runlane');
-  const parameters = windows ? [join(app, 'deploy', 'solo', 'launch.mjs'), ...args] : args;
+  const command = windows ? (process.env.ComSpec ?? 'cmd.exe') : join(app, 'runlane');
+  const parameters = windows ? ['/d', '/c', 'call', join(app, 'runlane.cmd'), ...args] : args;
   return exec(command, parameters, {
     encoding: 'utf8',
     env: { ...env, ...overrides },
@@ -52,7 +67,43 @@ function run(args, overrides = {}) {
 
 try {
   mkdirSync(app);
-  execFileSync('tar', ['-xf', resolve(archive), '-C', app], { stdio: 'inherit' });
+  mkdirSync(systemTools);
+  if (!windows) {
+    const dirname = execFileSync('/bin/sh', ['-c', 'command -v dirname'], {
+      encoding: 'utf8',
+    }).trim();
+    copyFileSync(dirname, join(systemTools, 'dirname'));
+  }
+  const location = resolve(archive);
+  assert.ok(statSync(location + '.json').size <= releaseMetadataLimit);
+  const release = JSON.parse(readFileSync(location + '.json', 'utf8'));
+  assert.equal(release.platform, process.platform);
+  assert.equal(release.arch, process.arch);
+  assert.equal(release.sha256, await archiveDigest(location));
+  assert.equal(release.archive_bytes, statSync(location).size);
+  execFileSync('tar', ['-xf', location, '-C', app], { stdio: 'inherit' });
+  verifyPackageContents(app, release);
+  const runtime = runtimePath(app);
+  const bundledNode = await exec(runtime, ['--version'], { env, cwd: stage });
+  assert.equal(bundledNode.stdout.trim(), 'v' + release.node);
+  const runner = await exec(runtime, ['apps/runner/dist/werkbank-runner.mjs', '--version'], {
+    env,
+    cwd: app,
+  });
+  assert.equal(runner.stdout.trim(), release.runner_version);
+
+  const marker = join(app, targetPath);
+  const targetBytes = readFileSync(marker);
+  const wrongArchitecture = process.arch === 'x64' ? 'arm64' : 'x64';
+  writeFileSync(marker, JSON.stringify({ ...JSON.parse(targetBytes), arch: wrongArchitecture }));
+  try {
+    await assert.rejects(run(['start', '--no-browser']), /Runlane package is for/);
+    assert.equal(existsSync(data), false, 'An incompatible package must leave data untouched.');
+  } finally {
+    writeFileSync(marker, targetBytes);
+  }
+
+  assert.match((await run(['doctor'])).stdout, /git: unavailable/);
   const launch = await run(['start', '--no-browser']);
   assert.match(launch.stdout, /Runlane is healthy/);
   const statePath = join(data, 'solo-launch.json');
@@ -84,7 +135,7 @@ try {
     false,
     'The setup token must be absent from persisted state.',
   );
-  const setup = await fetch(origin + '/api/auth/setup', {
+  const setupRequest = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -93,8 +144,21 @@ try {
       email: 'solo-smoke@example.test',
       password: 'Local-smoke-only-123!',
     }),
-  });
+  };
+  const setup = await fetch(origin + '/api/auth/setup', setupRequest);
   assert.equal(setup.status, 201);
+  assert.equal((await fetch(origin + '/api/auth/setup', setupRequest)).status, 409);
+  const cookie = setup.headers
+    .getSetCookie()
+    .map((entry) => entry.split(';', 1)[0])
+    .join('; ');
+  const runnerPackage = await fetch(origin + '/api/runners/package', {
+    headers: { Cookie: cookie },
+  });
+  assert.equal(runnerPackage.status, 200);
+  const bundle = await runnerPackage.json();
+  assert.equal(bundle.available, true);
+  assert.equal(bundle.version, release.runner_version);
   assert.deepEqual(await (await fetch(origin + '/api/auth/status')).json(), {
     setup_required: false,
   });
@@ -102,6 +166,15 @@ try {
     headers: { Authorization: `Bearer ${token}` },
   });
   assert.equal((await checked.json()).setupToken, undefined);
+  if (process.platform === 'linux') {
+    await assert.rejects(run(['start'], { WSL_DISTRO_NAME: 'simulated-no-interop' }), (error) =>
+      error.stderr.includes(`Open ${origin} manually.`),
+    );
+    await assert.rejects(run(['service', 'install']), (error) =>
+      error.stderr.includes('Use runlane start to start manually.'),
+    );
+    assert.match((await run(['status'])).stdout, /Runlane is healthy/);
+  }
 
   const occupied = await listener();
   try {
@@ -130,7 +203,7 @@ try {
   await run(['stop']);
   assert.ok(existsSync(join(data, 'werkbank.db')));
   console.log(
-    `Solo smoke passed on ${process.platform}/${process.arch} (Node ${process.versions.node}).`,
+    `Solo smoke passed on ${process.platform}/${process.arch} (bundled Node ${release.node}, runner ${runner.stdout.trim()}, revision ${release.revision}).`,
   );
 } catch (error) {
   console.error(error.message);

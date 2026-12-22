@@ -20,6 +20,7 @@ import {
 } from '@werkbank/runner-core';
 import { isOlderVersion, RUNNER_VERSION } from '@werkbank/runner-core/version';
 import type { AppContext } from '../context.ts';
+import { currentAuth } from '../auth/guard.ts';
 import { TerminalBroker } from '../terminal/broker.ts';
 import { idleDispatcher, type Assignment, type Dispatcher } from './dispatcher.ts';
 
@@ -273,8 +274,8 @@ export class RunnerHub {
 
   #tokenValid(identity: RunnerIdentity): boolean {
     if (identity.kind !== 'remote') return true;
-    const token = this.#ctx.repos.apiTokens.get(identity.token.id);
-    return !!token && (token.expires_at === null || token.expires_at > new Date().toISOString());
+    const auth = currentAuth(this.#ctx, { kind: 'token', token: identity.token });
+    return auth?.kind === 'token' && auth.token.scopes.includes('runner');
   }
 
   async #receive(session: Session, data: string): Promise<void> {

@@ -11,6 +11,7 @@ import {
   ConnectionAccount,
   connectionsKey,
   useInvalidateConnections,
+  selectedSources,
   workspaceProviderTypes,
 } from '../components/connections/ConnectionAccount.tsx';
 
@@ -283,7 +284,7 @@ export function Connections({ initial = 'github' }: { initial?: Type } = {}) {
           <ConnectionAccount
             key={connection.id}
             connection={connection}
-            checkable={[...TYPES, ...workspaceProviderTypes].some(
+            checkable={[...TYPES, ...workspaceProviderTypes, ...selectedSources].some(
               (type) => type === connection.type,
             )}
           />

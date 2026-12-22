@@ -25,7 +25,7 @@ interface Delivery {
   attempts: number;
   next_at: string;
   error: string | null;
-  state: 'queued' | 'delivered' | 'failed' | 'cancelled';
+  state: 'queued' | 'sending' | 'delivered' | 'failed' | 'cancelled' | 'unknown';
   status_code: number | null;
   event: { id: string; type: WebhookEvent; path: string; occurred_at: string };
 }

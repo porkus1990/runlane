@@ -13,6 +13,8 @@ assert(reference, 'Pass the approved Runlane.html as the first argument.');
 const dir = resolve(process.argv[3] ?? 'test-results/comparison');
 fs.mkdirSync(dir, { recursive: true });
 const browserPath = process.env.CHROMIUM_PATH;
+const reviewMedia = process.argv.includes('--review-media-en');
+const locale = reviewMedia ? 'en-US' : 'de-DE';
 const googlePlugins = ['gmail', 'google-calendar'].map((id) =>
   JSON.parse(fs.readFileSync(resolve('plugins', id, 'werkbank.plugin.json'), 'utf8')),
 );
@@ -23,6 +25,7 @@ const googleScopes = googlePlugins.flatMap(({ connections }) =>
 // rounding of SVG edges when the app replaces a loading indicator with content.
 const args = [
   '--disable-gpu-rasterization',
+  '--disable-gpu',
   '--disable-partial-raster',
   '--run-all-compositor-stages-before-draw',
 ];
@@ -30,7 +33,7 @@ const b = await chromium.launch({ executablePath: browserPath, args });
 try {
   const ctx = await b.newContext({
     deviceScaleFactor: 1.5,
-    locale: 'de-DE',
+    locale,
     timezoneId: 'Europe/Berlin',
     serviceWorkers: 'block',
   });
@@ -60,7 +63,7 @@ try {
     })),
   }));
   const cards = examples.map((t) => ({
-    title: t.title,
+    title: reviewMedia && t.key === 'review' ? 'Improve the elevation profile' : t.title,
     id: t.id,
     ref: t.id,
     project_id: String(t.p),
@@ -154,13 +157,16 @@ try {
                 result: {
                   revision: '7a2bd01ab'.padEnd(40, '0'),
                   pr_url: url,
-                  summary: 'Achse und Tooltip zeigen die Höhe jetzt in Metern an.',
+                  summary: reviewMedia
+                    ? 'Axis and tooltip now show elevation in metres.'
+                    : 'Achse und Tooltip zeigen die Höhe jetzt in Metern an.',
                   tests: {
                     passed: true,
-                    output:
-                      '12 von 12 Tests bestanden\nEinheit an der Achse sichtbar\nTooltip zeigt Meter an',
+                    output: reviewMedia
+                      ? '12 of 12 tests passed\nAxis unit visible\nTooltip shows metres'
+                      : '12 von 12 Tests bestanden\nEinheit an der Achse sichtbar\nTooltip zeigt Meter an',
                   },
-                  open_points: ['Mobile Ansicht ungeprüft'],
+                  open_points: [reviewMedia ? 'Mobile view pending' : 'Mobile Ansicht ungeprüft'],
                 },
               },
             ]
@@ -235,6 +241,7 @@ try {
       inbox: '/inbox',
       agents: '/agents',
     })) {
+      if (reviewMedia && k !== 'review') continue;
       await ref.setViewportSize({ width: w, height: w === 1440 ? 940 : 844 });
       await ref.evaluate((k) => {
         render('home');
@@ -301,6 +308,12 @@ try {
           );
         }),
       );
+      if (reviewMedia) {
+        assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+        assert.equal(await page.locator('main .preview img').count(), 1);
+        await capture(page, 'review-' + w + '.png');
+        continue;
+      }
       const arr = await page.evaluate(geom),
         expected = await ref.evaluate(geom);
 
@@ -367,30 +380,33 @@ try {
       report.push(row);
     }
   }
-  fs.writeFileSync(resolve(dir, 'measurements.json'), JSON.stringify(report, null, 2));
-  fs.writeFileSync(
-    resolve(dir, 'environment.json'),
-    JSON.stringify(
-      {
-        browser: b.version(),
-        args,
-        deviceScaleFactor: 1.5,
-        locale: 'de-DE',
-        timezone: 'Europe/Berlin',
-        font: 'Inter',
-        reference,
-        clock: now.toISOString(),
-      },
-      null,
-      2,
-    ),
-  );
-  assert.deepEqual(errors, []);
-  for (const row of report) {
-    assert.equal(row.regions, row.referenceRegions, row.view);
-    if (!process.argv.includes('--report-only')) {
-      assert.equal(row.different, 0, JSON.stringify(row));
-      assert.equal(row.maxOffset, 0, JSON.stringify(row));
+  if (reviewMedia) assert.deepEqual(errors, []);
+  else {
+    fs.writeFileSync(resolve(dir, 'measurements.json'), JSON.stringify(report, null, 2));
+    fs.writeFileSync(
+      resolve(dir, 'environment.json'),
+      JSON.stringify(
+        {
+          browser: b.version(),
+          args,
+          deviceScaleFactor: 1.5,
+          locale,
+          timezone: 'Europe/Berlin',
+          font: 'Inter',
+          reference,
+          clock: now.toISOString(),
+        },
+        null,
+        2,
+      ),
+    );
+    assert.deepEqual(errors, []);
+    for (const row of report) {
+      assert.equal(row.regions, row.referenceRegions, row.view);
+      if (!process.argv.includes('--report-only')) {
+        assert.equal(row.different, 0, JSON.stringify(row));
+        assert.equal(row.maxOffset, 0, JSON.stringify(row));
+      }
     }
   }
 } finally {

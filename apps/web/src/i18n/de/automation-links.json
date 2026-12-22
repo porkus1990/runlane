@@ -60,12 +60,15 @@
     "next": "Nächster Versuch ab {{date}}",
     "retry": "Zustellung wiederholen",
     "states": {
+      "sending": "Wird gesendet",
+      "unknown": "Unbestätigt",
       "queued": "Wartet",
       "delivered": "Zugestellt",
       "failed": "Fehlgeschlagen",
       "cancelled": "Abgebrochen"
     },
     "deliveryErrors": {
+      "unconfirmed": "Der Workflow wurde möglicherweise ausgeführt. Der Workspace-Inhaber kann die Ereignis-ID beim Empfänger abgleichen.",
       "connection": "Der n8n-Zugang ist nicht verfügbar.",
       "endpoint": "Der Webhook oder das Projekt wurde entfernt.",
       "interrupted": "Der letzte Zustellversuch wurde unterbrochen.",

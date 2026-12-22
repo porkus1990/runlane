@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ModelReport } from '../components/ModelReport.tsx';
 import { CARD_KINDS } from '@werkbank/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -179,6 +180,7 @@ function Form({ initial }: { initial: ModelConfig }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate({
+      task_ranking: config.task_ranking ?? true,
       rules: config.rules.map(cleanRule),
       executors: Object.fromEntries(
         Object.entries(config.executors).map(([id, entry]) => [id, cleanEntry(entry)]),
@@ -189,6 +191,14 @@ function Form({ initial }: { initial: ModelConfig }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <p className="text-sm text-muted">{t('intro')}</p>
+      <label className="flex min-h-11 items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={config.task_ranking ?? true}
+          onChange={(event) => setConfig({ ...config, task_ranking: event.target.checked })}
+        />
+        {t('taskRanking')}
+      </label>
       <h3 className="text-sm font-semibold">{t('rules.title')}</h3>
       {config.rules.map((rule, index) => (
         <Rule
@@ -234,7 +244,12 @@ function Form({ initial }: { initial: ModelConfig }) {
 
 function Models() {
   const { data } = useQuery(modelsQuery);
-  return data ? <Form initial={data} /> : null;
+  return data ? (
+    <>
+      <Form initial={data} />
+      <ModelReport />
+    </>
+  ) : null;
 }
 
 export default defineSection({ titleKey: 'models:title', order: 30, component: Models });

@@ -9,6 +9,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   createRedactor,
+  executionProfileOf,
   RUNNER_PROTOCOL_VERSION,
   type Redactor,
   type RunEventData,
@@ -496,11 +497,26 @@ export class RunnerAgent {
       this.#emit(run, { type: 'status', payload: { status: 'preparing' } });
       const executor = this.#options.executors.find((e) => e.id === record.executor);
       if (!executor) throw new Error(`Executor „${record.executor}“ gibt es hier nicht.`);
+      const configured = executionProfileOf(assignment.project.defaults);
+      if (!configured || configured === 'isolated' || assignment.execution_profile === 'isolated') {
+        throw new Error('execution.vm_unavailable');
+      }
+      const noShell = configured === 'no_shell' || assignment.execution_profile === 'no_shell';
+
+      if (
+        limits.strict_cost_micros !== undefined &&
+        (process.env.NODE_ENV !== 'test' ||
+          record.executor !== 'fake' ||
+          executor.strictCostFixture !== true)
+      ) {
+        throw new Error('costs.unbounded');
+      }
 
       // Without a repository the folder is per card: agent CLIs find a session again only in the
       // folder it started in (answers to questions continue it).
       const restricted = !assignment.repo && assignment.card.kind !== 'code';
-      const restriction = restrictionOf(assignment.mcp_config);
+      const restriction =
+        restrictionOf(assignment.mcp_config) ?? (noShell ? 'no_shell' : undefined);
       if (['research', 'action'].includes(assignment.card.kind) && !restriction) {
         throw new Error('Shell-Sperre im Auftrag fehlt.');
       }
@@ -562,20 +578,21 @@ export class RunnerAgent {
           : assignment.prompt,
         readOnly,
         mcpConfigPath,
-        env: agentEnv(process.env, assignment.secrets),
+        env: agentEnv(process.env, assignment.secrets, noShell),
         model: record.model,
         maxRuntimeMin: limits.max_runtime_min,
         maxCostUsd: limits.max_cost_usd,
+        strictCostMicros: limits.strict_cost_micros,
         display: this.#options.display ?? displayFrom(process.env.WERKBANK_DISPLAY),
         label: `${assignment.project.slug.toUpperCase()}-${assignment.card.number}`,
-        restrict: restrictionOf(assignment.mcp_config),
+        restrict: restriction,
         terminal: this.#terminalSink(run),
-        resumeSessionRef: record.session_ref,
+        resumeSessionRef: noShell ? null : record.session_ref,
         // A column trigger may set the level; its restriction also takes the web tools.
         ...(restricted
           ? {
               builtinTools:
-                restrictionOf(assignment.mcp_config) === 'every_step'
+                noShell || restriction === 'every_step'
                   ? []
                   : builtinToolsFor(assignment.card, assignment.project),
             }
@@ -589,11 +606,28 @@ export class RunnerAgent {
       outcome = await this.#follow(run, run.handle, limits.max_cost_usd);
       // A run that waits for the human (question, approval) or may only plan or read is not
       // done: nothing to test or publish yet.
-      const planning = restrictionOf(assignment.mcp_config) === 'plan';
+      const planning = restriction === 'plan';
+      if (noShell && workspace && outcome.status === 'succeeded' && !run.stopReason && !planning) {
+        const reported = run.reported.report;
+        const result = {
+          ...outcome.result,
+          ...reported,
+          summary: reported?.summary ?? outcome.result?.summary ?? assignment.card.title,
+        };
+        delete result.tests;
+        delete result.pr_url;
+        delete result.revision;
+        result.open_points = [
+          'Tests und Veröffentlichung übersprungen: Der Lauf hatte keine Shell.',
+          ...(result.open_points ?? []),
+        ];
+        outcome = { ...outcome, result };
+      }
       if (
         this.#options.afterRun &&
         !run.stopReason &&
         !readOnly &&
+        !noShell &&
         !planning &&
         !run.asked.pending
       ) {

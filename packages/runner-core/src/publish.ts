@@ -90,12 +90,18 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
           { cwd: workspace.mirror, env: gitEnv(), signal },
         );
         if (found.code !== 0) throw new Error('Der Agent hat nichts angelegt.');
-        const names = await mirror(['ls-tree', '-r', '--name-only', workspace.branch]);
+        const revision = found.stdout.trim();
+        const names = await mirror(['ls-tree', '-r', '--name-only', revision]);
         result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
         await test(assignment, workspace, result, openPoints, log, signal);
         const token = repositoryToken ? await repositoryToken('push') : secrets.WERKBANK_GIT_TOKEN;
         const base = secrets.WERKBANK_GIT_BASE_URL;
-        await pushFirst(workspace, tokenFor(repo, workspace.remoteUrl, token, base), signal);
+        await pushFirst(
+          workspace,
+          revision,
+          tokenFor(repo, workspace.remoteUrl, token, base),
+          signal,
+        );
         log(`Erster Commit auf „${workspace.branch}“ gepusht.`);
         return { ...outcome, result };
       }
@@ -126,6 +132,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       }
       await push(
         workspace,
+        result.revision,
         tokenFor(repo, workspace.remoteUrl, token, baseUrl),
         signal,
         repositoryToken
@@ -288,11 +295,11 @@ async function git(
  */
 async function pushFirst(
   { mirror, branch, remoteUrl }: Workspace,
+  revision: string,
   token: string | undefined,
   signal: AbortSignal,
 ): Promise<void> {
   const ref = `refs/heads/${branch}`;
-  const sha = await git(mirror, ['rev-parse', '--verify', ref], { signal });
   const auth = authEnv(remoteUrl, token);
   if (!(await isEmptyRemote(remoteUrl, auth, signal))) {
     throw new Error('Das Repository ist nicht mehr leer, der erste Commit wird nicht gepusht.');
@@ -300,11 +307,9 @@ async function pushFirst(
   await withCleanRepo(async (clean) => {
     await mkdir(join(clean, 'objects', 'info'), { recursive: true });
     await writeFile(join(clean, 'objects', 'info', 'alternates'), `${join(mirror, 'objects')}\n`);
-    await git(clean, ['update-ref', ref, sha], { signal });
-    await git(clean, ['push', '--quiet', '--no-verify', '--', remoteUrl, `${ref}:${ref}`], {
-      signal,
-      env: gitEnv(auth),
-    });
+    await git(clean, ['update-ref', ref, revision], { signal });
+    const env = gitEnv(auth);
+    await pushRef(clean, remoteUrl, ref, revision, signal, env, env);
   });
 }
 
@@ -366,6 +371,7 @@ async function runTests(
  */
 async function push(
   workspace: Workspace,
+  revision: string,
   token: string | undefined,
   signal: AbortSignal,
   writeToken?: () => Promise<string | undefined>,
@@ -373,25 +379,49 @@ async function push(
   const { mirror, branch, remoteUrl, defaultBranch } = workspace;
   if (branch === defaultBranch) throw new Error('Auf den Standard-Branch wird nie gepusht.');
   const ref = `refs/heads/${branch}`;
-  const sha = await git(mirror, ['rev-parse', '--verify', ref], { signal });
 
   await withCleanRepo(async (clean) => {
     await mkdir(join(clean, 'objects', 'info'), { recursive: true });
     await writeFile(join(clean, 'objects', 'info', 'alternates'), `${join(mirror, 'objects')}\n`);
-    await git(clean, ['update-ref', ref, sha], { signal });
+    await git(clean, ['update-ref', ref, revision], { signal });
 
     const env = gitEnv(authEnv(remoteUrl, token));
-    const symref = await git(clean, ['ls-remote', '--symref', '--', remoteUrl, 'HEAD'], {
-      signal,
-      env,
-    });
-    if (symref.split('\n').some((line) => line.startsWith(`ref: ${ref}\t`))) {
+    const refs = (
+      await git(clean, ['ls-remote', '--symref', '--', remoteUrl, 'HEAD', ref], {
+        signal,
+        env,
+      })
+    ).split('\n');
+    if (refs.some((line) => line.startsWith(`ref: ${ref}\t`))) {
       throw new Error('Auf den Standard-Branch wird nie gepusht.');
     }
+    if (refs.includes(`${revision}\t${ref}`)) return;
     const writeEnv = writeToken ? gitEnv(authEnv(remoteUrl, await writeToken())) : env;
-    await git(clean, ['push', '--quiet', '--no-verify', '--', remoteUrl, `${ref}:${ref}`], {
+    await pushRef(clean, remoteUrl, ref, revision, signal, env, writeEnv);
+  });
+}
+
+async function pushRef(
+  cwd: string,
+  url: string,
+  ref: string,
+  revision: string,
+  signal: AbortSignal,
+  readEnv: ReturnType<typeof gitEnv>,
+  writeEnv: ReturnType<typeof gitEnv>,
+) {
+  try {
+    await git(cwd, ['push', '--quiet', '--no-verify', '--', url, `${ref}:${ref}`], {
       signal,
       env: writeEnv,
     });
-  });
+  } catch (error) {
+    // The Git server may have applied the ref update before the acknowledgement was lost.
+    if (signal.aborted) throw error;
+    const refs = await git(cwd, ['ls-remote', '--refs', '--', url, ref], {
+      signal,
+      env: readEnv,
+    }).catch(() => '');
+    if (!refs.split('\n').includes(`${revision}\t${ref}`)) throw error;
+  }
 }

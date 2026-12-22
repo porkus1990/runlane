@@ -10,6 +10,7 @@ const linkSchema = z.object({
   card: z.string(),
   connection: z.string(),
   item: z.string(),
+  tab: z.string().optional(),
   version: z.string(),
   stamp: z.string(),
   local: z.string(),
@@ -23,13 +24,13 @@ export const linkFor = (ctx: AppContext, id: string) =>
 export async function inspect(
   ctx: AppContext,
   actor: Actor,
-  input: { connection: string; project: string; key: string },
+  input: { connection: string; project: string; key: string; tab?: string | undefined },
 ) {
-  const item = await source(ctx, input.connection, actor, input.key);
+  const item = await source(ctx, input.connection, actor, input.key, input.tab);
   const scope = item.provider === 'google' ? 'googledrive' : item.provider;
-  const identity = digest([input.project, scope, item.tenant, item.id]);
-  const key = 'flow.item.' + identity;
   const project = findProject(ctx, input.project);
+  const identity = digest([project.id, scope, item.tenant, item.id]);
+  const key = 'flow.item.' + identity;
   const bound = ctx.repos.settings.findByKey(key)?.value;
   const externalRef = {
     provider: item.provider,
@@ -88,6 +89,8 @@ export async function inspect(
     ...fields,
     url: item.url,
     version: item.version,
+    tabs: item.tabs,
+    selectedTab: item.selectedTab,
     excerpt: item.privateText ? item.body.slice(0, 3200) : undefined,
     knowledge: !!item.privateText,
     conflict,
@@ -133,6 +136,7 @@ export async function inspect(
             card: card.id,
             connection: input.connection,
             item: item.id,
+            ...(item.selectedTab && { tab: item.selectedTab }),
             version: item.version,
             stamp: item.stamp,
             local: localHash(card),
@@ -173,7 +177,7 @@ export async function readLinked(ctx: AppContext, run: Run, actor: Actor) {
       throw denied();
   }
   active();
-  const item = await source(ctx, link.connection, actor, link.item);
+  const item = await source(ctx, link.connection, actor, link.item, link.tab);
   active();
   if (!item.privateText || digest(item) !== link.remote) throw stale();
   return { title: item.title, version: item.version, text: item.body };

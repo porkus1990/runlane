@@ -61,6 +61,7 @@ export class Triggers {
     for (const job of ctx.repos.jobs.listByType(TRIGGER_JOB)) {
       if (payloadOf(job).card_id === card.id) ctx.repos.jobs.delete(job.id);
     }
+    if (ctx.repos.plans.stepForCard(card.id)) return;
     const trigger = ctx.repos.columns.get(to_column_id)?.trigger;
     if (trigger?.on_enter !== 'start_run') {
       this.#withdraw(card.id, from_column_id, actor);

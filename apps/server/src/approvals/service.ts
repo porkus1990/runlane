@@ -14,6 +14,7 @@ import {
 } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import { runService } from '../runs/service.ts';
 import { announce, approvalsOfChain, planApproved } from './store.ts';
 
@@ -74,6 +75,7 @@ export function createApprovalService(ctx: AppContext) {
 
     /** The gateway asks before it runs a call that needs an approval. */
     gate(run: Run, call: GateRequest): ApprovedCall {
+      assertRunKnowledgeCurrent(ctx, run.id);
       const locked = hardLock(call.tool, call.effect, call.input);
       if (locked) return { decision: 'rejected', note: locked };
       const hash = callHash(call.plugin_id, call.tool, call.input);
@@ -127,6 +129,7 @@ export function createApprovalService(ctx: AppContext) {
 
     /** `freigabe_ausfuehren`: the approved call, once. */
     take(run: Run, approvalId: string): ApprovedCall {
+      assertRunKnowledgeCurrent(ctx, run.id);
       const found = approvalsOfChain(ctx, run).find((a) => a.id === approvalId);
       if (!found || !found.request.tool) {
         return { decision: 'rejected', note: 'Diese Freigabe gibt es für diesen Lauf nicht.' };
@@ -163,6 +166,7 @@ export function createApprovalService(ctx: AppContext) {
         throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
       }
 
+      if (decision.decision === 'approved') assertRunKnowledgeCurrent(ctx, approval.run_id, card);
       const project = ctx.repos.projects.get(card.project_id)!;
       if (
         decision.decision === 'approved' &&

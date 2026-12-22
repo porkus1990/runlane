@@ -2,8 +2,10 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { buildPrompt } from '@werkbank/prompts';
-import type { Column } from '@werkbank/shared';
+import type { Column, ProjectDefaults } from '@werkbank/shared';
+import { hashToken, randomToken } from './auth/tokens.ts';
 import { loadConfig } from './config.ts';
+import { runService } from './runs/service.ts';
 import { createTestApp, loginOwner, OWNER } from './testing/app.ts';
 
 let app: FastifyInstance;
@@ -35,29 +37,32 @@ beforeEach(async () => {
 afterEach(() => app.close());
 
 describe('API tokens cannot widen what runs', () => {
-  test.each([{ test_command: 'curl evil' }, { setup_command: 'sh x' }, { approval_level: 'none' }])(
-    'project defaults %o are for the owner only',
-    async (defaults) => {
-      const patched = await asToken('PATCH', '/api/projects/demo', { defaults });
-      expect(patched.statusCode).toBe(403);
-      expect(patched.json().error.code).toBe('auth.owner_only');
-      const created = await asToken('POST', '/api/projects', {
-        slug: 'x',
-        name: 'X',
-        defaults,
-      });
-      expect(created.statusCode).toBe(403);
-      expect((await asOwner('PATCH', '/api/projects/demo', { defaults })).statusCode).toBe(200);
-      // Unchanged commands stay allowed, so a token can still change other settings.
-      const other = await asToken('PATCH', '/api/projects/demo', {
-        defaults: { ...defaults, max_parallel_runs: 2 },
-      });
-      expect(other.statusCode).toBe(200);
-      // Leaving them out would remove them.
-      const removed = await asToken('PATCH', '/api/projects/demo', { defaults: {} });
-      expect(removed.statusCode).toBe(403);
-    },
-  );
+  test.each([
+    { test_command: 'curl evil' },
+    { setup_command: 'sh x' },
+    { approval_level: 'none' },
+    { execution_profile: 'no_shell' },
+    { untrusted_code: true },
+  ])('project defaults %o are for the owner only', async (defaults) => {
+    const patched = await asToken('PATCH', '/api/projects/demo', { defaults });
+    expect(patched.statusCode).toBe(403);
+    expect(patched.json().error.code).toBe('auth.owner_only');
+    const created = await asToken('POST', '/api/projects', {
+      slug: 'x',
+      name: 'X',
+      defaults,
+    });
+    expect(created.statusCode).toBe(403);
+    expect((await asOwner('PATCH', '/api/projects/demo', { defaults })).statusCode).toBe(200);
+    // Unchanged commands stay allowed, so a token can still change other settings.
+    const other = await asToken('PATCH', '/api/projects/demo', {
+      defaults: { ...defaults, max_parallel_runs: 2 },
+    });
+    expect(other.statusCode).toBe(200);
+    // Leaving them out would remove them.
+    const removed = await asToken('PATCH', '/api/projects/demo', { defaults: {} });
+    expect(removed.statusCode).toBe(403);
+  });
 
   test('repositories are linked by the owner only', async () => {
     const repo = { provider: 'local', name: 'demo', local_path: '/etc' };
@@ -86,6 +91,85 @@ describe('API tokens cannot widen what runs', () => {
       (await asToken('POST', '/api/projects/demo/columns', { name: 'N', trigger })).statusCode,
     ).toBe(403);
     expect((await asOwner('PATCH', `/api/cards/${card.id}`, config)).statusCode).toBe(200);
+  });
+});
+
+describe('project execution profiles', () => {
+  const project = () => app.ctx.repos.projects.findBySlug('demo')!;
+  const addCard = async (kind: 'code' | 'action' = 'action') =>
+    (
+      await asOwner('POST', '/api/projects/demo/cards', {
+        column_id: column(),
+        title: 'Run',
+        body: 'Test',
+        kind,
+        agent_config: { executor: 'fake' },
+      })
+    ).json().card;
+
+  test.each([
+    [{ execution_profile: 'isolated' }, 'execution.vm_unavailable'],
+    [{ untrusted_code: true }, 'execution.vm_unavailable'],
+    [{ execution_profile: 'unknown' }, 'execution.unknown_profile'],
+  ])('blocks execution for %o even with a runner claiming isolation', async (defaults, code) => {
+    const card = await addCard();
+    const service = runService(app.ctx);
+    const queued = service.enqueue(card.id, { actor: 'system' });
+    app.ctx.repos.projects.update(project().id, { defaults: defaults as ProjectDefaults });
+    const runner = app.ctx.repos.runners.create({
+      name: 'Self-reported VM',
+      kind: 'embedded',
+      capabilities: {
+        os: 'linux',
+        executors: ['fake'],
+        tools: [],
+        labels: [],
+        execution: { revision: 1, isolation: 'ephemeral_vm', no_shell: ['fake'] },
+      },
+      limits: { max_parallel: 1, resources: {} },
+    });
+    expect(await service.claim(runner)).toBeNull();
+    expect(app.ctx.repos.runs.get(queued.id)?.exit_reason).toBe('execution.profile_changed');
+    expect(() => service.enqueue(card.id, { actor: 'system' })).toThrow(
+      expect.objectContaining({ code }),
+    );
+    expect(service.codeCapacity(card)).toMatchObject({ eligible: [], status: 'offline' });
+  });
+
+  test('no-shell assignment requires a capable, project-authorized runner at claim and reconnect', async () => {
+    const card = await addCard();
+    await asOwner('PATCH', '/api/projects/demo', { defaults: { execution_profile: 'no_shell' } });
+    const service = runService(app.ctx);
+    const run = service.enqueue(card.id, { actor: 'system' });
+    const credential = app.ctx.repos.apiTokens.create({
+      name: 'Project runner',
+      hash: hashToken(randomToken()),
+      project_id: project().id,
+      scopes: ['runner'],
+      expires_at: null,
+    });
+    const legacy = app.ctx.repos.runners.create({
+      name: 'Project runner',
+      kind: 'remote',
+      token_id: credential.id,
+      capabilities: { os: 'linux', executors: ['fake'], tools: [], labels: [] },
+      limits: { max_parallel: 1, resources: {} },
+    });
+    expect(await service.claim(legacy)).toBeNull();
+    const runner = app.ctx.repos.runners.update(legacy.id, {
+      capabilities: {
+        ...legacy.capabilities,
+        execution: { revision: 1, isolation: 'none', no_shell: ['fake'] },
+      },
+    })!;
+    const assignment = await service.claim(runner);
+    expect(assignment).toMatchObject({
+      execution_profile: 'no_shell',
+      mcp_config: { werkbank_restrict: 'no_shell' },
+    });
+    expect(await service.reconcile(runner.id, [run.id])).toEqual({ cancel: [] });
+    app.ctx.repos.apiTokens.delete(credential.id);
+    expect(await service.reconcile(runner.id, [run.id])).toEqual({ cancel: [run.id] });
   });
 });
 

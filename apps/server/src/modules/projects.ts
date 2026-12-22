@@ -1,8 +1,8 @@
 /** Projects and their repositories (PLAN 5.2). */
 import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
-import { createRepositories, sortKeyBetween } from '@werkbank/db';
-import { DEFAULT_COLUMNS, projectCreateSchema, type Project } from '@werkbank/shared';
+import { sqliteProjectData } from '@werkbank/db/project-data';
+import { projectCreateSchema, type Project } from '@werkbank/shared';
 import { actorOf, assertOwnerChange } from '../auth/guard.ts';
 import { z } from 'zod';
 import { cardRef, apiCards, findProject, sortFor } from '../board/common.ts';
@@ -15,6 +15,7 @@ import {
   toArchived,
 } from '../board/schemas.ts';
 import { AppError, notFound, parse } from '../errors.ts';
+import { runService } from '../runs/service.ts';
 
 /** The part of the project defaults an API token may not change. */
 const guarded = (defaults: Project['defaults']) => [
@@ -23,6 +24,11 @@ const guarded = (defaults: Project['defaults']) => [
   defaults.approval_level ?? null,
   defaults.require_pr_checks !== false,
   defaults.independent_approval === true,
+  defaults.strict_budget === true,
+  defaults.daily_budget_micros ?? null,
+  defaults.budget_timezone ?? null,
+  defaults.execution_profile ?? 'trusted',
+  defaults.untrusted_code === true,
 ];
 
 type Id = { Params: { id: string } };
@@ -34,6 +40,7 @@ const slugTaken = () =>
 const projects: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const { repos, events } = ctx;
+  const projectData = sqliteProjectData(ctx.db);
 
   const publish = (type: string, project_id: string, data: unknown) =>
     events.publish({ type, project_id, data });
@@ -47,10 +54,10 @@ const projects: FastifyPluginAsync = async (app) => {
 
   app.get('/api/projects', async (request) => {
     const archived = toArchived(parse(projectListQuerySchema, request.query).archived);
+    const projects = await projectData.listSorted();
     const counts = repos.cards.countByRole();
     return {
-      projects: repos.projects
-        .listSorted()
+      projects: projects
         .filter(
           (p) =>
             visible(ctx, request.auth, p.id) && (archived === undefined || p.archived === archived),
@@ -71,26 +78,8 @@ const projects: FastifyPluginAsync = async (app) => {
       input.defaults = { ...input.defaults, independent_approval: true };
     }
     assertOwnerChange(request, guarded({}), guarded(input.defaults));
-    if (repos.projects.findBySlug(input.slug)) throw slugTaken();
-    const project = ctx.db.transaction((tx) => {
-      const inTx = createRepositories(tx);
-      const last = inTx.projects.listSorted().at(-1);
-      const created = inTx.projects.create({
-        ...input,
-        sort: sortKeyBetween(last?.sort ?? null, null),
-      });
-      let sort: string | null = null;
-      for (const column of DEFAULT_COLUMNS) {
-        sort = sortKeyBetween(sort, null);
-        inTx.columns.create({ ...column, project_id: created.id, sort });
-      }
-      inTx.auditLog.create({
-        actor: actorOf(request),
-        action: 'project.created',
-        target: created.id,
-      });
-      return created;
-    });
+    const project = await projectData.createWithBoard(input, actorOf(request));
+    if (!project) throw slugTaken();
     publishProject('project.created', project);
     return reply.status(201).send(details(project));
   });
@@ -159,6 +148,22 @@ const projects: FastifyPluginAsync = async (app) => {
         target: project.id,
         details: { independent: !!updated.defaults.independent_approval },
       });
+    }
+    if (
+      (project.defaults.execution_profile ?? 'trusted') !==
+        (updated.defaults.execution_profile ?? 'trusted') ||
+      !!project.defaults.untrusted_code !== !!updated.defaults.untrusted_code
+    ) {
+      repos.auditLog.create({
+        actor: actorOf(request),
+        action: 'project.execution_policy_changed',
+        target: project.id,
+        details: {
+          profile: updated.defaults.execution_profile ?? 'trusted',
+          untrusted_code: updated.defaults.untrusted_code === true,
+        },
+      });
+      runService(ctx).executionPolicyChanged(project.id);
     }
     publishProject('project.updated', updated);
     return { project: updated };

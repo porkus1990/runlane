@@ -49,12 +49,13 @@
     "google": "OAuth Drive Docs Gmail Kalender Calendar",
     "connections": "GitHub GitLab Gitea API Token Schlüssel key Linear Jira Notion Sentry n8n Google Drive",
     "automation-links": "GitHub App n8n Webhook",
-    "flows": "Slack Teams Linear Jira Notion Sentry Drive Docs Synchronisation import chat",
+    "flows": "Slack Teams Linear Jira Notion Sentry Drive Docs Synchronisation import chat Figma Asana Trello ClickUp Confluence Zendesk Freshdesk HubSpot Stripe Discord",
     "automation": "Budget Kosten Limit Pause costs",
     "system": "Version Update Sicherung Backup Speicher Daten Export",
     "notifications": "Push Alarm E-Mail mail",
     "models": "Codex Claude OpenAI Anthropic Modell",
     "audit-log": "Protokoll Verlauf Log",
-    "plugins": "Gmail Kalender Calendar"
+    "plugins": "Gmail Kalender Calendar",
+    "capabilities": "Konnektoren Connector Katalog K01 V01 Rechte Nachweis Prüfungen permissions evidence"
   }
 }

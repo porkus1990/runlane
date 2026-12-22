@@ -23,11 +23,29 @@
   "onlyConnection": "The only connection for this provider",
   "link": "Link repository",
   "commands": "Commands",
+  "execution": {
+    "label": "Execution profile",
+    "untrusted": "This project runs external or untrusted code",
+    "trusted": "Trusted",
+    "trusted_hint": "The agent and the commands use the runner’s permissions.",
+    "isolated": "Isolated",
+    "isolated_hint": "Runs require an approved disposable VM runner.",
+    "no_shell": "No shell",
+    "no_shell_hint": "The shell, project commands, and automatic publication are disabled.",
+    "unknown_profile": "The stored execution profile is invalid. Select a valid profile in the project settings.",
+    "vm_unavailable": "An approved disposable VM runner is unavailable for this project.",
+    "no_shell_runner": "A suitable runner for a run without shell is unavailable."
+  },
   "commandsHint": "Commands run with the runner's permissions. Enter only commands you would run yourself.",
   "setupCommand": "Setup before the run",
   "testCommand": "Tests after the run",
   "saveCommands": "Save commands",
   "saved": "Saved.",
   "requireChecks": "Require successful GitHub checks for acceptance and merge",
-  "independent": "Require a second person to approve external agent actions"
+  "independent": "Require a second person to approve external agent actions",
+  "modelDataClass": {
+    "label": "Model data class",
+    "standard": "Standard",
+    "restricted": "Limited to models declared by embedded runners"
+  }
 }

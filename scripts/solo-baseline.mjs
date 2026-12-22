@@ -1,18 +1,48 @@
 #!/usr/bin/env node
 /** Repeatable, local check. Only synthetic credentials. Keep all failed checks in the report. */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const out = resolve(root, process.argv[2] ?? 'test-results/solo-baseline');
-mkdirSync(out, { recursive: true });
+mkdirSync(dirname(out), { recursive: true });
+if (existsSync(out)) {
+  throw new Error(`Evidence already exists in ${out}; choose a new attempt directory`);
+}
+// The exclusive directory creation also prevents simultaneous attempts sharing an output.
+mkdirSync(out);
 const prior = JSON.parse(readFileSync(resolve(root, 'docs/reference/measurements.json'), 'utf8'));
 const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout?.trim();
+const browser = process.env.CHROMIUM_PATH;
+const browserVersion = browser ? spawnSync(browser, ['--version'], { encoding: 'utf8' }) : null;
+const journal = JSON.parse(
+  readFileSync(resolve(root, 'packages/db/drizzle/meta/_journal.json'), 'utf8'),
+);
 const manifest = {
   generatedAt: new Date().toISOString(),
   source: { revision: git('rev-parse', 'HEAD'), dirty: git('status', '--short') || false },
-  runtime: { node: process.version, platform: process.platform, arch: process.arch },
+  runtime: {
+    node: process.version,
+    nodeRequired: JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).engines.node,
+    platform: process.platform,
+    arch: process.arch,
+    lockfile: {
+      file: 'pnpm-lock.yaml',
+      sha256: existsSync(resolve(root, 'pnpm-lock.yaml'))
+        ? createHash('sha256')
+            .update(readFileSync(resolve(root, 'pnpm-lock.yaml')))
+            .digest('hex')
+        : null,
+    },
+    chromium: browserVersion?.stdout?.trim() || null,
+    migration: journal.entries.at(-1)?.tag ?? null,
+    chromiumCache: existsSync(resolve(root, 'node_modules/.cache/ms-playwright'))
+      ? 'present'
+      : 'absent',
+    dataFormat: 'SQLite; isolated app fixtures; schema version recorded by application migrations',
+  },
   fixture: {
     suite: 'apps/server/src/solo-team.test.ts',
     projects: 2,
@@ -45,10 +75,26 @@ const run = (id, cmd, args, cwd = root) => {
     signal: result.signal,
     log: id + '.log',
   });
+  writeFileSync(
+    resolve(out, id + '.json'),
+    JSON.stringify(manifest.checks.at(-1), null, 2) + '\n',
+    { flag: 'wx' },
+  );
   console.log(id, status);
   if (status === 'failed') process.exitCode = 1;
   return status === 'passed';
 };
+if (browserVersion && browserVersion.status !== 0) {
+  manifest.checks.push({
+    id: 'browser',
+    status: 'failed',
+    reason: 'Configured Chromium is unavailable',
+  });
+  writeFileSync(resolve(out, 'baseline.json'), JSON.stringify(manifest, null, 2) + '\n', {
+    flag: 'wx',
+  });
+  process.exit(1);
+}
 run('fixture', node, [
   'node_modules/vitest/vitest.mjs',
   'run',

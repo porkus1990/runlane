@@ -30,6 +30,8 @@ Besitzer können Konten sperren und reaktivieren. Sperrung, Änderung und Entzug
 
 `POST /api/api-tokens` akzeptiert neben Name und Scopes die Felder `project_id` und `expires_at`. Ohne Projektbindung gilt ein Token instanzweit. Verwende für Maschinen getrennte Tokens mit genau dem benötigten Scope und kurzer Laufzeit. Projektgebundene Runner erhalten keine globalen Importaufträge. Die Projektbindung eines Tokens begrenzt dessen Reichweite. Ein globaler Runner kann weiterhin Aufträge aus allen Projekten erhalten. Bei einer erforderlichen Trennung alle globalen Tokens widerrufen, eingebettete und Cloud-Ausführung deaktivieren und getrennte Hosts verwenden.
 
+Besitzer können API-Tokens ohne Runner-Scope mit `POST /api/api-tokens/<id>/rotate` austauschen. Die Änderung übernimmt Projekt, Berechtigungen und Ablaufdatum, beendet alte Verbindungen und gibt den neuen Schlüssel einmalig aus. Runner-Zugänge werden über die dafür vorgesehene Gerätekopplung erneuert.
+
 ## Firmenanmeldung
 
 Registriere einen vertraulichen OIDC-Client mit Authorization Code, PKCE S256, Client Secret Basic und Callback `https://<domain>/api/auth/oidc/callback`. Ein vorhandenes Besitzerkonto wird über das explizite Subjekt des Anbieters zugeordnet. Prüfe vorab, dass dieses Konto mit dem korrekten Besitzer eingerichtet wurde.
@@ -40,25 +42,26 @@ Registriere einen vertraulichen OIDC-Client mit Authorization Code, PKCE S256, C
 | `WERKBANK_OIDC_ISSUER` | Exakte HTTPS-Issuer-URL mit Discovery |
 | `WERKBANK_OIDC_CLIENT_ID`, `WERKBANK_OIDC_CLIENT_SECRET` | Client-Zugang aus dem Secret-Store |
 | `WERKBANK_OIDC_OWNER_SUB` | Exakter stabiler `sub` des Besitzers für diesen Client |
-| `WERKBANK_OIDC_MFA_ACR` | Optionaler, vom Anbieter bestätigter Wert des `acr`-Claims |
-| `WERKBANK_OIDC_REQUIRED` | Zunächst `0`, nach bestandenem Login-Test `1` für ausschließlich OIDC |
+| `WERKBANK_OIDC_MFA_ACR` | Vom Anbieter bestätigter MFA-Wert des `acr`-Claims. Pflicht bei `WERKBANK_OIDC_REQUIRED=1`. |
+| `WERKBANK_OIDC_MFA_MAX_AGE_SECONDS` | Höchstalter der bestätigten Anmeldung bei gesetztem MFA-ACR, standardmäßig 900 Sekunden |
+| `WERKBANK_OIDC_REQUIRED` | Zunächst `0`, nach bestandenem Login-Test `1` für ausschließlich OIDC mit MFA |
 
-Der Server prüft die signierte Identität, State, Nonce und die Zuordnung von Issuer und Subjekt. Mitglieder beim Besitzer mit ihrem eigenen Subjekt anlegen. Es gibt keine automatische Zuordnung nach E-Mail. MFA muss der Betreiber beim Identitätsanbieter erzwingen und den zugesicherten ACR-Wert testen. Solange Passwortanmeldung möglich ist, ist MFA nicht verpflichtend. Lokale Abmeldung beendet die Runlane-Sitzung. Bei externem Offboarding das Konto auch hier sperren. SAML, SCIM, IdP-Logout und automatische Verzeichnissynchronisierung sind offen.
+Der Server prüft die signierte Identität, State, Nonce und die Zuordnung von Issuer und Subjekt. Mitglieder beim Besitzer mit ihrem eigenen Subjekt anlegen. Es gibt keine automatische Zuordnung nach E-Mail. MFA muss der Betreiber beim Identitätsanbieter erzwingen und den zugesicherten ACR-Wert testen. Bei gesetztem MFA-ACR prüft Runlane außerdem `auth_time` und beendet die Sitzung spätestens nach Ablauf des konfigurierten Alters. Der Besitzer kann die Anmeldung mit MFA im optionalen Modus testen und anschließend den Pflichtmodus aktivieren. Bei einer Störung im Pflichtmodus stellt der Betreiber die geprüfte OIDC-Konfiguration wieder her und dokumentiert die Maßnahme. Lokale Abmeldung beendet die Runlane-Sitzung. Bei externem Offboarding das Konto auch hier sperren. SAML, SCIM, IdP-Logout und automatische Verzeichnissynchronisierung sind offen.
 
 ## Einmal-Runner
 
 `docker build --target worker -t runlane-worker .` erzeugt ein Basisimage mit Git, Node und Runner. Für echte Aufträge eine geprüfte Agent-CLI und kurzlebige Anmeldedaten bereitstellen. Keine Anmeldedaten ins Image einbauen. Nur für Aufgaben verwenden, deren Ergebnis vor dem Ende außerhalb des Workers gesichert wird. Lokale Branches, ungesicherte Änderungen und Agentensitzungen gehen beim Beenden verloren.
 
-Das Skript [worker.sh](../deploy/enterprise/worker.sh) liest das Token von stdin. Es verwendet einen schreibgeschützten Container ohne Host-Verzeichnisse oder Docker-Socket, mit temporären Dateisystemen, 2 CPUs, 2 GiB und einem Prozesslimit. Es endet nach der ersten bestätigten Abschlussmeldung. Die Tokenlaufzeit wird separat verwaltet. Das Skript ersetzt keine serverseitige Einmalberechtigung.
+Das Skript [worker.sh](../deploy/enterprise/worker.sh) liest das Token von stdin und verwendet ein lokal verfügbares, per Digest festgelegtes Image. Es startet einen schreibgeschützten Container ohne Host-Verzeichnisse oder Docker-Socket. Die Variablen `RUNLANE_WORKER_CPUS`, `RUNLANE_WORKER_MEMORY_MIB`, `RUNLANE_WORKER_PIDS`, `RUNLANE_WORKER_DISK_MIB` und `RUNLANE_WORKER_RUNTIME_SECONDS` begrenzen CPU, Speicher, Prozesse, Arbeitsverzeichnis und Laufzeit. Standardwerte sind 2 CPUs, 2 GiB RAM, 256 Prozesse, 1 GiB Arbeitsverzeichnis und eine Stunde Laufzeit. Nach dem bestätigten Laufende, beim Ablauf der Frist sowie bei SIGINT und SIGTERM räumt das Skript seinen Container auf. Die Tokenlaufzeit wird separat verwaltet.
 
 ```sh
 export RUNLANE_NETWORK=runlane-workers
-export RUNLANE_WORKER_IMAGE=runlane-worker
+export RUNLANE_WORKER_IMAGE="$(docker image inspect --format '{{.Id}}' runlane-worker)"
 export WERKBANK_SERVER=https://board.example.org
 deploy/enterprise/worker.sh < /run/secrets/runner-token
 ```
 
-Der Betreiber legt das Netz vorher an und begrenzt ausgehende Verbindungen über Firewall oder Proxy. Ein eigenes Docker-Netz allein erlaubt üblicherweise Internetzugang. Unverschlüsseltes HTTP ist im Skript auf ein internes Docker-Netz für lokale Tests beschränkt. Keine fremden Kundenprojekte auf demselben Runner betreiben.
+Der Betreiber legt das Netz vorher an und begrenzt ausgehende Verbindungen über Firewall oder Proxy. Ein eigenes Docker-Netz allein erlaubt üblicherweise Internetzugang. Unverschlüsseltes HTTP ist im Skript auf ein internes Docker-Netz für lokale Tests beschränkt. Der Einmal-Container ist für vertrauenswürdige Projekte vorgesehen. Für fremden Code verlangt das Projektprofil `isolated` eine separate kurzlebige VM und sperrt bis zu deren Verfügbarkeit den Start.
 
 ## Betrieb, Datenflüsse und Aufbewahrung
 

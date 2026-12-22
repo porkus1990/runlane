@@ -12,6 +12,13 @@ export const runnerCapabilitiesSchema = z.object({
   labels: z.array(z.string()),
   /** Sign-in as observed on the runner. Older runners may omit this. */
   agent_auth: z.record(z.string(), z.enum(['ready', 'missing', 'unknown'])).optional(),
+  execution: z
+    .object({
+      revision: z.literal(1),
+      isolation: z.enum(['none', 'container', 'ephemeral_vm']),
+      no_shell: z.array(z.string()),
+    })
+    .optional(),
 });
 export type RunnerCapabilities = z.infer<typeof runnerCapabilitiesSchema>;
 

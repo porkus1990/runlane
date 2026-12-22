@@ -27,6 +27,15 @@ const sameRevision = (shown: Revision, current: Revision) =>
 
 type Report = Changes & {
   requireChecks?: boolean;
+  browserCheck?:
+    | { status: 'unavailable' | 'failed' }
+    | {
+        status: 'passed';
+        profile: string;
+        testedAt: string;
+        device: 'desktop' | 'mobile';
+        screenshot: string;
+      };
   previewPath?: string;
   previewSize?: { width: number; height: number };
   screenshots?: Partial<Record<Side, string>>;
@@ -299,6 +308,25 @@ export function ReviewPage({
               <span>{label}</span>
             </div>
           ))}
+          {data.browserCheck &&
+            (data.browserCheck.status === 'passed' ? (
+              <details>
+                <summary>
+                  {t('browserPassed')} · {data.browserCheck.profile} · {data.browserCheck.device}
+                </summary>
+                <p className="tiny">
+                  {t('beforeLogin')} ·{' '}
+                  <time dateTime={data.browserCheck.testedAt}>
+                    {new Date(data.browserCheck.testedAt).toLocaleString()}
+                  </time>
+                </p>
+                <img src={data.browserCheck.screenshot} width="100%" alt={t('beforeLogin')} />
+              </details>
+            ) : (
+              <p className="tiny amber">
+                {t(data.browserCheck.status === 'failed' ? 'browserFailed' : 'browserMissing')}
+              </p>
+            ))}
           {!reviewedRun && latest?.result && <p className="tiny">{t('previousRevision')}</p>}
           {card.acceptance && (
             <p className="tiny">

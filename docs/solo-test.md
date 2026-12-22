@@ -8,7 +8,7 @@ Im Repo erzeugt dieser Befehl eine lokale Bestandsaufnahme mit isolierten Testda
 node scripts/solo-baseline.mjs
 ```
 
-Der Bericht liegt unter `test-results/solo-baseline/baseline.json`. Er enthält Revision, Laufzeit, den bisherigen Bildvergleich und den Status jeder Prüfung. Die Testinstanz startet zwei projektgebundene Runner, zwei Mitgliedskonten und zwei Projekte mit synthetischen Daten. Der lokale WebSocket-Test benötigt einen freien Loopback-Port. Das Skript misst 100, 1.000 und 10.000 Karten, baut die Weboberfläche und prüft die Hauptansichten gegen HTML und PDF. Chromium über `CHROMIUM_PATH` wählen. Für die PDF-Prüfung werden Python 3 mit PyMuPDF und Pillow benötigt. Die Logdateien nennen Fehler und übersprungene Tests.
+Der Bericht liegt unter `test-results/solo-baseline/baseline.json`. Für weitere Läufe einen neuen Ordner als Argument angeben, zum Beispiel `node scripts/solo-baseline.mjs test-results/plan/A01/REVISION/02`. Bereits vorhandene Versuche bleiben erhalten. Er enthält Revision, Laufzeit, den bisherigen Bildvergleich und den Status jeder Prüfung. Die Testinstanz startet zwei projektgebundene Runner, zwei Mitgliedskonten und zwei Projekte mit synthetischen Daten. Der lokale WebSocket-Test benötigt einen freien Loopback-Port. Das Skript misst 100, 1.000 und 10.000 Karten, baut die Weboberfläche und prüft die Hauptansichten gegen HTML und PDF. Chromium über `CHROMIUM_PATH` wählen. Für die PDF-Prüfung werden Python 3 mit PyMuPDF und Pillow benötigt. Die Logdateien nennen Fehler und übersprungene Tests.
 
 Weitere Regressionstests laufen mit `pnpm test` und `pnpm e2e`. Die separaten Dialogvergleiche stehen in `scripts/compare-states.mjs`.
 

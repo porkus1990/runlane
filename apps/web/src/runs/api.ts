@@ -1,7 +1,7 @@
 /** Queries and actions of runs (docs/api/runs.md). Changes of others arrive via SSE. */
 import { useEffect, useRef } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Run, Runner } from '@werkbank/shared';
+import type { CostPreview, ExecutionProfile, PlanReference, Run, Runner } from '@werkbank/shared';
 import { api } from '../lib/api.ts';
 import { useServerEvent } from '../lib/events.ts';
 
@@ -16,6 +16,8 @@ export interface Automation {
   paused: boolean;
   daily_budget_usd: number | null;
   spent_today_usd: number;
+  reserved_today_usd?: number;
+  available_today_usd?: number | null;
   unknown_cost_runs?: number;
   budget_warning: boolean;
   budget_exhausted: boolean;
@@ -30,14 +32,29 @@ export const cardRunsQuery = (cardRef: string) =>
       api<{
         runs: RunSummary[];
         waiting_for: string[];
-        capacity?: { eligible: string[]; executor: string; status: 'online' | 'busy' | 'offline' };
+        cost?: CostPreview;
+        cost_error?: string;
+        capacity?: {
+          eligible: string[];
+          executor: string;
+          status: 'online' | 'busy' | 'offline';
+          profile?: ExecutionProfile | null;
+          reason?: 'unknown_profile' | 'vm_unavailable' | 'no_shell_runner' | null;
+        };
       }>(`/cards/${cardRef}/runs`),
   });
 
 export const runQuery = (id: string) =>
   queryOptions({
     queryKey: ['runs', 'run', id],
-    queryFn: () => api<{ run: Run; card: CardRef; permissions?: { edit: boolean } }>(`/runs/${id}`),
+    queryFn: () =>
+      api<{
+        run: Run;
+        card: CardRef;
+        knowledge?: PlanReference[];
+        context_stale?: boolean;
+        permissions?: { edit: boolean };
+      }>(`/runs/${id}`),
   });
 
 /** Newest run of every card of a project, for the status shown on the board. */
@@ -84,6 +101,9 @@ export function useLiveRuns(): void {
     },
     [],
   );
+  useServerEvent('project.knowledge', () => {
+    void client.invalidateQueries({ queryKey: ['runs', 'run'] });
+  });
   useServerEvent('run', () => {
     timer.current ??= setTimeout(() => {
       timer.current = undefined;
@@ -101,7 +121,7 @@ export type RunAction =
   | { type: 'cancel'; id: string }
   | { type: 'retry'; id: string }
   | { type: 'rework'; id: string; feedback: string }
-  | { type: 'input'; id: string; text: string };
+  | { type: 'input'; id: string; text: string; question_id?: string; option_id?: string };
 
 function send(action: RunAction) {
   const post = (path: string, body?: unknown) =>
@@ -118,7 +138,11 @@ function send(action: RunAction) {
     case 'rework':
       return post(`/runs/${action.id}/rework`, { feedback: action.feedback });
     case 'input':
-      return post(`/runs/${action.id}/input`, { text: action.text });
+      return post(`/runs/${action.id}/input`, {
+        text: action.text,
+        question_id: action.question_id,
+        option_id: action.option_id,
+      });
   }
 }
 

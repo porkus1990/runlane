@@ -46,8 +46,8 @@ jobs:
           shopt -s nullglob
           archives=(test-results/packaged/*.tar.gz test-results/packaged/*.zip)
           test "${#archives[@]}" = 1
-          node deploy/solo/smoke.mjs "${archives[0]}"
-          node scripts/rehearse-update.mjs "${archives[0]}"
+          node deploy/solo/smoke.mjs "${archives[0]}" | tee test-results/packaged/smoke.log
+          node scripts/rehearse-update.mjs "${archives[0]}" | tee test-results/packaged/update.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: solo-${{ matrix.os }}

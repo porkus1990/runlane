@@ -346,6 +346,46 @@ test('the token is only good for its running run', async () => {
 });
 
 describe('questions', () => {
+  test('structured choices stay bound to the current question and preserve edited free text', async () => {
+    const choices = {
+      options: [
+        { id: 'one', label: 'Einzeln', answer: 'Eine Datei', consequence: 'Kleiner Download' },
+      ],
+      recommended_option_id: 'one',
+      rationale: 'Nur eine Änderung.',
+    };
+    scripts.push(async (agent) => {
+      await agent.call('ask_user', { question: 'Wie exportieren?', choices });
+    });
+    scripts.push(
+      async (agent) => void (await agent.call('report_result', { completed: true, summary: 'OK' })),
+    );
+    const c = await card();
+    await start(c.id);
+    await statusIs(c.id, 'needs_input');
+    const run = runsOf(c.id)[0]!;
+    const detail = await api('GET', '/api/cards/' + c.id);
+    const question_id = commentsOf(c.id)[0]!.id;
+    expect(detail.events).toContainEqual(
+      expect.objectContaining({ type: 'question_options', payload: { question_id, choices } }),
+    );
+    const url = '/api/runs/' + run.id + '/input';
+    const send = (question: string, option_id: string) =>
+      app.inject({
+        method: 'POST',
+        url,
+        cookies,
+        payload: { text: 'Eine Datei als CSV', question_id: question, option_id },
+      });
+    expect((await send(c.id, 'one')).statusCode).toBe(409);
+    expect((await send(question_id, 'unknown')).statusCode).toBe(409);
+    const answers = await Promise.all([send(question_id, 'one'), send(question_id, 'one')]);
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    await statusIs(c.id, 'succeeded', 2);
+    expect(runsOf(c.id)[1]!.prompt).toContain('Eine Datei als CSV');
+    expect(commentsOf(c.id).filter((c) => c.kind === 'answer')).toHaveLength(1);
+  });
+
   test('ask_user, answer, the next run continues the session', async () => {
     let after: { text: string; isError: boolean };
     scripts.push(async (agent) => {

@@ -1,12 +1,16 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import * as f from '@werkbank/shared/fixtures/entities';
 import * as s from '@werkbank/shared';
 import { openDatabase, type DatabaseHandle } from './database.ts';
 import { createRepositories, type Repositories } from './repositories/index.ts';
 import { seedDemo } from './seed.ts';
+import * as schema from './schema/index.ts';
 
 let db: DatabaseHandle;
 let repos: Repositories;
@@ -18,6 +22,106 @@ beforeEach(() => {
 afterEach(() => db.$client.close());
 
 describe('migrations', () => {
+  test('D04 preserves existing planning attempts when upgrading from migration 0005', () => {
+    const dir = mkdtempSync(join(process.env['TMPDIR'] ?? tmpdir(), 'werkbank-handoffs-'));
+    try {
+      const file = join(dir, 'legacy.db');
+      const legacyMigrations = join(dir, 'drizzle');
+      const source = new URL('../drizzle/', import.meta.url);
+      mkdirSync(join(legacyMigrations, 'meta'), { recursive: true });
+      const journal = JSON.parse(readFileSync(new URL('meta/_journal.json', source), 'utf8'));
+      journal.entries = journal.entries.filter(({ idx }: { idx: number }) => idx <= 5);
+      for (const { tag } of journal.entries) {
+        copyFileSync(new URL(tag + '.sql', source), join(legacyMigrations, tag + '.sql'));
+      }
+      writeFileSync(join(legacyMigrations, 'meta', '_journal.json'), JSON.stringify(journal));
+      const legacy = new Database(file);
+      try {
+        const database = drizzle(legacy, { schema });
+        migrate(database, { migrationsFolder: legacyMigrations });
+        const before = createRepositories(database);
+        const project = before.projects.create(f.projectFixture);
+        const runner = before.runners.create({
+          ...f.runnerFixture,
+          kind: 'embedded',
+          token_id: null,
+        });
+        const column = before.columns.create({ ...f.columnFixture, project_id: project.id });
+        const card = before.cards.create({
+          ...f.cardFixture,
+          project_id: project.id,
+          column_id: column.id,
+        });
+        const run = before.runs.create({ ...f.runFixture, card_id: card.id, runner_id: runner.id });
+        const plan = before.plans.create({
+          project_id: project.id,
+          current_revision: 1,
+          state: 'started',
+        });
+        const revision = before.plans.revisions.create({
+          plan_id: plan.id,
+          revision: 1,
+          draft: {
+            request: 'Fixture',
+            risks: [],
+            questions: [],
+            context_refs: [],
+            parallelism: null,
+            requirements: [],
+          },
+          resolved_refs: [],
+          price_version: [],
+        });
+        const step = before.plans.steps.create({
+          revision_id: revision.id,
+          key: 'A',
+          position: 0,
+          card_id: card.id,
+          data: {
+            key: 'A',
+            title: 'Fixture',
+            description: 'Fixture',
+            role: 'planner',
+            executor: 'fake',
+            model: 'fixture',
+            phase: 'planning',
+            estimate: {
+              minutes: 1,
+              attempts: 1,
+              input_units: null,
+              output_units: null,
+              tool_units: null,
+            },
+            criteria: ['Recorded'],
+            check_command: 'npm test',
+            paths: [],
+          },
+        });
+        legacy
+          .prepare(
+            "INSERT INTO plan_step_attempts (id, created_at, updated_at, plan_step_id, run_id, runner_id, attempt_no, requested_by) VALUES ('attempt', '2020-01-01', '2020-01-01', ?, ?, ?, 1, 'user:fixture')",
+          )
+          .run(step.id, run.id, runner.id);
+      } finally {
+        legacy.close();
+      }
+      const updated = openDatabase(file);
+      try {
+        expect(createRepositories(updated).plans.attempts.get('attempt')).toMatchObject({
+          attempt_no: 1,
+          requested_by: 'user:fixture',
+          handoff_inputs: null,
+          inputs_received_at: null,
+          inputs_used_at: null,
+        });
+      } finally {
+        updated.$client.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   test('create every table of PLAN 5 on an empty database and are idempotent', () => {
     const dir = mkdtempSync(join(process.env['TMPDIR'] ?? tmpdir(), 'werkbank-db-'));
     try {
@@ -34,18 +138,31 @@ describe('migrations', () => {
         'approvals',
         'attachments',
         'audit_log',
+        'budget_holds',
         'card_comments',
         'card_events',
         'cards',
         'columns',
         'connections',
+        'cost_entries',
+        'cost_incidents',
         'identities',
         'jobs',
         'memberships',
+        'plan_edges',
+        'plan_handoffs',
+        'plan_revisions',
+        'plan_step_attempts',
+        'plan_steps',
+        'planning_operations',
+        'plans',
         'plugins',
+        'price_versions',
+        'project_knowledge',
         'project_repos',
         'projects',
         'run_events',
+        'run_knowledge',
         'runner_pairings',
         'runners',
         'runs',

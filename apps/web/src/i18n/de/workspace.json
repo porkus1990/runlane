@@ -156,6 +156,7 @@
   "asks": "{{agent}} fragt",
   "status": "Aktueller Stand",
   "emptyBody": "Noch keine Beschreibung.",
+  "recommendedChoice": "Empfohlen",
   "keepGoogle": "Ja, bitte Google als Option beibehalten.",
   "onlyMail": "Nein, nur die Anmeldung per E-Mail.",
   "keep": "Ja, beibehalten",
@@ -212,6 +213,7 @@
     "budget": "Tagesbudget erreicht"
   },
   "verifyAction": "Externe Aktion prüfen",
+  "externalDecisionReason": "Nachweis und Grund für die Entscheidung",
   "checkProvider": "Prüfe beim Anbieter, ob diese Aktion ausgeführt wurde. Bestätige nur ein bekanntes Ergebnis. Es wird kein Lauf gestartet.",
   "performed": "Ausgeführt",
   "absent": "Nicht ausgeführt",
@@ -219,5 +221,9 @@
   "confirmAbsent": "Sicher ausgeschlossen, dass die Aktion ausgeführt wurde? Eine Wiederholung wird dadurch möglich.",
   "resumed": "Neue Läufe zugelassen",
   "answerSaved": "Antwort wurde gespeichert.",
-  "actionableOnly": "Nur Vorgänge, die ich bearbeiten darf"
+  "actionableOnly": "Nur Vorgänge, die ich bearbeiten darf",
+  "browserPassed": "Lokaler Browsertest bestanden",
+  "beforeLogin": "Aufnahme vor der Anmeldung",
+  "browserFailed": "Lokaler Browsertest fehlgeschlagen",
+  "browserMissing": "Kein aktueller Browsernachweis für diese Revision"
 }

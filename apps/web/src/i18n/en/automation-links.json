@@ -60,12 +60,15 @@
     "next": "Next attempt from {{date}}",
     "retry": "Retry delivery",
     "states": {
+      "sending": "Sending",
+      "unknown": "Unconfirmed",
       "queued": "Queued",
       "delivered": "Delivered",
       "failed": "Failed",
       "cancelled": "Canceled"
     },
     "deliveryErrors": {
+      "unconfirmed": "The workflow may have run. Ask the workspace owner to check the event ID with the receiver.",
       "connection": "The n8n connection is unavailable.",
       "endpoint": "The webhook or project was removed.",
       "interrupted": "The final attempt was interrupted.",

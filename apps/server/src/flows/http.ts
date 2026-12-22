@@ -1,3 +1,4 @@
+import { selectedEndpoint, selectedTypes } from '../connections/selected.ts';
 import { createHash } from 'node:crypto';
 import type { Actor } from '@werkbank/shared';
 import { DRIVE_SCOPE } from '../connections/google.ts';
@@ -52,9 +53,10 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
     sentry: 'https://sentry.io/api/0',
     slack: 'https://slack.com/api',
     teams: 'https://graph.microsoft.com/v1.0',
+    discord: 'https://discord.com/api/v10',
   };
-  const base = origins[conn.type];
-  if (!base) throw invalid();
+  const selected = selectedTypes.includes(conn.type);
+  if (!selected && !Object.hasOwn(origins, conn.type)) throw invalid();
   const deadline = AbortSignal.timeout(25000);
   let token: string | undefined;
   async function call(
@@ -69,14 +71,17 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
         ? await ctx.connections.googleAccessToken(id, access)
         : ctx.connections.getSecret(id, access);
     fresh();
+    if (selected && (opts.write || opts.docs || opts.body || opts.text)) throw denied();
+    const bound = selected ? selectedEndpoint(conn.type, conn.config, token) : undefined;
+    const base = bound?.url ?? origins[conn.type]!;
     const auth =
       conn.type === 'jira'
         ? 'Basic ' + Buffer.from(email + ':' + token).toString('base64')
         : conn.type === 'linear'
           ? token
-          : 'Bearer ' + token;
+          : (conn.type === 'discord' ? 'Bot ' : 'Bearer ') + token;
     const headers: Record<string, string> = {
-      Authorization: auth,
+      ...(bound?.headers ?? { Authorization: auth }),
       Accept: opts.text ? 'text/plain' : 'application/json',
     };
     if (conn.type === 'notion') headers['Notion-Version'] = '2022-06-28';
@@ -94,6 +99,21 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
       );
       if (!response.ok || !response.body) {
         await response.body?.cancel();
+        if (conn.type === 'discord' && response.status === 429) {
+          const value = response.headers.get('retry-after');
+          const delay = value && /^\d{1,8}(?:\.\d{1,3})?$/.test(value) ? Number(value) : undefined;
+          throw new AppError(429, 'flows.discord_rate', 'Discord begrenzt die Anfragen.', {
+            retryAfter: delay === undefined ? undefined : Math.ceil(delay),
+          });
+        }
+        if (conn.type === 'discord' && response.status === 401)
+          throw new AppError(401, 'flows.discord_auth', 'Discord hat das Bot-Token abgelehnt.');
+        if (conn.type === 'discord' && !opts.write && [403, 404].includes(response.status))
+          throw new AppError(
+            403,
+            'flows.discord_read',
+            'Discord-Lesezugriff für den Zielthread fehlt.',
+          );
         if (opts.write && [400, 401, 403, 404, 405, 413, 415, 422, 429].includes(response.status))
           throw rejected();
         if (response.status === 401 || response.status === 403) throw denied();

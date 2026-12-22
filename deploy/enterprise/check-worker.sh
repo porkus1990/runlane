@@ -2,7 +2,7 @@
 # Synthetic acceptance test. Neither container exposes a port or has external network access.
 set -euo pipefail
 export RUNLANE_NETWORK="runlane-check-$(openssl rand -hex 6)"
-export RUNLANE_WORKER_IMAGE=${RUNLANE_WORKER_IMAGE:-runlane:local-worker}
+export RUNLANE_WORKER_IMAGE=${RUNLANE_WORKER_IMAGE:-$(docker image inspect --format '{{.Id}}' runlane:local-worker)}
 export WERKBANK_SERVER=http://board:4317 WERKBANK_FAKE_EXECUTOR=1
 export WERKBANK_OWNER_EMAIL=owner@example.org WERKBANK_OWNER_PASSWORD
 WERKBANK_OWNER_PASSWORD=$(openssl rand -hex 24)

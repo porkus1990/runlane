@@ -21,6 +21,7 @@ export interface ExecutorModels {
 }
 
 export interface ModelConfig {
+  task_ranking?: boolean;
   rules: ModelRule[];
   executors: Record<string, ExecutorModels>;
 }

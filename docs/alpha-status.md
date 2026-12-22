@@ -16,6 +16,8 @@
 | [GitHub App und n8n](integrations.md) | Simuliert / Simulated | Repository-Auswahl, Widerruf, PR, signierte Ereignisse, Entwürfe und Wiederholung. Live-Konten offen. / Repository selection, revocation, PR, signed events, drafts and retries. Live accounts pending. |
 | [Linear, Jira, Sentry](quellen-und-versand.md) | Simuliert / Simulated | Manueller Abgleich je Ticket oder Gruppe. Kommentare in Linear und Jira. / Manual refresh per issue or group. Comments in Linear and Jira. |
 | [Drive, Docs, Notion](quellen-und-versand.md) | Simuliert / Simulated | Einzelne Versionen und erneute Leseprüfung. / Individual versions with renewed read checks. |
+| [Weitere Lesequellen und Stripe](quellen-und-versand.md) | Lokal mit Testantworten / Local fixtures | Einzelobjekte, keine Zahlungsaktionen. Anbieterabnahmen offen. / Selected objects only. No payment actions. Live verification pending. |
+| [Planung und Betriebsgrenzen](umsetzungsstand.md) | In Entwicklung / In development | Strikte Budgetgrenzen nur im lokalen Test abgesichert. / Enforceable cost ceilings verified only on the local fixture. |
 | [Slack und Teams](quellen-und-versand.md) | Simuliert / Simulated | Freigegebene Antworten im Thread und optionale Alarme. / Approved thread replies and optional alerts. |
 
 [Betrieb](betrieb.md) · [Operations](en/operations.md) · [Sicherheit](../SECURITY.md) · [Security](en/security.md)

@@ -5,6 +5,7 @@
  *
  * The state of a pull request is always read from the provider, never taken from a webhook body.
  */
+import { browserEvidence } from './browser-evidence.ts';
 import { randomBytes } from 'node:crypto';
 import {
   createGithubProvider,
@@ -290,6 +291,15 @@ export class GitService {
             }),
           );
         }
+        const browserCheck = review.images
+          ? await browserEvidence(
+              this.#ctx.config.browserEvidenceDir,
+              project.id,
+              repo.id,
+              pr.number,
+              preview.sha,
+            )
+          : undefined;
         const latest = await provider.getPullRequest(repo, pr.number);
         if (
           latest.head_sha !== preview.sha ||
@@ -299,6 +309,7 @@ export class GitService {
           throw stale();
         return {
           ...preview,
+          ...(browserCheck ? { browserCheck } : {}),
           ...(found.previewSize ? { previewSize: found.previewSize } : {}),
           ...(found.previewPath ? { previewPath: found.previewPath } : {}),
           ...(Object.keys(screenshots).length ? { screenshots } : {}),

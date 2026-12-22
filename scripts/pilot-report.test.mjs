@@ -126,3 +126,30 @@ test('fails on excluded timing, denied consent and any duplicate external impact
     assert.equal(result.criteria[criterion], 'fail', criterion);
   }
 });
+
+test('preserves linked pilot observations and assistance through export', () => {
+  const row = {
+    participant: 'P1',
+    caseId: 'start',
+    status: 'not-run',
+    role: '',
+    observation: '',
+    evidence: '',
+    assistance: '',
+    cause: '',
+    correction: '',
+    freshProfileRepeat: '',
+  };
+  const output = forExport(
+    read({
+      schemaVersion: 1,
+      observations: [row],
+      participantSessions: [
+        { participant: 'P1', startAssistance: false, blockageAssistance: true },
+      ],
+    }),
+  );
+  assert.equal(JSON.stringify(output.observations), JSON.stringify([row]));
+  assert.equal(output.participantSessions[0].startAssistance, false);
+  assert.equal(output.participantSessions[0].blockageAssistance, true);
+});

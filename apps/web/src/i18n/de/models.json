@@ -3,7 +3,10 @@
   "intro": "Steht das Modell einer Karte auf „Automatisch wählen“, gilt die erste passende Regel. Passt keine, gilt das Standardmodell.",
   "lastRun": "Lauf {{attempt}}: {{model}}",
   "executorDefault": "Standard des Ausführers",
-  "select": { "inherit": "Standard", "auto": "Automatisch wählen" },
+  "select": {
+    "inherit": "Standard",
+    "auto": "Automatisch wählen"
+  },
   "rules": {
     "title": "Regeln (von oben nach unten)",
     "rule": "Regel {{number}}",
@@ -15,7 +18,11 @@
     "remove": "Regel {{number}} entfernen",
     "up": "Regel {{number}} nach oben"
   },
-  "tier": { "small": "Klein und schnell", "default": "Standard", "strong": "Stärkstes" },
+  "tier": {
+    "small": "Klein und schnell",
+    "default": "Standard",
+    "strong": "Stärkstes"
+  },
   "executors": {
     "title": "Modelle je Ausführer",
     "list": "Modellnamen",
@@ -23,5 +30,41 @@
   },
   "save": "Speichern",
   "reset": "Auf Standard zurücksetzen",
-  "saved": "Gespeichert."
+  "saved": "Gespeichert.",
+  "report": {
+    "title": "Kosten und Ergebnisqualität",
+    "help": "Alle Versuche je Karte mit letztem Abschluss im Zeitraum. Unbekannte Preise verhindern einen Kostenvergleich. Vorschläge ändern keine Modellregeln.",
+    "project": "Projekt",
+    "select": "Projekt wählen",
+    "window": "Zeitraum",
+    "days": "{{n}} Tage",
+    "loading": "Auswertung wird geladen …",
+    "empty": "Keine abgeschlossenen Aufträge im Zeitraum.",
+    "unknown": "Gemischt oder unbekannt",
+    "normal": "Normales Risiko",
+    "high": "Erhöhtes Risiko",
+    "counts": "{{orders}} Aufträge · {{accepted}} abgenommen · {{first}} im ersten Anlauf · {{retries}} weitere Versuche",
+    "price": "Erfasst {{total}} · je Abnahme {{unit}} · Standardabweichung je Auftrag {{spread}} · {{missing}} unvollständig",
+    "comparison": "Vergleich für {{executor}} ({{kind}}) aus mindestens 20 Aufträgen je Modell. {{to}} war pro Abnahme günstiger als {{from}}. Vor einer Regeländerung eine Woche beobachten.",
+    "download": "Belege als JSON laden"
+  },
+  "taskRanking": "Passende Modellstufe für gekennzeichnete Aufgaben vorschlagen",
+  "selection": {
+    "model": "Modellkennung",
+    "rule": "Auswahlregel",
+    "alternatives": "Zulässige Alternativen",
+    "price": "Preisversion",
+    "independentReview": "Diese Sicherheitsänderung benötigt eine unabhängige Prüfung.",
+    "rules": {
+      "manual": "Manuelle Auswahl",
+      "configured": "Regel {{number}}",
+      "documentation": "Dokumentation",
+      "style": "Einfache Styles",
+      "complex": "Komplexer Fehler, Architektur oder Sicherheit",
+      "default": "Standardauswahl"
+    }
+  },
+  "errors": {
+    "ineligible": "Für diesen Auftrag ist kein passendes Modell verfügbar."
+  }
 }

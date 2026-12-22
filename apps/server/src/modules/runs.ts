@@ -3,10 +3,11 @@ import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { idSchema, runStatusSchema, type RunEventRecord } from '@werkbank/shared';
-import { actorOf } from '../auth/guard.ts';
+import { actorOf, currentAuth } from '../auth/guard.ts';
 import { onCardEntered } from '../board/hooks.ts';
 import { cardRef, findCard } from '../board/common.ts';
 import { AppError, parse } from '../errors.ts';
+import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { prerequisites, openDependencies, recordBlockedStart } from '../runs/ready.ts';
 import { runService, runSummary } from '../runs/service.ts';
@@ -34,7 +35,14 @@ const eventsSchema = z.object({
   after: z.coerce.number().int().min(-1).default(-1),
   limit: z.coerce.number().int().min(1).max(2000).default(500),
 });
-const textSchema = z.object({ text: z.string().trim().min(1).max(20_000) });
+const textSchema = z.object({
+  question_id: idSchema.optional(),
+  option_id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,48}$/)
+    .optional(),
+  text: z.string().trim().min(1).max(20_000),
+});
 const feedbackSchema = z.object({ feedback: z.string().trim().min(1).max(20_000) });
 
 type Id = { Params: { id: string } };
@@ -61,6 +69,7 @@ const runs: FastifyPluginAsync = async (app) => {
   };
   app.addHook('onReady', async () => {
     triggers.process();
+    service.sweep();
     timer = setInterval(tick, TICK_MS);
     timer.unref();
   });
@@ -144,15 +153,39 @@ const runs: FastifyPluginAsync = async (app) => {
   app.get<Id>('/api/runs/:id', async (request) => {
     const run = service.get(request.params.id);
     const { card, project } = findCard(ctx, run.card_id);
+    const knowledge = ctx.repos.runKnowledge.byRun(run.id)?.refs ?? [];
+    let contextStale = false;
+    try {
+      assertRunKnowledgeCurrent(ctx, run.id, card);
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      contextStale = true;
+    }
     return {
       ...permissions(ctx, request.auth, project.id),
-      run,
+      knowledge,
+      context_stale: contextStale,
+      run: contextStale ? { ...run, prompt: '' } : run,
       card: { id: card.id, ref: cardRef(project, card), title: card.title },
     };
   });
 
   app.get<Id>('/api/cards/:id/runs', async (request) => {
     const { card } = findCard(ctx, request.params.id);
+    let preview;
+    let cost_error: string | undefined;
+    try {
+      const quote = service.preview(card);
+      preview =
+        request.auth?.kind === 'session' && request.auth.user.role === 'owner'
+          ? quote
+          : { ...quote, available_micros: null };
+    } catch (error) {
+      // A stale knowledge binding blocks the next start but must not hide earlier runs.
+      if (!(error instanceof AppError) || !error.code.startsWith('planning.knowledge_'))
+        throw error;
+      cost_error = error.code.slice('planning.'.length);
+    }
     return {
       runs: ctx.repos.runs.listByCard(card.id).map(runSummary),
       ...(request.auth?.kind === 'session' &&
@@ -161,6 +194,8 @@ const runs: FastifyPluginAsync = async (app) => {
         ? { capacity: service.codeCapacity(card) }
         : {}),
       waiting_for: openDependencies(ctx, card),
+      cost: preview,
+      cost_error,
     };
   });
 
@@ -170,10 +205,21 @@ const runs: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       const { card } = findCard(ctx, request.params.id);
       const input = parse(
-        z.strictObject({ operation_id: idSchema, performed: z.boolean() }),
+        z.strictObject({
+          operation_id: idSchema,
+          performed: z.boolean(),
+          reason: z.string().trim().min(8).max(500),
+        }),
         request.body,
       );
-      resolveExternal(ctx, card.id, input.operation_id, input.performed, actorOf(request));
+      resolveExternal(
+        ctx,
+        card.id,
+        input.operation_id,
+        input.performed,
+        input.reason,
+        actorOf(request),
+      );
       return reply.status(204).send();
     },
   );
@@ -221,8 +267,10 @@ const runs: FastifyPluginAsync = async (app) => {
   });
 
   app.post<Id>('/api/runs/:id/input', async (request) => {
-    const { text } = parse(textSchema, request.body);
-    return { run: runSummary(service.answer(request.params.id, text, actorOf(request))) };
+    const input = parse(textSchema, request.body);
+    return {
+      run: runSummary(service.answer(request.params.id, input.text, actorOf(request), input)),
+    };
   });
 
   app.get<Id>('/api/runs/:id/events', async (request) => {
@@ -246,13 +294,25 @@ const runs: FastifyPluginAsync = async (app) => {
       'X-Accel-Buffering': 'no',
     });
     response.write(': connected\n\n');
+    const close = () => response.end();
+    const active = () => {
+      if (response.writableEnded) return false;
+      const auth = currentAuth(ctx, request.auth!);
+      const card = ctx.repos.cards.get(run.card_id);
+      if (card && visible(ctx, auth, card.project_id)) return true;
+      close();
+      return false;
+    };
     const send = (event: RunEventRecord) =>
       response.write(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
     // Reading and subscribing happen in the same tick: nothing is missed or sent twice.
-    for (const event of service.events(run.id, after)) send(event);
-    const unsubscribe = service.subscribe(run.id, send);
-    const heartbeat = setInterval(() => response.write(': ping\n\n'), HEARTBEAT_MS);
-    const close = () => response.end();
+    if (active()) for (const event of service.events(run.id, after)) send(event);
+    const unsubscribe = service.subscribe(run.id, (event) => {
+      if (active()) send(event);
+    });
+    const heartbeat = setInterval(() => {
+      if (active()) response.write(': ping\n\n');
+    }, HEARTBEAT_MS);
     streams.add(close);
     const release = ctx.live.watch(request.auth!, ctx, close);
     response.on('close', () => {

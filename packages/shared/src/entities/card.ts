@@ -13,11 +13,17 @@ export const cardPrioritySchema = z.enum(CARD_PRIORITIES);
 export type CardPriority = z.infer<typeof cardPrioritySchema>;
 
 export const agentConfigSchema = z.object({
-  profile: z.enum(['developer', 'reviewer', 'designer', 'tester']).optional(),
+  profile: z.enum(['developer', 'reviewer', 'designer', 'tester', 'planner']).optional(),
   review_after_success: z.enum(['same', 'claude-code', 'agent-sdk']).optional(),
   executor: z.string().optional(),
   /** Model name or `auto`. */
   model: z.string().optional(),
+  model_requirements: z
+    .strictObject({
+      tools: z.array(z.string().min(1).max(100)).max(25).optional(),
+      context_bytes: z.number().int().positive().optional(),
+    })
+    .optional(),
   approval_level: approvalLevelSchema.optional(),
   max_runtime_min: z.number().int().positive().optional(),
   max_cost_usd: z.number().positive().optional(),

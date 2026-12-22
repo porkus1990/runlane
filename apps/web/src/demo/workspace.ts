@@ -317,7 +317,33 @@ export function createPracticeWorkspace(now = Date.now()) {
             pr: item.id === 'RAD-42' ? { url: review.url, number: 42, state: 'open' } : null,
           },
           comments: comments.get(item.id) ?? [],
-          events: item.id === 'FAH-24' ? [{ type: 'start_blocked', created_at: ago(480) }] : [],
+          events:
+            item.id === 'STU-18'
+              ? [
+                  {
+                    type: 'question_options',
+                    payload: {
+                      question_id: 'question',
+                      choices: {
+                        options: [
+                          {
+                            id: 'keep',
+                            label: 'Ja, beibehalten',
+                            answer: 'Ja, bitte Google als Option beibehalten.',
+                          },
+                          {
+                            id: 'mail',
+                            label: 'Nur E-Mail',
+                            answer: 'Nein, nur die Anmeldung per E-Mail.',
+                          },
+                        ],
+                      },
+                    },
+                  },
+                ]
+              : item.id === 'FAH-24'
+                ? [{ type: 'start_blocked', created_at: ago(480) }]
+                : [],
         };
       }
       return undefined;

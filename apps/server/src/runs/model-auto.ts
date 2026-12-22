@@ -11,16 +11,23 @@ import {
   type ModelInfo,
   type ReportedCapabilities,
 } from '@werkbank/runner-core';
-import { cardKindSchema, type Card } from '@werkbank/shared';
+import {
+  cardKindSchema,
+  type Card,
+  type CostPreview,
+  type Project,
+  type Runner,
+} from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { createAgentSdkExecutor } from '../executors/agent-sdk.ts';
+import { costBlocked, costPreview } from './costs.ts';
 
 /** Own setting key; not part of the well-known keys in `packages/shared`. */
 export const MODEL_AUTO_KEY = 'model_auto';
 export const TIERS = ['small', 'default', 'strong'] as const;
 export type Tier = (typeof TIERS)[number];
 
-const ruleSchema = z.object({
+const ruleSchema = z.strictObject({
   /** All given conditions must hold; a rule without conditions always matches. */
   kinds: z.array(cardKindSchema).optional(),
   label: z.string().trim().min(1).max(50).optional(),
@@ -32,7 +39,7 @@ export type ModelRule = z.infer<typeof ruleSchema>;
 
 const modelName = z.string().trim().max(100);
 const executorModelsSchema = z
-  .object({
+  .strictObject({
     models: z.array(modelName.min(1)).max(MAX_MODELS),
     /** Empty: the executor's own default (no model is passed). */
     small: modelName,
@@ -45,9 +52,10 @@ const executorModelsSchema = z
 export type ExecutorModels = z.infer<typeof executorModelsSchema>;
 
 /** What is stored; a missing part means the default. */
-export const modelAutoSchema = z.object({
+export const modelAutoSchema = z.strictObject({
   rules: z.array(ruleSchema).max(50).optional(),
   executors: z.record(z.string().min(1).max(100), executorModelsSchema).optional(),
+  task_ranking: z.boolean().optional(),
 });
 export type ModelAutoSettings = z.infer<typeof modelAutoSchema>;
 
@@ -76,11 +84,11 @@ export function loadBuiltinModels(dataDir: string): Promise<unknown> {
 
 /** Models of the server's own executors first, then those only a runner knows. */
 function knownModels(ctx: AppContext, executor: string): ModelInfo[] {
-  const reported = ctx.repos.runners
+  const runnerModels = ctx.repos.runners
     .list()
-    .flatMap((runner) => (runner.capabilities as ReportedCapabilities).models?.[executor] ?? []);
+    .flatMap((runner) => reported(runner, executor) ?? []);
   const byId = new Map<string, ModelInfo>();
-  for (const model of [...(builtin[executor] ?? []), ...reported]) {
+  for (const model of [...(builtin[executor] ?? []), ...runnerModels]) {
     if (!byId.has(model.id)) byId.set(model.id, model);
   }
   return [...byId.values()].slice(0, MAX_MODELS);
@@ -113,6 +121,7 @@ export function modelAutoConfig(ctx: AppContext) {
   ]);
   return {
     rules: stored.rules ?? DEFAULT_RULES,
+    task_ranking: stored.task_ranking ?? true,
     executors: Object.fromEntries(
       [...ids].map((id) => [id, stored.executors?.[id] ?? defaultEntry(ctx, id)]),
     ),
@@ -126,10 +135,148 @@ function matches(rule: ModelRule, card: Card): boolean {
   return rule.min_chars === undefined || card.body.length + card.acceptance.length > rule.min_chars;
 }
 
-/** The model of a run set to `auto`; `null` leaves the choice to the executor. */
-export function chooseModel(ctx: AppContext, card: Card, executor: string): string | null {
-  const { rules, executors } = modelAutoConfig(ctx);
-  const tier = rules.find((rule) => matches(rule, card))?.tier ?? 'default';
-  const entry = executors[executor] ?? defaultEntry(ctx, executor);
-  return entry[tier] || entry.default || null;
+type Selection = NonNullable<CostPreview['model_selection']>;
+export type ModelChoice = { selection: Selection; cost: CostPreview };
+
+const reported = (runner: Runner, executor: string) =>
+  (runner.capabilities as ReportedCapabilities).models?.[executor]?.filter(
+    ({ id }) => id && id !== 'auto',
+  );
+
+export function modelFits(
+  ctx: AppContext,
+  card: Card,
+  project: Project,
+  executor: string,
+  model: string | null,
+  runner?: Runner,
+  contextBytes = 0,
+): boolean {
+  const catalog = runner && reported(runner, executor);
+  const info = (catalog?.length ? catalog : builtin[executor])?.find((item) => item.id === model);
+  if (catalog?.length && !info) return false;
+  if (
+    model &&
+    !info &&
+    ctx.repos.runners
+      .list()
+      .some((host) => reported(host, executor)?.some(({ id }) => id === model))
+  )
+    return false;
+  const requirements = card.agent_config.model_requirements;
+  if (requirements?.tools?.some((tool) => !info?.tools?.includes(tool))) return false;
+  const dataClass = project.defaults.model_data_class ?? 'standard';
+  if (info?.data_classes && !info.data_classes.includes(dataClass)) return false;
+  if (dataClass === 'restricted' && (runner?.kind !== 'embedded' || !info?.data_classes))
+    return false;
+  const minimum = requirements?.context_bytes;
+  if (minimum !== undefined && info?.context_bytes === undefined) return false;
+  return (
+    info?.context_bytes === undefined || Math.max(minimum ?? 0, contextBytes) <= info.context_bytes
+  );
+}
+
+/** Project-approved hosts are supplied by the same matcher that dispatch uses. */
+export function chooseModel(
+  ctx: AppContext,
+  card: Card,
+  project: Project,
+  executor: string,
+  requested: string | null,
+  hosts: Runner[],
+  allowUnconnected: boolean,
+  contextBytes: number,
+  units?: Parameters<typeof costPreview>[5],
+): ModelChoice {
+  const settings = storedSettings(ctx);
+  const labels = card.labels.map((label) => label.toLowerCase());
+  const hasLabel = (...names: string[]) => names.some((name) => labels.includes(name));
+  const independent_review =
+    hasLabel('security', 'sicherheit', 'sicherheitsänderung') ||
+    /\b(security|sicherheitsänderung|sicherheitslücke)\b/i.test(card.title);
+  const rules = settings.rules ?? DEFAULT_RULES;
+  const ruleIndex = rules.findIndex((rule) => matches(rule, card));
+  let rule: Selection['rule'] = 'default';
+  let tier: Tier | null = 'default';
+  if (requested !== 'auto') {
+    rule = 'manual';
+    tier = null;
+  } else if (ruleIndex >= 0) {
+    rule = 'configured';
+    tier = rules[ruleIndex]!.tier;
+  } else if (settings.task_ranking !== false) {
+    if (
+      independent_review ||
+      hasLabel('complex', 'komplex', 'architecture', 'architektur') ||
+      /\b(architecture|architektur|complex bug|komplexer fehler)\b/i.test(card.title)
+    ) {
+      rule = 'complex';
+      tier = 'strong';
+    } else if (
+      hasLabel('docs', 'documentation', 'dokumentation') ||
+      /\b(readme|docs|documentation|dokumentation)\b/i.test(card.title)
+    ) {
+      rule = 'documentation';
+      tier = 'small';
+    } else if (
+      hasLabel('style', 'styles', 'css') ||
+      /\b(css|styles?|stylesheet)\b/i.test(card.title)
+    ) {
+      rule = 'style';
+      tier = 'small';
+    }
+  }
+
+  const configured = settings.executors?.[executor];
+  const catalogs = hosts.flatMap((host) => reported(host, executor) ?? []);
+  const available = catalogs.length ? catalogs : (builtin[executor] ?? []);
+  const preferred =
+    tier && (configured ? configured[tier] : available.find((item) => item.tier === tier)?.id);
+  const hasExecutorDefault =
+    hosts.some((host) => !reported(host, executor)?.length) || allowUnconnected;
+  const ids = [
+    ...new Set<string | null>([
+      ...(preferred ? [preferred] : []),
+      ...(configured?.default ? [configured.default] : []),
+      ...(hasExecutorDefault ? [null] : []),
+      ...available.filter(({ tier: modelTier }) => !modelTier).map(({ id }) => id),
+      ...available.map(({ id }) => id),
+      ...(configured?.models ?? []),
+    ]),
+  ];
+  const fits = (id: string | null) =>
+    id !== 'auto' &&
+    (hosts.some((host) => modelFits(ctx, card, project, executor, id, host, contextBytes)) ||
+      (allowUnconnected && modelFits(ctx, card, project, executor, id, undefined, contextBytes)));
+  const candidates = ids.filter(fits);
+  const quote = (model: string | null) =>
+    costPreview(ctx.repos, card, project, executor, model, units);
+  const permits = (cost: CostPreview) =>
+    cost.reason !== 'blocked' && (cost.strict ? !cost.reason : cost.reason !== 'insufficient');
+  const alternatives = costBlocked(ctx.repos, executor)
+    ? []
+    : project.defaults.strict_budget || card.agent_config.max_cost_usd !== undefined
+      ? candidates.filter((model) => permits(quote(model)))
+      : candidates;
+  const model = requested === 'auto' ? (alternatives[0] ?? null) : requested;
+  const cost = quote(
+    requested === 'auto' && alternatives.length === 0
+      ? (candidates[0] ?? preferred ?? null)
+      : model,
+  );
+  return {
+    selection: {
+      executor,
+      model,
+      rule,
+      rule_index: rule === 'configured' ? ruleIndex + 1 : null,
+      tier,
+      alternatives: alternatives.filter(
+        (candidate): candidate is string => candidate !== null && candidate !== model,
+      ),
+      independent_review,
+      blocked: (requested === 'auto' ? alternatives.length === 0 : !fits(model)) || !permits(cost),
+    },
+    cost,
+  };
 }

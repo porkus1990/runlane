@@ -1,3 +1,4 @@
+import { budgetHolds } from '../schema/costs.ts';
 import { cards } from '../schema/cards.ts';
 import { getTableColumns, desc, sql, and, asc, eq, gte, inArray } from 'drizzle-orm';
 import type { RunStatus } from '@werkbank/shared';
@@ -35,6 +36,41 @@ export function runRepository(db: Db) {
         .orderBy(desc(runs.id))
         .limit(filter.limit)
         .offset(filter.offset)
+        .all();
+    },
+    // Include all attempts of cards whose latest completion falls in the window.
+    // Avoid loading prompts, results or provider credentials for cost reporting.
+    modelEvidence(project: string, since: string) {
+      return db
+        .select({
+          card_id: runs.card_id,
+          run_id: runs.id,
+          attempt: runs.attempt,
+          kind: cards.kind,
+          labels: cards.labels,
+          executor: runs.executor,
+          model: runs.model,
+          created: runs.created_at,
+          start: runs.started_at,
+          end: runs.finished_at,
+          status: runs.status,
+          usage: runs.usage,
+          settlement: budgetHolds.state,
+          settledMicros: budgetHolds.charged_micros,
+          acceptedAt: sql<
+            string | null
+          >`(SELECT max(e.created_at) FROM card_events e WHERE e.card_id=${runs.card_id} AND e.type='accepted')`,
+        })
+        .from(runs)
+        .innerJoin(cards, eq(cards.id, runs.card_id))
+        .leftJoin(budgetHolds, eq(budgetHolds.attempt_id, runs.id))
+        .where(
+          and(
+            eq(cards.project_id, project),
+            sql`exists(select 1 from runs r where r.card_id=${runs.card_id} and r.finished_at >= ${since})`,
+          ),
+        )
+        .orderBy(asc(runs.card_id), asc(runs.attempt))
         .all();
     },
     latestByProject(project: string, offset: number, limit: number) {

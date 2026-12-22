@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { PENDING_MARKER } from '@werkbank/mcp-gateway/approvals';
-import { runEventDataSchema, runResultSchema, runUsageSchema } from '@werkbank/shared';
+import { USD_MICROS, runEventDataSchema, runResultSchema, runUsageSchema } from '@werkbank/shared';
 import { AsyncQueue } from '../async-queue.ts';
 import type { Executor, RunContext, RunHandle, RunOutcome } from '../executor.ts';
 
@@ -85,6 +85,7 @@ export function createFakeExecutor(fixed?: FakeScript): Executor {
   return {
     id: 'fake',
     restrictsTools: true,
+    ...(process.env.NODE_ENV === 'test' ? { strictCostFixture: true as const } : {}),
     detect: async () => ({ installed: true, version: '1', authenticated: true }),
     models: async () => [{ id: 'auto', label: 'Automatisch' }],
     async start(ctx: RunContext): Promise<RunHandle> {
@@ -101,11 +102,30 @@ export function createFakeExecutor(fixed?: FakeScript): Executor {
         events.push({ type: 'message', payload: { role: 'assistant', text } });
 
       async function play(): Promise<RunOutcome> {
+        let simulatedCost = 0;
+        const budgetEnded = (): RunOutcome => ({
+          ...script.outcome,
+          status: 'failed',
+          exit_reason: 'budget_exceeded',
+          result: null,
+          usage: { cost_usd: simulatedCost },
+        });
+        const canSpend = (cost: number) =>
+          ctx.strictCostMicros === undefined ||
+          Math.round(cost * USD_MICROS) <= ctx.strictCostMicros;
         for (const step of script.steps) {
           if (abort.signal.aborted) break;
-          if ('approval' in step) await askApproval(ctx, step.approval, events);
-          else if ('event' in step) events.push(step.event);
-          else if ('message' in step) say(step.message);
+          if ('approval' in step) {
+            if (ctx.strictCostMicros !== undefined)
+              throw new Error('A strict fixture cannot call an external tool');
+            await askApproval(ctx, step.approval, events);
+          } else if ('event' in step) {
+            if (step.event.type === 'usage' && step.event.payload.cost_usd !== undefined) {
+              if (!canSpend(step.event.payload.cost_usd)) return budgetEnded();
+              simulatedCost = Math.max(simulatedCost, step.event.payload.cost_usd);
+            }
+            events.push(step.event);
+          } else if ('message' in step) say(step.message);
           else if ('env' in step) say(`${step.env}=${ctx.env[step.env] ?? ''}`);
           else if ('sleep_ms' in step) {
             let timer: NodeJS.Timeout | undefined;
@@ -131,7 +151,10 @@ export function createFakeExecutor(fixed?: FakeScript): Executor {
             say(`Antwort: ${inputs.shift()}`);
           }
         }
-        if (!abort.signal.aborted) return script.outcome;
+        if (!abort.signal.aborted) {
+          if (!canSpend(script.outcome.usage?.cost_usd ?? 0)) return budgetEnded();
+          return script.outcome;
+        }
         return { ...script.outcome, status: 'cancelled', exit_reason: 'cancelled', result: null };
       }
 

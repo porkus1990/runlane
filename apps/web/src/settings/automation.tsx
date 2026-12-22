@@ -106,6 +106,16 @@ function AutomationSettings() {
       {pause.error && <p role="alert">{errorText(t, pause.error)}</p>}
       <p className="text-sm">
         {t('spent', { amount: formatCost(spent_today_usd) })}
+        {typeof state.data.reserved_today_usd === 'number' && state.data.reserved_today_usd > 0 && (
+          <span className="block">
+            {t('reserved', { amount: formatCost(state.data.reserved_today_usd) })}
+          </span>
+        )}
+        {typeof state.data.available_today_usd === 'number' && (
+          <span className="block">
+            {t('available', { amount: formatCost(state.data.available_today_usd) })}
+          </span>
+        )}
         {!!state.data.unknown_cost_runs && (
           <span className="block text-warning">
             {t('unknownCost', { amount: state.data.unknown_cost_runs })}

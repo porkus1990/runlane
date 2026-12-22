@@ -59,6 +59,12 @@ const reportedModelSchema = z.object({
   id: z.string().min(1).max(MAX_MODEL_NAME),
   label: z.string().max(MAX_MODEL_NAME),
   tier: z.enum(['small', 'strong']).optional(),
+  tools: z.array(z.string().min(1).max(MAX_MODEL_NAME)).max(25).optional(),
+  context_bytes: z.number().int().positive().optional(),
+  data_classes: z
+    .array(z.enum(['standard', 'restricted']))
+    .max(2)
+    .optional(),
 });
 
 /** `runnerCapabilities` plus the models per executor; runners before this send none. */

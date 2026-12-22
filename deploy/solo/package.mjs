@@ -14,6 +14,7 @@ import {
   readlinkSync,
   renameSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,6 +23,13 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { packageRoot, runtimePath } from './paths.mjs';
 import { prepareWindowsLinks } from './windows-links.mjs';
 import { archiveDigest } from './verify.mjs';
+import {
+  digestBytes,
+  inventoryFiles,
+  inventoryPath,
+  releaseMetadataLimit,
+  targetPath,
+} from './inventory.mjs';
 import { RUNNER_PROTOCOL_VERSION } from '../../packages/shared/src/protocol/runner-v1.ts';
 
 const output = process.argv[2];
@@ -40,7 +48,21 @@ if (major < 22 || (major === 22 && minor < 18))
 const root = packageRoot;
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const version = readJson(join(root, 'apps/server/package.json')).version;
+const runnerVersion = readJson(join(root, 'packages/runner-core/package.json')).version;
+const runnerBundle = 'apps/runner/dist/werkbank-runner.mjs';
 const windows = process.platform === 'win32';
+const git = (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+const head = git(['rev-parse', 'HEAD']);
+const revision = process.env.RUNLANE_REVISION ?? head.stdout?.trim();
+if (
+  !/^[0-9a-f]{40}$/.test(revision ?? '') ||
+  (head.status === 0 && head.stdout.trim() !== revision)
+)
+  throw new Error('Build from a Git working tree or supply its full RUNLANE_REVISION.');
+const status = git(['status', '--porcelain']);
+const dirty = status.status === 0 ? status.stdout.length > 0 : null;
+if (process.env.RUNLANE_RELEASE === '1' && dirty !== false)
+  throw new Error('Build distributable packages from a clean Git working tree.');
 const artifact = `runlane-${version}-${process.platform}-${process.arch}.${windows ? 'zip' : 'tar.gz'}`;
 const outputDir = resolve(output);
 const stage = mkdtempSync(join(tmpdir(), 'runlane-package-'));
@@ -129,14 +151,6 @@ function run(command, args) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}`);
 }
 
-function treeSize(directory) {
-  return readdirSync(directory, { withFileTypes: true }).reduce((bytes, entry) => {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) return bytes + treeSize(path);
-    return bytes + (entry.isFile() ? lstatSync(path).size : 0);
-  }, 0);
-}
-
 function desktopLaunchers() {
   const launchers = [
     ['Runlane Start', ['start']],
@@ -180,13 +194,23 @@ fi
 }
 
 let temporaryArchive;
+let temporaryManifest;
+let outputLock;
 try {
   if (
     !existsSync(join(root, 'apps/web/dist/index.html')) ||
-    !existsSync(join(root, 'apps/runner/dist/werkbank-runner.mjs'))
+    !existsSync(join(root, runnerBundle))
   ) {
     throw new Error('Build apps/web and apps/runner before packaging.');
   }
+  if (
+    !readFileSync(join(root, runnerBundle), 'utf8')
+      .slice(0, 160)
+      .includes(`// Runlane Runner ${runnerVersion}\n`)
+  )
+    throw new Error(
+      `Rebuild apps/runner before packaging. The bundled runner must be ${runnerVersion}.`,
+    );
   includeDependency(join('apps', 'server'));
   for (const plugin of readdirSync(join(root, 'plugins'), { withFileTypes: true })) {
     const path = join('plugins', plugin.name);
@@ -202,7 +226,7 @@ try {
     'package.json',
     'LICENSE',
     'apps/web/dist',
-    'apps/runner/dist/werkbank-runner.mjs',
+    runnerBundle,
     'docs/solo-install.md',
     'docs/solo-test.md',
     'docs/team-upgrade.md',
@@ -235,21 +259,39 @@ try {
     );
   else
     console.warn('Node.js license file unavailable. Supply RUNLANE_NODE_LICENSE for distribution.');
-  const revision = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], {
-    encoding: 'utf8',
-  }).stdout?.trim();
-  if (/^[0-9a-f]{40}$/.test(revision ?? ''))
-    writeFileSync(join(stage, 'deploy/solo/revision'), revision + '\n');
-
+  writeFileSync(join(stage, 'deploy/solo/revision'), revision + '\n');
+  const target = {
+    version,
+    revision,
+    platform: process.platform,
+    arch: process.arch,
+    protocol: RUNNER_PROTOCOL_VERSION,
+  };
+  writeFileSync(join(stage, targetPath), JSON.stringify(target) + '\n');
+  if (windows)
+    writeFileSync(join(stage, 'deploy/solo/windows-links.json'), JSON.stringify(windowsLinks));
+  const files = inventoryFiles(stage);
+  const dependencies = [...packageDirectories].sort().map((directory) => {
+    const { name, version } = readJson(join(stage, directory, 'package.json'));
+    return { name, version, path: directory.split(sep).join('/') };
+  });
+  const runtimeVersion = process.versions.node;
+  const lockfileSha256 = digestBytes(readFileSync(join(root, 'pnpm-lock.yaml')));
+  const inventory =
+    JSON.stringify({ schema: 1, runtimeVersion, lockfileSha256, dependencies, files }) + '\n';
+  writeFileSync(join(stage, inventoryPath), inventory);
   mkdirSync(outputDir, { recursive: true });
   const archive = join(outputDir, artifact);
+  const lock = archive + '.lock';
+  writeFileSync(lock, '', { flag: 'wx' });
+  outputLock = lock;
   if (existsSync(archive) || existsSync(archive + '.json'))
     throw new Error(`Release already exists: ${archive}`);
   temporaryArchive = join(outputDir, `.${artifact}.${process.pid}.tmp`);
+  temporaryManifest = temporaryArchive + '.json';
   // Windows can create directory junctions as a regular user after extraction. The ZIP itself
   // contains only ordinary files and directories so Explorer can extract it without Developer Mode.
   if (windows) {
-    writeFileSync(join(stage, 'deploy/solo/windows-links.json'), JSON.stringify(windowsLinks));
     const literal = (value) => "'" + value.replaceAll("'", "''") + "'";
     const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory(${literal(stage)},${literal(temporaryArchive)})`;
     run('powershell.exe', [
@@ -278,17 +320,36 @@ try {
   if (!windows) run('tar', ['-czf', temporaryArchive, '-C', stage, '.']);
   const metadata = {
     schema: 1,
-    version,
-    protocol: RUNNER_PROTOCOL_VERSION,
-    platform: process.platform,
-    arch: process.arch,
+    ...target,
+    dirty,
+    node: runtimeVersion,
+    runner_version: runnerVersion,
+    lockfile_sha256: lockfileSha256,
     sha256: await archiveDigest(temporaryArchive),
-    unpacked_bytes: treeSize(stage),
+    archive_bytes: statSync(temporaryArchive).size,
+    unpacked_bytes:
+      files.reduce((total, file) => total + (file.bytes ?? 0), 0) + Buffer.byteLength(inventory),
+    inventory: {
+      path: inventoryPath,
+      bytes: Buffer.byteLength(inventory),
+      sha256: digestBytes(inventory),
+    },
   };
+  const manifest = JSON.stringify(metadata, null, 2) + '\n';
+  if (Buffer.byteLength(manifest) > releaseMetadataLimit)
+    throw new Error('Release manifest is too large');
+  writeFileSync(temporaryManifest, manifest, { flag: 'wx' });
   renameSync(temporaryArchive, archive);
-  writeFileSync(archive + '.json', JSON.stringify(metadata, null, 2) + '\n', { flag: 'wx' });
+  try {
+    renameSync(temporaryManifest, archive + '.json');
+  } catch (error) {
+    rmSync(archive, { force: true });
+    throw error;
+  }
   console.log(archive);
 } finally {
   if (temporaryArchive) rmSync(temporaryArchive, { force: true });
+  if (temporaryManifest) rmSync(temporaryManifest, { force: true });
+  if (outputLock) rmSync(outputLock, { force: true });
   rmSync(stage, { recursive: true, force: true });
 }

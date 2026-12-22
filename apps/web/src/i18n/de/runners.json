@@ -7,6 +7,14 @@
   "labels": "Labels",
   "maxParallel": "Gleichzeitig",
   "version": "Version",
+  "isolationLabel": "Gemeldete Isolation",
+  "noShellExecutors": "Ausführer ohne Shell",
+  "isolation": {
+    "unknown": "Unbekannt",
+    "none": "Keine",
+    "container": "Container",
+    "ephemeral_vm": "Kurzlebige VM"
+  },
   "seen": "Zuletzt gesehen",
   "kind": {
     "embedded": "im Server",
@@ -42,6 +50,7 @@
     "global_confirmation": "Bestätige vor dem Erstellen den Zugriff auf alle Projekte.",
     "pairing_https": "Verwende HTTPS oder localhost für die Gerätekopplung.",
     "team_scope": "Team-Runner brauchen ein Projekt und ein Ablaufdatum.",
+    "repair_required": "Erneuere den Runner-Zugang über die Gerätekopplung.",
     "example_scope": "Wähle einen gültigen Runner dieses Projekts.",
     "example_busy": "Zu viele Testläufe. Versuche es in einer Minute erneut."
   },

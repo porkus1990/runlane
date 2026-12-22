@@ -12,5 +12,7 @@
   "unknownCost": "Bei {{amount}} Läufen fehlen noch Kostenangaben. Die Summe ist vorläufig.",
   "spent": "Heute verbraucht: {{amount}}",
   "warning": "Mindestens 80 % des Tagesbudgets sind verbraucht.",
-  "exhausted": "Das Tagesbudget ist verbraucht. Neue Läufe warten bis morgen."
+  "exhausted": "Das Tagesbudget ist verbraucht. Neue Läufe warten bis morgen.",
+  "reserved": "Offen reserviert {{amount}}",
+  "available": "Verfügbar {{amount}}"
 }

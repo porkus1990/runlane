@@ -1,3 +1,4 @@
+import { BOUNDED_SOURCES } from '@werkbank/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +25,9 @@ export const workspaceProviderTypes = [
   'notion',
   'jira',
 ] as const;
+export const selectedSources = BOUNDED_SOURCES;
 const accountProfiles = [
+  ...selectedSources,
   'github',
   'gitea',
   'gitlab',
@@ -41,7 +44,9 @@ export function ConnectionAccess({ type }: { type: string }) {
     <dl className="space-y-1 text-sm">
       <div>
         <dt className="inline font-medium">{t('access.read')} · </dt>
-        <dd className="inline">{t(`access.reads.${type}`)}</dd>
+        <dd className="inline">
+          {selectedSources.includes(type) ? t('flows:access.' + type) : t(`access.reads.${type}`)}
+        </dd>
       </div>
       <div>
         <dt className="inline font-medium">{t('access.write')} · </dt>
@@ -57,8 +62,16 @@ export function ConnectionDetails({ connection }: { connection: PublicConnection
   const { t } = useTranslation('connections');
   const config = connection.config;
   const check = config['last_check'] as LastCheck | undefined;
-  const readOnly = workspaceProviderTypes.some((type) => type === connection.type);
-  const target = [config['tenant'], config['email'], config['base_url'], config['repository']]
+  const readOnly =
+    selectedSources.includes(connection.type) ||
+    workspaceProviderTypes.some((type) => type === connection.type);
+  const target = [
+    config['tenant'],
+    config['scope'],
+    config['email'],
+    config['base_url'],
+    config['repository'],
+  ]
     .filter((value): value is string => typeof value === 'string' && value !== '')
     .join(' · ');
   return (

@@ -1,0 +1,33 @@
+{
+  "title": "Überwachung",
+  "project": "Überwachtes Projekt",
+  "choose": "Projekt auswählen",
+  "range": "Zeitraum",
+  "ranges": { "1h": "Letzte Stunde", "6h": "Letzte 6 Stunden", "24h": "Letzte 24 Stunden" },
+  "metric": "Messgröße",
+  "metrics": {
+    "queued": "Wartende Läufe",
+    "duration": "Mittlere Laufdauer (Sekunden)",
+    "failures": "Fehlgeschlagene Läufe in der letzten Stunde",
+    "runners": "Erreichbare Runner",
+    "backup": "Letzte erfolgreiche automatische Sicherung",
+    "costCoverage": "Anteil der Läufe mit bestätigten Kosten",
+    "recovery": "Runner ohne Heartbeat"
+  },
+  "disabled": "Es sind keine Überwachungsziele aktiviert.",
+  "offline": "Überwachungsdaten sind offline nicht verfügbar.",
+  "missing": "Keine Messung",
+  "latest": "Letzter Messwert",
+  "samples": "Messwerte für diesen Zeitraum anzeigen",
+  "time": "Zeit",
+  "value": "Wert",
+  "refresh": "Messwerte aktualisieren",
+  "retry": "Erneut versuchen",
+  "dashboard": "Dashboard in Grafana öffnen",
+  "errors": {
+    "reconnect": "Der Zugang ist abgelaufen. Bitte den Anbieter neu verbinden.",
+    "target_hidden": "Das Ziel ist nicht verfügbar.",
+    "unavailable": "Der Anbieter hat keine gültigen Überwachungsdaten geliefert.",
+    "limited": "Zu viele Abfragen. Bitte später erneut versuchen."
+  }
+}

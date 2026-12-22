@@ -18,6 +18,7 @@ import {
 } from '@werkbank/runner-core';
 import { restrictionOf } from '@werkbank/runner-core/mcp';
 import {
+  executionProfileOf,
   isFinalStatus,
   RUNNER_PROTOCOL_VERSION,
   type Card,
@@ -35,6 +36,7 @@ import { gitService } from '../git/service.ts';
 import { primaryRepo } from '../runs/ready.ts';
 import { DEFAULT_MAX_COST_USD, DEFAULT_MAX_RUNTIME_MIN } from '../runs/settings.ts';
 import { runnerHub } from '../runners/hub.ts';
+import { executionCurrent } from '../runners/execution.ts';
 import { actionsApi, WORKFLOW_FILE, type ActionsApi, type WorkflowJob } from './actions-api.ts';
 
 export const CLOUD_EXECUTOR = 'cloud-github';
@@ -178,6 +180,22 @@ export class CloudRunner {
 
   #assign(assignment: Message<WireToRunner, 'assign'>): void {
     const { run, card, project, repo, prompt, secrets, limits, mcp_config } = assignment;
+    if (
+      executionProfileOf(project.defaults) !== 'trusted' ||
+      (assignment.execution_profile && assignment.execution_profile !== 'trusted')
+    ) {
+      this.#send({
+        type: 'finished',
+        run_id: run.id,
+        status: 'failed',
+        exit_reason: 'execution.profile_changed',
+        result: null,
+        usage: null,
+        session_ref: null,
+      });
+      this.#claim();
+      return;
+    }
     const restriction = restrictionOf(mcp_config);
     const job: Job = {
       // `plan` and `every_step` never get here (the run service refuses them); if one did, the
@@ -209,7 +227,13 @@ export class CloudRunner {
     const jobs: Job[] = [];
     for (const run of repos.runs.list()) {
       const id = RUN_URL.exec(run.workdir ?? '')?.[1];
-      if (run.runner_id !== runner.id || isFinalStatus(run.status) || !id) continue;
+      if (
+        run.runner_id !== runner.id ||
+        isFinalStatus(run.status) ||
+        !id ||
+        !executionCurrent(this.#ctx, run)
+      )
+        continue;
       const card = repos.cards.get(run.card_id)!;
       const project = repos.projects.get(card.project_id)!;
       const repo = primaryRepo(this.#ctx, project.id);

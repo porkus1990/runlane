@@ -1,8 +1,11 @@
+import { createHmac } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openDatabase } from '@werkbank/db';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
+import { buildApp } from '../app.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import { hashToken } from '../auth/tokens.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
@@ -16,6 +19,8 @@ let version = 'v1',
   revoke = false,
   fail = false,
   rotate = '';
+let jiraComment: { key: string; value: unknown }[] | undefined;
+let loseJiraReceipt = false;
 const page = '10000000000000000000000000000001';
 const mock: typeof fetch = async (input, init) => {
   expect(init?.redirect).toBe('error');
@@ -28,6 +33,37 @@ const mock: typeof fetch = async (input, init) => {
   }
   if (revoke) return new Response('private response ' + secret, { status: 403 });
   if (fail) throw new Error('dropped ' + secret);
+  if (url.startsWith('https://api.stripe.com/v1/')) {
+    expect(calls.at(-1)?.auth).toBe('Bearer rk_test_onlyFixture');
+    expect(init?.method).toBe('GET');
+    if (url.endsWith('/account')) return Response.json({ id: 'acct_Fixture' });
+    if (url.endsWith('/invoices/in_Demo'))
+      return Response.json({
+        id: 'in_Demo',
+        object: 'invoice',
+        livemode: version === 'live',
+        amount_due: 3850,
+        currency: 'eur',
+        status: version === 'v2' ? 'paid' : 'open',
+        customer_email: 'private@example.invalid',
+      });
+  }
+  if (url === 'https://api.figma.com/v1/files/testFile/nodes?ids=4%3A2&depth=2') {
+    expect(new Headers(init?.headers ?? {}).get('X-Figma-Token')).toBe(secret);
+    return Response.json({
+      version,
+      nodes: {
+        '4:2': {
+          document: {
+            id: '4:2',
+            name: 'Mobile view',
+            type: 'FRAME',
+            absoluteBoundingBox: { width: 390, height: 844 },
+          },
+        },
+      },
+    });
+  }
   if (url === 'https://api.linear.app/graphql')
     return Response.json(
       body.includes('mutation')
@@ -46,24 +82,32 @@ const mock: typeof fetch = async (input, init) => {
             },
           },
     );
-  if (url.includes('https://acme.atlassian.net/rest/api/3/issue/'))
-    return Response.json(
-      url.endsWith('/comment')
-        ? { id: '100' }
-        : {
-            id: '42',
-            key: 'ABC-2',
-            fields: {
-              summary: 'Jira',
-              updated: version,
-              status: { name: 'Doing' },
-              description: {
-                type: 'doc',
-                content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Task' }] }],
-              },
-            },
-          },
-    );
+  if (url.includes('https://acme.atlassian.net/rest/api/3/issue/')) {
+    if (url.includes('/comment?'))
+      return Response.json({
+        comments: jiraComment ? [{ id: '100', properties: jiraComment }] : [],
+        startAt: 0,
+        total: jiraComment ? 1 : 0,
+      });
+    if (url.endsWith('/comment')) {
+      jiraComment = JSON.parse(body).properties;
+      if (loseJiraReceipt) throw new Error('dropped after Jira saved the comment');
+      return Response.json({ id: '100' });
+    }
+    return Response.json({
+      id: '42',
+      key: 'ABC-2',
+      fields: {
+        summary: 'Jira',
+        updated: version,
+        status: { name: 'Doing' },
+        description: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Task' }] }],
+        },
+      },
+    });
+  }
   if (url === 'https://sentry.io/api/0/issues/42/')
     return Response.json({
       id: '42',
@@ -110,7 +154,7 @@ const mock: typeof fetch = async (input, init) => {
           trashed: false,
           mimeType: url.includes('doc1') ? 'application/vnd.google-apps.document' : 'text/plain',
         });
-  if (url === 'https://docs.googleapis.com/v1/documents/doc1')
+  if (url === 'https://docs.googleapis.com/v1/documents/doc1?includeTabsContent=true')
     return Response.json({
       documentId: 'doc1',
       body: {
@@ -126,6 +170,8 @@ beforeEach(async () => {
   calls.length = 0;
   version = 'v1';
   revoke = fail = false;
+  jiraComment = undefined;
+  loseJiraReceipt = false;
   rotate = '';
   dir = await mkdtemp(join(tmpdir(), 'runlane-flow-'));
   app = await createTestApp({ WERKBANK_DATA: dir, WERKBANK_BACKUP: '0' }, undefined, mock);
@@ -274,7 +320,7 @@ test('late response after credential replacement is rejected', async () => {
   expect(app.ctx.repos.cards.list()).toHaveLength(0);
 });
 test.each(['slack', 'teams'])(
-  '%s locks an uncertain delivery, a checked retry is idempotent',
+  '%s holds a delivery when execution cannot be ruled out',
   async (type) => {
     const { card } = await link(connect('sentry'), '42');
     const { id: connection } = await post('chat', { type, name: type, secret });
@@ -308,16 +354,66 @@ test.each(['slack', 'teams'])(
     expect(JSON.stringify(await pending())).not.toContain('Where?');
     const changed = { ...data, text: 'Where exactly?' };
     await post('send', { ...changed, hash: (await post('draft', changed)).hash }, 409);
-    await post('reconcile', { operation: preview.operation, performed: false });
+    const operation = preview.operation;
+    await post('reconcile', { operation, performed: false }, 400);
+    await post(
+      'reconcile',
+      { operation, performed: false, reason: 'Missing from the thread' },
+      409,
+    );
+    await post('reconcile', { operation, check: true }, 409);
+    await post('reconcile', { operation, performed: true, reason: 'Recipient verified message' });
     expect(await pending()).toEqual([]);
     fail = false;
     const hash = (await post('draft', data)).hash;
-    await post('send', { ...data, hash });
     await post('send', { ...data, hash }, 409);
-    expect(calls.filter((c) => c.body.includes('Where?'))).toHaveLength(3);
+    expect(calls.filter((c) => c.body.includes('Where?'))).toHaveLength(2);
     expect((await post('draft', data)).state).toBe('done');
   },
 );
+test('Jira receipt lookup resolves a committed comment after its response is lost', async () => {
+  const connection = connect('jira');
+  const { card } = await link(connection, 'ABC-2');
+  const input = { connection, card: card.ref, text: 'Inspect the receipt' };
+  const { operation, hash } = await post('draft', input);
+  loseJiraReceipt = true;
+  await post('send', { ...input, hash }, 409);
+  const config = app.ctx.config;
+  const file = join(dir, 'restart.db');
+  await app.ctx.db.$client.backup(file);
+  await app.close();
+  const db = openDatabase(file);
+  app = await buildApp({ config, db, fetcher: mock });
+  app.addHook('onClose', async () => db.$client.close());
+  await post('send', { ...input, hash }, 409);
+  expect(calls.filter(({ url, body }) => url.endsWith('/comment') && body)).toHaveLength(1);
+  const receipt = jiraComment;
+  jiraComment = undefined;
+  await post('reconcile', { operation, check: true }, 409);
+  expect((await post('draft', input)).state).toBe('pending');
+  jiraComment = receipt;
+  const member = app.ctx.repos.users.create({
+    role: 'member',
+    email: 'jira-reviewer@example.org',
+    name: 'Reviewer',
+    password_hash: 'unused',
+    passkeys: [],
+  });
+  app.ctx.repos.access.members.create({
+    user_id: member.id,
+    project_id: project,
+    role: 'reviewer',
+  });
+  const token = 'jira-reviewer-session';
+  app.ctx.repos.sessions.create({
+    user_id: member.id,
+    token_hash: hashToken(token),
+    expires_at: new Date(Date.now() + 60_000).toISOString(),
+  });
+  await post('reconcile', { operation, check: true }, 403, { [SESSION_COOKIE]: token });
+  expect(await post('reconcile', { operation, check: true })).toEqual({ state: 'done' });
+  expect((await post('draft', input)).state).toBe('done');
+});
 test('only an independent project reviewer can confirm the exact preview', async () => {
   const row = app.ctx.repos.projects.get(project)!;
   app.ctx.repos.projects.update(project, {
@@ -414,4 +510,82 @@ test('compact responses preserve default page size and reject oversized requests
     expect(last.rows ?? last.cards).toHaveLength(1);
     expect((await get('&limit=1001')).statusCode).toBe(400);
   }
+});
+test('a Figma read binds the selected file and creates only one idea without a run', async () => {
+  const account = app.ctx.connections.create(
+    { name: 'Design', type: 'figma', secret, config: { scope: 'testFile' } },
+    'system',
+  );
+  expect(account.secret_hint).toBeNull();
+  const { card, preview } = await link(account.id, '4:2');
+  expect(card.ref).toEqual('SAMPLE-1');
+  expect(preview.excerpt).toContain('390');
+  expect(app.ctx.repos.cards.list()[0]?.body).not.toContain('390');
+  expect((await link(account.id, '4:2')).card).toEqual(card);
+  expect(app.ctx.repos.runs.list()).toHaveLength(0);
+  expect(() =>
+    app.ctx.connections.update(account.id, { config: { scope: 'anotherFile' } }, 'system'),
+  ).toThrow();
+});
+test('Stripe test hooks deduplicate deliveries, retrieve the current invoice and never start a run', async () => {
+  const config = { scope: 'acct_Fixture' };
+  expect(() =>
+    app.ctx.connections.create(
+      { name: 'Stripe', type: 'stripe', config, secret: 'rk_live_notAccepted' },
+      'system',
+    ),
+  ).toThrow();
+  const account = app.ctx.connections.create(
+    { name: 'Stripe', type: 'stripe', config, secret: 'rk_test_onlyFixture' },
+    'system',
+  );
+  const url = '/api/stripe/' + account.id;
+  const signing = 'whsec_onlyFixture';
+  const registration = await post(url + '/hook', { project, signing });
+  expect(registration).toEqual({ enabled: true });
+  async function incoming(id: string, live = false, age = 0, password = signing) {
+    const ts = String(Math.floor(Date.now() / 1000) - age);
+    const raw = JSON.stringify({
+      id,
+      object: 'event',
+      type: version === 'v1' ? 'invoice.payment_failed' : 'invoice.paid',
+      livemode: live,
+      data: { object: { object: 'invoice', livemode: live, id: 'in_Demo', status: 'wrong' } },
+    });
+    const signature = createHmac('sha256', password)
+      .update(ts + '.' + raw)
+      .digest('hex');
+    const result = await app.inject({
+      method: 'POST',
+      url: url + '/events',
+      headers: {
+        'content-type': 'application/json',
+        'stripe-signature': 't=' + ts + ',v1=' + signature,
+      },
+      payload: raw,
+    });
+    expect(result.body).not.toContain(signing);
+    return result.statusCode;
+  }
+  expect(await incoming('evt_Test', false, 301)).toBe(403);
+  expect(await incoming('evt_Test', false, 0, 'other')).toBe(403);
+  expect(await incoming('evt_Test', true)).toBe(400);
+  expect(calls).toHaveLength(0);
+  expect(await incoming('evt_Test')).toBe(204);
+  expect(app.ctx.repos.cards.list()[0]?.body).toContain('"open"');
+  expect(await incoming('evt_Test')).toBe(204);
+  expect(calls).toHaveLength(2);
+  version = 'live';
+  expect(await incoming('evt_Next')).toBe(502);
+  version = 'v2';
+  expect(await incoming('evt_Next')).toBe(204);
+  const cards = app.ctx.repos.cards.list();
+  expect(cards).toHaveLength(1);
+  expect(cards[0]?.body).toContain('"paid"');
+  expect(JSON.stringify(cards)).not.toContain('private@');
+  expect(app.ctx.repos.runs.list()).toHaveLength(0);
+  expect((await app.inject({ method: 'DELETE', url: url + '/hook', cookies })).statusCode).toBe(
+    204,
+  );
+  expect(await incoming('evt_Another')).toBe(403);
 });

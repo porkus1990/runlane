@@ -6,17 +6,17 @@ import { createCard } from '../board/cards.ts';
 import { apiCard, cardRef, type ApiCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { revision } from '../flows/http.ts';
 import { ISSUE_SYNC_ACTOR } from '../issues/actor.ts';
 
 export const WEBHOOK_TYPE = 'automation_webhook';
 export const DELIVERY_JOB = 'automation.webhook_delivery';
 const MAX_ENDPOINTS = 20;
-const MAX_ATTEMPTS = 5;
 const LEASE_MS = 30_000;
 const TTL_MS = 30 * 24 * 60 * 60_000;
 const SIGNING_WINDOW = 300;
 const events = z.enum(['question.requested', 'run.failed', 'review.requested']);
-const state = z.enum(['queued', 'delivered', 'failed', 'cancelled']);
+const state = z.enum(['queued', 'sending', 'delivered', 'failed', 'cancelled', 'unknown']);
 const targetPath = z
   .string()
   .regex(/^\/webhook\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+$/)
@@ -44,21 +44,23 @@ const draft = z.strictObject({
   title: z.string().trim().min(1).max(300),
   body: z.string().max(20_000).default(''),
 });
+const eventPayload = z.object({
+  id: z.string(),
+  type: events,
+  version: z.literal(1),
+  occurred_at: z.string(),
+  project_id: z.string(),
+  card_id: z.string(),
+  path: z.string(),
+  run_id: z.string().optional(),
+});
 const delivery = z.object({
   endpoint_id: z.string(),
   state,
   status_code: z.number().nullable(),
-  event: z.object({
-    id: z.string(),
-    type: events,
-    version: z.literal(1),
-    occurred_at: z.string(),
-    project_id: z.string(),
-    card_id: z.string(),
-    path: z.string(),
-    run_id: z.string().optional(),
-  }),
+  event: eventPayload,
   finished_at: z.string().nullable(),
+  binding: z.object({ destination: z.string(), content: z.string() }).optional(),
 });
 type Delivery = z.output<typeof delivery>;
 type Notice = {
@@ -301,6 +303,19 @@ export function enqueueDelivery(ctx: AppContext, change: ServerEvent) {
       continue;
     const id = deliveryId(endpoint.id, key);
     if (ctx.repos.jobs.get(id)) continue;
+    const event = eventPayload.parse({
+      id: `event_${hash(key)}`,
+      version: 1,
+      occurred_at,
+      path,
+      ...fields,
+    });
+    let destination: string;
+    try {
+      destination = endpointRevision(ctx, endpoint);
+    } catch {
+      continue;
+    }
     ctx.repos.jobs.create({
       id,
       type: DELIVERY_JOB,
@@ -310,29 +325,45 @@ export function enqueueDelivery(ctx: AppContext, change: ServerEvent) {
         state: 'queued',
         status_code: null,
         finished_at: null,
-        event: { id: `event_${hash(key)}`, version: 1, occurred_at, path, ...fields },
+        event,
+        binding: { destination, content: hash(JSON.stringify(event)) },
       },
     });
   }
 }
 
 const readDelivery = (job: Job) => delivery.parse(job.payload);
+type OutboundEndpoint = Extract<
+  ReturnType<typeof listEndpoints>[number],
+  { direction: 'outbound' }
+>;
+
+function endpointRevision(ctx: AppContext, endpoint: OutboundEndpoint) {
+  return hash(
+    JSON.stringify([endpoint, revision(ctx, endpoint.id), revision(ctx, endpoint.connection_id)]),
+  );
+}
 
 export function deliveryHistory(ctx: AppContext) {
-  return ctx.repos.jobs.recentByType(DELIVERY_JOB, 100).map((job) => ({
-    id: job.id,
-    attempts: job.attempts,
-    next_at: job.run_at,
-    error: job.last_error,
-    ...readDelivery(job),
-  }));
+  return ctx.repos.jobs.recentByType(DELIVERY_JOB, 100).map((job) => {
+    const { binding, ...data } = readDelivery(job);
+    const legacy = !binding && job.attempts > 0 && ['failed', 'queued'].includes(data.state);
+    return {
+      id: job.id,
+      attempts: job.attempts,
+      next_at: job.run_at,
+      error: legacy ? 'unconfirmed' : job.last_error,
+      ...data,
+      state: legacy ? 'unknown' : data.state,
+    };
+  });
 }
 
 export function replay(ctx: AppContext, actor: Actor, id: string) {
   const job = ctx.repos.jobs.get(id);
   if (job?.type !== DELIVERY_JOB) throw notFound();
   const data = readDelivery(job);
-  if (data.state !== 'failed')
+  if (data.state !== 'failed' || !data.binding || job.last_error !== 'connection')
     throw new AppError(
       409,
       'automation-links.retry_state',
@@ -341,25 +372,35 @@ export function replay(ctx: AppContext, actor: Actor, id: string) {
   const endpoint = listEndpoints(ctx).find((candidate) => candidate.id === data.endpoint_id);
   if (
     endpoint?.direction !== 'outbound' ||
+    data.binding.destination !== endpointRevision(ctx, endpoint) ||
     tenantOf(ctx, endpoint.connection_id) !== endpoint.tenant ||
     ctx.repos.projects.get(endpoint.project_id)?.archived !== false
   )
     throw missingTenant();
-  ctx.db.transaction(() => {
-    ctx.repos.jobs.update(id, {
-      attempts: 0,
-      last_error: null,
-      run_at: new Date().toISOString(),
-      lease_until: null,
-      payload: { ...data, state: 'queued', status_code: null, finished_at: null },
-    });
-    ctx.repos.auditLog.create({
-      actor,
-      action: 'automation-webhook.replayed',
-      target: id,
-      details: { event_id: data.event.id },
-    });
-  });
+  ctx.db.transaction(
+    () => {
+      if (ctx.repos.jobs.get(id)?.payload.state !== 'failed')
+        throw new AppError(
+          409,
+          'automation-links.retry_state',
+          'Die Zustellung wurde bereits geändert.',
+        );
+      ctx.repos.jobs.update(id, {
+        attempts: 0,
+        last_error: null,
+        run_at: new Date().toISOString(),
+        lease_until: null,
+        payload: { ...data, state: 'queued', status_code: null, finished_at: null },
+      });
+      ctx.repos.auditLog.create({
+        actor,
+        action: 'automation-webhook.replayed',
+        target: id,
+        details: { event_id: data.event.id },
+      });
+    },
+    { behavior: 'immediate' },
+  );
 }
 
 function settle(
@@ -371,18 +412,11 @@ function settle(
   error: string | null,
   now: number,
 ) {
-  const finished_at = outcome === 'queued' ? null : new Date(now).toISOString();
+  const finished_at = outcome === 'unknown' ? null : new Date(now).toISOString();
   ctx.db.transaction(() => {
     ctx.repos.jobs.update(job.id, {
       lease_until: null,
       last_error: error,
-      ...(outcome === 'queued'
-        ? {
-            run_at: new Date(
-              now + Math.min(900_000, 30_000 * 4 ** (job.attempts - 1)),
-            ).toISOString(),
-          }
-        : {}),
       payload: { ...data, state: outcome, status_code: http, finished_at },
     });
     ctx.repos.auditLog.create({
@@ -401,7 +435,7 @@ function settle(
   });
 }
 
-/** One worker per app, with an on-disk lease and bounded retries across process restarts. */
+/** Recover interrupted claims from disk without replaying possible workflow writes. */
 export function deliveryWorker(ctx: AppContext) {
   let active: Promise<void> | null = null;
 
@@ -409,14 +443,21 @@ export function deliveryWorker(ctx: AppContext) {
     const endpoint = listEndpoints(ctx).find((value) => value.id === data.endpoint_id);
     if (
       endpoint?.direction !== 'outbound' ||
+      endpoint.project_id !== data.event.project_id ||
+      !endpoint.events.includes(data.event.type) ||
       ctx.repos.projects.get(endpoint.project_id)?.archived !== false
     ) {
       settle(ctx, job, data, 'cancelled', null, 'endpoint', now);
       return;
     }
+    const binding = data.binding;
     let secret: string;
     try {
       if (tenantOf(ctx, endpoint.connection_id) !== endpoint.tenant) throw missingTenant();
+      if (!binding || binding.destination !== endpointRevision(ctx, endpoint)) {
+        settle(ctx, job, data, 'cancelled', null, 'endpoint', now);
+        return;
+      }
       secret = ctx.connections.getSecret(endpoint.id, {
         actor: 'system',
         purpose: 'automation-webhook.deliver',
@@ -427,6 +468,10 @@ export function deliveryWorker(ctx: AppContext) {
     }
     const timestamp = String(Math.floor(now / 1000));
     const body = JSON.stringify(data.event);
+    if (binding.content !== hash(body)) {
+      settle(ctx, job, data, 'cancelled', null, 'endpoint', now);
+      return;
+    }
     let status: number | null = null;
     try {
       const response = await ctx.fetcher(
@@ -447,40 +492,43 @@ export function deliveryWorker(ctx: AppContext) {
       status = response.status;
       await response.body?.cancel().catch(() => {});
     } catch {
-      // Transport failures and missing acknowledgements are repeatable with the same event ID.
+      // n8n workflow code may have run before the acknowledgement was lost.
     }
     if (status !== null && status >= 200 && status < 300) {
       settle(ctx, job, data, 'delivered', status, null, now);
       return;
     }
-    const retryable =
-      status === null || status === 408 || status === 425 || status === 429 || status >= 500;
-    settle(
-      ctx,
-      job,
-      data,
-      retryable && job.attempts < MAX_ATTEMPTS ? 'queued' : 'failed',
-      status,
-      status === null ? 'unreachable' : 'http',
-      now,
-    );
+    settle(ctx, job, data, 'unknown', status, 'unconfirmed', now);
   }
 
   async function cycle(now: number) {
     const time = new Date(now).toISOString();
     ctx.repos.jobs.pruneWebhookHistory(DELIVERY_JOB, new Date(now - TTL_MS).toISOString());
     for (const original of ctx.repos.jobs.webhookDue(DELIVERY_JOB, time, 25)) {
-      const data = readDelivery(original);
       const started = Math.max(now, Date.now());
-      if (original.attempts >= MAX_ATTEMPTS) {
-        settle(ctx, original, data, 'failed', null, 'interrupted', started);
-        continue;
-      }
-      const job = ctx.repos.jobs.update(original.id, {
-        attempts: original.attempts + 1,
-        lease_until: new Date(started + LEASE_MS).toISOString(),
-      })!;
-      await send(job, data, started);
+      const job = ctx.db.transaction(
+        () => {
+          const current = ctx.repos.jobs.get(original.id);
+          if (!current || (current.lease_until && current.lease_until > time)) return;
+          const data = readDelivery(current);
+          if (data.state === 'sending' || (data.state === 'queued' && current.attempts > 0)) {
+            settle(ctx, current, data, 'unknown', null, 'unconfirmed', started);
+            return;
+          }
+          if (data.state !== 'queued') return;
+          if (!data.binding) {
+            settle(ctx, current, data, 'cancelled', null, 'endpoint', started);
+            return;
+          }
+          return ctx.repos.jobs.update(current.id, {
+            attempts: current.attempts + 1,
+            lease_until: new Date(started + LEASE_MS).toISOString(),
+            payload: { ...data, state: 'sending' },
+          });
+        },
+        { behavior: 'immediate' },
+      );
+      if (job) await send(job, readDelivery(job), started);
     }
   }
   return {

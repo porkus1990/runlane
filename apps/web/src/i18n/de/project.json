@@ -23,11 +23,29 @@
   "onlyConnection": "Die einzige Verbindung dieses Anbieters",
   "link": "Repository verknüpfen",
   "commands": "Befehle",
+  "execution": {
+    "label": "Ausführungsprofil",
+    "untrusted": "Dieses Projekt führt fremden oder nicht vertrauenswürdigen Code aus",
+    "trusted": "Vertrauenswürdig",
+    "trusted_hint": "Der Agent und die Befehle arbeiten mit den Rechten des Runners.",
+    "isolated": "Isoliert",
+    "isolated_hint": "Läufe benötigen einen freigegebenen kurzlebigen VM-Runner.",
+    "no_shell": "Ohne Shell",
+    "no_shell_hint": "Shell, Projektbefehle und automatische Veröffentlichung sind gesperrt.",
+    "unknown_profile": "Das gespeicherte Ausführungsprofil ist ungültig. Wähle ein gültiges Profil in den Projekteinstellungen.",
+    "vm_unavailable": "Kein freigegebener kurzlebiger VM-Runner für dieses Projekt verfügbar.",
+    "no_shell_runner": "Kein passender Runner für einen Lauf ohne Shell verfügbar."
+  },
   "commandsHint": "Laufen auf dem Runner mit dessen Rechten. Nur eintragen, was du selbst ausführen würdest.",
   "setupCommand": "Einrichtung vor dem Lauf",
   "testCommand": "Tests nach dem Lauf",
   "saveCommands": "Befehle speichern",
   "saved": "Gespeichert.",
   "requireChecks": "Erfolgreiche GitHub-Checks für Abnahme und Merge voraussetzen",
-  "independent": "Externe Agentenaktionen von einer anderen Person als dem Auftraggeber freigeben lassen"
+  "independent": "Externe Agentenaktionen von einer anderen Person als dem Auftraggeber freigeben lassen",
+  "modelDataClass": {
+    "label": "Datenklasse für Modelle",
+    "standard": "Standard",
+    "restricted": "Beschränkt auf ausgewiesene Modelle eingebetteter Runner"
+  }
 }

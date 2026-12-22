@@ -45,7 +45,7 @@ function RunView({ id }: { id: string }) {
   }
   if (!detail.data) return <p className="text-muted">{t('common:loading')}</p>;
   const edit = detail.data.permissions?.edit ?? true;
-  const { run, card } = detail.data;
+  const { run, card, knowledge, context_stale } = detail.data;
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
   const question = items.findLast((i) => i.kind === 'message' && i.role === 'assistant');
   const reason = run.exit_reason && run.status !== 'cancelled' ? run.exit_reason : null;
@@ -113,6 +113,19 @@ function RunView({ id }: { id: string }) {
       <Panel className="flex flex-col gap-4">
         <RunFacts run={run} runner={runners.data?.find((r) => r.id === run.runner_id)?.name} />
         <RunResult run={run} />
+        {!!knowledge?.length && (
+          <section>
+            <h2 className="font-semibold">{t('planning:runSources')}</h2>
+            <ul>
+              {knowledge.map((ref) => (
+                <li className="break-all" key={ref.entry_id}>
+                  {ref.entry_id} · v{ref.version}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {context_stale && <p role="status">{t('planning:errors.knowledge_stale')}</p>}
       </Panel>
 
       <section className="flex flex-col gap-2">

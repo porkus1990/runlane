@@ -13,6 +13,7 @@ import { meQuery } from '../../lib/auth.ts';
 import { cardRunsQuery, useAutomation, useLiveRuns, useRunAction } from '../../runs/api.ts';
 import { formatCost } from '../../runs/format.ts';
 import { Button } from '../Button.tsx';
+import { StartCost, costBlocksStart } from '../run/CostPreview.tsx';
 import { RunActions } from '../run/RunActions.tsx';
 import { StatusBadge } from '../run/StatusBadge.tsx';
 import { formatTime } from './actor.ts';
@@ -109,6 +110,15 @@ export function CardRuns({
             queued={latest?.status === 'queued'}
           />
         )}
+      {board && !readOnly && !card.archived && (
+        <Link
+          className="btn"
+          to={'/projects/' + board.project.slug + '/planning'}
+          search={{ source: card.id }}
+        >
+          {t('planning:planTitle')}
+        </Link>
+      )}
       <h3 className="font-semibold">{t('list.title')}</h3>
       {data.error && <Recovery error={data.error} />}
       {!!data.data?.waiting_for.length && (
@@ -147,12 +157,16 @@ export function CardRuns({
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
       )}
       {!readOnly && latest && <RunActions key={latest.id} run={latest} answer={false} />}
+      {data.data?.cost_error && <p role="alert">{t('planning:errors.' + data.data.cost_error)}</p>}
+      {!readOnly && !open && !card.archived && <StartCost cost={data.data?.cost} />}
       {!readOnly && !open && !card.archived && data.data && (
         <Button
           variant="primary"
           className="self-start brand"
           disabled={
             start.isPending ||
+            !!data.data.cost_error ||
+            costBlocksStart(data.data.cost) ||
             data.data.waiting_for.length > 0 ||
             !card.body.trim() ||
             (card.kind === 'code' && !board?.repos.length)

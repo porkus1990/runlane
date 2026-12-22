@@ -2,7 +2,15 @@
  * Repositories and commands of a project. The server accepts changes of both only from the
  * logged-in owner: they decide what runs on a runner and where the code goes.
  */
-import type { Project, ProjectRepo, PublicConnection } from '@werkbank/shared';
+import {
+  executionProfileOf,
+  executionProfileSchema,
+  USD_MICROS,
+  usdMicros,
+  type Project,
+  type ProjectRepo,
+  type PublicConnection,
+} from '@werkbank/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,21 +28,45 @@ function Commands({ project }: { project: Project }) {
   const client = useQueryClient();
   const [independent, setIndependent] = useState(!!project.defaults.independent_approval);
   const [requireChecks, setRequireChecks] = useState(project.defaults.require_pr_checks !== false);
+  const [untrusted, setUntrusted] = useState(project.defaults.untrusted_code === true);
+  const [profile, setProfile] = useState(executionProfileOf(project.defaults));
+  const [strict, setStrict] = useState(project.defaults.strict_budget === true);
+  const [dataClass, setDataClass] = useState(project.defaults.model_data_class ?? 'standard');
+  const [daily, setDaily] = useState(
+    project.defaults.daily_budget_micros === undefined
+      ? ''
+      : String(project.defaults.daily_budget_micros / USD_MICROS),
+  );
   const [setup, setSetup] = useState(project.defaults.setup_command ?? '');
   const [test, setTest] = useState(project.defaults.test_command ?? '');
   const save = useMutation({
     mutationFn: () => {
-      const { setup_command: _setup, test_command: _test, ...rest } = project.defaults;
+      const {
+        setup_command: _setup,
+        test_command: _test,
+        daily_budget_micros: _daily,
+        ...rest
+      } = project.defaults;
       const defaults = {
         ...rest,
         require_pr_checks: requireChecks,
         independent_approval: independent,
+        strict_budget: strict,
+        model_data_class: dataClass,
+        execution_profile: untrusted ? 'isolated' : profile,
+        untrusted_code: untrusted,
+        ...(daily !== '' ? { daily_budget_micros: usdMicros(Number(daily)) } : {}),
         ...(setup.trim() ? { setup_command: setup.trim() } : {}),
         ...(test.trim() ? { test_command: test.trim() } : {}),
       };
       return api(`/projects/${project.id}`, { method: 'PATCH', body: { defaults } });
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ['board'] }),
+    onSuccess: () =>
+      Promise.all(
+        ['board', 'projects', 'runs', 'workspace'].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -44,6 +76,48 @@ function Commands({ project }: { project: Project }) {
   return (
     <form onSubmit={submit} className="flex flex-col gap-3">
       <h3 className="font-semibold">{t('commands')}</h3>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={untrusted}
+          onChange={(e) => {
+            setUntrusted(e.target.checked);
+            if (e.target.checked) setProfile('isolated');
+          }}
+        />
+        {t('execution.untrusted')}
+      </label>
+      <Select
+        label={t('execution.label')}
+        value={profile ?? ''}
+        disabled={untrusted}
+        onChange={(e) => {
+          setProfile(executionProfileSchema.parse(e.target.value));
+        }}
+      >
+        {profile === null && (
+          <option value="" disabled>
+            {t('execution.unknown_profile')}
+          </option>
+        )}
+        {executionProfileSchema.options.map((value) => (
+          <option key={value} value={value}>
+            {t('execution.' + value)}
+          </option>
+        ))}
+      </Select>
+      {profile && <p className="text-sm text-muted">{t('execution.' + profile + '_hint')}</p>}
+      <Select
+        label={t('modelDataClass.label')}
+        value={dataClass}
+        onChange={(event) =>
+          setDataClass(event.target.value === 'restricted' ? 'restricted' : 'standard')
+        }
+      >
+        <option value="standard">{t('modelDataClass.standard')}</option>
+        <option value="restricted">{t('modelDataClass.restricted')}</option>
+      </Select>
       <p className="text-sm text-muted">{t('commandsHint')}</p>
       <Field label={t('setupCommand')} value={setup} onChange={(e) => setSetup(e.target.value)} />
       <Field label={t('testCommand')} value={test} onChange={(e) => setTest(e.target.value)} />
@@ -65,7 +139,24 @@ function Commands({ project }: { project: Project }) {
         />
         {t('independent')}
       </label>
-      <Button type="submit" variant="secondary" disabled={save.isPending}>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={strict}
+          onChange={(e) => setStrict(e.target.checked)}
+        />
+        {t('costs:strictToggle')}
+      </label>
+      <Field
+        label={t('costs:projectLimit')}
+        type="number"
+        step="0.000001"
+        min={0}
+        value={daily}
+        onChange={(e) => setDaily(e.target.value)}
+      />
+      <Button type="submit" variant="secondary" disabled={save.isPending || profile === null}>
         {t('saveCommands')}
       </Button>
       {save.isSuccess && (

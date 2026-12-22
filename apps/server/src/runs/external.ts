@@ -77,23 +77,38 @@ export function resolveExternal(
   cardId: string,
   operationId: string,
   performed: boolean,
+  reason: string,
   actor: Actor,
 ) {
-  const event = unresolved(ctx.repos.cardEvents.listByCard(cardId)).find(
-    (e) => e.id === operationId,
+  ctx.db.transaction(
+    () => {
+      const event = unresolved(ctx.repos.cardEvents.listByCard(cardId)).find(
+        (e) => e.id === operationId,
+      );
+      const run = event && ctx.repos.runs.get(String(event.payload.run_id));
+      if (
+        !run ||
+        run.card_id !== cardId ||
+        !isFinalStatus(run.status) ||
+        runnerHub(ctx).hasAssignedRun(run.id)
+      )
+        throw needsReview();
+      const payload = {
+        run_id: run.id,
+        operation_id: operationId,
+        performed,
+        reason: ctx.redactor.redact(reason),
+      };
+      ctx.repos.cardEvents.create({ card_id: cardId, type: 'external_resolved', actor, payload });
+      ctx.repos.auditLog.create({
+        action: 'external.resolved',
+        target: cardId,
+        actor,
+        details: payload,
+      });
+    },
+    { behavior: 'immediate' },
   );
-  const run = event && ctx.repos.runs.get(String(event.payload.run_id));
-  if (!run || !isFinalStatus(run.status) || runnerHub(ctx).hasAssignedRun(run.id)) {
-    throw needsReview();
-  }
-  const payload = { run_id: run.id, operation_id: operationId, performed };
-  ctx.repos.cardEvents.create({ card_id: cardId, type: 'external_resolved', actor, payload });
-  ctx.repos.auditLog.create({
-    action: 'external.resolved',
-    target: cardId,
-    actor,
-    details: payload,
-  });
   ctx.events.publish({
     type: 'card.updated',
     project_id: ctx.repos.cards.get(cardId)!.project_id,

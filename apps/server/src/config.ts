@@ -15,7 +15,8 @@ const envSchema = z.object({
   WERKBANK_OIDC_CLIENT_SECRET: optional(z.string().min(1)),
   WERKBANK_OIDC_OWNER_SUB: optional(z.string().min(1)),
   WERKBANK_OIDC_REQUIRED: optional(z.enum(['0', '1'])),
-  WERKBANK_OIDC_MFA_ACR: optional(z.string().min(1)),
+  WERKBANK_OIDC_MFA_ACR: optional(z.string().regex(/^\S+$/)),
+  WERKBANK_OIDC_MFA_MAX_AGE_SECONDS: optional(z.coerce.number().int().positive()),
   WERKBANK_TEAM: optional(z.enum(['0', '1'])),
   WERKBANK_EMBEDDED_RUNNER: optional(z.enum(['0', '1'])),
   WERKBANK_RUNNER_PAIRING: optional(z.enum(['0', '1'])),
@@ -51,6 +52,7 @@ const envSchema = z.object({
   /** Fixes the one-time setup token; meant for automated tests. */
   WERKBANK_SETUP_TOKEN: optional(z.string().min(16)),
   WERKBANK_WEB_DIST: optional(z.string()),
+  WERKBANK_BROWSER_EVIDENCE: optional(z.string()),
 });
 
 export interface Config {
@@ -61,6 +63,7 @@ export interface Config {
     owner: string;
     required: boolean;
     acr?: string;
+    maxAgeSeconds?: number;
   };
   team: boolean;
   embeddedRunner: boolean;
@@ -85,6 +88,7 @@ export interface Config {
   setupToken: string | null;
   /** Built web app; served only if it contains an index.html. */
   webDist: string;
+  browserEvidenceDir?: string;
 }
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -110,8 +114,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     WERKBANK_OIDC_CLIENT_SECRET: secret,
     WERKBANK_OIDC_OWNER_SUB: owner,
     WERKBANK_OIDC_MFA_ACR: acr,
+    WERKBANK_OIDC_MFA_MAX_AGE_SECONDS: maxAge,
   } = e;
   const required = e.WERKBANK_OIDC_REQUIRED === '1';
+  if ((required || maxAge !== undefined) && !acr)
+    throw new Error('Verbindliche OIDC-Anmeldung erfordert WERKBANK_OIDC_MFA_ACR.');
   if (issuer || client || secret || owner || required || acr) {
     if (
       !issuer ||
@@ -126,7 +133,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       throw new Error(
         'OIDC erfordert HTTPS, eine öffentliche Origin, Issuer, Client-ID, Secret und Besitzer-Subjekt.',
       );
-    oidc = { issuer, client, secret, owner, required, acr };
+    oidc = {
+      issuer,
+      client,
+      secret,
+      owner,
+      required,
+      acr,
+      maxAgeSeconds: acr ? (maxAge ?? 900) : undefined,
+    };
   }
   const password = e.WERKBANK_OWNER_PASSWORD;
   const dataDir = resolve(ROOT, e.WERKBANK_DATA ?? 'data');
@@ -153,6 +168,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     logLevel: e.WERKBANK_LOG_LEVEL ?? 'info',
     owner: email && password ? { email, password } : null,
     setupToken: e.WERKBANK_SETUP_TOKEN ?? null,
+    ...(e.WERKBANK_BROWSER_EVIDENCE
+      ? { browserEvidenceDir: resolve(ROOT, e.WERKBANK_BROWSER_EVIDENCE) }
+      : {}),
     webDist: resolve(ROOT, e.WERKBANK_WEB_DIST ?? 'apps/web/dist'),
   };
 }

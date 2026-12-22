@@ -30,5 +30,41 @@
   },
   "save": "Save",
   "reset": "Restore defaults",
-  "saved": "Saved."
+  "saved": "Saved.",
+  "report": {
+    "title": "Cost and outcome quality",
+    "help": "All attempts per card last completed in this period. Missing prices prevent cost comparisons. Suggestions never change model rules.",
+    "project": "Project",
+    "select": "Choose a project",
+    "window": "Period",
+    "days": "{{n}} days",
+    "loading": "Loading report …",
+    "empty": "No completed work in this period.",
+    "unknown": "Mixed or unknown",
+    "normal": "Normal risk",
+    "high": "Elevated risk",
+    "counts": "{{orders}} orders · {{accepted}} accepted · {{first}} on the first attempt · {{retries}} further attempts",
+    "price": "Recorded {{total}} · per acceptance {{unit}} · standard deviation per order {{spread}} · {{missing}} incomplete",
+    "comparison": "For {{executor}} ({{kind}}), {{to}} cost less per acceptance than {{from}} over at least 20 orders per model. Observe for a week before changing rules.",
+    "download": "Download evidence as JSON"
+  },
+  "taskRanking": "Suggest a model tier for labeled tasks",
+  "selection": {
+    "model": "Model ID",
+    "rule": "Selection rule",
+    "alternatives": "Eligible alternatives",
+    "price": "Price version",
+    "independentReview": "This security change requires independent review.",
+    "rules": {
+      "manual": "Manual selection",
+      "configured": "Rule {{number}}",
+      "documentation": "Documentation",
+      "style": "Simple styles",
+      "complex": "Complex bug, architecture, or security",
+      "default": "Standard selection"
+    }
+  },
+  "errors": {
+    "ineligible": "No suitable model is available for this task."
+  }
 }

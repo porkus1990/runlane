@@ -1,6 +1,7 @@
+import { StartCost, costBlocksStart } from '../components/run/CostPreview.tsx';
 import { isPractice } from '../lib/practice.ts';
 import { useNotice } from '../app/notice.ts';
-import { isFinalStatus } from '@werkbank/shared';
+import { executionProfileOf, isFinalStatus } from '@werkbank/shared';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.ts';
@@ -64,8 +65,11 @@ function Task() {
   if (!item || card.project_id !== board.data.project.id)
     return <p>{t('common:notFound.title')}</p>;
   const project = board.data.project;
+  const projectProfile = executionProfileOf(project.defaults);
   const ready =
     item.blocked &&
+    projectProfile !== 'isolated' &&
+    projectProfile !== null &&
     !item.missingBody &&
     !item.missingRepo &&
     !item.missingRunner &&
@@ -123,9 +127,10 @@ function Task() {
 function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean }) {
   const { t } = useTranslation('workspace');
   const client = useQueryClient();
+  const [reasons, setReasons] = useState<Record<string, string>>({});
   const runs = useQuery(cardRunsQuery(detail.card.ref));
   const save = useMutation({
-    mutationFn: (body: { operation_id: string; performed: boolean }) =>
+    mutationFn: (body: { operation_id: string; performed: boolean; reason: string }) =>
       api('/cards/' + detail.card.id + '/resolve-external', { method: 'POST', body }),
     onSuccess: () => client.invalidateQueries({ queryKey: ['card'] }),
   });
@@ -143,21 +148,36 @@ function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean 
               </p>
               <p>{owner ? t('checkProvider') : t('owner')}</p>
               {owner && (
-                <div className="options">
-                  {[true, false].map((performed) => (
-                    <button
-                      key={String(performed)}
-                      className="btn"
-                      disabled={save.isPending}
-                      onClick={() => {
-                        if (confirm(t(performed ? 'confirmPerformed' : 'confirmAbsent')))
-                          save.mutate({ operation_id: op.id, performed });
-                      }}
-                    >
-                      {t(performed ? 'performed' : 'absent')}
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <label className="grid gap-1">
+                    {t('externalDecisionReason')}
+                    <input
+                      className="rounded-control border border-border bg-bg p-2"
+                      maxLength={500}
+                      value={reasons[op.id] ?? ''}
+                      onChange={(event) => setReasons({ ...reasons, [op.id]: event.target.value })}
+                    />
+                  </label>
+                  <div className="options">
+                    {[true, false].map((performed) => (
+                      <button
+                        key={String(performed)}
+                        className="btn"
+                        disabled={save.isPending || (reasons[op.id]?.trim().length ?? 0) < 8}
+                        onClick={() => {
+                          if (confirm(t(performed ? 'confirmPerformed' : 'confirmAbsent')))
+                            save.mutate({
+                              operation_id: op.id,
+                              performed,
+                              reason: reasons[op.id]!,
+                            });
+                        }}
+                      >
+                        {t(performed ? 'performed' : 'absent')}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
               {save.error && <Recovery error={save.error} />}
             </div>
@@ -188,6 +208,10 @@ function TaskBody({
   const runs = useQuery({ ...cardRunsQuery(card.ref), refetchInterval: 15000 });
   const latest = runs.data?.runs.at(-1);
   const cap = runs.data?.capacity;
+  const profile = executionProfileOf(board.project.defaults);
+  const executionBlock =
+    cap?.reason ??
+    (profile === 'isolated' ? 'vm_unavailable' : profile === null ? 'unknown_profile' : null);
   const executor =
     cap?.executor ??
     latest?.executor ??
@@ -222,8 +246,17 @@ function TaskBody({
   const config = useUpdateAgentConfig(card.ref);
   const action = useRunAction();
   const { waiting, question } = useQuestion(detail);
-  const googleQuestion =
-    !!question?.body && /google/i.test(question.body) && /mail|login|anmeld/i.test(question.body);
+  const optionEvent =
+    question &&
+    detail.events.findLast(
+      (e) => e.type === 'question_options' && e.payload.question_id === question.id,
+    );
+  const choices = optionEvent?.payload.choices as
+    import('@werkbank/shared').QuestionChoices | undefined;
+  const [picked, setPicked] = useState<{ questionId: string; optionId: string }>();
+  const chosen = choices?.options.find(
+    (o) => o.id === picked?.optionId && question?.id === picked?.questionId,
+  );
   const putContext = (context: string) =>
     setText((draft) => [draft.trim(), context].filter(Boolean).join('\n\n').slice(0, 600));
   const close = () => setDialog('');
@@ -261,7 +294,9 @@ function TaskBody({
             ok: !!runner && cap.status !== 'offline',
             icon: 'Cpu',
             title: t('assign'),
-            hint: t('runnerHint', { agent }),
+            hint: executionBlock
+              ? t('project:execution.' + executionBlock)
+              : t('runnerHint', { agent }),
             action: t('choose'),
             done: runner?.name,
             value: signedIn
@@ -334,8 +369,11 @@ function TaskBody({
   const canStart =
     ready &&
     canEdit &&
+    !executionBlock &&
     !!runs.data &&
     !runs.data.waiting_for.length &&
+    !runs.data.cost_error &&
+    !costBlocksStart(runs.data.cost) &&
     (!owner || !auto.isPending) &&
     !auto.data?.paused &&
     !action.isPending &&
@@ -391,6 +429,13 @@ function TaskBody({
                 )}
               </div>
             ))}
+            {runs.data?.cost_error && (
+              <p role="alert">{t('planning:errors.' + runs.data.cost_error)}</p>
+            )}
+            <StartCost cost={runs.data?.cost} />
+            {executionBlock && !cap && (
+              <p role="status">{t('project:execution.' + executionBlock)}</p>
+            )}
             <div className="between start">
               <span>
                 {runs.data?.waiting_for.length
@@ -529,17 +574,23 @@ function TaskBody({
         {waiting && canEdit ? (
           <>
             <div className="options">
-              {googleQuestion ? (
-                <>
-                  <button className="btn" onClick={() => setText(t('keepGoogle'))}>
-                    <Glyph name="Check" size={16} />
-                    {t('keep')}
+              {choices && question ? (
+                choices.options.map((o, index) => (
+                  <button
+                    key={o.id}
+                    className="btn"
+                    type="button"
+                    aria-pressed={chosen?.id === o.id}
+                    onClick={() => {
+                      setPicked({ questionId: question.id, optionId: o.id });
+                      setText(o.answer);
+                    }}
+                  >
+                    <Glyph name={index === 0 ? 'Check' : 'Minus'} size={16} />
+                    {o.label}
+                    {choices.recommended_option_id === o.id ? ' · ' + t('recommendedChoice') : ''}
                   </button>
-                  <button className="btn" onClick={() => setText(t('onlyMail'))}>
-                    <Glyph name="Minus" size={16} />
-                    {t('mail')}
-                  </button>
-                </>
+                ))
               ) : (
                 <>
                   <button
@@ -567,6 +618,8 @@ function TaskBody({
                 </>
               )}
             </div>
+            {choices?.rationale && <p>{choices.rationale}</p>}
+            {chosen?.consequence && <p>{chosen.consequence}</p>}
             <label>
               {t('reply')}
               <textarea
@@ -585,7 +638,13 @@ function TaskBody({
                   return;
                 }
                 action.mutate(
-                  { type: 'input', id: waiting.id, text: text.trim() },
+                  {
+                    type: 'input',
+                    id: waiting.id,
+                    text: text.trim(),
+                    ...(question && { question_id: question.id }),
+                    ...(chosen && { option_id: chosen.id }),
+                  },
                   {
                     onSuccess: () => {
                       notify(t(isPractice ? 'demo:practice.replied' : 'answerSaved'));

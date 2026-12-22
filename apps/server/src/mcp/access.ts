@@ -8,6 +8,7 @@ import type { Run } from '@werkbank/shared';
 import { isFinalStatus } from '@werkbank/shared';
 import { hashToken, randomToken, safeEqual } from '../auth/tokens.ts';
 import type { AppContext } from '../context.ts';
+import { executionCurrent } from '../runners/execution.ts';
 
 const PREFIX = 'wbr_';
 /** On top of the run's maximum runtime, for setup and shutdown. */
@@ -36,5 +37,6 @@ export function runOfToken(ctx: AppContext, token: string, now = Date.now()): Ru
   const expires = payload?.token_expires_at;
   if (typeof hash !== 'string' || typeof expires !== 'string') return null;
   if (Date.parse(expires) < now || !safeEqual(hash, hashToken(token))) return null;
+  if (!executionCurrent(ctx, run)) return null;
   return run;
 }

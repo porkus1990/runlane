@@ -13,7 +13,8 @@ export class LiveAccess {
     const remove = () => {
       clearTimeout(timer);
       listeners.delete(stop);
-      if (!listeners.size) this.#connections.delete(key);
+      if (!listeners.size && this.#connections.get(key) === listeners)
+        this.#connections.delete(key);
     };
     const stop = () => {
       remove();

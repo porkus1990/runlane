@@ -243,6 +243,8 @@ function Item({ runner }: { runner: Runner }) {
     [t('labels'), capabilities.labels.join(', ')],
     [t('maxParallel'), String(limits.max_parallel)],
     [t('version'), runner.version ?? ''],
+    [t('isolationLabel'), t('isolation.' + (capabilities.execution?.isolation ?? 'unknown'))],
+    [t('noShellExecutors'), capabilities.execution?.no_shell.join(', ') ?? ''],
     [t('seen'), runner.last_seen_at ? formatTime(runner.last_seen_at) : ''],
   ];
   return (

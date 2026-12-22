@@ -7,3 +7,4 @@ export * as schema from './schema/index.ts';
 export { seedDemo } from './seed.ts';
 /** ULID for records that are not rows of their own (e.g. the analyses of an import). */
 export { ulid as newId } from 'ulid';
+export type { BudgetHold, PriceVersion } from './repositories/costs.ts';

@@ -13,6 +13,7 @@ import { callHash } from '@werkbank/mcp-gateway';
 import { FOREIGN_NOTICE, isForeignCard, isForeignComment } from '@werkbank/prompts';
 import {
   approvalKindSchema,
+  questionChoicesSchema,
   cardPrioritySchema,
   isFinalStatus,
   type Card,
@@ -151,12 +152,12 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
     'ask_user',
     {
       description:
-        'Dem Menschen eine Rückfrage stellen. Danach sofort den Zug beenden: Die Antwort kommt als neue Nachricht in derselben Sitzung.',
-      inputSchema: z.object({ question: text }),
+        'Dem Menschen eine Rückfrage stellen. Optional mit choices passende editierbare Antworten, Folgen und eine begründete Empfehlung anbieten. Danach sofort den Zug beenden: Die Antwort kommt als neue Nachricht in derselben Sitzung.',
+      inputSchema: z.object({ question: text, choices: questionChoicesSchema.optional() }),
     },
-    guarded(({ question }) => {
+    guarded(({ question, choices }) => {
       noOpenQuestion();
-      service.askUser(run.id, question);
+      service.askUser(run.id, question, choices);
       return reply(
         'Die Frage steht an der Karte. Beende jetzt deinen Zug ohne weitere Arbeit; die Antwort kommt als neue Nachricht.',
       );

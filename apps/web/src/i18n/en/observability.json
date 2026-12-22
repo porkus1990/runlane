@@ -1,0 +1,33 @@
+{
+  "title": "Monitoring",
+  "project": "Monitored project",
+  "choose": "Select a project",
+  "range": "Time window",
+  "ranges": { "1h": "Last hour", "6h": "Last 6 hours", "24h": "Last 24 hours" },
+  "metric": "Metric",
+  "metrics": {
+    "queued": "Queued runs",
+    "duration": "Mean run duration (seconds)",
+    "failures": "Failed runs in the last hour",
+    "runners": "Online runners",
+    "backup": "Last successful automatic backup",
+    "costCoverage": "Share of runs with confirmed cost",
+    "recovery": "Runners with missing heartbeats"
+  },
+  "disabled": "No monitoring targets are enabled.",
+  "offline": "Monitoring data is unavailable while offline.",
+  "missing": "No measurement",
+  "latest": "Latest measurement",
+  "samples": "Show samples in this time window",
+  "time": "Time",
+  "value": "Value",
+  "refresh": "Refresh measurements",
+  "retry": "Retry",
+  "dashboard": "Open dashboard in Grafana",
+  "errors": {
+    "reconnect": "Provider credentials expired. Reconnect the provider.",
+    "target_hidden": "The target is unavailable.",
+    "unavailable": "The provider did not return valid monitoring data.",
+    "limited": "Too many requests. Try again later."
+  }
+}

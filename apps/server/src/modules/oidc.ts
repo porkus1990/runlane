@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import * as client from 'openid-client';
 import { AppError } from '../errors.ts';
-import { startSession } from '../auth/session.ts';
+import { SESSION_COOKIE, startSession } from '../auth/session.ts';
 import { hashToken, randomToken } from '../auth/tokens.ts';
 
 const cookie = '__Host-runlane_oidc';
@@ -20,6 +20,7 @@ const oidc: FastifyPluginAsync = async (app) => {
       policy?.required,
       policy?.acr,
       config.sessionHours,
+      ...(policy?.maxAgeSeconds !== undefined ? [policy.maxAgeSeconds] : []),
     ]),
   );
   const previous = repos.settings.findByKey(key);
@@ -69,6 +70,7 @@ const oidc: FastifyPluginAsync = async (app) => {
         code_challenge_method: 'S256',
         code_challenge: await client.calculatePKCECodeChallenge(verifier),
         ...(policy.acr ? { acr_values: policy.acr } : {}),
+        ...(policy.maxAgeSeconds !== undefined ? { max_age: String(policy.maxAgeSeconds) } : {}),
       });
       pending.set(id, { state, nonce, verifier, expires: Date.now() + 300000 });
       return reply
@@ -99,9 +101,18 @@ const oidc: FastifyPluginAsync = async (app) => {
         expectedNonce: p.nonce,
         expectedState: p.state,
         idTokenExpected: true,
+        maxAge: policy.maxAgeSeconds,
       });
       const claims = tokens.claims();
       if (!claims || !claims.sub || (policy.acr && claims.acr !== policy.acr)) throw fail();
+      let authenticationExpiresAt: number | undefined;
+      if (policy.maxAgeSeconds !== undefined) {
+        const now = Date.now();
+        const authTime = claims.auth_time;
+        if (typeof authTime !== 'number' || authTime * 1000 > now) throw fail();
+        authenticationExpiresAt = (authTime + policy.maxAgeSeconds) * 1000;
+        if (authenticationExpiresAt <= now) throw fail();
+      }
       const identity = repos.access.bySubject(policy.issuer, claims.sub);
       const user =
         claims.sub === policy.owner
@@ -109,9 +120,9 @@ const oidc: FastifyPluginAsync = async (app) => {
           : identity && !identity.disabled
             ? repos.users.get(identity.user_id)
             : null;
-      if (!user) throw fail();
+      if (!user || repos.access.identity(user.id)?.disabled) throw fail();
       repos.auditLog.create({ actor: 'user:' + user.id, action: 'auth.oidc' });
-      startSession(ctx, reply, user.id);
+      startSession(ctx, reply, user.id, req.cookies[SESSION_COOKIE], authenticationExpiresAt);
       return reply.redirect('/');
     } catch {
       repos.auditLog.create({ actor: 'system', action: 'auth.oidc_failed' });

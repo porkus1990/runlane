@@ -6,18 +6,32 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const rows = new Map();
+const unresolved = new Set();
+let environment;
+const keyOf = (row) => row.name + '-' + row.width;
 for (const dir of process.argv.slice(2)) {
   const read = (file) => JSON.parse(readFileSync(resolve(dir, file), 'utf8'));
   const env = read('states-environment.json');
   assert.equal(env.mode, 'live', dir);
   assert.equal(env.browser, env.referenceBrowser);
   assert.deepEqual(env.args, env.referenceArgs);
+  if (environment) assert.deepEqual(env, environment, 'Use the same build and browser for retests');
+  environment = env;
   const report = read('states-measurements.json');
   assert.equal(report.remaining, 0, dir);
   assert.deepEqual(report.errors, [], dir);
-  assert.deepEqual(report.open, [], dir);
-  for (const record of report.compared) rows.set(record.name + '-' + record.width, record);
+  const keys = [...report.open, ...report.compared].map(keyOf);
+  assert.equal(new Set(keys).size, report.total, 'Incomplete or repeated case in ' + dir);
+  for (const record of report.open) {
+    unresolved.add(keyOf(record));
+    rows.delete(keyOf(record));
+  }
+  for (const record of report.compared) {
+    unresolved.delete(keyOf(record));
+    rows.set(keyOf(record), record);
+  }
 }
+assert.deepEqual([...unresolved], [], 'Repeat every open case before checking layout');
 
 const baseline = readFileSync(
   new URL('../docs/reference/ausbau-states.csv', import.meta.url),

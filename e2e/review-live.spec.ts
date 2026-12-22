@@ -67,6 +67,17 @@ async function openReview(page: Page, slug: string) {
         sha: state.sha,
         base,
         checks: 'success',
+        browserCheck:
+          state.sha === initialSha
+            ? {
+                status: 'passed',
+                profile: 'checkout',
+                device: 'mobile',
+                testedAt: '2026-03-20T09:00:00Z',
+                screenshot:
+                  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=',
+              }
+            : { status: 'unavailable' },
         files: [
           {
             filename: 'src/disk.ts',
@@ -94,6 +105,10 @@ for (const width of [1440, 390]) {
       return route.fulfill({ status: 204 });
     });
     const main = page.getByRole('main');
+    const proof = main.getByText(/Lokaler Browsertest bestanden/);
+    await proof.click();
+    await expect(main.getByRole('img', { name: 'Aufnahme vor der Anmeldung' })).toBeVisible();
+    await proof.click();
     await main.getByRole('button', { name: 'Diff', exact: true }).click();
     const diff = main.locator('.diff');
     await expect(diff.getByText('src/disk.ts', { exact: true })).toBeVisible();

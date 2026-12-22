@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { idSchema, jsonRecordSchema } from '../common.ts';
 import { cardSchema } from '../entities/card.ts';
 import { projectRepoSchema } from '../entities/project-repo.ts';
-import { projectSchema } from '../entities/project.ts';
+import { executionProfileSchema, projectSchema } from '../entities/project.ts';
 import { runEventDataSchema } from '../entities/run-event.ts';
 import { runResultSchema, runSchema, runUsageSchema } from '../entities/run.ts';
 import { runnerCapabilitiesSchema, runnerLimitsSchema } from '../entities/runner.ts';
@@ -58,6 +58,7 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
     run: runSchema,
     card: cardSchema,
     project: projectSchema,
+    execution_profile: executionProfileSchema.optional(),
     repo: projectRepoSchema.nullable(),
     prompt: z.string(),
     mcp_config: jsonRecordSchema.nullable(),
@@ -66,6 +67,7 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
     limits: z.object({
       max_runtime_min: z.number().positive(),
       max_cost_usd: z.number().positive().nullable(),
+      strict_cost_micros: z.number().int().nonnegative().optional(),
     }),
   }),
   z.object({ type: z.literal('cancel'), run_id: idSchema }),

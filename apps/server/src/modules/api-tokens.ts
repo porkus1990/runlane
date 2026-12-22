@@ -1,4 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
+import { createRepositories } from '@werkbank/db';
 import { apiTokenCreateSchema, publicApiTokenSchema } from '@werkbank/shared';
 import { actorOf } from '../auth/guard.ts';
 import { hashToken, randomToken } from '../auth/tokens.ts';
@@ -48,6 +49,37 @@ const apiTokens: FastifyPluginAsync = async (app) => {
       .status(201)
       .send({ token: publicApiTokenSchema.parse(token), secret });
   });
+
+  app.post<{ Params: { id: string } }>(
+    '/api/api-tokens/:id/rotate',
+    { config },
+    async (request, reply) => {
+      const { id } = request.params;
+      const secret = randomToken('wb_');
+      const token = app.ctx.db.transaction(
+        (tx) => {
+          const { apiTokens, auditLog } = createRepositories(tx);
+          const old = apiTokens.get(id);
+          if (!old || (old.expires_at !== null && Date.parse(old.expires_at) <= Date.now()))
+            throw notFound();
+          if (old.scopes.includes('runner'))
+            throw new AppError(
+              422,
+              'runners.repair_required',
+              'Runner-Zugang über die Gerätekopplung erneuern.',
+            );
+          const updated = apiTokens.update(id, { hash: hashToken(secret), last_used_at: null })!;
+          auditLog.create({ actor: actorOf(request), action: 'api_token.rotated', target: id });
+          return updated;
+        },
+        { behavior: 'immediate' },
+      );
+      app.ctx.live.revoke('token', id);
+      return reply
+        .header('Cache-Control', 'no-store')
+        .send({ token: publicApiTokenSchema.parse(token), secret });
+    },
+  );
 
   app.delete<{ Params: { id: string } }>(
     '/api/api-tokens/:id',

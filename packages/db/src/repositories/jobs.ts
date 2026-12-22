@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import type { Db } from '../database.ts';
 import { jobs } from '../schema/jobs.ts';
 import { crud } from './crud.ts';
@@ -25,7 +25,7 @@ export function jobRepository(db: Db) {
             eq(jobs.type, type),
             lte(jobs.run_at, now),
             or(isNull(jobs.lease_until), lte(jobs.lease_until, now)),
-            eq(sql`json_extract(${jobs.payload}, '$.state')`, 'queued'),
+            inArray(sql`json_extract(${jobs.payload}, '$.state')`, ['queued', 'sending']),
           ),
         )
         .orderBy(asc(jobs.run_at), asc(jobs.id))
@@ -35,7 +35,11 @@ export function jobRepository(db: Db) {
       db
         .delete(jobs)
         .where(
-          and(eq(jobs.type, type), lt(sql`json_extract(${jobs.payload}, '$.finished_at')`, before)),
+          and(
+            eq(jobs.type, type),
+            lt(sql`json_extract(${jobs.payload}, '$.finished_at')`, before),
+            sql`NOT (json_extract(${jobs.payload}, '$.state') = 'failed' AND ${jobs.attempts} > 0 AND json_extract(${jobs.payload}, '$.binding') IS NULL)`,
+          ),
         )
         .run(),
     findByRun: (runId: string) => base.findOne(and(eq(jobs.run_id, runId))),

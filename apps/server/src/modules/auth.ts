@@ -39,7 +39,8 @@ const auth: FastifyPluginAsync = async (app) => {
     });
     app.ctx.setupToken = null;
     audit(`user:${user.id}`, 'auth.setup');
-    if (!app.ctx.config.oidc?.required) startSession(app.ctx, reply, user.id);
+    if (!app.ctx.config.oidc?.required)
+      startSession(app.ctx, reply, user.id, request.cookies[SESSION_COOKIE]);
     return reply.status(201).send({ ok: true });
   });
 
@@ -51,12 +52,13 @@ const auth: FastifyPluginAsync = async (app) => {
     let valid = false;
     if (user) valid = await verifyPassword(user.password_hash, input.password);
     else await verifyDummy(input.password);
-    if (!user || !valid || repos.access.identity(user.id)?.disabled) {
+    const identity = user && repos.access.identity(user.id);
+    if (!user || !valid || identity?.disabled || identity?.subject) {
       audit('system', 'auth.login_failed', { email: input.email });
       throw new AppError(401, 'auth.invalid_credentials', 'E-Mail oder Passwort ist falsch.');
     }
     audit(`user:${user.id}`, 'auth.login');
-    startSession(app.ctx, reply, user.id);
+    startSession(app.ctx, reply, user.id, request.cookies[SESSION_COOKIE]);
     return { ok: true };
   });
 

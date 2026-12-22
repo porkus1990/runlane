@@ -7,6 +7,14 @@
   "labels": "Labels",
   "maxParallel": "Concurrency",
   "version": "Version",
+  "isolationLabel": "Reported isolation",
+  "noShellExecutors": "Executors without shell access",
+  "isolation": {
+    "unknown": "Unknown",
+    "none": "None",
+    "container": "Container",
+    "ephemeral_vm": "Disposable VM"
+  },
   "seen": "Last seen",
   "kind": {
     "embedded": "Embedded",
@@ -42,6 +50,7 @@
     "global_confirmation": "Confirm access to all projects before creating the token.",
     "pairing_https": "Use HTTPS or localhost for device pairing.",
     "team_scope": "Team runners need a project and an expiry date.",
+    "repair_required": "Renew the runner credential through device pairing.",
     "example_scope": "Select a valid runner for this project.",
     "example_busy": "Too many example runs. Try again in a minute."
   },

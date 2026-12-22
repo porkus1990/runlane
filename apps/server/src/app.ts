@@ -9,7 +9,7 @@ import { createRepositories, type DatabaseHandle } from '@werkbank/db';
 import { createRedactor } from '@werkbank/shared';
 import { SESSION_COOKIE } from './auth/session.ts';
 import { LiveAccess } from './auth/live.ts';
-import { guard } from './auth/guard.ts';
+import { guard, recheckAccess } from './auth/guard.ts';
 import { ensureOwner } from './auth/owner.ts';
 import type { Config } from './config.ts';
 import { createConnectionService } from './connections/service.ts';
@@ -99,6 +99,7 @@ export async function buildApp({
   await app.register(websocket);
 
   app.addHook('onRequest', async (request) => guard(ctx, request));
+  app.addHook('preHandler', async (request) => recheckAccess(ctx, request));
   app.addHook('onSend', async (_request, reply) => {
     if (!reply.hasHeader('Content-Security-Policy'))
       reply.header(

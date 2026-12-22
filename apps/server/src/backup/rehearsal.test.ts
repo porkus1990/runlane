@@ -125,7 +125,11 @@ test('a cold restore retains pending effects and can resume work from a separate
     method: 'POST',
     url: url + '/resolve-external',
     cookies: restored,
-    payload: { operation_id: pending!.id, performed: false },
+    payload: {
+      operation_id: pending!.id,
+      performed: false,
+      reason: 'Synthetic action was not sent',
+    },
   });
   expect(response.statusCode).toBe(204);
   const agent = await startEmbeddedRunner(dest, {

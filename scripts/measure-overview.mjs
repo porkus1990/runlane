@@ -9,6 +9,7 @@ import { chromium } from '@playwright/test';
 import { createTestApp, loginOwner } from '../apps/server/src/testing/app.ts';
 
 const size = 1000;
+const pilot = process.argv.includes('--pilot');
 const attempts = Number(process.env['OVERVIEW_TRIALS'] ?? 100);
 const phase = process.env['OVERVIEW_PHASE'] ?? 'all';
 assert.ok(['all', 'live', 'timing'].includes(phase), 'OVERVIEW_PHASE must be all, live or timing.');
@@ -239,7 +240,8 @@ try {
     await enter(timing, ownerCookies);
     const overview = await timing.newPage();
     const scores = [];
-    for (let i = 0; i < attempts; i += 1) {
+    const resources = [];
+    async function sample(overview) {
       await overview.goto('/', { waitUntil: 'commit' });
       const ready = await overview.waitForFunction(
         ({ expectedTile, projectName }) => {
@@ -266,15 +268,42 @@ try {
         },
         { expectedTile, projectName },
       );
-      scores.push(await ready.jsonValue());
+      const ms = await ready.jsonValue();
+      resources.push(
+        await overview.evaluate(() => {
+          const entries = performance.getEntriesByType('resource');
+          return {
+            requests: entries.length,
+            api: entries.filter((e) => new URL(e.name).pathname.startsWith('/api/')).length,
+            transferred: entries.reduce((n, e) => n + e.transferSize, 0),
+          };
+        }),
+      );
       await ready.dispose();
+      return ms;
     }
+    const cold = [];
+    if (pilot) {
+      for (let i = 0; i < 10; i++) {
+        const fresh = await browser.newContext(settings);
+        try {
+          await enter(fresh, ownerCookies);
+          cold.push(await sample(await fresh.newPage()));
+        } finally {
+          await fresh.close();
+        }
+      }
+    }
+    for (let i = 0; i < attempts; i++) scores.push(await sample(overview));
+
     const filter = overview.locator('.grid .sectiontitle button[aria-pressed]');
     await filter.click();
     assert.equal(await filter.getAttribute('aria-pressed'), 'true');
     await overview.locator(expectedTile).click();
     await overview.waitForURL(`**/board?project=${slug}`);
     const sorted = [...scores].sort((a, b) => a - b);
+    const coldSorted = cold.slice().sort((a, b) => a - b);
+    const coldMedianMs = pilot ? (coldSorted[4] + coldSorted[5]) / 2 : null;
     const p95Ms = sorted[Math.ceil(sorted.length * 0.95) - 1];
     const underOneSecond = scores.filter((score) => score < 1000).length;
     console.log(
@@ -289,7 +318,18 @@ try {
         firstMs: +scores[0].toFixed(1),
         p95Ms: +p95Ms.toFixed(1),
         underOneSecond,
-        targetPassed: attempts === 100 && underOneSecond >= 95,
+        targetPassed:
+          attempts === 100 && (pilot ? p95Ms < 800 && coldMedianMs < 1000 : underOneSecond >= 95),
+        ...(pilot && {
+          phase: 'pilot',
+          coldMedianMs,
+          coldContextMs: cold,
+          navigationMs: scores,
+          resources,
+          node: process.version,
+          platform: process.platform,
+          arch: process.arch,
+        }),
       }),
     );
     await timing.close();
@@ -304,7 +344,10 @@ try {
       process.exitCode = 1;
     }
   }
-  if (phase !== 'live') await measureTiming();
+  if (phase !== 'live') {
+    await measureTiming();
+    if (pilot) await measureTiming();
+  }
 } finally {
   await browser?.close();
   await app.close();

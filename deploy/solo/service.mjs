@@ -38,6 +38,11 @@ async function linux(action, args, stop) {
     systemctl(['daemon-reload']);
     return;
   }
+  const manager = spawnSync('systemctl', ['--user', 'show-environment'], { stdio: 'ignore' });
+  if (manager.status !== 0)
+    throw new Error(
+      'The systemd user service is unavailable. Use runlane start to start manually.',
+    );
   await stop();
   mkdirSync(directory, { recursive: true });
   writeFileSync(

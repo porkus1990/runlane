@@ -6,6 +6,8 @@ Runlane is a self-hosted workspace for AI agents. See which tasks are running, a
 
 Runlane is in alpha and intended for trusted projects. The embedded runner is disabled by default. Use a separate worker without access to server files. Upgrading from Alpha 1 ends existing browser sessions. See [team access and deployment](docs/en/enterprise.md). See [security and privacy](docs/en/security.md) before running an agent.
 
+The signed-in workspace includes task plans, versioned project knowledge and model reports. Assigning planned work to real providers remains blocked until an enforceable spending ceiling is verified. [Local verification and outstanding checks (German)](docs/umsetzungsstand.md).
+
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/en/home-390.png">
   <img src="docs/media/workspace/en/home-1440.png" alt="Runlane · Overview with open tasks and active agents">
@@ -19,6 +21,16 @@ The signed-in workspace with sample data. Open the board to assign tasks or revi
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/en/board-390.png">
   <img src="docs/media/workspace/en/board-1440.png" alt="Runlane · Project board showing tasks at each stage">
+</picture>
+
+</details>
+
+<details>
+<summary>Review changes</summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/en/review-390.png">
+  <img src="docs/media/workspace/en/review-1440.png" alt="Runlane · Pull request with preview, test results and outstanding checks">
 </picture>
 
 </details>

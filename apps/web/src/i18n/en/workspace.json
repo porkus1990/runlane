@@ -156,6 +156,7 @@
   "asks": "{{agent}} asks",
   "status": "Current status",
   "emptyBody": "No description yet.",
+  "recommendedChoice": "Recommended",
   "keepGoogle": "Yes, keep Google as an option.",
   "onlyMail": "No, only allow email sign-in.",
   "keep": "Yes, keep it",
@@ -212,6 +213,7 @@
     "budget": "Daily budget reached"
   },
   "verifyAction": "Review external action",
+  "externalDecisionReason": "Evidence and reason for this decision",
   "checkProvider": "Check whether the provider performed this action. Only confirm a known outcome. No run will start.",
   "performed": "Performed",
   "absent": "Not performed",
@@ -219,5 +221,9 @@
   "confirmAbsent": "Have you ruled out that the action occurred? This allows a retry.",
   "resumed": "New runs enabled",
   "answerSaved": "Answer saved",
-  "actionableOnly": "Only items I can act on"
+  "actionableOnly": "Only items I can act on",
+  "browserPassed": "Local browser check passed",
+  "beforeLogin": "Screenshot before sign-in",
+  "browserFailed": "Local browser check failed",
+  "browserMissing": "No current browser evidence for this revision"
 }

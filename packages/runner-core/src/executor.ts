@@ -19,6 +19,9 @@ export interface ModelInfo {
   label: string;
   /** Which tier of the model choice `auto` (PLAN 6.8) this model is by default. */
   tier?: 'small' | 'strong';
+  tools?: string[] | undefined;
+  context_bytes?: number | undefined;
+  data_classes?: ('standard' | 'restricted')[] | undefined;
 }
 
 export const DISPLAYS = ['headless', 'herdr', 'tmux', 'web-terminal'] as const;
@@ -45,6 +48,7 @@ export interface RunContext {
   model: string | null;
   maxRuntimeMin: number;
   maxCostUsd: number | null;
+  strictCostMicros?: number | undefined;
   display: Display;
   /** The agent may only read inside `workdir`: no shell, no writing, no web. */
   readOnly?: boolean;
@@ -96,6 +100,7 @@ export interface Executor {
   id: string;
   /** Honours `RunContext.builtinTools`. */
   restrictsTools?: boolean;
+  strictCostFixture?: true;
   detect(): Promise<DetectResult>;
   models(): Promise<ModelInfo[]>;
   start(ctx: RunContext): Promise<RunHandle>;

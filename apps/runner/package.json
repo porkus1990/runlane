@@ -1,6 +1,6 @@
 {
   "name": "@werkbank/runner",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "bin": {
@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/bin.ts runner",
+    "browser-check": "node ../../deploy/browser-check/worker.mjs",
     "build": "node build.ts",
     "typecheck": "tsc -p tsconfig.json"
   },

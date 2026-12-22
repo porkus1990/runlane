@@ -10,13 +10,23 @@ import { Button } from '../components/Button.tsx';
 import { Select } from '../components/Select.tsx';
 import { type Draft, MessagePreview } from '../components/FlowReviews.tsx';
 import {
+  selectedSources as boundedSources,
   connectionsKey,
   useInvalidateConnections,
 } from '../components/connections/ConnectionAccount.tsx';
 import { api, errorText } from '../lib/api.ts';
 
-const channels = ['slack', 'teams'];
-const providers = ['jira', 'linear', 'sentry', 'notion', 'googledrive', ...channels];
+const channels = ['slack', 'teams', 'discord'];
+
+const providers = [
+  ...boundedSources,
+  'jira',
+  'linear',
+  'sentry',
+  'notion',
+  'googledrive',
+  ...channels,
+];
 const post = <T,>(path: string, body: unknown) =>
   api<T>('/flows/' + path, { method: 'POST', body });
 type Preview = {
@@ -28,17 +38,87 @@ type Preview = {
   title: string;
   body: string;
   excerpt?: string;
+  tabs?: { id: string; title: string }[];
+  selectedTab?: string;
   local?: { title: string; body: string };
 };
 const fields = 'grid min-w-0 gap-3 sm:grid-cols-2';
+function StripeHook({ id }: { id: string }) {
+  const { t } = useTranslation('flows');
+  const projects = useQuery(projectsQuery);
+  const [signing, setSigning] = useState('');
+  const [project, setProject] = useState('');
+  const save = useMutation({
+    mutationFn: (enable: boolean) =>
+      api(
+        '/stripe/' + id + '/hook',
+        enable ? { method: 'POST', body: { signing, project } } : { method: 'DELETE' },
+      ),
+    onSuccess: () => setSigning(''),
+  });
+  return (
+    <details>
+      <summary className="cursor-pointer">{t('stripeEvents')}</summary>
+      <p className="py-2 text-sm">{t('stripeNotice')}</p>
+      <code className="block break-all select-all">
+        {window.location.origin + '/api/stripe/' + id + '/events'}
+      </code>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate(true);
+        }}
+      >
+        <fieldset className={fields} disabled={save.isPending} onChange={() => save.reset()}>
+          <Select
+            required
+            label={t('project')}
+            value={project}
+            onChange={(e) => setProject(e.target.value)}
+          >
+            <option value="">{t('choose')}</option>
+            {projects.data
+              ?.filter((p) => !p.archived)
+              .map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+          </Select>
+          <Field
+            label={t('stripeSigning')}
+            required
+            type="password"
+            autoComplete="off"
+            maxLength={512}
+            value={signing}
+            onChange={(e) => setSigning(e.target.value)}
+          />
+          <Button type="submit">{t('stripeEnable')}</Button>
+          <Button type="button" variant="ghost" onClick={() => save.mutate(false)}>
+            {t('stripeDisable')}
+          </Button>
+        </fieldset>
+        {save.error && <p role="alert">{errorText(t, save.error)}</p>}
+        {save.isSuccess && (
+          <p role="status">{t(save.variables ? 'stripeEnabled' : 'stripeDisabled')}</p>
+        )}
+      </form>
+    </details>
+  );
+}
 function Source({ conn }: { conn: PublicConnection }) {
   const { t } = useTranslation('flows');
   const client = useQueryClient();
   const projects = useQuery(projectsQuery);
   const [project, setProject] = useState('');
   const [key, setKey] = useState('');
-  const input = { connection: conn.id, project, key };
-  const preview = useMutation({ mutationFn: () => post<Preview>('preview', input) });
+  const [tab, setTab] = useState('');
+  const input = { connection: conn.id, project, key, ...(tab && { tab }) };
+  const preview = useMutation({
+    mutationFn: (selected?: string) =>
+      post<Preview>('preview', selected ? { ...input, tab: selected } : input),
+  });
   const item = preview.data;
   const save = useMutation({
     mutationFn: () =>
@@ -61,7 +141,7 @@ function Source({ conn }: { conn: PublicConnection }) {
       onSubmit={(e) => {
         e.preventDefault();
         save.reset();
-        preview.mutate();
+        preview.mutate(undefined);
       }}
     >
       <fieldset
@@ -92,7 +172,10 @@ function Source({ conn }: { conn: PublicConnection }) {
           required
           value={key}
           maxLength={180}
-          onChange={(e) => setKey(e.target.value)}
+          onChange={(e) => {
+            setTab('');
+            setKey(e.target.value);
+          }}
         />
       </fieldset>
       <div>
@@ -102,6 +185,26 @@ function Source({ conn }: { conn: PublicConnection }) {
       </div>
       {item && (
         <div className="grid min-w-0 gap-3 text-sm">
+          {item.tabs && (
+            <Select
+              label={t('documentTab')}
+              disabled={busy}
+              value={item.selectedTab ?? ''}
+              onChange={(e) => {
+                const next = e.target.value;
+                setTab(next);
+                save.reset();
+                preview.reset();
+                preview.mutate(next);
+              }}
+            >
+              {item.tabs.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.title}
+                </option>
+              ))}
+            </Select>
+          )}
           <p>{t(item.knowledge ? 'private' : 'shared')}</p>
           <div className="space-y-2 break-words rounded-control bg-surface-2 p-3">
             <strong>
@@ -153,57 +256,95 @@ function Send({ conn }: { conn: PublicConnection }) {
   const client = useQueryClient();
   const { t } = useTranslation('flows');
   const [input, setInput] = useState<Record<string, string>>({});
+  const invalidate = useInvalidateConnections();
+  const discord = conn.type === 'discord';
+  const enabled = conn.config['replies'] === true;
   const data = { connection: conn.id, ...input };
   const draft = useMutation({ mutationFn: () => post<Draft>('draft', data) });
   const submit = useMutation({
-    mutationFn: (performed?: boolean) =>
-      performed === undefined
-        ? post<{ state: string }>('send', { ...data, hash: draft.data!.hash })
-        : post<{ state: string }>('reconcile', { operation: draft.data!.operation, performed }),
+    mutationFn: () =>
+      post<{ state: string; discord?: { messageId: string; runlaneUrl: string } }>('send', {
+        ...data,
+        hash: draft.data!.hash,
+      }),
     onSuccess: () => draft.reset(),
     onError: () => draft.reset(),
     onSettled: () => client.invalidateQueries({ queryKey: pendingKey }),
   });
-  const busy = draft.isPending || submit.isPending;
-  const failure = draft.error ?? submit.error;
-  const field = (key: string) => (
+  const check = useMutation({
+    mutationFn: () =>
+      post<{ read: boolean; reply: boolean; archived: boolean; locked: boolean }>(
+        'chat/' + conn.id + '/check',
+        { thread: input.thread },
+      ),
+  });
+  const toggle = useMutation({
+    mutationFn: () =>
+      api('/flows/chat/' + conn.id, { method: 'PATCH', body: { replies: !enabled } }),
+    onSuccess: async () => {
+      draft.reset();
+      check.reset();
+      await invalidate();
+    },
+  });
+  const busy = draft.isPending || submit.isPending || toggle.isPending || check.isPending;
+  const failure = draft.error ?? submit.error ?? check.error ?? toggle.error;
+  const field = (key: string, label = key) => (
     <Field
       required
-      maxLength={180}
-      label={t(key)}
+      maxLength={discord && key === 'thread' ? 20 : 180}
+      {...(discord && key === 'thread' && { inputMode: 'numeric', pattern: '[1-9][0-9]{16,19}' })}
+      label={t(label)}
       value={input[key] ?? ''}
       onChange={(e) => setInput({ ...input, [key]: e.target.value })}
     />
   );
   const doc = draft.data;
+  const receipt = submit.data?.discord;
   return (
     <form
       className="grid min-w-0 gap-3"
       onSubmit={(e) => {
         e.preventDefault();
+        if (busy || (discord && !enabled)) return;
         submit.reset();
         draft.mutate();
       }}
     >
       <p className="text-sm text-muted">
-        {t(channels.includes(conn.type) ? 'chatHint' : 'trackerHint')}
+        {t(discord ? 'discord.hint' : channels.includes(conn.type) ? 'chatHint' : 'trackerHint')}
       </p>
+      {discord && (
+        <div className="grid gap-2 text-sm">
+          <p>
+            {t('discord.guild')} {String(conn.config['guild'] ?? '')} · {t('channel')}{' '}
+            {String(conn.config['channel'] ?? '')}
+          </p>
+          <p role="status">{t(enabled ? 'discord.enabled' : 'discord.disabled')}</p>
+          <Button type="button" variant="secondary" disabled={busy} onClick={() => toggle.mutate()}>
+            {t(enabled ? 'discord.disable' : 'discord.enable')}
+          </Button>
+        </div>
+      )}
       <fieldset
         disabled={busy}
         className={fields}
         onChange={() => {
           draft.reset();
           submit.reset();
+          check.reset();
         }}
       >
         {field('card')}
         {conn.type === 'teams' && field('team')}
-        {channels.includes(conn.type) && (
-          <>
-            {field('channel')}
-            {field('thread')}
-          </>
-        )}
+        {discord
+          ? field('thread', 'discord.thread')
+          : channels.includes(conn.type) && (
+              <>
+                {field('channel')}
+                {field('thread')}
+              </>
+            )}
         <label className="grid min-w-0 gap-2 text-sm sm:col-span-2">
           {t('text')}
           <textarea
@@ -216,8 +357,29 @@ function Send({ conn }: { conn: PublicConnection }) {
           />
         </label>
       </fieldset>
+      {discord && (
+        <div className="grid gap-2 text-sm">
+          <div>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={busy || !input.thread?.trim()}
+              onClick={() => check.mutate()}
+            >
+              {t(check.isPending ? 'discord.checking' : 'discord.check')}
+            </Button>
+          </div>
+          {check.data && (
+            <div role="status">
+              <p>{t(check.data.read ? 'discord.readGranted' : 'discord.readMissing')}</p>
+              <p>{t(check.data.reply ? 'discord.replyGranted' : 'discord.replyMissing')}</p>
+              {(check.data.archived || check.data.locked) && <p>{t('errors.discord_closed')}</p>}
+            </div>
+          )}
+        </div>
+      )}
       <div>
-        <Button type="submit" variant="secondary" disabled={busy}>
+        <Button type="submit" variant="secondary" disabled={busy || (discord && !enabled)}>
           {t('draft')}
         </Button>
       </div>
@@ -225,28 +387,16 @@ function Send({ conn }: { conn: PublicConnection }) {
         <>
           <MessagePreview draft={doc} />
           {doc.state === 'pending' ? (
-            <>
-              <p>{t('errors.unknown')}</p>
-              <div className="flex flex-wrap gap-2">
-                {[true, false].map((done) => (
-                  <Button
-                    key={String(done)}
-                    disabled={busy}
-                    variant="secondary"
-                    onClick={() => {
-                      if (confirm(t('checked'))) submit.mutate(done);
-                    }}
-                  >
-                    {t(done ? 'performed' : 'unperformed')}
-                  </Button>
-                ))}
-              </div>
-            </>
+            <p>{t('errors.unknown')}</p>
           ) : doc.state === 'done' ? (
             <p>{t('done')}</p>
           ) : (
             <div>
-              <Button disabled={busy} onClick={() => submit.mutate(undefined)}>
+              <Button
+                type="button"
+                disabled={busy || (discord && !enabled)}
+                onClick={() => submit.mutate()}
+              >
                 {t(doc.review ? 'request' : 'send')}
               </Button>
             </div>
@@ -254,6 +404,14 @@ function Send({ conn }: { conn: PublicConnection }) {
         </>
       )}
       {submit.data && <p role="status">{t(submit.data.state)}</p>}
+      {receipt && (
+        <p>
+          {t('discord.messageId')} {receipt.messageId} ·{' '}
+          <a className="underline" href={receipt.runlaneUrl}>
+            {t('discord.runlane')}
+          </a>
+        </p>
+      )}
       {failure && <p role="alert">{errorText(t, failure)}</p>}
     </form>
   );
@@ -266,14 +424,29 @@ function Add() {
   const [secret, setSecret] = useState('');
   const [email, setEmail] = useState('');
   const [tenant, setTenant] = useState('');
+  const [scope, setScope] = useState('');
+  const [discordTarget, setDiscordTarget] = useState({ project: '', guild: '', channel: '' });
+  const projects = useQuery({ ...projectsQuery, enabled: type === 'discord' });
+  const emailRequired = ['jira', 'confluence', 'zendesk'].includes(type);
+  const targetRequired = emailRequired || type === 'freshdesk' || type === 'hubspot';
+  const bounded = boundedSources.includes(type);
   const invalidate = useInvalidateConnections();
   const add = useMutation({
     mutationFn: () =>
       channels.includes(type)
-        ? post('chat', { type, name, secret })
+        ? post('chat', { type, name, secret, ...(type === 'discord' && { target: discordTarget }) })
         : api('/connections', {
             method: 'POST',
-            body: { type, name, secret, config: type === 'jira' ? { email, tenant } : {} },
+            body: {
+              type,
+              name,
+              secret,
+              config: {
+                ...(bounded && { scope }),
+                ...(emailRequired && { email }),
+                ...(targetRequired && { tenant }),
+              },
+            },
           }),
     onSuccess: () => {
       setSecret('');
@@ -296,6 +469,10 @@ function Add() {
             value={type}
             onChange={(e) => {
               setSecret('');
+              setEmail('');
+              setScope('');
+              setTenant('');
+              setDiscordTarget({ project: '', guild: '', channel: '' });
               setType(e.target.value);
             }}
           >
@@ -312,21 +489,62 @@ function Add() {
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
-          {type === 'jira' && (
+          {emailRequired && (
+            <Field
+              required
+              label={t('email')}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          )}
+          {targetRequired && (
+            <Field
+              required
+              label={t(['jira', 'confluence'].includes(type) ? 'tenant' : 'providerTenant')}
+              value={tenant}
+              onChange={(e) => setTenant(e.target.value)}
+            />
+          )}
+          {bounded && (
+            <Field
+              required
+              label={t('scope.' + type)}
+              maxLength={120}
+              value={scope}
+              onChange={(e) => setScope(e.target.value)}
+            />
+          )}
+          {type === 'discord' && (
             <>
-              <Field
+              <Select
                 required
-                label={t('email')}
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <Field
-                required
-                label={t('tenant')}
-                value={tenant}
-                onChange={(e) => setTenant(e.target.value)}
-              />
+                label={t('project')}
+                value={discordTarget.project}
+                onChange={(e) => setDiscordTarget({ ...discordTarget, project: e.target.value })}
+              >
+                <option value="">{t('choose')}</option>
+                {projects.data
+                  ?.filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </Select>
+              {(['guild', 'channel'] as const).map((key) => (
+                <Field
+                  key={key}
+                  required
+                  label={t(key === 'guild' ? 'discord.guild' : key)}
+                  inputMode="numeric"
+                  pattern="[1-9][0-9]{16,19}"
+                  value={discordTarget[key]}
+                  onChange={(e) => setDiscordTarget({ ...discordTarget, [key]: e.target.value })}
+                />
+              ))}
+              {projects.isLoading && <p role="status">{t('discord.loadingProjects')}</p>}
+              {projects.error && <p role="alert">{errorText(t, projects.error)}</p>}
             </>
           )}
           <Field
@@ -342,7 +560,10 @@ function Add() {
           <div className="self-end">
             <Button type="submit">{t('save')}</Button>
           </div>
-          <p className="text-sm text-muted sm:col-span-2">{t('access.' + type)}</p>
+          <p className="text-sm text-muted sm:col-span-2">
+            {bounded && t('readOnly') + ' '}
+            {t('access.' + type)}
+          </p>
         </fieldset>
         {add.error && <p role="alert">{errorText(t, add.error)}</p>}
         {add.isSuccess && <p role="status">{t('saved')}</p>}
@@ -351,48 +572,97 @@ function Add() {
   );
 }
 const pendingKey = ['flow-pending'];
+type PendingDelivery = {
+  operation: string;
+  target: string;
+  time: string;
+  ref: string;
+  role: 'owner';
+  state: 'unknown';
+  check: boolean;
+  legacy: boolean;
+};
+type Reconciliation = { operation: string } & (
+  { check: true } | { performed: boolean; reason: string }
+);
+
+function PendingDeliveryRow({
+  item,
+  submit,
+  busy,
+}: {
+  item: PendingDelivery;
+  submit: (decision: Reconciliation) => void;
+  busy: boolean;
+}) {
+  const { t } = useTranslation('flows');
+  const [reason, setReason] = useState('');
+  return (
+    <div className="grid gap-2 break-words rounded-control bg-surface-2 p-3">
+      <strong>
+        {item.ref} · {item.target}
+      </strong>
+      <time dateTime={item.time}>{new Date(item.time).toLocaleString()}</time>
+      <p>{t('reconciliationOwner')}</p>
+      {item.check && (
+        <div>
+          <Button
+            variant="secondary"
+            disabled={busy}
+            onClick={() => submit({ operation: item.operation, check: true })}
+          >
+            {t('checkProviderReceipt')}
+          </Button>
+        </div>
+      )}
+      <Field
+        label={t('reconciliationReason')}
+        maxLength={500}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+      />
+      <div className="flex flex-wrap gap-2">
+        {(item.legacy ? [true, false] : [true]).map((performed) => (
+          <Button
+            variant="secondary"
+            key={String(performed)}
+            disabled={busy || reason.trim().length < 8}
+            onClick={() => {
+              if (confirm(t('checked'))) submit({ operation: item.operation, performed, reason });
+            }}
+          >
+            {t(performed ? 'performed' : 'unperformed')}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Unconfirmed() {
   const { t } = useTranslation('flows');
   const items = useQuery({
     queryKey: pendingKey,
-    queryFn: () =>
-      api<{ operation: string; target: string; time: string; ref: string }[]>('/flows/pending'),
+    queryFn: () => api<PendingDelivery[]>('/flows/pending'),
   });
   const reconcile = useMutation({
-    mutationFn: (body: { operation: string; performed: boolean }) => post('reconcile', body),
+    mutationFn: (body: Reconciliation) => post<{ state: string }>('reconcile', body),
     onSettled: () => items.refetch(),
   });
   if (items.error) return <p role="alert">{errorText(t, items.error)}</p>;
-  if (!items.data?.length) return null;
+  if (!items.data?.length)
+    return reconcile.data ? <p role="status">{t(reconcile.data.state)}</p> : null;
   return (
     <div className="grid gap-3">
       <strong>{t('uncertain')}</strong>
       <p>{t('errors.unknown')}</p>
       {items.data.map((item) => (
-        <div
+        <PendingDeliveryRow
           key={item.operation}
-          className="grid gap-2 break-words rounded-control bg-surface-2 p-3"
-        >
-          <strong>
-            {item.ref} · {item.target}
-          </strong>
-          <time dateTime={item.time}>{new Date(item.time).toLocaleString()}</time>
-          <div className="flex flex-wrap gap-2">
-            {[true, false].map((done) => (
-              <Button
-                variant="secondary"
-                key={String(done)}
-                disabled={reconcile.isPending}
-                onClick={() => {
-                  if (confirm(t('checked')))
-                    reconcile.mutate({ operation: item.operation, performed: done });
-                }}
-              >
-                {t(done ? 'performed' : 'unperformed')}
-              </Button>
-            ))}
-          </div>
-        </div>
+          item={item}
+          busy={reconcile.isPending}
+          submit={reconcile.mutate}
+        />
       ))}
       {reconcile.error && <p role="alert">{errorText(t, reconcile.error)}</p>}
     </div>
@@ -438,6 +708,12 @@ function Flows() {
       )}
       {conn && (
         <div className="grid gap-4" key={conn.id}>
+          {boundedSources.includes(conn.type) && (
+            <p className="text-sm">
+              {t('readOnly')} · {t('scope.' + conn.type)} {String(conn.config['scope'] ?? '')}
+            </p>
+          )}
+          {conn.type === 'stripe' && <StripeHook id={conn.id} />}
           {!channels.includes(conn.type) && <Source conn={conn} />}
           {[...channels, 'jira', 'linear'].includes(conn.type) && (
             <details open={channels.includes(conn.type)}>

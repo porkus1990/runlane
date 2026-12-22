@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
+import { machine } from 'node:os';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ import { packageRoot, soloConfig } from './paths.mjs';
 import { service } from './service.mjs';
 import { setupRunner } from './runner.mjs';
 import { prepareWindowsLinks } from './windows-links.mjs';
+import { targetPath } from './inventory.mjs';
 
 const launch = fileURLToPath(import.meta.url);
 const START_TIME = 30_000;
@@ -273,9 +275,7 @@ function openInBrowser(url) {
           : [['xdg-open']];
   void (async () => {
     for (const command of commands) if (await start(command)) return;
-    console.error(
-      'Browser launch failed. Check the default browser and run the start command again.',
-    );
+    console.error(`Browser launch failed. Open ${new URL(url).origin} manually.`);
     process.exitCode = 1;
   })();
 }
@@ -308,7 +308,29 @@ function doctor() {
   console.log('Check agent sign-in on the account that runs the runner.');
 }
 
+function checkPackageTarget() {
+  const marker = join(packageRoot, targetPath);
+  if (!existsSync(marker)) return;
+  const target = JSON.parse(readFileSync(marker, 'utf8'));
+  const host = machine().toLowerCase();
+  let nativeArch = { x86_64: 'x64', amd64: 'x64', aarch64: 'arm64', arm64: 'arm64' }[host];
+  if (process.platform === 'darwin' && process.arch === 'x64') {
+    const arm = spawnSync('/usr/sbin/sysctl', ['-n', 'hw.optional.arm64'], { encoding: 'utf8' });
+    if (arm.stdout?.trim() === '1') nativeArch = 'arm64';
+  }
+  if (
+    target.platform !== process.platform ||
+    target.arch !== process.arch ||
+    target.arch !== nativeArch
+  ) {
+    throw new Error(
+      `Runlane package is for ${target.platform}/${target.arch}. Use the package for ${process.platform}/${nativeArch ?? host}.`,
+    );
+  }
+}
+
 try {
+  checkPackageTarget();
   prepareWindowsLinks(packageRoot);
   const [command = 'start', arg, ...rest] = process.argv.slice(2);
   if (command === 'foreground-service') {

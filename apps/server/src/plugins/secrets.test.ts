@@ -194,8 +194,8 @@ async function start(patch: object = {}): Promise<Card> {
 }
 
 const runOf = (card: Card) => app.ctx.repos.runs.listByCard(card.id)[0]!;
-const ended = (card: Card, status: Run['status']) =>
-  expect.poll(() => runOf(card)?.status, { timeout: 10_000, interval: 20 }).toBe(status);
+const ended = (card: Card, status: Run['status'], timeout = 10_000) =>
+  expect.poll(() => runOf(card)?.status, { timeout, interval: 20 }).toBe(status);
 
 describe('plugin secrets and the agent', () => {
   test('nothing the agent gets holds the secret, the plugin server does', async () => {
@@ -270,7 +270,13 @@ describe('plugin secrets and the agent', () => {
       name: 'Remote test runner',
       kind: 'remote',
       token_id: token.id,
-      capabilities: { executors: ['fake'], os: 'linux', tools: [], labels: [] },
+      capabilities: {
+        executors: ['fake'],
+        os: 'linux',
+        tools: [],
+        labels: [],
+        execution: { revision: 1, isolation: 'none', no_shell: ['fake'] },
+      },
       limits: { max_parallel: 1, resources: {} },
     });
     const assignment = await runService(app.ctx).claim(remote);
@@ -281,12 +287,14 @@ describe('plugin secrets and the agent', () => {
   test('a restarted server builds the gateway again from the job of the run', async () => {
     during = async (entry) => {
       await probe(entry);
-      pluginHost(app.ctx).close(entry.ctx.runId);
+      await pluginHost(app.ctx).closeAll();
+      const current = app.ctx.repos.runs.get(entry.ctx.runId)!;
+      expect(runService(app.ctx).pluginConfig(current)?.tools).toEqual(['vault.probe']);
       await probe(entry);
     };
     const card = await start();
-    await ended(card, 'succeeded');
+    await ended(card, 'succeeded', 25_000);
     expect(seen[0]!.answers).toHaveLength(2);
     expect(seen[0]!.answers[1]).toBe(`length ${SECRET.length}`);
-  });
+  }, 30_000);
 });

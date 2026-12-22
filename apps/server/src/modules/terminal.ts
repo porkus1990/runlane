@@ -7,7 +7,7 @@ import type { WebSocket } from '@fastify/websocket';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { terminalControlSchema } from '@werkbank/runner-core';
 import { isFinalStatus } from '@werkbank/shared';
-import { actorOf } from '../auth/guard.ts';
+import { actorOf, currentAuth } from '../auth/guard.ts';
 import { AppError } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { runService } from '../runs/service.ts';
@@ -63,8 +63,8 @@ const terminal: FastifyPluginAsync = async (app) => {
         });
       /** Logging out ends the terminal as well. */
       const loggedIn = () => {
-        const session = ctx.repos.sessions.get(auth.sessionId);
-        if (session && session.expires_at > new Date().toISOString()) return true;
+        const current = currentAuth(ctx, auth);
+        if (current?.kind === 'session' && current.user.role === 'owner') return true;
         socket.close(1008);
         return false;
       };
@@ -72,7 +72,7 @@ const terminal: FastifyPluginAsync = async (app) => {
       audit('terminal.opened');
       const unwatch = hub.terminals.watch(runId, (update) => {
         if (socket.bufferedAmount > MAX_BUFFERED) return socket.terminate();
-        if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(update));
+        if (socket.readyState === socket.OPEN && loggedIn()) socket.send(JSON.stringify(update));
       });
       const check = setInterval(loggedIn, SESSION_CHECK_MS);
       check.unref();

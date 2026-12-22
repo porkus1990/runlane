@@ -17,14 +17,22 @@ Sentry importiert die Gruppe mit bereinigtem Titel, Status, Häufigkeit, letztem
 ## Einzelne Wissensquelle freigeben
 
 - Für Google Drive ist ein kurzlebiges Zugriffstoken möglich. Für erneuerbaren Zugriff unter **Google** einen eigenen OAuth-Client einrichten, Drive API und bei Bedarf Docs API aktivieren und den Zugang nur für Drive und Docs verbinden. Für Gmail und Kalender einen getrennten Zugang verwenden. Google gewährt für drive.readonly Leserechte auf alle Dateien des Kontos. Runlane ruft nur die gewählte Datei anhand ihrer ID ab. Möglichst ein separates Konto mit wenigen Freigaben verwenden.
-- Drive liefert Text, Markdown und CSV. Google Docs liefert den Dokumenttext des ersten Tabs. Für Notion die gewünschte Seite an die Integration freigeben. Die Seiten-ID genügt. Runlane liest Textblöcke der obersten Ebene auf höchstens zehn Seiten mit je hundert Einträgen. Unterseiten, Bilder und verschachtelte Blöcke werden nicht importiert.
+- Drive liefert Text, Markdown und CSV. Bei Google Docs wählst du einen Tab in der Vorschau aus. Die freigegebene Tab-ID bleibt beim Umsortieren erhalten. Für Notion die gewünschte Seite an die Integration freigeben. Runlane liest auch verschachtelte Textblöcke und Tabellen bis zu acht Ebenen Tiefe und insgesamt 1.000 Blöcken. Verlinkte Seiten und Einbettungen werden nicht eigenständig verfolgt.
 - Die Antwort darf pro Abruf höchstens zwei Millionen Bytes umfassen, der extrahierte Text höchstens 80.000 Zeichen. Die Vorschau zeigt die ersten 3.200 Zeichen. Prüfe vor Freigabe den vollständigen Inhalt an der Quelle.
 - Die neue Recherchekarte enthält Titel, Link und Version. Der eigentliche Text wird beim Import nicht in der Karte gespeichert. Nur ein laufender Agent dieser Karte bekommt das Werkzeug `read_source`. Es liest die Quelle frisch, prüft die gespeicherte Version und den Inhalt und behandelt den Text als fremde Daten. Bei geänderten Berechtigungen, Zugangsdaten oder Inhalten ist eine neue Freigabe nötig. Eine Antwort aus einem früheren Lauf, ein Modellkontext oder bereits übernommene Auszüge lassen sich durch späteren Widerruf nicht zurückholen.
 - Der Entzug beim Anbieter verhindert weitere erfolgreiche Abrufe. Den gespeicherten Zugang zusätzlich in Runlane entfernen. Für bereits an ein Projekt übergebene Tickets gilt dessen Aufbewahrungsregel.
 
+## Weitere Quellen und Stripe-Testereignisse
+
+Die manuelle Vorschau verlangt das konkrete Ziel am Zugang. Figma liest einen Frame mit Maßen und direkten Ebenen aus der gewählten Datei. Ein Bildexport fehlt. Asana, ClickUp und Trello lesen eine Aufgabe aus dem gewählten Projekt, der Liste oder dem Board. Confluence liest eine Seite im gewählten Bereich. Zendesk und Freshdesk begrenzen den Abruf auf eine Gruppe. HubSpot verlangt Portal und Pipeline. Diese Zugänge bieten keinen Rückschreibweg. Vor dem Import Titel und Text auf vertrauliche Angaben prüfen.
+
+Stripe akzeptiert eingeschränkte Testschlüssel mit dem Präfix `rk_test_`. Erforderlich sind Leserechte für Konto und Rechnung. Nach dem Anlegen die Konto-ID prüfen. Unter **Zahlungsstatus aus Stripe-Testereignissen** wird die URL für das Testziel angezeigt. Die dort aufgeführten Ereignisse im Stripe-Testkonto auswählen. Anschließend Signaturgeheimnis und Zielprojekt im selben Bereich eintragen. Der Server prüft die Zeit und Signatur der unveränderten Nachricht, liest den Rechnungsstand vom festgelegten Testkonto und speichert nur Status, Betrag in der kleinsten Währungseinheit, Währung und Rechnungsbezug. Er erstellt oder aktualisiert eine Karte in diesem Projekt. Lokale Änderungen erfordern eine manuelle Klärung. Ein Zahlungsauftrag wird nie ausgelöst. Ausschalten oder eine Änderung des Zugangs sperrt die bisherige Ereignisfreigabe.
+
 ## In einen bestehenden Thread antworten
 
 Slack braucht ein Bot-Token mit `chat:write`, die Mitgliedschaft des Bots im Kanal, die Kanal-ID und den Zeitstempel der ursprünglichen Nachricht einschließlich der sechs Nachkommastellen. Für Teams einen delegierten Graph-Zugang mit `ChannelMessage.Send`, die Team-ID, Kanal-ID und Nachrichten-ID verwenden. Bei abgelaufenem Token den Chatzugang entfernen und neu anlegen.
+
+Für Discord den Bot-Zugang an Projekt, Server und Kanal binden und den gewünschten Thread auswählen. Die Antwortfunktion ist pro Zugang einschaltbar. [Discord einrichten](discord.md)
 
 Der Empfänger sieht die angegebene Nachricht, das Kartenkürzel und einen Link ohne Zugangsschlüssel. Die Serveradresse muss für die Empfänger erreichbar sein. Wer den Link öffnet, braucht eine aktive Sitzung und Zugriff auf das Projekt. Der Chat erlaubt keine Entscheidung über eine Freigabe. Die Nachricht selbst ist für alle Teilnehmer des Threads sichtbar.
 

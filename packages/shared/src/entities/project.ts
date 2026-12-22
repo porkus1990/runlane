@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { approvalLevelSchema, baseShape } from '../common.ts';
+import { microsSchema } from '../costs.ts';
 import { columnRoleSchema } from './column.ts';
 
 export const projectSlugSchema = z
@@ -7,10 +8,14 @@ export const projectSlugSchema = z
   .regex(/^[a-z][a-z0-9-]*$/)
   .max(40);
 
+export const executionProfileSchema = z.enum(['trusted', 'isolated', 'no_shell']);
+export type ExecutionProfile = z.infer<typeof executionProfileSchema>;
+
 export const projectDefaultsSchema = z.object({
   runner: z.string().optional(),
   executor: z.string().optional(),
   model: z.string().optional(),
+  model_data_class: z.enum(['standard', 'restricted']).optional(),
   approval_level: approvalLevelSchema.optional(),
   branch_prefix: z.string().optional(),
   /** Require successful GitHub checks for local acceptance and merge unless explicitly waived. */
@@ -18,6 +23,21 @@ export const projectDefaultsSchema = z.object({
   independent_approval: z.boolean().optional(),
   test_command: z.string().optional(),
   setup_command: z.string().optional(),
+  execution_profile: executionProfileSchema.optional(),
+  untrusted_code: z.boolean().optional(),
+  strict_budget: z.boolean().optional(),
+  daily_budget_micros: microsSchema.optional(),
+  budget_timezone: z
+    .string()
+    .refine((zone) => {
+      try {
+        new Intl.DateTimeFormat('en', { timeZone: zone });
+        return true;
+      } catch {
+        return false;
+      }
+    })
+    .optional(),
   max_parallel_runs: z.number().int().positive().optional(),
   /** Overrides the standard card movement (PLAN 7.2), e.g. `{ "failed": "todo" }`. */
   card_movement: z
@@ -27,6 +47,14 @@ export const projectDefaultsSchema = z.object({
   issue_sync: z.enum(['off', 'import', 'two_way']).optional(),
 });
 export type ProjectDefaults = z.infer<typeof projectDefaultsSchema>;
+
+/** Missing values are legacy defaults. Malformed stored values must fail closed. */
+export function executionProfileOf(defaults: ProjectDefaults): ExecutionProfile | null {
+  const value = defaults.execution_profile;
+  const parsed = executionProfileSchema.safeParse(value === undefined ? 'trusted' : value);
+  if (!parsed.success) return null;
+  return defaults.untrusted_code ? 'isolated' : parsed.data;
+}
 
 export const projectSchema = z.object({
   ...baseShape,

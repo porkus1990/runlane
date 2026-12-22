@@ -7,12 +7,21 @@ groups:
         labels: { severity: critical }
         annotations: { summary: 'Runlane metrics unavailable' }
       - alert: RunlaneQueueBlocked
-        expr: runlane_queued_runs > 0 and on(instance, job) runlane_runners_online == 0
+        expr: runlane_queued_runs > 0 and on(instance, job, runlane_project, service) runlane_runners_online == 0
         for: 5m
         labels: { severity: warning }
-        annotations: { summary: 'No online runner for queued work' }
+        annotations:
+          summary: 'No online runner for queued work'
+          runbook_url: '{{ if $labels.runlane_diagnostics_url }}{{ $labels.runlane_diagnostics_url }}{{ else }}{{ $externalURL }}/graph?g0.expr=runlane_queued_runs{{ end }}'
+      - alert: RunlaneRunnerHeartbeatMissing
+        expr: runlane_runners_with_missing_heartbeat > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: 'At least one registered runner is missing its heartbeat'
+          runbook_url: '{{ if $labels.runlane_diagnostics_url }}{{ $labels.runlane_diagnostics_url }}{{ else }}{{ $externalURL }}/graph?g0.expr=runlane_runners_with_missing_heartbeat{{ end }}'
       - alert: RunlaneBackupOverdue
-        expr: (time() - runlane_last_backup_timestamp_seconds > 93600) and on(instance, job) runlane_backup_enabled == 1
+        expr: (time() - runlane_last_backup_timestamp_seconds > 93600) and on(instance, job, runlane_project, service) runlane_backup_enabled == 1
         for: 5m
         labels: { severity: critical }
         annotations: { summary: 'No successful automatic backup in 26 hours' }

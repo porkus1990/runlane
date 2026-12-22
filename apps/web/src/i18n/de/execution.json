@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "unknown_profile": "Das gespeicherte Ausführungsprofil dieses Projekts ist ungültig.",
+    "vm_unavailable": "Für dieses Projekt ist kein freigegebener kurzlebiger VM-Runner verfügbar.",
+    "no_shell_executor": "Der gewählte Agent unterstützt keine Läufe ohne Shell.",
+    "repository_credentials": "Dieses Repository braucht einen lesenden GitHub-App-Zugang für Läufe ohne Shell.",
+    "profile_changed": "Die Ausführungsrichtlinie oder Runner-Freigabe wurde geändert. Prüfe die Einstellungen und starte einen neuen Lauf."
+  }
+}

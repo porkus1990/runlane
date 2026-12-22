@@ -370,8 +370,10 @@
                 realCliUsed: flag(row.realCliUsed),
                 selfStarted: flag(row.selfStarted),
                 startSeconds: number(row.startSeconds),
+                startAssistance: flag(row.startAssistance),
                 recognizedBlockage: flag(row.recognizedBlockage),
                 blockageSeconds: number(row.blockageSeconds),
+                blockageAssistance: flag(row.blockageAssistance),
                 successfulChanges:
                   Number.isSafeInteger(row.successfulChanges) &&
                   (current || row.successfulChanges > 0)
@@ -383,6 +385,20 @@
                 notes: text(row.notes),
               };
             }),
+            observations: Array.isArray(input.observations)
+              ? input.observations.map((row) => ({
+                  participant: text(row.participant),
+                  caseId: text(row.caseId),
+                  status: text(row.status),
+                  role: text(row.role),
+                  observation: text(row.observation),
+                  evidence: text(row.evidence),
+                  assistance: text(row.assistance),
+                  cause: text(row.cause),
+                  correction: text(row.correction),
+                  freshProfileRepeat: text(row.freshProfileRepeat),
+                }))
+              : [],
             duplicateExternalEffects: flag(input.duplicateExternalEffects),
             duplicateEvidence: text(input.duplicateEvidence),
             decision: {

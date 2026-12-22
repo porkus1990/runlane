@@ -1,4 +1,8 @@
 /** Card movement, polling and webhook endpoint with the fake provider. */
+import { createHash } from 'node:crypto';
+import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createFakeProvider, type FakeGitProvider } from '@werkbank/providers';
@@ -73,6 +77,76 @@ const stored = (id: string) => app.ctx.repos.cards.get(id)!;
 const role = (id: string) => app.ctx.repos.columns.get(stored(id).column_id)!.role;
 
 describe('pull requests', () => {
+  test('review shows only fresh project and PR bound local browser evidence', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = pr.url.replace('example.org', 'github.com');
+    const revision = 'b'.repeat(40);
+    Object.assign(provider.pulls[0]!, { url, head_sha: revision });
+    Object.assign(provider, { pullFiles: async () => [] });
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url } });
+    const project = stored(id).project_id;
+    const repository = app.ctx.repos.projectRepos.listByProject(project)[0]!.id;
+    const root = await mkdtemp(join(tmpdir(), 'runlane-e03-'));
+    const target = '/api/cards/' + id + '/pull-request/review';
+    const get = async () => {
+      const res = await app.inject({ method: 'GET', url: target, cookies });
+      expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
+      return res.json().browserCheck;
+    };
+    try {
+      expect(await get()).toBeUndefined();
+      app.ctx.config.browserEvidenceDir = root;
+      const dir = join(root, project, repository, String(pr.number), revision, 'review');
+      await mkdir(dir, { recursive: true });
+      const image = await readFile(
+        new URL('../../../../docs/media/workspace/de/home-390.png', import.meta.url),
+      );
+      const proof = {
+        project,
+        revision,
+        attempt: 'review',
+        profile: 'checkout',
+        device: 'mobile',
+        role: 'synthetic_test_account',
+        source: 'local_preview',
+        screenshot: 'preview.png',
+        screenshotPhase: 'before_login',
+        testedAt: new Date().toISOString(),
+        status: 'passed',
+        screenshotSha256: createHash('sha256').update(image).digest('hex'),
+      };
+      const save = async (patch: object) =>
+        writeFile(join(dir, 'result.json'), JSON.stringify({ ...proof, ...patch }));
+      await save({});
+      await writeFile(join(dir, 'preview.png'), image);
+      expect((await app.inject({ method: 'GET', url: target })).statusCode).toBe(401);
+      const data = await get();
+      expect(data.status).toBe('passed');
+      expect(data.screenshot).toBe('data:image/png;base64,' + image.toString('base64'));
+      for (const patch of [
+        { testedAt: new Date(0).toISOString() },
+        { revision: 'f'.repeat(40) },
+        { project: repository },
+        { screenshotSha256: '0'.repeat(64) },
+      ]) {
+        await save(patch);
+        expect(await get()).toEqual({ status: 'unavailable' });
+      }
+      await save({ status: 'failed' });
+      expect(await get()).toEqual({ status: 'failed' });
+      await save({});
+      if (process.platform !== 'win32') {
+        await rm(join(dir, 'preview.png'));
+        await symlink(join(dir, 'result.json'), join(dir, 'preview.png'));
+        expect(await get()).toEqual({ status: 'unavailable' });
+      }
+      provider.pulls[0]!.head_sha = 'e'.repeat(40);
+      expect(await get()).toEqual({ status: 'unavailable' });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
   test('accepting a review checks the PR again and only completes the local card', async () => {
     const { newCard } = await setup();
     const { id, pr } = await newCard();

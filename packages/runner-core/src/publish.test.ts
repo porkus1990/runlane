@@ -49,6 +49,7 @@ function publish(
   project: Project = testProject,
   outcome: RunOutcome = success,
   secrets: Record<string, string> = { WERKBANK_GIT_TOKEN: 'git-secret-token' },
+  repositoryToken?: Parameters<ReturnType<typeof createPublishStep>>[0]['repositoryToken'],
 ) {
   const step = createPublishStep({
     serverUrl: 'http://localhost:4317/',
@@ -70,6 +71,7 @@ function publish(
     outcome,
     emit: (event) => events.push(event),
     signal: new AbortController().signal,
+    ...(repositoryToken ? { repositoryToken } : {}),
   });
 }
 
@@ -116,6 +118,39 @@ describe('publish', () => {
     expect(provider.pulls[0]?.body).toContain('fehlgeschlagen');
     expect(outcome.result?.tests?.passed).toBe(false);
     expect(git(box.remote, 'show', `${second.branch}:x.txt`)).toBe('2');
+  });
+
+  test('publishes the tested commit when the branch moves during credential exchange', async () => {
+    const repo = githubRepo();
+    const workspace = await prepare(repo);
+    writeFileSync(join(workspace.workdir, 'x.txt'), 'checked content');
+    let updated = false;
+    const outcome = await publish(workspace, repo, testProject, success, {}, async (capability) => {
+      if (capability === 'fetch' && !updated) {
+        updated = true;
+        commitFile(workspace.workdir, 'x.txt', 'unchecked content');
+      }
+      return 'fixture-token';
+    });
+    expect(outcome.status).toBe('succeeded');
+    expect(outcome.result?.revision).toBe(remoteHead(workspace.branch));
+    expect(git(box.remote, 'show', `${workspace.branch}:x.txt`)).toBe('checked content');
+  });
+
+  test('an exact remote ref is a receipt and does not request another push grant', async () => {
+    const repo = testRepo(box.remote);
+    const workspace = await prepare(repo);
+    writeFileSync(join(workspace.workdir, 'x.txt'), 'already delivered');
+    const first = await publish(workspace, repo);
+    expect(first.status).toBe('succeeded');
+    const capabilities: string[] = [];
+    const second = await publish(workspace, repo, testProject, success, {}, async (capability) => {
+      capabilities.push(capability);
+      return 'fixture-token';
+    });
+    expect(second.status).toBe('succeeded');
+    expect(second.result?.revision).toBe(first.result?.revision);
+    expect(capabilities).toEqual(['fetch']);
   });
 
   test('pushes nothing without changes or after a failed agent', async () => {

@@ -1,0 +1,229 @@
+{
+  "uid": "runlane-operations",
+  "title": "Runlane operations",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "refresh": "1m",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "service",
+        "type": "textbox",
+        "query": "runlane",
+        "current": {
+          "text": "runlane",
+          "value": "runlane"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Mean run duration / Mittlere Laufdauer",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "runlane-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "noValue": "No measurement / Keine Messung"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "runlane_mean_run_duration_seconds_last_hour{service=\"$service\"}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 2,
+      "title": "Run failure ratio / Fehlerrate",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "runlane-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No measurement / Keine Messung"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(runlane_failed_runs_last_hour{service=\"$service\"} / runlane_completed_runs_last_hour{service=\"$service\"}) and (runlane_completed_runs_last_hour{service=\"$service\"} > 0)",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 3,
+      "title": "Queued runs / Wartende Läufe",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "runlane-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement / Keine Messung"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "runlane_queued_runs{service=\"$service\"}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 4,
+      "title": "Cost coverage / Kostenabdeckung",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "runlane-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "noValue": "No measurement / Keine Messung",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Costs unavailable / Kosten fehlen",
+                  "color": "orange"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "runlane_run_cost_coverage_ratio_last_hour{service=\"$service\"} or on() vector(-1)",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Missing runner heartbeats / Fehlende Runner-Heartbeats",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "runlane-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement / Keine Messung"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "runlane_runners_with_missing_heartbeat{service=\"$service\"}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {}
+    },
+    {
+      "id": 6,
+      "title": "Online runners / Erreichbare Runner",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "runlane-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "No measurement / Keine Messung"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "runlane_runners_online{service=\"$service\"}",
+          "instant": false,
+          "range": true
+        }
+      ],
+      "options": {}
+    }
+  ]
+}

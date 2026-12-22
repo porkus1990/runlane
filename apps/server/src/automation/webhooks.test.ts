@@ -15,6 +15,7 @@ beforeEach(async () => {
   sent = [];
   responseCode = 503;
   app = await createTestApp({}, undefined, async (url, init) => {
+    expect(init?.redirect).toBe('manual');
     sent.push({ url: String(url), headers: new Headers(init?.headers), body: String(init?.body) });
     return new Response(null, { status: responseCode });
   });
@@ -92,7 +93,7 @@ test('incoming raw signature, freshness, concurrency, and conflicting duplicate 
   ).toHaveLength(1);
 });
 
-test('durable signed outbound attempts, stable IDs, bounded automatic retries and replay', async () => {
+test('durable signed webhook attempts stay locked when n8n may already have run them', async () => {
   const connect = app.ctx.connections.create(
     { type: 'n8n', name: 'Pilot', config: { tenant: 'pilot' }, secret: 'mock-n8n-api-key' },
     'system',
@@ -124,14 +125,13 @@ test('durable signed outbound attempts, stable IDs, bounded automatic retries an
     data: { card_id: card.id, url: 'https://github.com/pilot/app/pull/42', run_id: 'run-2' },
   });
   expect(deliveryHistory(app.ctx)).toHaveLength(3);
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    const jobs = app.ctx.repos.jobs.listByType(DELIVERY_JOB);
-    // A new worker only has the persisted job and lease state.
-    await deliveryWorker(app.ctx).tick(Math.max(...jobs.map((job) => Date.parse(job.run_at))));
-  }
-  expect(sent).toHaveLength(15);
+  const jobs = app.ctx.repos.jobs.listByType(DELIVERY_JOB);
+  const now = Math.max(...jobs.map((job) => Date.parse(job.run_at)));
+  await Promise.all([deliveryWorker(app.ctx).tick(now), deliveryWorker(app.ctx).tick(now)]);
+  await deliveryWorker(app.ctx).tick(now + 60_000);
+  expect(sent).toHaveLength(3);
   expect(
-    deliveryHistory(app.ctx).every(({ state, attempts }) => state === 'failed' && attempts === 5),
+    deliveryHistory(app.ctx).every(({ state, attempts }) => state === 'unknown' && attempts === 1),
   ).toBe(true);
   const items = sent.map((request) => JSON.parse(request.body));
   expect(new Set(items.map(({ type }) => type))).toEqual(
@@ -154,12 +154,9 @@ test('durable signed outbound attempts, stable IDs, bounded automatic retries an
     url: `/api/automation/webhook-deliveries/${delivery!.id}/retry`,
     cookies,
   });
-  expect(retry.statusCode, retry.body).toBe(202);
-  await expect
-    .poll(() => deliveryHistory(app.ctx).find((entry) => entry.id === delivery!.id)?.state)
-    .toBe('delivered');
-  expect(JSON.parse(sent.at(-1)!.body).id).toBe(delivery!.event.id);
+  expect(retry.statusCode, retry.body).toBe(409);
+  expect(sent).toHaveLength(3);
   expect(
     app.ctx.repos.auditLog.list().filter((entry) => entry.action === 'automation-webhook.delivery'),
-  ).toHaveLength(16);
+  ).toHaveLength(3);
 });

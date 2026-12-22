@@ -6,6 +6,8 @@ Runlane ist ein selbst gehosteter Arbeitsbereich für KI-Agenten. Die Übersicht
 
 **Alpha für vertrauenswürdige Projekte.** Der eingebaute Runner ist standardmäßig deaktiviert. Verwende einen eigenen Runner ohne Zugriff auf Serverdaten. Beim Upgrade von Alpha 1 ist eine erneute Anmeldung erforderlich. [Teamzugriff, SSO und Betriebsgrenzen](docs/enterprise.md). Lies vor dem ersten Agentenlauf die [Sicherheitshinweise](SECURITY.md).
 
+Aufgabenpläne, versioniertes Projektwissen und die Modellauswertung stehen im angemeldeten Arbeitsbereich bereit. Die automatische Vergabe geplanter Arbeit an echte Anbieter bleibt bis zum Nachweis einer verbindlichen Kostenobergrenze gesperrt. [Prüfstand und offene Abnahmen](docs/umsetzungsstand.md).
+
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/de/home-390.png">
   <img src="docs/media/workspace/de/home-1440.png" alt="Runlane · Übersicht mit offenen Aufgaben und laufenden Agenten">
@@ -19,6 +21,16 @@ Der angemeldete Arbeitsbereich mit Beispieldaten. Öffne das Board, um Aufgaben 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/de/board-390.png">
   <img src="docs/media/workspace/de/board-1440.png" alt="Runlane · Projektboard mit Aufträgen in verschiedenen Phasen">
+</picture>
+
+</details>
+
+<details>
+<summary>Änderungen prüfen</summary>
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/de/review-390.png">
+  <img src="docs/media/workspace/de/review-1440.png" alt="Runlane · Pull Request mit Vorschau, Testergebnis und offenen Punkten">
 </picture>
 
 </details>

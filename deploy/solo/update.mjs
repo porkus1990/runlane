@@ -23,6 +23,7 @@ import { DATA_FOLDERS, DATABASE_FILE } from '../../apps/server/src/backup/files.
 import { verifyUpdate } from './verify.mjs';
 import { dataDir, packageRoot, runtimePath } from './paths.mjs';
 import { prepareWindowsLinks } from './windows-links.mjs';
+import { verifyPackageContents } from './inventory.mjs';
 
 const version = (root) =>
   JSON.parse(readFileSync(join(root, 'apps/server/package.json'), 'utf8')).version;
@@ -124,6 +125,7 @@ export async function stageUpdate(archive, key, target) {
     execFileSync('tar', ['-xf', copy, '-C', candidate], {
       env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot },
     });
+    if (meta.inventory) verifyPackageContents(candidate, meta);
     prepareWindowsLinks(candidate);
     const next = version(candidate);
     if (next !== meta.version) throw new Error('Version differs from signed manifest');

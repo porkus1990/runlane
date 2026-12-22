@@ -286,6 +286,7 @@ test('OIDC rejects incomplete settings and password fallback in mandatory mode',
     WERKBANK_OIDC_CLIENT_SECRET: 'fixture',
     WERKBANK_OIDC_OWNER_SUB: 'system',
     WERKBANK_OIDC_ISSUER: 'https://id.example.org',
+    WERKBANK_OIDC_MFA_ACR: 'strong',
   });
   try {
     expect(

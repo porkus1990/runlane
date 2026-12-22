@@ -89,12 +89,17 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
           </>
         }
         options={
-          !board.data.permissions && (
-            <>
-              <IssueSync project={board.data.project} />
-              <ProjectSettings project={board.data.project} repos={board.data.repos} />
-            </>
-          )
+          <>
+            <Link to={'/projects/' + slug + '/planning'} className="btn">
+              {t('planning:planTitle')}
+            </Link>
+            {!board.data.permissions && (
+              <>
+                <IssueSync project={board.data.project} />
+                <ProjectSettings project={board.data.project} repos={board.data.repos} />
+              </>
+            )}
+          </>
         }
       >
         {/* Plugins of the project view; takes no room without any. */}

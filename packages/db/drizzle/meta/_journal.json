@@ -22,6 +22,34 @@
       "when": 1797926834199,
       "tag": "0002_runner_pairings",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797951732183,
+      "tag": "0003_costs",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797951809167,
+      "tag": "0004_planning",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797952800276,
+      "tag": "0005_plan_dispatch",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797955550996,
+      "tag": "0006_plan_handoffs",
+      "breakpoints": true
     }
   ]
 }

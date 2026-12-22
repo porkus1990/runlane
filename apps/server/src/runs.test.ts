@@ -477,7 +477,14 @@ describe('lost runners', () => {
     });
     expect(() => service.rework(run.id, 'Weiter', 'system')).toThrow();
     const [operation] = unresolved(app.ctx.repos.cardEvents.listByCard(c.id));
-    resolveExternal(app.ctx, c.id, operation!.id, false, 'system');
+    resolveExternal(
+      app.ctx,
+      c.id,
+      operation!.id,
+      false,
+      'Fixture recorded no side effect',
+      'system',
+    );
     const followup = service.rework(run.id, 'Weiter', 'system');
     expect(followup.session_ref).toBe('test-session');
     expect(await service.claim(host)).toMatchObject({ run: { id: followup.id } });
@@ -504,7 +511,14 @@ describe('lost runners', () => {
     const pending = unresolved(app.ctx.repos.cardEvents.listByCard(c.id));
     expect(pending).toHaveLength(1);
     expect(() => service.retry(run.id, 'system')).toThrow();
-    resolveExternal(app.ctx, c.id, pending[0]!.id, false, 'system');
+    resolveExternal(
+      app.ctx,
+      c.id,
+      pending[0]!.id,
+      false,
+      'Fixture recorded no side effect',
+      'system',
+    );
     expect(service.retry(run.id, 'system').parent_run_id).toBe(run.id);
   });
 
@@ -562,10 +576,13 @@ describe('lost runners', () => {
     expect(() => service.retry(run.id, 'system')).toThrow();
     const item = await api('GET', '/api/cards/' + c.id);
     const operation_id = item.external_pending[0].id;
-    const payload = { operation_id, performed: true };
+    const payload = { operation_id, performed: true, reason: 'Calendar confirmed the invitation' };
     const url = '/api/cards/' + c.id + '/resolve-external';
     expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(204);
     expect((await app.inject({ method: 'POST', url, cookies, payload })).statusCode).toBe(409);
+    expect(
+      app.ctx.repos.auditLog.list().find((row) => row.action === 'external.resolved')?.details,
+    ).toMatchObject({ operation_id, reason: payload.reason });
     confirm();
     expect(runsOf(c.id)).toHaveLength(1);
     const follow = service.retry(run.id, 'system');

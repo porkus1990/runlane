@@ -1,0 +1,9 @@
+{
+  "errors": {
+    "unknown_profile": "The stored execution profile for this project is invalid.",
+    "vm_unavailable": "An approved disposable VM runner is unavailable for this project.",
+    "no_shell_executor": "The selected agent does not support runs without shell access.",
+    "repository_credentials": "This repository requires read-only GitHub App access for runs without shell access.",
+    "profile_changed": "The execution policy or runner authorization changed. Check the settings and start a new run."
+  }
+}

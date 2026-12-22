@@ -33,19 +33,19 @@ try {
   copyFileSync(resolve(process.argv[2]), archive);
   mkdirSync(prior);
   const previous = process.argv[3] && resolve(process.argv[3]);
+  const release = JSON.parse(readFileSync(resolve(process.argv[2]) + '.json', 'utf8'));
   execFileSync('tar', ['-xf', previous || archive, '-C', prior]);
   prepareWindowsLinks(prior);
   const manifest = join(prior, 'apps/server/package.json');
   const installed = JSON.parse(readFileSync(manifest, 'utf8'));
-  const version = previous
-    ? JSON.parse(readFileSync(resolve(process.argv[2]) + '.json', 'utf8')).version
-    : installed.version;
+  const version = previous ? release.version : installed.version;
   const from = previous ? installed.version : '0.0.0';
   if (!previous) writeFileSync(manifest, JSON.stringify({ ...installed, version: from }));
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   writeFileSync(pub, publicKey.export({ format: 'pem', type: 'spki' }));
   const info = Buffer.from(
     JSON.stringify({
+      ...release,
       schema: 1,
       version,
       platform: process.platform,

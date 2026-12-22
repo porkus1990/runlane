@@ -1,0 +1,30 @@
+{
+  "title": "Connectors and evidence",
+  "show": "View coverage and verification",
+  "notice": "Functions listed here describe the code. Rights depend on account and target. A successful account probe alone cannot verify write access.",
+  "search": "Find service or package",
+  "results": "Matches · {{total}}",
+  "adapter": "Adapter",
+  "unverified": "Live verification pending",
+  "test": "Local test path",
+  "open": "Pending evidence includes target API version, denial, actual execution, revocation, reconnection and cleanup.",
+  "pending": "pending",
+  "access": {
+    "read": "Read source",
+    "comment": "Preview and post comment",
+    "publish": "Publish branch and change request",
+    "message": "Send message",
+    "event": "Receive events",
+    "calendar": "Edit events",
+    "monitor": "Read metrics",
+    "hook": "Trigger webhook",
+    "payment": "Read test invoice",
+    "test": "Local browser test",
+    "none": "Planned adapter, currently unavailable"
+  },
+  "check": {
+    "ok": "Account checked",
+    "error": "Account check failed",
+    "unchecked": "Account unchecked"
+  }
+}

@@ -3,6 +3,7 @@
  * Run after the web build and reference-states.mjs. Example data stays inside this test.
  */
 /* global document, projects, tasks, render, run, Image, window */
+import { buildRegistry } from './state-registry.mjs';
 import { chromium } from '@playwright/test';
 import { inspectLayout } from './live-layout.mjs';
 import fs from 'node:fs';
@@ -389,9 +390,32 @@ try {
           },
           comments: comments[card.id] ?? [],
           events:
-            card.id === prepareCard.id
-              ? [{ type: 'start_blocked', created_at: '2026-12-16T08:10:00Z' }]
-              : [],
+            card.id === 'STU-18'
+              ? [
+                  {
+                    type: 'question_options',
+                    payload: {
+                      question_id: 'question',
+                      choices: {
+                        options: [
+                          {
+                            id: 'keep',
+                            label: 'Ja, beibehalten',
+                            answer: 'Ja, bitte Google als Option beibehalten.',
+                          },
+                          {
+                            id: 'mail',
+                            label: 'Nur E-Mail',
+                            answer: 'Nein, nur die Anmeldung per E-Mail.',
+                          },
+                        ],
+                      },
+                    },
+                  },
+                ]
+              : card.id === prepareCard.id
+                ? [{ type: 'start_blocked', created_at: '2026-12-16T08:10:00Z' }]
+                : [],
         };
     }
     return {};
@@ -582,6 +606,17 @@ try {
   // counts as compared only when every mapped app action completed successfully.
   const referenceDir = resolve(process.env.VISUAL_REFERENCE ?? resolve(dir, 'reference'));
   const catalogue = JSON.parse(fs.readFileSync(resolve(referenceDir, 'states.json'), 'utf8'));
+  if (process.argv.includes('--approved')) {
+    const inventory = buildRegistry(resolve(referenceDir, 'states.json'));
+    const changed = inventory.cases.filter((row) => !row.matchesOriginal).map((row) => row.key);
+    assert.deepEqual(
+      changed,
+      [],
+      'Reference hashes do not match the recorded HTML captures: ' + changed.join(', '),
+    );
+    assert.deepEqual(catalogue.args, args);
+    assert.equal(catalogue.browser, b.version());
+  }
   fs.writeFileSync(
     resolve(dir, 'states-environment.json'),
     JSON.stringify(

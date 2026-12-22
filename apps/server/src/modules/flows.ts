@@ -2,18 +2,36 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { idSchema } from '@werkbank/shared';
 import { z } from 'zod';
-import { actorOf } from '../auth/guard.ts';
+import { actorOf, recheckAccess } from '../auth/guard.ts';
 import { projectRole } from '../auth/access.ts';
 import { parse, notFound } from '../errors.ts';
-import { denied, stale } from '../flows/http.ts';
+import {
+  boundDiscord,
+  discordTarget,
+  discordToken,
+  inspectDiscord,
+  snowflake,
+} from '../flows/discord.ts';
+import { client, denied, stale } from '../flows/http.ts';
 import { inspect } from '../flows/links.ts';
-import { message, compose, pending, settle, type Message } from '../flows/outbox.ts';
+import {
+  message,
+  compose,
+  inbox,
+  reconcile,
+  reconcileInput,
+  type Message,
+} from '../flows/outbox.ts';
 
 const owner = { config: { ownerOnly: true, rateLimit: { max: 60, timeWindow: '1 minute' } } };
 const ref = z.strictObject({
   connection: idSchema,
   project: idSchema,
   key: z.string().trim().min(1).max(180),
+  tab: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,180}$/)
+    .optional(),
 });
 const hash = z.string().regex(/^[0-9a-f]{64}$/);
 
@@ -36,18 +54,60 @@ const flows: FastifyPluginAsync = async (app) => {
       throw denied();
   }
   app.post('/api/flows/chat', owner, async (request) => {
+    const name = z.string().trim().min(1).max(80);
     const data = parse(
-      z.strictObject({
-        type: z.enum(['slack', 'teams']),
-        name: z.string().trim().min(1).max(80),
-        secret: z.string().trim().min(8).max(4096),
-      }),
+      z.discriminatedUnion('type', [
+        z.strictObject({
+          type: z.enum(['slack', 'teams']),
+          name,
+          secret: z.string().trim().min(8).max(4096),
+        }),
+        z.strictObject({
+          type: z.literal('discord'),
+          name,
+          secret: discordToken,
+          target: discordTarget,
+        }),
+      ]),
       request.body,
     );
+    if (data.type === 'discord') {
+      alive(session(request));
+      const { target, ...connection } = data;
+      if (ctx.repos.projects.get(target.project)?.archived !== false) throw notFound();
+      return ctx.connections.create(
+        { ...connection, config: { ...target, replies: false } },
+        actorOf(request),
+      );
+    }
     return ctx.connections.create({ ...data, config: {} }, actorOf(request));
   });
+  app.post<{ Params: { id: string } }>('/api/flows/chat/:id/check', owner, async (request) => {
+    const { thread } = parse(z.strictObject({ thread: snowflake }), request.body);
+    const id = session(request);
+    alive(id);
+    const c = client(ctx, request.params.id, actorOf(request));
+    const scope = boundDiscord(c);
+    if (ctx.repos.projects.get(scope.project)?.archived !== false) throw notFound();
+    const { bot: _bot, ...access } = await inspectDiscord(c, thread);
+    recheckAccess(ctx, request);
+    alive(id);
+    if (ctx.repos.projects.get(scope.project)?.archived !== false) throw notFound();
+    return access;
+  });
+  app.patch<{ Params: { id: string } }>('/api/flows/chat/:id', owner, async (request) => {
+    const { replies } = parse(z.strictObject({ replies: z.boolean() }), request.body);
+    alive(session(request));
+    const c = client(ctx, request.params.id, actorOf(request));
+    const scope = boundDiscord(c);
+    if (replies && ctx.repos.projects.get(scope.project)?.archived !== false) throw notFound();
+    return replies === scope.replies
+      ? c.conn
+      : ctx.connections.update(c.conn.id, { config: { ...scope, replies } }, actorOf(request));
+  });
   app.delete<{ Params: { id: string } }>('/api/flows/chat/:id', owner, async (request, reply) => {
-    if (!['slack', 'teams'].includes(ctx.connections.get(request.params.id).type)) throw notFound();
+    if (!['slack', 'teams', 'discord'].includes(ctx.connections.get(request.params.id).type))
+      throw notFound();
     ctx.connections.delete(request.params.id, actorOf(request));
     return reply.status(204).send();
   });
@@ -108,6 +168,7 @@ const flows: FastifyPluginAsync = async (app) => {
     const { hash: confirmed, ...input } = parse(message.extend({ hash }), request.body);
     const actor = actorOf(request);
     const task = await compose(ctx, actor, input);
+    recheckAccess(ctx, request);
     alive(session(request));
     const { preview } = task;
     if (confirmed !== preview.hash || preview.state !== 'ready') throw stale();
@@ -169,6 +230,7 @@ const flows: FastifyPluginAsync = async (app) => {
         return { state: 'denied' };
       }
       const task = await compose(ctx, r.owner, r.input);
+      recheckAccess(ctx, request);
       alive(session(request));
       alive(r.session);
       if (!eligible(request, r)) throw denied();
@@ -179,21 +241,15 @@ const flows: FastifyPluginAsync = async (app) => {
     },
   );
   app.get('/api/flows/pending', owner, async () =>
-    pending(ctx).filter((item) => !running.has(item.operation)),
+    inbox(ctx).filter((item) => !running.has(item.operation)),
   );
   app.post('/api/flows/reconcile', owner, async (request) => {
-    const data = parse(z.strictObject({ operation: hash, performed: z.boolean() }), request.body);
-    const key = 'flow.send.' + data.operation;
-    if (running.has(data.operation) || ctx.repos.settings.findByKey(key)?.value !== 'pending')
-      throw stale();
-    settle(ctx, data.operation, data.performed);
-    ctx.repos.auditLog.create({
-      action: 'flow.reconciled',
-      actor: actorOf(request),
-      target: data.operation,
-      details: { performed: data.performed },
+    const data = parse(reconcileInput, request.body);
+    if (running.has(data.operation)) throw stale();
+    return reconcile(ctx, actorOf(request), data, () => {
+      recheckAccess(ctx, request);
+      alive(session(request));
     });
-    return { state: data.performed ? 'done' : 'released' };
   });
 };
 export default flows;

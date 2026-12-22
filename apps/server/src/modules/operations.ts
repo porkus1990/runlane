@@ -1,10 +1,19 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { RUNNER_LOST_AFTER_MS } from '@werkbank/runner-core';
+import { idSchema } from '@werkbank/shared';
 import { safeEqual } from '../auth/tokens.ts';
-import { listBackups } from '../backup/files.ts';
-import { AppError, parse } from '../errors.ts';
-import { automationState } from '../runs/settings.ts';
+import { recheckAccess } from '../auth/guard.ts';
+import { AppError, notFound, parse } from '../errors.ts';
+import { metricsText } from '../observability/metrics.ts';
+import { message, receiveAlerts } from '../observability/incidents.ts';
+import {
+  capabilities,
+  loadTargets,
+  range,
+  readGrafana,
+  readPrometheus,
+  readQuery,
+} from '../observability/provider.ts';
 
 const page = z.object({
   after: z
@@ -47,51 +56,88 @@ const operations: FastifyPluginAsync = async (app) => {
       next: entries.length === limit ? entries.at(-1)?.id : null,
     };
   });
-  if (!config.metricsToken) return;
-  app.get('/metrics', async (request, reply) => {
-    if (!safeEqual(request.headers.authorization ?? '', 'Bearer ' + config.metricsToken))
+  const targets = loadTargets(process.env['WERKBANK_OBSERVABILITY_TARGETS'], ctx);
+  const active = (id: string) => {
+    const project = repos.projects.get(id);
+    return project && !project.archived ? project : undefined;
+  };
+  const targetFor = (id: string) => {
+    const target = targets.get(id);
+    if (!target || !active(id)) throw notFound();
+    return target;
+  };
+  const projectParam = z.strictObject({ project: idSchema });
+  const owner = {
+    config: { ownerOnly: true, sessionOnly: true, rateLimit: { max: 60, timeWindow: '1 minute' } },
+  };
+  const bearer = (authorization: string | undefined, token: string | undefined) => {
+    if (!token || !safeEqual(authorization ?? '', 'Bearer ' + token))
       throw new AppError(401, 'auth.required', 'Bitte anmelden.');
-    const now = Date.now();
-    const backup = listBackups(config.backupDir).find((b) => b.manifest.kind === 'auto');
-    const online = repos.runners
-      .list()
-      .filter(
-        (r) =>
-          r.status !== 'offline' &&
-          r.last_seen_at &&
-          now - Date.parse(r.last_seen_at) < RUNNER_LOST_AFTER_MS,
-      );
-    const budget = automationState(ctx);
-    const since = new Date(now - 3600000).toISOString();
-    const counts = ctx.db.$client
-      .prepare(
-        `SELECT count(*) FILTER(WHERE status='queued') AS queued,
-                count(*) FILTER(WHERE status IN ('failed','timed_out') AND finished_at>=?) AS failures,
-                count(*) FILTER(WHERE exit_reason IN ('runner_lost','external_unknown') AND finished_at>=?) AS lost
-           FROM runs`,
-      )
-      .get(since, since) as { queued: number; failures: number; lost: number };
-    const metrics = {
-      runners_online: online.length,
-      queued_runs: counts.queued,
-      failed_runs_last_hour: counts.failures,
-      runs_lost_last_hour: counts.lost,
-      spent_today_usd: budget.spent_today_usd,
-      budget_warning: Number(budget.budget_warning),
-      backup_enabled: Number(config.backupEnabled),
-      last_backup_timestamp_seconds: backup ? Date.parse(backup.manifest.created_at) / 1000 : 0,
+  };
+  if (config.metricsToken || targets.size) {
+    app.get('/metrics', async (request, reply) => {
+      reply.header('Cache-Control', 'no-store');
+      const { project } = parse(projectParam.partial(), request.query);
+      if (project) bearer(request.headers.authorization, targets.get(project)?.scrapeToken);
+      else bearer(request.headers.authorization, config.metricsToken);
+      const target = project ? targetFor(project) : undefined;
+      return reply.type('text/plain; version=0.0.4; charset=utf-8').send(metricsText(ctx, target));
+    });
+  }
+  app.get('/api/observability', owner, async (request, reply) => {
+    parse(z.strictObject({}), request.query);
+    reply.header('Cache-Control', 'no-store');
+    return {
+      targets: [...targets.values()]
+        .filter(({ project }) => active(project))
+        .map((target) => ({
+          project: target.project,
+          name: active(target.project)!.name,
+          service: target.service,
+          prometheus: target.prometheus ? capabilities.prometheus : [],
+          grafana: target.grafana ? capabilities.grafana : [],
+        })),
     };
-    return reply
-      .header('Cache-Control', 'no-store')
-      .type('text/plain; version=0.0.4; charset=utf-8')
-      .send(
-        Object.entries(metrics)
-          .map(
-            ([name, value]) =>
-              '# TYPE runlane_' + name + ' gauge\nrunlane_' + name + ' ' + value + '\n',
-          )
-          .join(''),
-      );
   });
+  app.get('/api/observability/:project/prometheus', owner, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { project } = parse(projectParam, request.params);
+    const result = await readPrometheus(
+      ctx,
+      targetFor(project),
+      parse(readQuery, request.query),
+      (value) => reply.header('Retry-After', value),
+    );
+    recheckAccess(ctx, request);
+    targetFor(project);
+    return result;
+  });
+  app.get('/api/observability/:project/grafana', owner, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { project } = parse(projectParam, request.params);
+    const input = parse(z.strictObject({ range }), request.query);
+    const result = await readGrafana(ctx, targetFor(project), input.range, (value) =>
+      reply.header('Retry-After', value),
+    );
+    recheckAccess(ctx, request);
+    targetFor(project);
+    return result;
+  });
+  if ([...targets.values()].some((target) => target.grafana)) {
+    app.post(
+      '/api/observability/:project/grafana/alerts',
+      {
+        bodyLimit: 65536,
+        config: { public: true, rateLimit: { max: 60, timeWindow: '1 minute' } },
+      },
+      async (request, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        const { project } = parse(projectParam, request.params);
+        bearer(request.headers.authorization, targets.get(project)?.grafana?.contactToken);
+        parse(z.strictObject({}), request.query);
+        return receiveAlerts(ctx, targetFor(project), parse(message, request.body));
+      },
+    );
+  }
 };
 export default operations;

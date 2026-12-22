@@ -55,6 +55,10 @@ const read = new Set([
   '/api/projects/:id/cards',
   '/api/projects/:id/columns',
   '/api/projects/:id/repos',
+  '/api/projects/:id/plans',
+  '/api/projects/:id/plan-output',
+  '/api/projects/:id/knowledge',
+  '/api/plans/:id',
   '/api/cards/:id',
   '/api/cards/:id/comments',
   '/api/cards/:id/events',
@@ -66,6 +70,10 @@ const read = new Set([
 ]);
 const develop = new Set([
   'POST /api/projects/:id/cards',
+  'POST /api/projects/:id/cost-previews',
+  'POST /api/projects/:id/plans',
+  'POST /api/projects/:id/plan-output',
+  'POST /api/plans/:id/revisions',
   'PATCH /api/cards/:id',
   'PATCH /api/cards/:id/agent-config',
   'POST /api/cards/:id/move',
@@ -77,11 +85,19 @@ const develop = new Set([
 ]);
 const manage = new Set([
   'POST /api/projects/:id/columns',
+  'POST /api/projects/:id/knowledge',
+  'PUT /api/projects/:id/plan-start-policy',
+  'POST /api/plans/:id/approve',
+  'POST /api/plans/:id/start',
+  'POST /api/plans/:id/dispatch',
+  'POST /api/plans/:id/pause',
   'PATCH /api/columns/:id',
   'DELETE /api/columns/:id',
   'POST /api/columns/:id/move',
 ]);
 const review = new Set([
+  'POST /api/plans/:id/accept',
+  'POST /api/plans/:id/revoke-handoff',
   'POST /api/projects/:id/flow-review',
   'POST /api/approvals/:id/decision',
   'POST /api/approvals/:id/resume',
@@ -93,6 +109,8 @@ function projectOf(ctx: AppContext, path: string, id: string) {
   switch (path.split('/')[2]) {
     case 'projects':
       return findProject(ctx, id).id;
+    case 'plans':
+      return ctx.repos.plans.get(id)?.project_id;
     case 'cards':
       return findCard(ctx, id).card.project_id;
     case 'columns':

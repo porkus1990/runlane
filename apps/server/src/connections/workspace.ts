@@ -1,9 +1,19 @@
 import { result, type CheckResult } from './types.ts';
 import { AppError } from '../errors.ts';
 
-export const workspaceTypes = ['linear', 'sentry', 'n8n', 'googledrive', 'notion', 'jira'];
+import { selectedEndpoint, selectedTypes, selectedConfig } from './selected.ts';
+export const workspaceTypes = [
+  ...selectedTypes,
+  'linear',
+  'sentry',
+  'n8n',
+  'googledrive',
+  'notion',
+  'jira',
+];
 
 export function workspaceConfig(type: string, input: Record<string, unknown>) {
+  if (selectedTypes.includes(type)) return selectedConfig(type, input);
   if (type !== 'jira' && type !== 'n8n') return {};
   // Credentials are only sent to a single tenant on the provider's cloud domain.
   const tenant = String(input['tenant'] ?? '')
@@ -26,41 +36,51 @@ export async function checkWorkspace(
   fetcher: typeof fetch,
 ): Promise<CheckResult> {
   const { tenant, email } = workspaceConfig(type, config);
-  const headers: Record<string, string> = {
+  let headers: Record<string, string> = {
     Authorization: 'Bearer ' + secret,
     Accept: 'application/json',
   };
   let url: string;
   let body: string | undefined;
-  switch (type) {
-    case 'linear':
-      url = 'https://api.linear.app/graphql';
-      headers['Authorization'] = secret;
-      headers['Content-Type'] = 'application/json';
-      body = JSON.stringify({ query: 'query RunlaneViewer { viewer { id } }' });
-      break;
-    case 'sentry':
-      url = 'https://sentry.io/api/0/organizations/';
-      break;
-    case 'googledrive':
-      url = 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)';
-      break;
-    case 'notion':
-      url = 'https://api.notion.com/v1/users/me';
-      headers['Notion-Version'] = '2022-06-28';
-      break;
-    case 'jira':
-      url = 'https://' + tenant + '.atlassian.net/rest/api/3/myself';
-      headers['Authorization'] = 'Basic ' + Buffer.from(email + ':' + secret).toString('base64');
-      break;
-    case 'n8n':
-      url = 'https://' + tenant + '.app.n8n.cloud/api/v1/workflows?limit=1';
-      delete headers['Authorization'];
-      headers['X-N8N-API-KEY'] = secret;
-      break;
-    default:
-      return result('unexpected');
-  }
+  let selected;
+  if (selectedTypes.includes(type)) {
+    try {
+      selected = selectedEndpoint(type, config, secret);
+      url = selected.url + selected.probe;
+      headers = { Accept: 'application/json', ...selected.headers };
+    } catch {
+      return result('invalid_token');
+    }
+  } else
+    switch (type) {
+      case 'linear':
+        url = 'https://api.linear.app/graphql';
+        headers['Authorization'] = secret;
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify({ query: 'query RunlaneViewer { viewer { id } }' });
+        break;
+      case 'sentry':
+        url = 'https://sentry.io/api/0/organizations/';
+        break;
+      case 'googledrive':
+        url = 'https://www.googleapis.com/drive/v3/about?fields=user(permissionId)';
+        break;
+      case 'notion':
+        url = 'https://api.notion.com/v1/users/me';
+        headers['Notion-Version'] = '2022-06-28';
+        break;
+      case 'jira':
+        url = 'https://' + tenant + '.atlassian.net/rest/api/3/myself';
+        headers['Authorization'] = 'Basic ' + Buffer.from(email + ':' + secret).toString('base64');
+        break;
+      case 'n8n':
+        url = 'https://' + tenant + '.app.n8n.cloud/api/v1/workflows?limit=1';
+        delete headers['Authorization'];
+        headers['X-N8N-API-KEY'] = secret;
+        break;
+      default:
+        return result('unexpected');
+    }
   try {
     const res = await fetcher(url, {
       method: body ? 'POST' : 'GET',
@@ -89,6 +109,7 @@ export async function checkWorkspace(
       id?: string;
       accountId?: string;
     };
+    if (selected) return result(selected.valid(data) ? 'ok' : 'unexpected');
     const verified =
       type === 'linear'
         ? data.data?.viewer?.id && !data.errors?.length

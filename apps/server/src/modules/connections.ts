@@ -26,7 +26,7 @@ const updateSchema = z.object({
 type ById = { Params: { id: string } };
 
 function assertGeneric(type: string) {
-  if (['github_app', 'automation_webhook', 'slack', 'teams'].includes(type))
+  if (['github_app', 'automation_webhook', 'slack', 'teams', 'discord'].includes(type))
     throw new AppError(
       403,
       'connections.managed',

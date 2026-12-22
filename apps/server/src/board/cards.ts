@@ -75,34 +75,43 @@ export function createCard(
   actor: Actor,
   externalRef?: NonNullable<Card['external_ref']>,
 ): ApiCard {
-  const { after_id = null, before_id = null, ...rest } = input;
-  const values = cardCreateSchema.parse(rest);
-  if (values.schedule) checkSchedule(values.schedule);
-  const card = transaction(ctx, (repos) => {
-    columnOfProject(repos, values.column_id, project.id);
-    const depends_on = checkDependencies(repos, project.id, null, values.depends_on);
-    const positioned = after_id !== null || before_id !== null;
-    const sort = positioned
-      ? sortFor(repos.cards.listByColumn(values.column_id), { after_id, before_id })
-      : undefined;
-    const created = repos.cards.create({
-      ...values,
-      ...(externalRef ? { external_ref: externalRef } : {}),
-      depends_on,
-      project_id: project.id,
-      ...(sort === undefined ? {} : { sort }),
-    });
-    repos.cardEvents.create({
-      card_id: created.id,
-      type: 'created',
-      actor,
-      payload: { column_id: created.column_id },
-    });
-    return created;
-  });
+  const card = transaction(ctx, (repos) => storeCard(repos, project, input, actor, externalRef));
   const result = apiCard(project, card);
   publish(ctx, 'card.created', project.id, { card: result, actor });
   return result;
+}
+
+/** Stores card and history in the caller's transaction; live publication follows the commit. */
+export function storeCard(
+  repos: Repositories,
+  project: Project,
+  input: CardCreate & Partial<Position>,
+  actor: Actor,
+  externalRef?: NonNullable<Card['external_ref']>,
+): Card {
+  const { after_id = null, before_id = null, ...rest } = input;
+  const values = cardCreateSchema.parse(rest);
+  if (values.schedule) checkSchedule(values.schedule);
+  columnOfProject(repos, values.column_id, project.id);
+  const depends_on = checkDependencies(repos, project.id, null, values.depends_on);
+  const positioned = after_id !== null || before_id !== null;
+  const sort = positioned
+    ? sortFor(repos.cards.listByColumn(values.column_id), { after_id, before_id })
+    : undefined;
+  const created = repos.cards.create({
+    ...values,
+    ...(externalRef ? { external_ref: externalRef } : {}),
+    depends_on,
+    project_id: project.id,
+    ...(sort === undefined ? {} : { sort }),
+  });
+  repos.cardEvents.create({
+    card_id: created.id,
+    type: 'created',
+    actor,
+    payload: { column_id: created.column_id },
+  });
+  return created;
 }
 
 /**

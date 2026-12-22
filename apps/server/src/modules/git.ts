@@ -1,7 +1,7 @@
 /** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { actorOf } from '../auth/guard.ts';
+import { actorOf, recheckAccess } from '../auth/guard.ts';
 import { moveCard } from '../board/cards.ts';
 import { findCard } from '../board/common.ts';
 import { runService } from '../runs/service.ts';
@@ -87,10 +87,12 @@ const git: FastifyPluginAsync = async (app) => {
   const reviewRoute = '/api/cards/:id/pull-request/review';
   app.get<ById>(reviewRoute, owner, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return service.mergeCardPr(request.params.id, actorOf(request), undefined, {
+    const review = await service.mergeCardPr(request.params.id, actorOf(request), undefined, {
       action: 'read',
       images: true,
     });
+    recheckAccess(app.ctx, request);
+    return review;
   });
   app.post<ById>(reviewRoute, owner, async (request, reply) => {
     const data = parse(

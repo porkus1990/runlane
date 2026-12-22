@@ -56,9 +56,15 @@ Außerhalb des Modells: ein Angreifer mit Zugriff auf den Rechner oder die Daten
 - Server und Runner öffnen auf `SIGUSR1` keinen Node-Debugger mehr (sonst könnte jeder Prozess desselben Benutzers
   beliebigen Code darin ausführen).
 
+## Projektprofile
+
+Bestehende Projekte verwenden `trusted`. In den Projekteinstellungen kennzeichnet die Auswahl „fremder oder nicht vertrauenswürdiger Code“ ein Projekt als `isolated`. Dieses Profil benötigt einen nachgewiesenen kurzlebigen VM-Worker mit abgesicherter Ausgabe und getrennten Zugriffsdiensten. Die Vergabe bleibt gesperrt, bis diese Grenze verfügbar ist. Eine vom Runner selbst gemeldete VM reicht für die Freigabe nicht aus. Einmal-Container sind im Profil `trusted` verfügbar.
+
+`no_shell` setzt einen Executor mit Werkzeugbegrenzung und aktuellem Fähigkeitsnachweis voraus. Der Server prüft bei Remote-Runnern die vom Betreiber ausgestellte Freigabe für das Projekt bei Vergabe und Wiederaufnahme. Der Runner überspringt Einrichtung, Tests und automatische Veröffentlichung. Wenn ein Lauf ein Plugin-Geheimnis benötigt, gelten dieselben Einschränkungen auch im Profil `trusted`. Ein Profilwechsel sperrt bereits eingereihte Läufe mit der alten Richtlinie.
+
 ## Was bei gleichem Betriebssystem-Benutzer offen bleibt
 
-Die Runlane hat **keine Sandbox**. Läuft ein Agent **mit Shell** als derselbe Benutzer und auf demselben Rechner wie
+Läuft ein Agent im Profil `trusted` **mit Shell** als derselbe Benutzer und auf demselben Rechner wie
 der Server (eingebauter Runner oder ein Runner daneben), dann ist nichts auf diesem Rechner vor ihm sicher. Das
 betrifft insbesondere Code- und Neues-Projekt-Karten. Er kann:
 

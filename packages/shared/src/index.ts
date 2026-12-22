@@ -1,4 +1,5 @@
 export * from './api.ts';
+export * from './connector-catalog.ts';
 export * from './common.ts';
 export * from './import-proposal.ts';
 export * from './plugin-manifest.ts';
@@ -27,3 +28,5 @@ export * from './entities/user.ts';
 
 /** Default port of the Werkbank server. */
 export const DEFAULT_PORT = 4317;
+export * from './costs.ts';
+export * from './entities/planning.ts';

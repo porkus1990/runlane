@@ -5,6 +5,9 @@ import { MAX_MODEL_NAME, MAX_MODELS, type ReportedCapabilities } from './protoco
 
 const TOOLS = ['git', 'gh', 'herdr', 'tmux', 'docker', 'flutter'];
 
+// The fixture is the only executor that can bound the full cost before launch.
+export const STRICT_COST_FIXTURE = 'strict-cost-fixture-v1';
+
 export const READ_ONLY_CAPABILITY = 'read-only';
 /**
  * Card field that makes a run read-only: no setup command, no publishing, the worktree is removed
@@ -48,6 +51,8 @@ export async function detectCapabilities(
         ? {
             id: executor.id,
             authenticated: detected.authenticated,
+            noShell: executor.restrictsTools === true,
+            strictCostFixture: executor.strictCostFixture === true,
             models: await modelsOf(executor),
           }
         : null;
@@ -66,8 +71,18 @@ export async function detectCapabilities(
         ]),
     ),
     os: process.platform,
+    execution: {
+      revision: 1,
+      isolation: 'none',
+      no_shell: installed.filter((entry) => entry.noShell).map((entry) => entry.id),
+    },
     // `read-only`: this runner honours read-only runs (import analyses).
-    tools: [...TOOLS.filter((tool) => onPath(tool)), READ_ONLY_CAPABILITY, 'local-example'],
+    tools: [
+      ...TOOLS.filter((tool) => onPath(tool)),
+      READ_ONLY_CAPABILITY,
+      'local-example',
+      ...(installed.some((entry) => entry.strictCostFixture) ? [STRICT_COST_FIXTURE] : []),
+    ],
     labels,
   };
 }

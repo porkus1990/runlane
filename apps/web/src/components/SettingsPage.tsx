@@ -11,7 +11,7 @@ const groups = {
   projects: ['new-project', 'schedule', 'cockpit-import', 'automation'],
   agents: ['models', 'runners', 'cloud'],
   services: ['connections', 'google', 'plugins', 'automation-links', 'flows'],
-  operations: ['notifications', 'audit-log', 'system'],
+  operations: ['notifications', 'audit-log', 'system', 'billing', 'observability'],
 };
 const sections = Object.entries(
   import.meta.glob<SettingsSection>(['../settings/*.tsx', '!../settings/*.test.tsx'], {

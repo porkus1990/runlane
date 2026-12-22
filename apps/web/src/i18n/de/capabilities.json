@@ -1,0 +1,30 @@
+{
+  "title": "Konnektoren und Nachweise",
+  "show": "Umfang und Prüfstand anzeigen",
+  "notice": "Die Liste beschreibt Funktionen im Code. Rechte hängen vom jeweiligen Konto und Ziel ab. Eine erfolgreiche Kontoprüfung allein bestätigt kein Schreibrecht.",
+  "search": "Dienst oder Paket suchen",
+  "results": "Treffer · {{total}}",
+  "adapter": "Adapter",
+  "unverified": "Live-Abnahme offen",
+  "test": "Lokaler Testpfad",
+  "open": "Noch zu belegen sind API-Version am Ziel, Ablehnung, echte Ausführung, Widerruf, erneute Freigabe und Bereinigung.",
+  "pending": "offen",
+  "access": {
+    "read": "Quelle lesen",
+    "comment": "Kommentar nach Vorschau",
+    "publish": "Branch und Änderungsanfrage veröffentlichen",
+    "message": "Nachricht senden",
+    "event": "Ereignisse empfangen",
+    "calendar": "Termine bearbeiten",
+    "monitor": "Messwerte lesen",
+    "hook": "Webhook auslösen",
+    "payment": "Testrechnung lesen",
+    "test": "Lokaler Browsertest",
+    "none": "Adapter im Plan, derzeit nicht verfügbar"
+  },
+  "check": {
+    "ok": "Kontoprüfung erfolgreich",
+    "error": "Kontoprüfung fehlgeschlagen",
+    "unchecked": "Konto ungeprüft"
+  }
+}

@@ -148,7 +148,14 @@ test('two projects, individual accounts and two scoped runners cannot cross proj
     expect(pending).toHaveLength(1);
     expect(pending[0]!.payload.tool).toBe('runner.shell-or-git');
     expect(() => service.retry(lost.id, 'system')).toThrow();
-    resolveExternal(app.ctx, first.card.id, pending[0]!.id, true, 'system');
+    resolveExternal(
+      app.ctx,
+      first.card.id,
+      pending[0]!.id,
+      true,
+      'Fixture verified the side effect',
+      'system',
+    );
     expect(unresolved(app.ctx.repos.cardEvents.listByCard(first.card.id))).toHaveLength(0);
   } finally {
     await Promise.all(agents.map((a) => a.stop()));

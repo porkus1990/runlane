@@ -8,7 +8,7 @@
  * - `scopes: [...]`: API tokens need one of these (default: `api:read`/`api:write` by method)
  */
 import type { FastifyRequest } from 'fastify';
-import type { ApiScope, ApiToken, PublicUser } from '@werkbank/shared';
+import type { ApiScope, ApiToken, PublicUser, Session } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { restricted, authorizeProject } from './access.ts';
@@ -30,18 +30,33 @@ function authenticate(ctx: AppContext, request: FastifyRequest): Auth | null {
   const token = bearer(request);
   if (token !== null) {
     const found = ctx.repos.apiTokens.findByHash(hashToken(token));
-    if (!found || (found.expires_at !== null && found.expires_at <= now)) return null;
+    if (!found || !unexpired(found.expires_at)) return null;
     ctx.repos.apiTokens.update(found.id, { last_used_at: now });
     return { kind: 'token', token: found };
   }
   const cookie = request.cookies[SESSION_COOKIE];
   if (!cookie) return null;
-  const session = ctx.repos.sessions.findByTokenHash(hashToken(cookie));
-  if (!session || session.expires_at <= now) return null;
+  return sessionAuth(ctx, ctx.repos.sessions.findByTokenHash(hashToken(cookie)));
+}
+
+function unexpired(expiresAt: string | null): boolean {
+  return expiresAt === null || Date.parse(expiresAt) > Date.now();
+}
+
+function sessionAuth(ctx: AppContext, session: Session | undefined): Auth | null {
+  if (!session || !unexpired(session.expires_at)) return null;
   const user = ctx.repos.users.get(session.user_id);
   if (!user || ctx.repos.access.identity(user.id)?.disabled) return null;
   const { password_hash: _hash, passkeys: _passkeys, ...publicUser } = user;
   return { kind: 'session', sessionId: session.id, user: publicUser };
+}
+
+/** Re-read credentials and account state without updating token usage. */
+export function currentAuth(ctx: AppContext, auth: Auth): Auth | null {
+  if (auth.kind === 'session') return sessionAuth(ctx, ctx.repos.sessions.get(auth.sessionId));
+  const token = ctx.repos.apiTokens.get(auth.token.id);
+  if (!token || token.hash !== auth.token.hash || !unexpired(token.expires_at)) return null;
+  return { kind: 'token', token };
 }
 
 /** Rejects state-changing browser requests from foreign pages (CSRF). */
@@ -59,11 +74,18 @@ export function guard(ctx: AppContext, request: FastifyRequest): void {
   // The registered route pattern, not the raw URL, so that encoding cannot bypass the check.
   if (!request.routeOptions.url?.startsWith('/api/')) return;
   checkOrigin(ctx, request);
-  const config = request.routeOptions.config;
-  if (config.public) return;
+  if (request.routeOptions.config.public) return;
+  request.auth = authorize(ctx, request, authenticate(ctx, request));
+}
 
-  const auth = authenticate(ctx, request);
+/** The account may have changed while the body was read or the route ran pre-validation. */
+export function recheckAccess(ctx: AppContext, request: FastifyRequest): void {
+  if (request.auth) request.auth = authorize(ctx, request, currentAuth(ctx, request.auth));
+}
+
+function authorize(ctx: AppContext, request: FastifyRequest, auth: Auth | null): Auth {
   if (!auth) throw new AppError(401, 'auth.required', 'Bitte anmelden.');
+  const config = request.routeOptions.config;
   if (restricted(auth)) authorizeProject(ctx, request, auth);
   else if (config.ownerOnly && (auth.kind !== 'session' || auth.user.role !== 'owner')) {
     throw new AppError(403, 'auth.forbidden', 'Keine Berechtigung.');
@@ -76,7 +98,7 @@ export function guard(ctx: AppContext, request: FastifyRequest): void {
       throw new AppError(403, 'auth.forbidden', 'Keine Berechtigung.');
     }
   }
-  request.auth = auth;
+  return auth;
 }
 
 /** Actor string of the request for `audit_log`, comments and card events. */

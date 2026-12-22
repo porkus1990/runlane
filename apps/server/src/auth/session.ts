@@ -4,20 +4,34 @@ import { hashToken, randomToken } from './tokens.ts';
 
 export const SESSION_COOKIE = 'werkbank_session';
 
-export function startSession(ctx: AppContext, reply: FastifyReply, userId: string): void {
-  const MAX_AGE_SECONDS = ctx.config.sessionHours * 3600;
+export function startSession(
+  ctx: AppContext,
+  reply: FastifyReply,
+  userId: string,
+  previousToken?: string,
+  authenticationExpiresAt = Infinity,
+): void {
+  const { sessions } = ctx.repos;
+  const now = Date.now();
+  const expiresAt = Math.min(now + ctx.config.sessionHours * 3_600_000, authenticationExpiresAt);
   const token = randomToken();
-  ctx.repos.sessions.deleteExpired(new Date().toISOString());
-  ctx.repos.sessions.create({
-    user_id: userId,
-    token_hash: hashToken(token),
-    expires_at: new Date(Date.now() + MAX_AGE_SECONDS * 1000).toISOString(),
-  });
+  const previousId = ctx.db.$client.transaction(() => {
+    const previous = previousToken && sessions.findByTokenHash(hashToken(previousToken));
+    if (previous) sessions.delete(previous.id);
+    sessions.deleteExpired(new Date(now).toISOString());
+    sessions.create({
+      user_id: userId,
+      token_hash: hashToken(token),
+      expires_at: new Date(expiresAt).toISOString(),
+    });
+    return previous ? previous.id : undefined;
+  })();
+  if (previousId) ctx.live.revoke('session', previousId);
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
     secure: ctx.config.publicUrl.startsWith('https:'),
-    maxAge: MAX_AGE_SECONDS,
+    maxAge: Math.ceil((expiresAt - now) / 1000),
   });
 }

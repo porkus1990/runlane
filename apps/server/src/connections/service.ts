@@ -1,3 +1,4 @@
+import { stripeSecret, selectedTypes } from './selected.ts';
 import { checkWorkspace, workspaceConfig, workspaceTypes } from './workspace.ts';
 /**
  * Connections and their secrets, available as `app.ctx.connections`. Other parts of the server
@@ -118,6 +119,7 @@ function cleanConfig(type: string, input: Record<string, unknown>): Record<strin
 }
 
 function assertStorable(type: string, secret: string | undefined): void {
+  if (type === 'stripe' && secret !== undefined) stripeSecret(secret);
   // DECISIONS.md D-08: claude.ai subscription tokens are never stored.
   if (type === 'claude-oauth' || /^sk-ant-o(at|rt)/.test(secret ?? '')) {
     throw new AppError(
@@ -200,7 +202,10 @@ export function createConnectionService({
     // A Google secret is structured; a masked piece of it would say nothing.
     if (
       secret_ref &&
-      !['google', 'github_app', 'automation_webhook', 'slack', 'teams'].includes(connection.type)
+      !selectedTypes.includes(connection.type) &&
+      !['google', 'github_app', 'automation_webhook', 'slack', 'teams', 'discord'].includes(
+        connection.type,
+      )
     ) {
       try {
         hint = maskSecret(vault.reveal(secret_ref));
@@ -264,6 +269,19 @@ export function createConnectionService({
         current.secret_ref &&
         (cleaned['tenant'] !== current.config['tenant'] ||
           (current.type === 'jira' && cleaned['email'] !== current.config['email']))
+      ) {
+        throw new AppError(
+          400,
+          'connections.target_needs_secret',
+          'Gib für das neue Ziel den Zugangsschlüssel erneut ein.',
+        );
+      }
+      if (
+        selectedTypes.includes(current.type) &&
+        cleaned &&
+        secret === undefined &&
+        current.secret_ref &&
+        JSON.stringify(cleaned) !== JSON.stringify(workspaceConfig(current.type, current.config))
       ) {
         throw new AppError(
           400,

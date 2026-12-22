@@ -2,6 +2,7 @@ import { isFinalStatus, type ProjectRepo } from '@werkbank/shared';
 import { hashToken, randomToken, safeEqual } from '../auth/tokens.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
+import { executionCurrent } from '../runners/execution.ts';
 import { githubAppToken } from './github-app.ts';
 
 export const RUNNER_GIT_PATH = '/api/runner-git/credential';
@@ -41,6 +42,8 @@ export async function exchangeGitGrant(
       !run?.runner_id ||
       isFinalStatus(run.status) ||
       !job ||
+      !executionCurrent(ctx, run) ||
+      job.payload.execution_shell_locked === true ||
       typeof job.payload.git_grant !== 'string' ||
       !safeEqual(hashToken(grant), job.payload.git_grant) ||
       typeof job.payload.git_repo_id !== 'string' ||
