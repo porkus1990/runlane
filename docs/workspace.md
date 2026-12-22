@@ -4,13 +4,15 @@ Die [Gesamtanalyse](gesamtanalyse.md) vergleicht den Arbeitsbereich mit der erst
 
 Die [Live-Prüfung der 38 Ansichten](abnahme-live.md) enthält den Vergleich der angemeldeten App mit den interaktiven Vorlagen für Desktop und Smartphone.
 
+[Alle Seiten und Werkzeuge mit Bildern](arbeitsbereich-ansichten.md) zeigt den vollständigen Ticketeditor, das Projektboard und die Einstellungen.
+
 ## Von der Übersicht zur Entscheidung
 
 Die **Übersicht** zeigt offene Entscheidungen, laufende Aufträge und die Warteschlange. Die Schaltfläche „Braucht dich“ blendet Prüfungen aus, wenn du dich auf Rückfragen und Hindernisse konzentrieren möchtest. Im **Posteingang** öffnest du die Aufgabe oder eine ausstehende Freigabe. Die Aufgabenkennung und „Auftragsdetails“ führen zum vollständigen Karteneditor. Die Zahl in der Navigation zählt Karten.
 
-„Neue Aufgabe“ legt einen Entwurf ohne Startautomatik im gefilterten Board ab. Weitere Aufgabentypen wählst du im Karteneditor. Über das Konto erreichst du Freigaben, Import, Hilfe, Sprache, Abmeldung und den Laufverlauf. „Demo zurücksetzen“ öffnet eine neue, getrennte Simulation. Gespeicherte Projekte bleiben unverändert.
+„Neue Aufgabe“ legt einen Entwurf ohne Startautomatik im gefilterten Board ab. Weitere Aufgabentypen wählst du im Karteneditor. Über das Konto erreichst du Freigaben, Hilfe, Sprache und Abmeldung. Als Besitzer findest du dort auch Import, Einrichtung, Systemdiagnose und Laufverlauf. Über die globale Suche erreichst du die für dich verfügbaren Bereiche. „Demo zurücksetzen“ öffnet eine neue, getrennte Simulation. Gespeicherte Projekte bleiben unverändert.
 
-Das **Board** fasst die sichtbaren Projekte zusammen. Wähle im Projektfilter ein Projekt aus. Der Filter bleibt in der URL erhalten. Öffne eine Karte, ändere sie und schließe sie, um zur Auswahl zurückzukehren. Bei gesetztem Filter führt der Titel „Board“ zum Projektboard. Die benutzerdefinierten Spalten, Regeln und Drag-and-drop-Funktionen findest du im jeweiligen Projekt.
+Das **Board** fasst die sichtbaren Projekte zusammen. Wähle im Projektfilter ein Projekt aus. Der Filter bleibt in der URL erhalten. Öffne eine Karte, ändere sie und schließe sie, um zur Auswahl zurückzukehren. Bei gesetztem Filter führen der Titel „Board“ und der Eintrag „Projektboard“ im Kontomenü zum Projektboard. Dort kannst du direkt zwischen Aufgabenplanung und Projektwissen wechseln. Die benutzerdefinierten Spalten, Regeln und Drag-and-drop-Funktionen findest du im jeweiligen Projekt.
 
 | Bereich | Was dort erscheint |
 | --- | --- |

@@ -437,7 +437,7 @@ function OutlookService({
       {status && <p role="status">{status}</p>}
       {failure && <p role="alert">{failure}</p>}
       {preview && (
-        <Dialog title={names[preview.value.action]} onClose={() => setPreview(undefined)} workspace>
+        <Dialog title={names[preview.value.action]} onClose={() => setPreview(undefined)}>
           <div className="space-y-3 break-words">
             {preview.value.project && (
               <p>
@@ -502,7 +502,7 @@ function OutlookService({
                 )}
               </>
             )}
-            <button type="button" className="btn" onClick={confirm}>
+            <button type="button" className="btn primary" onClick={confirm}>
               {l('Bestätigen', 'Confirm')}
               {' · '}
               {names[preview.value.action]}
@@ -532,7 +532,7 @@ export function Outlook() {
   const serviceName = (service: unknown) =>
     service === 'mail' ? 'Outlook Mail' : l('Outlook-Kalender', 'Outlook Calendar');
   return (
-    <section className="panel pad space-y-3">
+    <section className="outlook-panel space-y-3">
       <h2>Outlook</h2>
       {connections.isPending && <p role="status">{t('common:loading')}</p>}
       {connections.error && <p role="alert">{errorText(t, connections.error)}</p>}

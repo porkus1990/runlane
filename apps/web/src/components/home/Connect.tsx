@@ -1,3 +1,4 @@
+import { useConfirm } from '../Confirmation.tsx';
 import { useState, type ReactNode } from 'react';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -88,6 +89,7 @@ export function Connect({
   close: () => void;
 }) {
   const { t } = useTranslation('connector');
+  const ask = useConfirm();
   const client = useQueryClient();
   const invalidate = useInvalidateConnections();
   const [selectedId, setSelectedId] = useState(accounts[0]?.id);
@@ -310,8 +312,8 @@ export function Connect({
               type="button"
               className="quiet"
               disabled={pending}
-              onClick={() => {
-                if (confirm(t('connections:actions.confirmDelete', { name: account.name })))
+              onClick={async () => {
+                if (await ask(t('connections:actions.confirmDelete', { name: account.name })))
                   remove.mutate(account.id);
               }}
             >

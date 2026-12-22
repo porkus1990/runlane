@@ -92,6 +92,7 @@ test('plugin new copies the template under the new id', () => {
 test('the frame document has no network and keeps scripts inside their element', () => {
   const html = frameDocument('const a = "</script><img src=x>";');
   expect(html).toContain("default-src 'none'");
+  expect(html).toContain('color-scheme: light;');
   expect(html).toContain('<\\/script><img');
   expect(html.match(/<\/script>/g)).toHaveLength(2);
 });

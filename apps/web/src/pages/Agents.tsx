@@ -69,8 +69,12 @@ function History() {
       : rows;
   const failure = current.error ?? hosts.error ?? config.error ?? history.error;
   return (
-    <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t('desk.agents')}</h1>
+    <div className="agent-history">
+      <Link to="/agents" className="agent-back">
+        <Glyph name="ArrowLeft" size={16} />
+        {t('desk.agents')}
+      </Link>
+      <h1>{t(setup ? runners.titleKey : 'desk.history')}</h1>
       {failure && (
         <p role="alert" className="text-danger">
           {errorText(t, failure)}
@@ -145,7 +149,7 @@ function History() {
             </details>
           ))}
       </div>
-      <Panel>
+      <Panel className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('desk.recent')}</h2>
           <div className="ws-tabs">

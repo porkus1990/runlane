@@ -10,35 +10,47 @@ export function TaskAgent({
   board,
   offline,
   disabled,
-  compact = false,
+  effective,
 }: {
   card: ApiCard;
   board: BoardData;
   offline: boolean;
   disabled: boolean;
-  compact?: boolean;
+  effective?: { executor: string; name: string };
 }) {
   const { t } = useTranslation('workspace');
   const save = useUpdateAgentConfig(card.ref);
   const defaults = board.project.defaults;
   const config = card.agent_config;
+  const picker = (
+    <ExecutorSelect
+      label={t('agent')}
+      hideLabel={!!effective}
+      value={config.executor ?? ''}
+      model={config.model ?? defaults.model}
+      inherited={
+        (!config.executor && effective?.executor) || defaults.executor || FALLBACK_EXECUTOR
+      }
+      disabled={disabled || save.isPending}
+      owner={!board.permissions}
+      onChange={(executor, resetModel) =>
+        save.mutate({
+          executor: executor || null,
+          ...(resetModel ? { model: executor && defaults.model ? 'auto' : null } : {}),
+        })
+      }
+    />
+  );
   return (
     <div className="editor task-agent">
-      <ExecutorSelect
-        label={t('agent')}
-        hideLabel={compact}
-        value={config.executor ?? ''}
-        model={config.model ?? defaults.model}
-        inherited={defaults.executor ?? FALLBACK_EXECUTOR}
-        disabled={disabled || save.isPending}
-        owner={!board.permissions}
-        onChange={(executor, resetModel) =>
-          save.mutate({
-            executor: executor || null,
-            ...(resetModel ? { model: executor && defaults.model ? 'auto' : null } : {}),
-          })
-        }
-      />
+      {effective ? (
+        <div className="agent-choice" title={t('agent') + ' · ' + effective.name}>
+          <b aria-hidden="true">{effective.name}</b>
+          {picker}
+        </div>
+      ) : (
+        picker
+      )}
       {save.error && (
         <p role="alert" className="text-danger">
           {errorText(t, save.error)}

@@ -1,3 +1,4 @@
+import { useConfirm } from '../components/Confirmation.tsx';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -118,6 +119,7 @@ function StripeHook({ id }: { id: string }) {
 }
 function Source({ conn }: { conn: PublicConnection }) {
   const { t } = useTranslation('flows');
+  const ask = useConfirm();
   const client = useQueryClient();
   const projects = useQuery(projectsQuery);
   const sentry = conn.type === 'sentry';
@@ -267,8 +269,8 @@ function Source({ conn }: { conn: PublicConnection }) {
             )}
             <Button
               disabled={busy}
-              onClick={() => {
-                if (!item.conflict || confirm(t('replaceConfirm'))) save.mutate();
+              onClick={async () => {
+                if (!item.conflict || (await ask(t('replaceConfirm')))) save.mutate();
               }}
             >
               {t(item.conflict ? 'replace' : item.ref ? 'refresh' : 'import')}
@@ -723,6 +725,7 @@ function PendingDeliveryRow({
   busy: boolean;
 }) {
   const { t } = useTranslation('flows');
+  const ask = useConfirm();
   const [reason, setReason] = useState('');
   return (
     <div className="grid gap-2 break-words rounded-control bg-surface-2 p-3">
@@ -754,8 +757,8 @@ function PendingDeliveryRow({
             variant="secondary"
             key={String(performed)}
             disabled={busy || reason.trim().length < 8}
-            onClick={() => {
-              if (confirm(t('checked'))) submit({ operation: item.operation, performed, reason });
+            onClick={async () => {
+              if (await ask(t('checked'))) submit({ operation: item.operation, performed, reason });
             }}
           >
             {t(performed ? 'performed' : 'unperformed')}
@@ -797,6 +800,7 @@ function Unconfirmed() {
 }
 function Flows() {
   const { t } = useTranslation('flows');
+  const ask = useConfirm();
   const invalidate = useInvalidateConnections();
   const [id, setId] = useState('');
   const list = useQuery({
@@ -879,8 +883,8 @@ function Flows() {
               <Button
                 variant="ghost"
                 disabled={remove.isPending}
-                onClick={() => {
-                  if (confirm(t('disconnectConfirm'))) remove.mutate();
+                onClick={async () => {
+                  if (await ask(t('disconnectConfirm'))) remove.mutate();
                 }}
               >
                 {t('disconnect')}

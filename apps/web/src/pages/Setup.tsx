@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthScreen } from '../components/AuthScreen.tsx';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { statusQuery } from '../lib/auth.ts';
 
@@ -54,10 +55,14 @@ function Setup() {
           )}
           <Button type="submit" disabled={setup.isPending}>
             {t('setup.submit')}
+            <Glyph name="ArrowRight" size={16} />
           </Button>
         </form>
       ) : (
-        <p>{t('setup.missingToken')}</p>
+        <p className="auth-notice">
+          <Glyph name="KeyRound" />
+          {t('setup.missingToken')}
+        </p>
       )}
     </AuthScreen>
   );

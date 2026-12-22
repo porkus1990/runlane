@@ -53,8 +53,11 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
     await expect(card.getByText('Öffentliche Probe')).toBeVisible();
     await expect(card.getByRole('textbox')).toHaveCount(0);
     await expect(view.getByRole('button', { name: 'Neue Karte' })).toHaveCount(0);
-    page.once('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: 'Sperren', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Aktion bestätigen' })
+      .getByRole('button', { name: 'Bestätigen', exact: true })
+      .click();
     await expect(page.getByRole('button', { name: 'Entsperren', exact: true })).toBeVisible();
     expect((await view.request.get('/api/auth/me')).status()).toBe(401);
   } finally {

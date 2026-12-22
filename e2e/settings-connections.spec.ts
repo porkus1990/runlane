@@ -38,8 +38,11 @@ test('ChatGPT uses runner login and OpenAI stores a separate API key', async ({ 
   await expect(item).toContainText('Nur zur Verbindungsprüfung');
   await expect(item).not.toContainText('fake-openai-value-1234');
   await expect(item.getByRole('button', { name: 'Prüfen' })).toBeVisible();
-  page.once('dialog', (dialog) => void dialog.accept());
   await item.getByRole('button', { name: 'Löschen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(item).toHaveCount(0);
 });
 
@@ -67,8 +70,11 @@ test('a connection is stored, shown masked and deleted', async ({ page }) => {
   await page.getByRole('button', { name: 'Letzte Einträge anzeigen' }).click();
   await expect(page.getByText('secret.created', { exact: true }).first()).toBeVisible();
 
-  page.once('dialog', (dialog) => dialog.accept());
   await item.getByRole('button', { name: 'Löschen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(page.getByText('Noch keine gespeicherten API-Zugänge.')).toBeVisible();
 });
 
@@ -126,8 +132,11 @@ test('connector checks show failure, credential replacement rechecks and revoke 
   await expect(item).not.toContainText('synthetic-replacement');
   await expect(item).toContainText('Zuletzt geprüft am');
   await expect(item).not.toContainText('ungültig oder abgelaufen');
-  page.once('dialog', (dialog) => void dialog.accept());
   await item.getByRole('button', { name: 'Verbindung trennen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(item.getByRole('status')).toHaveText('Zugang entfernt.');
   await expect(item.getByRole('button', { name: 'Verbinden' })).toBeDisabled();
   expect(removed).toBe(true);

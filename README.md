@@ -45,7 +45,7 @@ Der angemeldete Arbeitsbereich mit Beispieldaten. Öffne das Board, um Aufgaben 
 
 </details>
 
-[Arbeitsbereich und Startcheck](docs/workspace.md) · [Bildvergleich und Funktionstests](docs/abnahme-live.md)
+[Tickets, Projektwerkzeuge und Einstellungen mit Bildern](docs/arbeitsbereich-ansichten.md) · [Arbeitsbereich und Startcheck](docs/workspace.md) · [Bildvergleich und Funktionstests](docs/abnahme-live.md)
 
 [Solo installieren](docs/solo-install.md) · [Umzug, Teamprofil und Updates](docs/team-upgrade.md) · [Offline-Betrieb und Pilotnachweise](docs/solo-test.md)
 
@@ -70,7 +70,7 @@ docker compose logs werkbank
 2. Öffne [Runlane](http://localhost:4317) und öffne die Demo aus der Projektübersicht. Für den ersten echten Lauf legst du ein Projekt an.
 3. Für einen Code-Lauf brauchst du einen [Runner mit angemeldeter Agent-CLI](docs/betrieb.md), ein Repository und für Pull Requests die passende Git-Verbindung. Das Standard-Image enthält keine Agent-CLI.
 4. Lege eine Code-Karte mit Titel und Beschreibung an. Öffne sie und wähle unter **Auftragsdetails → Agent** den Projektstandard, **Claude Code** oder **Codex CLI (OpenAI)**. Beide CLIs können auf demselben Runner eingerichtet sein. Für den nächsten Lauf zählt die Auswahl auf der Karte.
-5. Über **Bearbeiten** kannst du Modell, Zeitplan und Abhängigkeiten festlegen. Schiebe die Karte nach **Umsetzung**. Unter **Läufe** siehst du den Fortschritt. Bereits eingereihte und laufende Aufträge behalten ihren Agenten.
+5. Öffne den Editor über die **Ticketkennung**, **Auftragsdetails** oder **Bearbeiten**. Dort kannst du Modell, Zeitplan und Abhängigkeiten festlegen. Schiebe die Karte nach **Umsetzung**. Unter **Läufe** siehst du den Fortschritt. Bereits eingereihte und laufende Aufträge behalten ihren Agenten.
 
 Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalten. Hinweise zu Backups und zur Wiederherstellung stehen im [Betriebshandbuch](docs/betrieb.md).
 

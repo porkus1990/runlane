@@ -8,6 +8,7 @@ import { workspaceQuery } from '../../board/workspace.ts';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardCard } from '../../board/types.ts';
+import { WorkBadge } from '../home/Overview.tsx';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
 
 const KIND_ICONS = {
@@ -29,14 +30,19 @@ const CHECK_STYLES = {
 /** The content of a card; also used as the copy that follows the pointer while dragging. */
 export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean }) {
   const { t } = useTranslation('board');
-  const stopped = useQuery({
+  const work = useQuery({
     ...workspaceQuery,
-    select: (rows) => rows.byId.get(card.id)?.blocked,
+    select: (rows) => rows.byId.get(card.id),
   }).data;
   return (
     <>
       <span className="flex flex-wrap items-center gap-x-2 pr-6 text-xs text-muted">
-        <span role="img" aria-label={t(`kind.${card.kind}`)} title={t(`kind.${card.kind}`)}>
+        <span
+          className="card-kind"
+          role="img"
+          aria-label={t(`kind.${card.kind}`)}
+          title={t(`kind.${card.kind}`)}
+        >
           <Glyph name={KIND_ICONS[card.kind]} size={15} />
         </span>
         <span>{card.ref}</span>
@@ -61,10 +67,12 @@ export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean 
       <span className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
         {card.title}
       </span>
-      {stopped ? (
+      {work?.blocked ? (
         <span className="self-start ws-badge red">{t('workspace:unstarted')}</span>
       ) : (
-        <BoardRunStatus projectId={card.project_id} cardId={card.id} />
+        <BoardRunStatus projectId={card.project_id} cardId={card.id}>
+          {work && <WorkBadge card={work} />}
+        </BoardRunStatus>
       )}
       {card.labels.length > 0 && (
         <span className="flex flex-wrap gap-1">

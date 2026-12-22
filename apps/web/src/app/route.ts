@@ -13,7 +13,7 @@ export interface PageRoute {
   /** Uses the full width and height of the window (the board). */
   wide?: boolean;
   /** Entry in the main navigation; `labelKey` is `<area>:<key>`. */
-  nav?: { labelKey: string; order: number };
+  nav?: { labelKey: string; order: number; ownerOnly?: boolean };
 }
 
 declare module '@tanstack/react-router' {

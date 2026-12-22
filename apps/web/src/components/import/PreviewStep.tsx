@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../lib/api.ts';
+import { Glyph } from '../Glyph.tsx';
 import { Button } from '../Button.tsx';
 import { Field } from '../Field.tsx';
 import { Panel } from '../Panel.tsx';
@@ -29,8 +30,11 @@ export function Progress({ current }: { current: Import }) {
   const cost = current.tasks.reduce((sum, task) => sum + task.cost_usd, 0);
   return (
     <Panel className="flex flex-col gap-2">
-      <h2 className="font-semibold">{t('progress.title')}</h2>
-      <ul>
+      <h2 className="project-tool-title">
+        <Glyph name="Activity" size={20} />
+        {t('progress.title')}
+      </h2>
+      <ul className="import-progress">
         {current.tasks.map((task) => {
           const repo = current.repos.find((r) => r.key === task.repo_key);
           return (
@@ -266,7 +270,10 @@ export function PreviewStep({ current, onBack }: { current: Import; onBack: () =
     <div className="flex flex-col gap-4">
       {Object.entries(current.applied).length > 0 && (
         <Panel className="flex flex-col gap-1">
-          <h2 className="font-semibold">{t('done.title')}</h2>
+          <h2 className="project-tool-title">
+            <Glyph name="CircleCheck" size={20} />
+            {t('done.title')}
+          </h2>
           {Object.entries(current.applied).map(([id, slug]) => (
             <Link key={id} to={`/projects/${slug}`} className="min-h-11 text-accent underline">
               {t('done.open', { name: current.groups.find((g) => g.id === id)?.name })}
@@ -302,7 +309,7 @@ export function PreviewStep({ current, onBack }: { current: Import; onBack: () =
           </label>
           <div className="flex flex-wrap gap-2">
             <Button disabled={chosen.length === 0 || action.isPending} onClick={apply}>
-              {t('preview.apply')}
+              <Glyph name="Check" size={16} /> {t('preview.apply')}
             </Button>
             {failed && (
               <Button

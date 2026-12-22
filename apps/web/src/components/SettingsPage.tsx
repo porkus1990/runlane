@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
 import { meQuery } from '../lib/auth.ts';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -118,11 +119,11 @@ function SettingsBlock({
   );
 }
 
-function initialTarget() {
-  const params = new URLSearchParams(location.search);
+function sectionTarget(hash: string, search: string) {
+  const params = new URLSearchParams(search);
   if (params.has('google')) return 'settings-google';
   if (params.has('graph')) return 'settings-microsoft-graph';
-  return location.hash.slice(1);
+  return hash;
 }
 
 const norm = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
@@ -131,9 +132,13 @@ export default function SettingsPage() {
   const owner = useQuery(meQuery).data?.role === 'owner';
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
-  const [target] = useState(initialTarget);
+  const target = useLocation({
+    select: (location) => sectionTarget(location.hash, location.searchStr),
+  });
   useEffect(() => {
     if (!owner || !target.startsWith('settings-')) return;
+    setCategory('all');
+    setSearch('');
     const frame = requestAnimationFrame(() =>
       document.getElementById(target)?.scrollIntoView({ block: 'start' }),
     );

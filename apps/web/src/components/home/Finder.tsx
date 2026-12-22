@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { useState, useEffect } from 'react';
+import { navigation } from '../../app/pages.ts';
 import { projectsQuery } from '../../board/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { api, errorText } from '../../lib/api.ts';
@@ -39,6 +40,13 @@ function Finder({ close }: { close: () => void }) {
   const list = projects.data
     ?.filter((p) => (p.name + ' ' + p.slug).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
+  const destinations = navigation(me.data?.role === 'owner')
+    .filter((entry) => entry.order < 20 || (q.trim() && !isPractice))
+    .map(({ path, labelKey }) => ({
+      path,
+      label: t(path === '/' ? 'desk.title' : labelKey),
+    }))
+    .filter(({ label }) => label.toLowerCase().includes(q.trim().toLowerCase()));
   const slugs = new Map(projects.data?.map((p) => [p.id, p.slug]));
   return (
     <Dialog workspace title={t('workspace:search')} onClose={close}>
@@ -67,24 +75,11 @@ function Finder({ close }: { close: () => void }) {
               {c.title + ' · ' + c.ref}
             </Link>
           ))}
-        {[
-          ['/', t('desk.title')],
-          ['/inbox', t('desk.inbox')],
-          ['/board', t('workspace:board')],
-          ...(me.data?.role === 'owner'
-            ? [
-                ['/agents', t('desk.agents')],
-                ['/integrations', t('workspace:integrations')],
-              ]
-            : []),
-        ].map(
-          ([to, label]) =>
-            label?.toLowerCase().includes(q.toLowerCase()) && (
-              <Link key={to} to={to!} className="nav" onClick={close}>
-                {label}
-              </Link>
-            ),
-        )}
+        {destinations.map(({ path, label }) => (
+          <Link key={path} to={path} className="nav" onClick={close}>
+            {label}
+          </Link>
+        ))}
         {list?.map((p) => (
           <div key={p.id} className="pin-row">
             <Link className="nav" to="/board" search={{ project: p.slug }} onClick={close}>
@@ -110,7 +105,11 @@ function Finder({ close }: { close: () => void }) {
             </button>
           </div>
         ))}
-        {!list?.length && term && cards.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
+        {!destinations.length &&
+          !list?.length &&
+          term === q.trim() &&
+          term &&
+          cards.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
       </div>
     </Dialog>
   );

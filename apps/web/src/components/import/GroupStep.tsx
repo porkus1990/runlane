@@ -1,13 +1,14 @@
 /** Step 2: which repositories form a project, then start the analyses. */
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../lib/api.ts';
+import { Glyph } from '../Glyph.tsx';
 import { Button } from '../Button.tsx';
 import { Panel } from '../Panel.tsx';
 import { Select } from '../Select.tsx';
 import { isBusy, useAgentChoice, useImportAction } from './api.ts';
 import { repoLabel, type Import } from './types.ts';
 
-export function GroupStep({ current }: { current: Import }) {
+export function GroupStep({ current, onAnalyze }: { current: Import; onAnalyze: () => void }) {
   const { t } = useTranslation('import');
   const action = useImportAction(current.id);
   const agent = useAgentChoice();
@@ -31,7 +32,10 @@ export function GroupStep({ current }: { current: Import }) {
 
   return (
     <Panel className="flex flex-col gap-4">
-      <h2 className="font-semibold">{t('groups.title')}</h2>
+      <h2 className="project-tool-title">
+        <Glyph name="Layers" size={20} />
+        {t('groups.title')}
+      </h2>
       <p className="text-sm text-muted">{t('groups.text')}</p>
       {current.groups.map((group, index) => (
         <section
@@ -99,8 +103,11 @@ export function GroupStep({ current }: { current: Import }) {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={() => action.mutate({ path: '/analyze', body })}>
-          {t('groups.analyze')}
+        <Button
+          disabled={busy}
+          onClick={() => action.mutate({ path: '/analyze', body }, { onSuccess: onAnalyze })}
+        >
+          <Glyph name="Play" size={16} /> {t('groups.analyze')}
         </Button>
         {current.repos.length > 1 && (
           <Button
@@ -108,7 +115,7 @@ export function GroupStep({ current }: { current: Import }) {
             disabled={busy}
             onClick={() => action.mutate({ path: '/suggest-groups', body })}
           >
-            {t('groups.suggest')}
+            <Glyph name="WandSparkles" size={16} /> {t('groups.suggest')}
           </Button>
         )}
       </div>

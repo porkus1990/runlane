@@ -73,12 +73,12 @@ export function Dialog({
       className={
         workspace
           ? 'rl-modal'
-          : `bg-surface text-text outline-none backdrop:bg-black/40 ${
+          : `form-dialog bg-surface text-text outline-none ${
               side
                 ? expanded
                   ? 'm-0 ml-auto h-dvh max-h-none w-full max-w-[68rem] border-l border-border'
                   : 'm-0 ml-auto h-dvh max-h-none w-full max-w-none border-l border-border sm:w-[40rem]'
-                : 'm-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md rounded-panel border border-border'
+                : 'form-modal m-auto max-h-[90dvh]'
             }`
       }
     >
@@ -102,22 +102,17 @@ export function Dialog({
         </div>
       ) : (
         <div className={`flex flex-col ${side ? 'h-full' : 'max-h-[90dvh]'}`}>
-          <header className="flex items-center gap-2 border-b border-border py-1 pr-2 pl-4">
-            <h2 id={titleId} className="min-w-0 truncate font-semibold">
+          <header className="form-heading">
+            <h2 id={titleId} className="min-w-0">
               {title}
             </h2>
             {heading}
-            <button
-              type="button"
-              className="ml-auto size-11 shrink-0 cursor-pointer rounded-control text-2xl hover:bg-surface-2"
-              aria-label={t('close')}
-              onClick={onClose}
-            >
-              ×
+            <button type="button" className="form-close" aria-label={t('close')} onClick={onClose}>
+              <Glyph name="X" />
             </button>
           </header>
           <div
-            className={`flex min-h-0 flex-col gap-4 overflow-y-auto p-4 ${footer ? 'flex-1 sm:p-6 [&>*]:shrink-0' : ''}`}
+            className={`form-content flex min-h-0 flex-col gap-4 overflow-y-auto ${footer ? 'flex-1 [&>*]:shrink-0' : ''}`}
           >
             {children}
           </div>

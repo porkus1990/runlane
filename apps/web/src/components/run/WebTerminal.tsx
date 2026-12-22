@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TerminalControl, TerminalKey } from '@werkbank/runner-core/terminal/control';
 import { Button } from '../Button.tsx';
+import { Glyph } from '../Glyph.tsx';
 import { Panel } from '../Panel.tsx';
 import { TextAction } from './TextAction.tsx';
 
@@ -96,7 +97,10 @@ export default function WebTerminal({ runId }: { runId: string }) {
   return (
     <Panel className="flex min-w-0 flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{t('title')}</h2>
+        <h2 className="ops-heading">
+          <Glyph name="SquareTerminal" />
+          {t('title')}
+        </h2>
         <Button
           variant={state.held ? 'secondary' : 'primary'}
           disabled={!ready}

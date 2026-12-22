@@ -808,13 +808,12 @@ try {
         assert(await notice.isVisible(), 'The confirmation expired before capture');
       };
       const confirmRemoval = async (target) => {
-        const handle = (confirmation) => confirmation.accept();
-        page.once('dialog', handle);
-        try {
-          await click(target);
-        } finally {
-          page.off('dialog', handle);
-        }
+        await click(target);
+        await click(
+          page
+            .getByRole('dialog', { name: 'Aktion bestätigen' })
+            .getByRole('button', { name: 'Bestätigen', exact: true }),
+        );
       };
       const assertMutation = (method, path) => {
         // Offline actions have no HTTP mutation. Visible postconditions are checked

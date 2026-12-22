@@ -136,8 +136,11 @@ test('rework, answer through the comments and cancel', async ({ page }) => {
 
   await runs.getByRole('button', { name: 'Lauf starten' }).click();
   await expect(runs.getByRole('link', { name: /Lauf 3.*Wartet auf Antwort/ })).toBeVisible();
-  page.once('dialog', (dialog) => void dialog.accept());
   await runs.getByRole('button', { name: 'Lauf abbrechen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(runs.getByRole('link', { name: /Lauf 3.*Abgebrochen/ })).toBeVisible();
 
   // The daily limit of three runs per card is explained.
@@ -176,8 +179,11 @@ test('pause the automation, change limits and create a runner token', async ({ p
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(overflow).toBeLessThanOrEqual(0);
-  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Token „Laptop“ widerrufen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(page.getByRole('button', { name: /widerrufen/ })).toHaveCount(0);
 
   await page.goto('/projects/lauf');

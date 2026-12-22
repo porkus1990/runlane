@@ -1,9 +1,11 @@
 /** Step 1: choose repositories from GitHub, from a list or from folders on a runner. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicConnection } from '@werkbank/shared';
 import { api, errorText } from '../../lib/api.ts';
+import { Glyph } from '../Glyph.tsx';
 import { Button } from '../Button.tsx';
 import { Panel } from '../Panel.tsx';
 import { Select } from '../Select.tsx';
@@ -12,6 +14,7 @@ import { repoLabel, type Candidate, type Import, type ImportRepo } from './types
 
 const SOURCES = ['github', 'list', 'folders'] as const;
 type Source = (typeof SOURCES)[number];
+const sourceIcons = { github: 'GitBranch', list: 'FileText', folders: 'FolderOpen' };
 const AGES = [0, 30, 180, 365];
 const area = 'w-full rounded-control border border-border bg-bg p-3 font-mono text-sm';
 
@@ -161,7 +164,8 @@ export function SourceStep({ onCreated }: { onCreated: (id: string) => void }) {
   });
   const github = connections.data?.connections.filter((c) => c.type === 'github') ?? [];
   const connection = chosenConnection || github[0]?.id || '';
-  const runners = useRunners().data?.filter((r) => r.status !== 'offline') ?? [];
+  const runnerQuery = useRunners();
+  const runners = runnerQuery.data?.filter((r) => r.status !== 'offline') ?? [];
   const runner = chosenRunner || runners[0]?.id || '';
 
   const toggle = (repos: ImportRepo[], on: boolean) =>
@@ -204,38 +208,53 @@ export function SourceStep({ onCreated }: { onCreated: (id: string) => void }) {
       onCreated(created.id);
     },
   });
-  const error = listed.error ?? resolve.error ?? scan.error ?? create.error;
+  const error =
+    create.error ??
+    (source === 'folders'
+      ? (runnerQuery.error ?? scan.error)
+      : (connections.error ?? (source === 'github' ? listed.error : resolve.error)));
 
-  const connectionSelect =
-    github.length === 0 ? (
+  const connectionSelect = connections.isPending ? (
+    <p role="status">{t('common:loading')}</p>
+  ) : connections.error ? null : github.length === 0 ? (
+    <div className="project-tool-note">
+      <Glyph name="PlugZap" size={19} />
       <p>{t('source.noConnection')}</p>
-    ) : (
-      <Select
-        label={t('source.connection')}
-        value={connection}
-        onChange={(e) => setConnection(e.target.value)}
-      >
-        {github.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </Select>
-    );
+      <Link className="project-tool-link" to="/settings" hash="settings-connections">
+        {t('connections:title')} <Glyph name="ArrowRight" size={16} />
+      </Link>
+    </div>
+  ) : (
+    <Select
+      label={t('source.connection')}
+      value={connection}
+      onChange={(e) => setConnection(e.target.value)}
+    >
+      {github.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </Select>
+  );
 
   return (
     <Panel className="flex flex-col gap-4">
-      <h2 className="font-semibold">{t('source.title')}</h2>
-      <div role="group" aria-label={t('source.title')} className="flex flex-wrap gap-2">
+      <h2 className="project-tool-title">
+        <Glyph name="GitFork" size={20} />
+        {t('source.title')}
+      </h2>
+      <div role="group" aria-label={t('source.title')} className="import-sources">
         {SOURCES.map((value) => (
-          <Button
+          <button
+            type="button"
             key={value}
-            variant={source === value ? 'primary' : 'secondary'}
             aria-pressed={source === value}
             onClick={() => setSource(value)}
           >
+            <Glyph name={sourceIcons[value]} size={16} />
             {t(`source.${value}`)}
-          </Button>
+          </button>
         ))}
       </div>
 
@@ -257,7 +276,7 @@ export function SourceStep({ onCreated }: { onCreated: (id: string) => void }) {
               className={area}
               rows={6}
               value={text}
-              placeholder={'besitzer/name\nhttps://github.com/besitzer/name'}
+              placeholder={t('source.listPlaceholder')}
               onChange={(e) => setText(e.target.value)}
             />
           </label>
@@ -278,25 +297,39 @@ export function SourceStep({ onCreated }: { onCreated: (id: string) => void }) {
       )}
       {source === 'folders' && (
         <>
-          <Select
-            label={t('source.runner')}
-            value={runner}
-            onChange={(e) => setRunner(e.target.value)}
-          >
-            {runners.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </Select>
-          <Button
-            variant="secondary"
-            className="self-start"
-            disabled={!runner || scan.isPending}
-            onClick={() => scan.mutate()}
-          >
-            {t('source.scan')}
-          </Button>
+          {runnerQuery.isPending ? (
+            <p role="status">{t('common:loading')}</p>
+          ) : runnerQuery.error ? null : runners.length === 0 ? (
+            <div className="project-tool-note">
+              <Glyph name="SquareTerminal" size={19} />
+              <p>{t('progress.noRunner')}</p>
+              <Link className="project-tool-link" to="/settings" hash="settings-runners">
+                {t('runners:title')} <Glyph name="ArrowRight" size={16} />
+              </Link>
+            </div>
+          ) : (
+            <>
+              <Select
+                label={t('source.runner')}
+                value={runner}
+                onChange={(e) => setRunner(e.target.value)}
+              >
+                {runners.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                variant="secondary"
+                className="self-start"
+                disabled={!runner || scan.isPending}
+                onClick={() => scan.mutate()}
+              >
+                <Glyph name="FolderOpen" size={16} /> {t('source.scan')}
+              </Button>
+            </>
+          )}
           {scan.data && (
             <>
               <p className="text-sm text-muted">{t('source.root', { root: scan.data.root })}</p>
@@ -332,7 +365,7 @@ export function SourceStep({ onCreated }: { onCreated: (id: string) => void }) {
         disabled={selected.size === 0 || create.isPending}
         onClick={() => create.mutate()}
       >
-        {t('source.next', { count: selected.size })}
+        {t('source.next', { count: selected.size })} <Glyph name="ArrowRight" size={16} />
       </Button>
     </Panel>
   );

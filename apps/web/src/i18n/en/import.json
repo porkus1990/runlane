@@ -17,6 +17,7 @@
     "archived": "Archived",
     "imported": "Already in “{{name}}”",
     "none": "No repositories.",
+    "listPlaceholder": "owner/name\nhttps://github.com/owner/name",
     "listLabel": "One repository per line (owner/name or GitHub URL)",
     "check": "Check list",
     "entry": {
@@ -68,6 +69,7 @@
     "cost": "Cost: {{cost}} USD"
   },
   "preview": {
+    "title": "Preview",
     "include": "Import “{{name}}”",
     "existing": "This project already exists. Only new cards and repositories will be added.",
     "name": "Name",

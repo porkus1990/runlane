@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { TimelineItem } from '../../runs/timeline.ts';
 import { formatTime } from '../card/actor.ts';
+import { Glyph } from '../Glyph.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 
@@ -22,7 +23,7 @@ function Block({ title, text }: { title: string; text: string }) {
   return (
     <div>
       <p className="text-xs text-muted">{title}</p>
-      <pre className="max-h-72 overflow-auto rounded-control bg-surface-2 p-2 text-xs break-words whitespace-pre-wrap">
+      <pre className="max-h-72 overflow-auto rounded-control bg-bg p-2 text-xs break-words whitespace-pre-wrap">
         {text}
       </pre>
     </div>
@@ -34,12 +35,9 @@ function Item({ item }: { item: TimelineItem }) {
   switch (item.kind) {
     case 'message':
       return (
-        <div
-          className={`rounded-control border p-3 ${
-            item.role === 'user' ? 'ml-6 border-accent bg-surface-2' : 'border-border bg-surface'
-          }`}
-        >
-          <p className="text-xs text-muted">
+        <div className={`rounded-control p-3 ${item.role === 'user' ? 'bg-[#fff0d6]' : 'bg-bg'}`}>
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
+            <Glyph name={item.role === 'user' ? 'User' : 'Bot'} size={15} />
             {t(`role.${item.role}`)} · {formatTime(item.at)}
           </p>
           <MarkdownView text={item.text} />
@@ -47,9 +45,9 @@ function Item({ item }: { item: TimelineItem }) {
       );
     case 'tool':
       return (
-        <details className="rounded-control border border-border bg-surface">
+        <details className="group rounded-control border border-border bg-surface">
           <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3">
-            <span className="shrink-0 font-mono text-sm font-medium">{item.tool}</span>
+            <span className="max-w-1/2 font-mono text-sm font-medium">{item.tool}</span>
             <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted">
               {summary(item.input)}
             </span>
@@ -57,6 +55,9 @@ function Item({ item }: { item: TimelineItem }) {
               <span className="shrink-0 text-xs text-danger">{t('tool.failed')}</span>
             )}
             {!item.result && <span className="shrink-0 text-xs text-muted">…</span>}
+            <span className="text-muted group-open:rotate-180">
+              <Glyph name="ChevronDown" size={16} />
+            </span>
           </summary>
           <div className="flex flex-col gap-2 px-3 pb-3">
             {item.input !== undefined && <Block title={t('tool.input')} text={show(item.input)} />}
@@ -108,9 +109,9 @@ function Item({ item }: { item: TimelineItem }) {
 export function Timeline({ items }: { items: TimelineItem[] }) {
   const { t } = useTranslation('runs');
   return (
-    <ol aria-label={t('events.title')} className="flex flex-col gap-2">
+    <ol aria-label={t('events.title')} className="run-timeline">
       {items.map((item) => (
-        <li key={item.seq} className="min-w-0">
+        <li key={item.seq} data-event={item.kind}>
           <Item item={item} />
         </li>
       ))}

@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { planAcceptSchema, type PlanHandoffEvidence, type PlanStep } from '@werkbank/shared';
+import { Button } from '../components/Button.tsx';
 
 export function HandoffForm({
   step,
@@ -52,7 +53,7 @@ export function HandoffForm({
       <button
         type="button"
         ref={opener}
-        className="btn"
+        className="tool"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
@@ -62,7 +63,7 @@ export function HandoffForm({
       {open && (
         <form
           id={id}
-          className="grid gap-2"
+          className="mt-4 grid gap-2"
           onKeyDown={(event) => {
             if (event.key === 'Escape') close();
           }}
@@ -126,12 +127,12 @@ export function HandoffForm({
           <p id={id + '-hint'}>{t('handoff.hint')}</p>
           {invalid && <p role="alert">{t('handoff.invalid')}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn primary" disabled={busy || verifying}>
+            <Button type="submit" disabled={busy || verifying}>
               {t('acceptStep')}
-            </button>
-            <button type="button" className="btn" onClick={close}>
+            </Button>
+            <Button type="button" variant="secondary" onClick={close}>
               {t('cancel')}
-            </button>
+            </Button>
           </div>
         </form>
       )}

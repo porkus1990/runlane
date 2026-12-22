@@ -15,7 +15,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`min-h-11 cursor-pointer rounded-control px-4 font-medium disabled:cursor-default disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
+      className={`form-button min-h-11 cursor-pointer rounded-control px-4 font-medium disabled:cursor-default disabled:opacity-60 ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );

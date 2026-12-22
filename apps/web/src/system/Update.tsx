@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../components/Button.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { api, errorText } from '../lib/api.ts';
 
@@ -27,9 +28,16 @@ export function Update() {
   const error = status.error ?? check.error;
 
   return (
-    <Panel className="space-y-2">
-      <h2 className="font-semibold">{t('title')}</h2>
-      {error && <p role="alert">{errorText(t, error)}</p>}
+    <Panel className="flex flex-col items-start gap-3">
+      <h2 className="ops-heading">
+        <Glyph name="RefreshCw" />
+        {t('title')}
+      </h2>
+      {error && (
+        <p className="text-danger" role="alert">
+          {errorText(t, error)}
+        </p>
+      )}
       {status.isPending && <p role="status">{t('common:loading')}</p>}
       {data && (
         <>
@@ -53,13 +61,9 @@ export function Update() {
             </p>
           )}
           {data.state === 'available' && data.notes?.startsWith('https://') && (
-            <a
-              className="block text-accent underline"
-              href={data.notes}
-              rel="noreferrer"
-              target="_blank"
-            >
+            <a className="ops-link" href={data.notes} rel="noreferrer" target="_blank">
               {t('notes')}
+              <Glyph name="ExternalLink" size={15} />
             </a>
           )}
           {data.channel !== 'off' && data.state !== 'unconfigured' && (

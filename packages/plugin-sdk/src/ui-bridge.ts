@@ -68,7 +68,19 @@ export function frameDocument(entryScript: string): string {
     '<!doctype html><html lang="de"><head><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${csp}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
-    '<style>:root{color-scheme:light dark}body{margin:0;font:14px system-ui,sans-serif}</style>',
+    // Frames cannot load the workspace font or stylesheet under the sandbox policy.
+    `<style>
+      :root { color-scheme: light; color: #21201e; background: white; }
+      body { margin: 0; font: 14px/1.48 Inter, Arial, sans-serif; letter-spacing: -.016em; overflow-wrap: anywhere; }
+      :where(button, input, textarea, select) { font: inherit; max-width: 100%; box-sizing: border-box; }
+      :where(button, select, textarea, input:not([type="checkbox"],[type="radio"],[type="range"],[type="color"],[type="file"])) {
+        min-height: 37px; border: 1px solid #dedbd4; border-radius: 8px; padding: 8px 12px; background: #faf9f7;
+      }
+      :where(button) { font-size: 13px; font-weight: 570; background: white; cursor: pointer; }
+      :where(button[type="submit"], input[type="submit"]) { background: #ffb443; border-color: #f0a332; color: #2e210d; }
+      :where(a) { color: #9a5b08; }
+      :where(:focus-visible) { outline: 2px solid #e59624; outline-offset: 2px; }
+    </style>`,
     `</head><body><div id="app"></div><script>${inline(BRIDGE_SCRIPT)}</script>`,
     `<script type="module">${inline(entryScript)}</script></body></html>`,
   ].join('');

@@ -1,3 +1,4 @@
+import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
@@ -19,6 +20,7 @@ export function QuickActions({
   open: () => void;
 }) {
   const { t } = useTranslation('card');
+  const ask = useConfirm();
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
   const board = useQuery(boardQuery(slug));
   const move = useMoveCard(slug);
@@ -33,12 +35,12 @@ export function QuickActions({
         label={t('column')}
         value={card.column_id}
         disabled={move.isPending}
-        onChange={(e) => {
+        onChange={async (e) => {
           const column_id = e.target.value;
           if (
             board.data?.columns.find((c) => c.id === column_id)?.trigger?.on_enter ===
               'start_run' &&
-            !confirm(t('quick.trigger'))
+            !(await ask(t('quick.trigger')))
           )
             return;
           move.mutate(

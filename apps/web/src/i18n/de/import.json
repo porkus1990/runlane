@@ -17,6 +17,7 @@
     "archived": "archiviert",
     "imported": "schon in „{{name}}“",
     "none": "Keine Repositories.",
+    "listPlaceholder": "besitzer/name\nhttps://github.com/besitzer/name",
     "listLabel": "Ein Repository je Zeile (besitzer/name oder GitHub-Adresse)",
     "check": "Liste prüfen",
     "entry": {
@@ -68,6 +69,7 @@
     "cost": "Kosten: {{cost}} USD"
   },
   "preview": {
+    "title": "Vorschau",
     "include": "„{{name}}“ übernehmen",
     "existing": "Das Projekt gibt es schon: Es kommen nur neue Karten und Repositories dazu.",
     "name": "Name",

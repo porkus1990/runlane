@@ -191,11 +191,17 @@ test('GitHub setup stores credentials once and only deletes them after confirmat
   const saved = await readAccount(page.request, name);
   expect(saved.status).toBe('unchecked');
   expect(JSON.stringify(saved)).not.toContain('synthetic-github-credential-abcd');
-  page.once('dialog', (d) => d.dismiss());
   await row.getByRole('button', { name: 'Löschen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Abbrechen', exact: true })
+    .click();
   await expect(row).toBeVisible();
-  page.once('dialog', (d) => d.accept());
   await row.getByRole('button', { name: 'Löschen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(dialog.getByLabel('Token', { exact: true })).toHaveValue('');
   await expect(page.getByRole('button', { name: 'GitHub · Verbinden' })).toBeVisible();
 });

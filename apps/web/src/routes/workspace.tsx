@@ -29,7 +29,11 @@ function Workspace() {
       <div className="between pagetitle">
         <h1>
           {filter ? (
-            <Link to={'/projects/' + byId.get(filter)!.slug} title={byId.get(filter)!.name}>
+            <Link
+              className="board-tools-link"
+              to={'/projects/' + byId.get(filter)!.slug}
+              title={t('planning:board') + ' · ' + byId.get(filter)!.name}
+            >
               {t('board')}
             </Link>
           ) : (

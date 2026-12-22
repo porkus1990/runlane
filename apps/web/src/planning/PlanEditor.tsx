@@ -6,6 +6,8 @@ import {
   type PlanDraft,
   type PlanStep,
 } from '@werkbank/shared';
+import { Button } from '../components/Button.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 
 const step = (key: string): PlanStep => ({
@@ -28,6 +30,7 @@ const rows = (text: string) =>
     .filter(Boolean);
 
 export function PlanEditor({
+  title,
   initial,
   request,
   options,
@@ -35,6 +38,7 @@ export function PlanEditor({
   submit,
   close,
 }: {
+  title: string;
   initial: PlanDraft | undefined;
   request: string | undefined;
   options: KnowledgeVersion[];
@@ -65,8 +69,12 @@ export function PlanEditor({
 
   return (
     <Panel>
+      <h2 className="project-tool-title">
+        <Glyph name="ListChecks" size={20} />
+        {title}
+      </h2>
       <form
-        className="grid gap-3"
+        className="project-tool-form"
         onSubmit={(event) => {
           event.preventDefault();
           const links = rows(edges).map((line) => line.split('>').map((item) => item.trim()));
@@ -138,9 +146,10 @@ export function PlanEditor({
             }
           />
         ))}
-        <button
+        <Button
           type="button"
-          className="btn justify-self-start"
+          variant="secondary"
+          className="justify-self-start"
           disabled={draft.steps.length >= 100}
           onClick={() => {
             let n = draft.steps.length + 1;
@@ -148,8 +157,8 @@ export function PlanEditor({
             patch('steps', [...draft.steps, step('S' + n)]);
           }}
         >
-          {t('addStep')}
-        </button>
+          <Glyph name="Plus" size={16} /> {t('addStep')}
+        </Button>
         <label className="grid gap-1">
           {t('field.edges')}
           <textarea
@@ -158,7 +167,9 @@ export function PlanEditor({
             onChange={(event) => setEdges(event.target.value)}
           />
         </label>
-        <p id="plan-edge-hint">{t('edgesHint')}</p>
+        <p id="plan-edge-hint" className="text-sm text-muted">
+          {t('edgesHint')}
+        </p>
         <label className="grid gap-1">
           {t('risks')}
           <textarea
@@ -222,10 +233,11 @@ export function PlanEditor({
                   ),
               )
               .map((ref) => (
-                <button
+                <Button
                   type="button"
                   key={ref.entry_id}
-                  className="btn justify-self-start"
+                  variant="secondary"
+                  className="justify-self-start"
                   onClick={() =>
                     patch(
                       'context_refs',
@@ -234,7 +246,7 @@ export function PlanEditor({
                   }
                 >
                   {t('dropSource', { id: ref.entry_id, version: ref.version })}
-                </button>
+                </Button>
               ))}
             {options.map((entry) => (
               <label key={entry.entry_id} className="flex items-center gap-2">
@@ -262,12 +274,12 @@ export function PlanEditor({
         )}
         {validation && <p role="alert">{t('formInvalid')}</p>}
         <div className="flex flex-wrap gap-2">
-          <button className="btn primary" disabled={saving}>
+          <Button type="submit" disabled={saving}>
             {t('save')}
-          </button>
-          <button type="button" className="btn" onClick={close}>
+          </Button>
+          <Button type="button" variant="secondary" onClick={close}>
             {t('cancel')}
-          </button>
+          </Button>
         </div>
       </form>
     </Panel>
@@ -287,11 +299,11 @@ function StepEditor({
   const patch = <K extends keyof PlanStep>(key: K, next: PlanStep[K]) =>
     update({ ...value, [key]: next });
   return (
-    <fieldset className="grid gap-2 rounded-control border border-border p-3">
+    <fieldset className="plan-step-form">
       <legend>
         {t('step')} {value.key}
       </legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         {(['key', 'title', 'executor', 'model', 'check_command'] as const).map((key) => (
           <label key={key} className="grid gap-1">
             {t('field.' + key)}
@@ -357,37 +369,39 @@ function StepEditor({
           </label>
         ))}
       </div>
-      {(['input_units', 'output_units', 'tool_units'] as const).map((key) => (
-        <fieldset className="grid gap-2 sm:grid-cols-2" key={key}>
-          <legend>{t('field.' + key)}</legend>
-          {(['min', 'max'] as const).map((range) => {
-            const units = value.estimate[key];
-            return (
-              <label className="grid gap-1" key={range}>
-                {t('field.' + range)}
-                <input
-                  type="number"
-                  min={0}
-                  max={10000000}
-                  value={units?.[range] ?? ''}
-                  onChange={(event) =>
-                    patch('estimate', {
-                      ...value.estimate,
-                      [key]: event.target.value
-                        ? {
-                            min: units?.min ?? 0,
-                            max: units?.max ?? 0,
-                            [range]: event.target.valueAsNumber,
-                          }
-                        : null,
-                    })
-                  }
-                />
-              </label>
-            );
-          })}
-        </fieldset>
-      ))}
+      <div className="grid gap-3 lg:grid-cols-3">
+        {(['input_units', 'output_units', 'tool_units'] as const).map((key) => (
+          <fieldset className="grid gap-3 sm:grid-cols-2" key={key}>
+            <legend>{t('field.' + key)}</legend>
+            {(['min', 'max'] as const).map((range) => {
+              const units = value.estimate[key];
+              return (
+                <label className="grid gap-1" key={range}>
+                  {t('field.' + range)}
+                  <input
+                    type="number"
+                    min={0}
+                    max={10000000}
+                    value={units?.[range] ?? ''}
+                    onChange={(event) =>
+                      patch('estimate', {
+                        ...value.estimate,
+                        [key]: event.target.value
+                          ? {
+                              min: units?.min ?? 0,
+                              max: units?.max ?? 0,
+                              [range]: event.target.valueAsNumber,
+                            }
+                          : null,
+                      })
+                    }
+                  />
+                </label>
+              );
+            })}
+          </fieldset>
+        ))}
+      </div>
       <label className="grid gap-1">
         {t('field.description')}
         <textarea
@@ -412,9 +426,9 @@ function StepEditor({
         />
       </label>
       {remove && (
-        <button type="button" className="btn justify-self-start" onClick={remove}>
-          {t('removeStep')}
-        </button>
+        <Button type="button" variant="secondary" className="justify-self-start" onClick={remove}>
+          <Glyph name="Minus" size={16} /> {t('removeStep')}
+        </Button>
       )}
       <label className="grid gap-1">
         {t('handoff.requiredFiles')}

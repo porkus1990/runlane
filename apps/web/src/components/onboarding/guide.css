@@ -1,0 +1,206 @@
+.guide-page {
+  display: grid;
+  grid-template-columns: 228px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--gap);
+  max-width: 1032px;
+  margin: 8px auto 0;
+  color: var(--ink);
+  line-height: 1.48;
+  letter-spacing: -0.016em;
+}
+.guide-heading,
+.guide-back,
+.guide-step,
+.guide-panel > h2,
+.guide-account,
+.guide-options > *,
+.guide-link,
+.guide-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guide-page svg {
+  flex: none;
+}
+.guide-heading {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.guide-heading h1 {
+  font-size: clamp(28px, 2.4vw, 36px);
+  font-weight: 665;
+  line-height: 1.2;
+  letter-spacing: -0.047em;
+}
+.guide-back {
+  min-height: 40px;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.guide-back:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.guide-steps,
+.guide-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+.guide-step {
+  border-radius: 9px;
+  min-height: 44px;
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 525;
+}
+a.guide-step:not([aria-current]):hover {
+  background: var(--warm);
+}
+.guide-step > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 1px solid var(--line);
+  background: white;
+  font-size: 12px;
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+}
+/* TanStack labels an exact active link as "page", the default route uses "step". */
+.guide-step[aria-current] {
+  background: #ffeac6;
+  color: #603605;
+  font-weight: 630;
+}
+.guide-step[aria-current] > span {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #2e210d;
+}
+.guide-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: var(--gap);
+}
+.guide-panel > h2 {
+  font-size: 19px;
+  font-weight: 635;
+  line-height: 1.35;
+  letter-spacing: -0.029em;
+}
+.guide-panel > h2 svg,
+.guide-options svg:last-child,
+.guide-meta {
+  color: var(--muted);
+}
+.guide-panel button {
+  max-width: 100%;
+}
+.guide-account {
+  color: #197252;
+  font-weight: 520;
+}
+.guide-meta {
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.guide-meta .ws-badge {
+  margin-left: auto;
+}
+.guide-options {
+  gap: 8px;
+}
+.guide-options > * {
+  padding: 14px;
+  text-align: left;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  font-weight: 550;
+}
+.guide-options svg:last-child {
+  margin-left: auto;
+}
+.guide-options > :hover {
+  background: var(--ws-hero);
+  border-color: var(--ws-hero-line);
+}
+.guide-panel dl[aria-live] > div {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  padding-block: 10px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.guide-panel dd {
+  color: var(--muted);
+}
+.guide-footer {
+  display: flex;
+  justify-content: end;
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.guide-link {
+  min-height: 39px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #dedbd4;
+  font-weight: 570;
+  font-size: 13px;
+  box-shadow: 0 1px 2px #30210c09;
+}
+.guide-link:hover {
+  background: #faf8f2;
+  border-color: #cbc3b4;
+}
+.guide-link.primary {
+  background: var(--gold);
+  border-color: #f0a332;
+  color: #2e210d;
+}
+.guide-link.primary:hover {
+  background: #ffbf5d;
+  border-color: #e29b31;
+}
+@media (max-width: 900px) {
+  .guide-page {
+    --gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+  }
+  .guide-steps {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  }
+  .guide-step {
+    gap: 6px;
+    padding: 6px;
+  }
+  .guide-back,
+  .guide-link {
+    min-height: 44px;
+  }
+}
+@media (max-width: 540px) {
+  .guide-meta .ws-badge {
+    margin-left: 0;
+  }
+  .guide-panel dl[aria-live] > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .guide-panel :is(input, select) {
+    font-size: 16px;
+  }
+}

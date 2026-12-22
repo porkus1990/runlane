@@ -31,8 +31,11 @@ test('settings groups preserve drafts and search can reach source accounts on mo
   await block.getByLabel(/Kartenkürzel/).fill('WEB-12');
   await expect(block.getByLabel('Kanal-ID')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  page.once('dialog', (dialog) => dialog.accept());
   await block.getByRole('button', { name: 'Chatzugang entfernen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(block.getByLabel('Kanal-ID')).toBeHidden();
 });
 
@@ -180,8 +183,11 @@ test('Discord is bound to the selected project and channel with replies off by d
   await expect(block.getByLabel('Discord-Thread-ID')).toBeVisible();
   await expect(block.getByRole('button', { name: 'Antworten einschalten' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  page.once('dialog', (dialog) => dialog.accept());
   await block.getByRole('button', { name: 'Chatzugang entfernen' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
   await expect(block.getByLabel('Discord-Thread-ID')).toBeHidden();
 });
 

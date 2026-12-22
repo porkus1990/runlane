@@ -45,7 +45,7 @@ The signed-in workspace with sample data. Open the board to assign tasks or revi
 
 </details>
 
-[Workspace and setup checks (German)](docs/workspace.md) · [Visual and functional checks (German)](docs/abnahme-live.md)
+[Tasks, project tools and settings with screenshots (German)](docs/arbeitsbereich-ansichten.md) · [Workspace and setup checks (German)](docs/workspace.md) · [Visual and functional checks (German)](docs/abnahme-live.md)
 
 **Try the sample workspace** Choose **Open sample workspace** in the account menu or visit `/practice/` in a running installation. Prepare a task, answer a question and review the result. Reloading resets the exercise. The sample project uses German example data and never connects to real services.
 
@@ -68,7 +68,7 @@ docker compose logs werkbank
 2. Open [Runlane on the default port](http://localhost:4317) and select Demo from the initial project view to try sample data. A custom installation may use a different host port.
 3. For a real Code run, [connect a runner](docs/en/operations.md#separate-runner) with a signed-in Claude Code or Codex CLI. The Docker image contains no agent CLI. Link a repository and add a Git connection if you want pull requests.
 4. Add a Code card with a title, description and acceptance criteria. Open it and choose the project default, **Claude Code** or **Codex CLI (OpenAI)** under **Task details → Agent**. Both CLIs can be installed on the same runner. The card selection applies to the next run.
-5. Use **Edit** to configure the model, schedule and dependencies. Move the card into the run-triggering column and open **Runs** to follow the result. Queued and running jobs keep their original agent.
+5. Select the **task ID** or **Edit** to configure the model, schedule and dependencies. Move the card into the run-triggering column and open **Runs** to follow the result. Queued and running jobs keep their original agent.
 
 `docker compose down` stops the instance while keeping its data volume. See [Operations](docs/en/operations.md) for backups and recovery.
 

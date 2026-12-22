@@ -144,7 +144,7 @@ export function BoardColumn({
         </SortableContext>
         {canEdit && !adding && (
           <button
-            className="flex min-h-11 shrink-0 items-center gap-2 rounded-control px-2 text-sm font-medium text-muted hover:bg-surface"
+            className="column-add"
             aria-label={t('column.add', { name: column.name })}
             onClick={() => onAdd(column.id)}
           >

@@ -1,0 +1,354 @@
+/* Import, planning, knowledge and plugin routes live inside the workspace editor. */
+.project-tool {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1180px;
+  margin: 8px auto 0;
+  line-height: 1.48;
+  letter-spacing: -0.016em;
+  overflow-wrap: anywhere;
+}
+.project-tool :where(label, fieldset, section, button, form, div, li) {
+  min-width: 0;
+  max-width: 100%;
+}
+.project-tool :where(svg, input[type='checkbox']) {
+  flex: none;
+}
+.project-tool h1 {
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.2;
+  font-weight: 665;
+  letter-spacing: -0.047em;
+}
+.project-tool :is(h2, h3) {
+  font-weight: 635;
+  letter-spacing: -0.029em;
+  line-height: 1.35;
+}
+.project-tool h2 {
+  font-size: 19px;
+}
+.project-tool h3 {
+  font-size: 16px;
+}
+.project-tool-heading {
+  display: grid;
+  gap: 18px;
+}
+.project-tool-nav,
+.project-tool-bar,
+.project-tool-nav a,
+.project-tool-link,
+.project-tool-title,
+.project-tool button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-tool-nav,
+.project-tool-bar {
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.project-tool-bar {
+  justify-content: space-between;
+}
+.project-tool-nav a,
+.project-tool-link {
+  min-height: 32px;
+  width: fit-content;
+  font-size: 13px;
+  font-weight: 520;
+  color: var(--muted);
+}
+.project-tool-nav a:hover,
+.project-tool-link:hover,
+.project-planning :where(section) a {
+  color: var(--accent);
+}
+.project-tool button {
+  justify-content: center;
+  white-space: normal;
+}
+.project-tool-title svg,
+.project-tool-meta {
+  color: var(--muted);
+}
+.project-tool-meta {
+  font-size: 13px;
+}
+.project-tool-copy {
+  max-width: 84ch;
+  line-height: 1.63;
+  margin-block: 8px;
+}
+.project-tool-empty,
+.project-tool-note,
+.project-tool [role='alert'] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 14px 16px;
+  color: var(--muted);
+  background: var(--warm);
+}
+.project-tool-empty {
+  justify-content: center;
+  padding: 28px 12px;
+  text-align: center;
+}
+.project-tool-note a {
+  margin-left: auto;
+}
+.project-tool [role='alert'] {
+  background: #fff3f1;
+  color: var(--danger);
+}
+.project-tool summary {
+  cursor: pointer;
+  font-weight: 570;
+  font-size: 14px;
+  padding-block: 10px;
+}
+.project-tool summary::marker {
+  color: var(--muted);
+}
+.project-tool details {
+  border-top: 1px solid var(--line);
+  padding-top: 5px;
+}
+.project-tool details[open] > :is(p, form) {
+  margin-block: 8px;
+}
+.project-tool-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 555;
+  letter-spacing: -0.01em;
+  background: #fff0ce;
+  color: #88500a;
+}
+.project-tool-badge[data-status='confirmed'] {
+  background: #e4f4eb;
+  color: #11734b;
+}
+.project-tool-badge[data-status='archived'] {
+  background: var(--warm);
+  color: var(--muted);
+}
+.project-tool-form,
+.plan-step-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+.project-tool :where(label.grid, legend) {
+  font-size: 13px;
+  font-weight: 555;
+  gap: 6px;
+}
+.project-tool :where(label.grid) :where(input, textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+  min-height: 39px;
+  border: 1px solid #dedbd4;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px 11px;
+  font-weight: 420;
+}
+.project-tool textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+.knowledge-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #dedbd4;
+  background: white;
+  border-radius: 9px;
+  color: var(--muted);
+  padding-inline: 12px;
+}
+.knowledge-search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.knowledge-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 39px;
+  outline: none;
+  color: var(--ink);
+  font-size: 13px;
+}
+.knowledge-search input::placeholder {
+  color: var(--muted);
+}
+.knowledge-entry {
+  display: grid;
+  gap: 8px;
+}
+.knowledge-compare > div,
+.plan-estimate,
+.project-planning code {
+  border-radius: 9px;
+  background: var(--warm);
+  padding: 14px;
+}
+.plan-selection,
+.plan-estimate {
+  display: grid;
+  gap: 12px;
+}
+.plan-selection details > p {
+  max-width: 84ch;
+  color: var(--muted);
+}
+.plan-selection .plan-policy {
+  font-size: 13px;
+  padding-block: 6px;
+}
+.plan-step-form {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.plan-step-form legend {
+  margin-bottom: 6px;
+}
+.plan-step-form > legend {
+  font-size: 16px;
+  padding-inline: 6px;
+  font-weight: 635;
+  margin: 0;
+}
+.plan-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.project-planning h2 + ul li {
+  margin-top: 8px;
+}
+.project-tool iframe {
+  border-radius: 14px;
+  background: white;
+}
+@media (max-width: 740px) {
+  .project-tool .rounded-panel {
+    padding: 16px;
+  }
+  .project-tool :where(label.grid) :where(input, select),
+  .project-tool-nav a,
+  .knowledge-search input,
+  .project-tool-link {
+    min-height: 44px;
+  }
+  .plan-step-form {
+    padding: 12px;
+  }
+  .project-tool-heading,
+  .project-tool {
+    gap: 14px;
+  }
+}
+.import-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.import-stages li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.import-stages span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-weight: 570;
+}
+.import-stages [aria-current] {
+  color: var(--ink);
+  font-weight: 620;
+}
+.import-stages [aria-current] span {
+  background: var(--gold);
+  border-color: #f0a332;
+}
+.import-stages [data-complete='true'] span {
+  background: #e4f4eb;
+  color: #11734b;
+  border-color: transparent;
+}
+.import-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+.import-sources button {
+  min-height: 44px;
+  padding-inline: 2px;
+  font-size: 13px;
+  font-weight: 555;
+  color: var(--muted);
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+}
+.import-sources button:hover,
+.import-sources button[aria-pressed='true'] {
+  color: var(--ink);
+}
+.import-sources button[aria-pressed='true'] {
+  border-color: var(--gold);
+  font-weight: 640;
+}
+.import-progress li {
+  justify-content: space-between;
+  padding-block: 9px;
+  border-bottom: 1px solid var(--line);
+}
+.import-progress li:last-child {
+  border-bottom: none;
+}
+@media (max-width: 580px) {
+  .import-stages {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 8px;
+  }
+  .import-sources {
+    display: grid;
+  }
+  .import-sources button {
+    justify-content: flex-start;
+    border-bottom: none;
+    border-left: 3px solid transparent;
+    padding-left: 10px;
+  }
+  .import-sources button[aria-pressed='true'] {
+    background: #fff3dc;
+  }
+}

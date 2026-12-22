@@ -93,6 +93,11 @@ test.describe('settings shortcuts in the signed-in workspace', () => {
 test('the PWA manifest and its icons are served', async ({ request }) => {
   const manifest = await (await request.get('/manifest.webmanifest')).json();
   expect(manifest.name).toBe('Runlane');
+  expect(manifest.theme_color).toBe('#fcfcfa');
+  expect(manifest.background_color).toBe(manifest.theme_color);
+  const html = await (await request.get('/login', { headers: { Accept: 'text/html' } })).text();
+  expect(html).toContain('<meta name="color-scheme" content="light"');
+  expect(html).toContain('<meta name="theme-color" content="' + manifest.theme_color + '"');
   for (const icon of manifest.icons) {
     expect((await request.get(icon.src)).headers()['content-type']).toBe('image/png');
   }

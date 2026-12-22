@@ -8,9 +8,10 @@ import { useDecide, useResume, type ApiApproval } from '../../approvals/api.ts';
 import { edited, preview, type Preview } from '../../approvals/preview.ts';
 import { errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
+import { Glyph } from '../Glyph.tsx';
 import { ApprovalPreview } from './ApprovalPreview.tsx';
 
-const control = 'w-full min-w-0 rounded-control border border-border bg-bg px-3 py-2';
+const control = 'w-full min-w-0 rounded-control border border-border bg-surface px-3 py-2';
 
 function EditField({
   label,
@@ -78,6 +79,7 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
   const resume = useResume(approval.id);
   const title = String(request.title ?? request.tool ?? '');
   const error = decide.error ?? resume.error;
+  const Heading = link ? 'h2' : 'h3';
 
   const send = (decision: 'approved' | 'rejected') => {
     let changed: Record<string, unknown> | undefined;
@@ -104,23 +106,39 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
   return (
     <article
       aria-label={`${approval.card.ref}: ${title}`}
-      className="flex min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-4"
+      className="approval-item flex min-w-0 flex-col gap-4 rounded-panel border border-border bg-surface p-4 wrap-anywhere sm:p-5"
     >
-      <header className="flex flex-col gap-0.5">
-        <h3 className="font-semibold break-words">
-          {t(`kind.${approval.kind}`)}: {title}
-        </h3>
-        {link && (
-          <Link
-            to={`/tasks/${approval.project.slug}/${approval.card.ref}`}
-            search={{ edit: true }}
-            className="text-sm text-accent underline"
-          >
-            {approval.card.ref} · {approval.card.title}
-          </Link>
-        )}
+      <header className="flex min-w-0 items-start gap-3 border-b border-border pb-4">
+        <span className="mt-0.5 inline-grid size-9 shrink-0 place-items-center rounded-[11px] bg-[var(--warm)] text-muted">
+          <Glyph
+            name={
+              approval.kind === 'merge'
+                ? 'GitMerge'
+                : approval.kind === 'send'
+                  ? 'Send'
+                  : 'ShieldCheck'
+            }
+          />
+        </span>
+        <div className="min-w-0">
+          <Heading className="text-[17px] font-semibold tracking-tight">
+            {t(`kind.${approval.kind}`)}: {title}
+          </Heading>
+          {link && (
+            <Link
+              to={`/tasks/${approval.project.slug}/${approval.card.ref}`}
+              search={{ edit: true }}
+              className="mt-1 inline-flex items-center gap-1.5 text-[13px] text-muted hover:underline"
+            >
+              <span>
+                {approval.card.ref} · {approval.card.title}
+              </span>
+              <Glyph name="ArrowUpRight" size={14} />
+            </Link>
+          )}
+        </div>
       </header>
-      {values ? (
+      {values && approval.status === 'pending' && owner ? (
         <div className="flex flex-col gap-2">
           {Object.entries(values).map(([key, value]) => (
             <EditField
@@ -142,7 +160,7 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
       ) : (
         <ApprovalPreview preview={shown} />
       )}
-      {invalid && (
+      {invalid && approval.status === 'pending' && owner && (
         <p role="alert" className="text-danger">
           {t('invalidJson')}
         </p>
@@ -154,9 +172,12 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
       )}
       {approval.status === 'pending' && owner ? (
         <>
-          <p className="text-sm text-muted">
-            {approval.expires_at && t('expires', { time: formatDateTime(approval.expires_at) })}
-          </p>
+          {approval.expires_at && (
+            <p className="flex items-center gap-2 text-xs text-muted">
+              <Glyph name="Clock3" size={14} />
+              {t('expires', { time: formatDateTime(approval.expires_at) })}
+            </p>
+          )}
           <input
             aria-label={t('note')}
             placeholder={t('note')}
@@ -164,23 +185,27 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              className="px-1! leading-tight"
+              className="max-sm:w-full"
               disabled={decide.isPending}
               onClick={() => send('approved')}
             >
               {values ? t('approveChanged') : t('approve')}
             </Button>
             <Button
-              className="px-1! leading-tight"
+              className="max-sm:flex-1"
               variant="secondary"
-              onClick={() => setValues(values ? null : initialValues(shown, request))}
+              disabled={decide.isPending}
+              onClick={() => {
+                setInvalid(false);
+                setValues(values ? null : initialValues(shown, request));
+              }}
             >
               {values ? t('discard') : t('edit')}
             </Button>
             <Button
-              className="px-1! leading-tight"
+              className="max-sm:flex-1"
               variant="secondary"
               disabled={decide.isPending}
               onClick={() => send('rejected')}
@@ -192,7 +217,9 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm text-muted">
-            {t(`status.${approval.status}`)}
+            {approval.status === 'pending'
+              ? t('runs:status.awaiting_approval')
+              : t(`status.${approval.status}`)}
             {approval.note ? `: ${approval.note}` : ''}
           </p>
           {approval.paused && owner && (

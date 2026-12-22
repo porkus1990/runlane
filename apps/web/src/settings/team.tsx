@@ -1,3 +1,4 @@
+import { useConfirm } from '../components/Confirmation.tsx';
 import { useState } from 'react';
 import { Glyph } from '../components/Glyph.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -24,6 +25,7 @@ interface TeamData {
 }
 function Team() {
   const { t } = useTranslation('settings');
+  const ask = useConfirm();
   const [adding, setAdding] = useState(false);
   const team = useQuery({ queryKey: ['team'], queryFn: () => api<TeamData>('/team') });
   const projects = useQuery(projectsQuery);
@@ -127,8 +129,8 @@ function Team() {
             <Button
               variant="secondary"
               disabled={change.isPending}
-              onClick={() => {
-                if (member.disabled || confirm(t('team.confirm', { name: member.name })))
+              onClick={async () => {
+                if (member.disabled || (await ask(t('team.confirm', { name: member.name }))))
                   change.mutate({
                     path: '/' + member.id,
                     method: 'PATCH',

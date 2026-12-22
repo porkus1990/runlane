@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthScreen } from '../components/AuthScreen.tsx';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { statusQuery } from '../lib/auth.ts';
 import { takeTarget } from '../lib/return-to.ts';
@@ -27,10 +28,8 @@ function Login() {
   return (
     <AuthScreen title={t('login.title')}>
       {status.data?.oidc && (
-        <a
-          href="/api/auth/oidc/start"
-          className="mb-3 block rounded-control border border-border p-3 text-center font-medium hover:bg-surface-2"
-        >
+        <a href="/api/auth/oidc/start" className="auth-sso">
+          <Glyph name="KeyRound" size={16} />
           {t('login.sso')}
         </a>
       )}
@@ -57,6 +56,7 @@ function Login() {
           )}
           <Button type="submit" disabled={login.isPending}>
             {t('login.submit')}
+            <Glyph name="ArrowRight" size={16} />
           </Button>
         </form>
       )}

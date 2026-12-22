@@ -4,7 +4,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PlanDraft, PlanRevision, ProjectPlan } from '@werkbank/shared';
 import { cardQuery } from '../board/api.ts';
+import { Button } from '../components/Button.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
+import { ProjectToolHeading } from '../planning/ProjectToolHeading.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { formatDateTime } from '../i18n/format.ts';
 import {
@@ -112,29 +115,41 @@ export default function PlanningPage() {
     });
 
   return (
-    <main className="grid gap-4">
-      <nav className="flex flex-wrap gap-3">
-        <Link className="btn" to={path}>
-          {t('board')}
-        </Link>
-        <Link className="btn" to={path + '/knowledge'}>
-          {t('knowledgeTitle')}
-        </Link>
-      </nav>
-      <h1 className="text-2xl font-semibold">{t('planTitle')}</h1>
+    <div className="project-tool project-planning">
+      <ProjectToolHeading path={path} page="planning">
+        {control?.edit && !editing && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={() => {
+                setImported(undefined);
+                select('new');
+                setRevision(undefined);
+                edit(true);
+              }}
+            >
+              <Glyph name="Plus" size={16} /> {t('createPlan')}
+            </Button>
+            {plan && current && plan.state !== 'started' && (
+              <Button variant="secondary" onClick={() => edit(true)}>
+                <Glyph name="Pencil" size={16} /> {t('revise')}
+              </Button>
+            )}
+          </div>
+        )}
+      </ProjectToolHeading>
       {plans.isPending && <p role="status">{t('common:loading')}</p>}
       {plans.error && (
         <p role="alert">
           {errorText(t, plans.error)}{' '}
-          <button className="btn" onClick={() => void plans.refetch()}>
+          <Button variant="secondary" onClick={() => void plans.refetch()}>
             {t('retry')}
-          </button>
+          </Button>
         </p>
       )}
       {control && (
-        <Panel className="grid gap-3">
+        <Panel className="plan-selection">
           {control.manage && (
-            <label className="flex items-center gap-2">
+            <label className="plan-policy flex items-center gap-2">
               <input
                 type="checkbox"
                 checked={plans.data!.enabled}
@@ -171,39 +186,22 @@ export default function PlanningPage() {
               </select>
             </label>
           ) : (
-            <p>{t('emptyPlans')}</p>
-          )}
-          {control.edit && !editing && (
-            <div className="flex flex-wrap gap-2">
-              <button
-                className="btn primary"
-                onClick={() => {
-                  setImported(undefined);
-                  select('new');
-                  setRevision(undefined);
-                  edit(true);
-                }}
-              >
-                {t('createPlan')}
-              </button>
-              {plan && current && plan.state !== 'started' && (
-                <button className="btn" onClick={() => edit(true)}>
-                  {t('revise')}
-                </button>
-              )}
-            </div>
+            <p className="project-tool-empty">
+              <Glyph name="ListChecks" size={23} />
+              {t('emptyPlans')}
+            </p>
           )}
           {control.edit && !editing && (
             <details>
               <summary>{t('importPlan')}</summary>
               <p>{t('importInstructions')}</p>
               <a
-                className="btn"
+                className="project-tool-link"
                 href={'/api' + path + '/plan-output'}
                 target="_blank"
                 rel="noreferrer"
               >
-                {t('planningSchema')}
+                {t('planningSchema')} <Glyph name="ArrowUpRight" size={15} />
               </a>
               <form
                 className="grid gap-2"
@@ -227,9 +225,14 @@ export default function PlanningPage() {
                   {t('requirementsInput')}
                   <textarea name="requirements" required />
                 </label>
-                <button className="btn justify-self-start" disabled={readResult.isPending}>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  className="justify-self-start"
+                  disabled={readResult.isPending}
+                >
                   {t('readPlanningResult')}
-                </button>
+                </Button>
               </form>
               {readResult.error && <p role="alert">{errorText(t, readResult.error)}</p>}
             </details>
@@ -239,6 +242,7 @@ export default function PlanningPage() {
       {editing && control?.edit && (
         <PlanEditor
           key={selected + ':' + (plan && current ? plan.current_revision : 0)}
+          title={t(selected === 'new' ? 'createPlan' : 'revise')}
           initial={selected === 'new' ? imported : view?.revision.draft}
           request={sourceCard.data?.card.body}
           options={
@@ -286,19 +290,24 @@ export default function PlanningPage() {
               detail.error ??
               knowledge.error,
           )}
-          <button
-            className="btn"
+          <Button
+            variant="secondary"
             onClick={() =>
               void Promise.all([plans.refetch(), detail.refetch(), knowledge.refetch()])
             }
           >
             {t('retry')}
-          </button>
+          </Button>
         </p>
       )}
       {!editing && view && estimate && (
         <>
-          <Panel className="grid gap-2">
+          <Panel className="grid gap-3">
+            <h2 className="project-tool-title">
+              <Glyph name="FileText" size={20} />
+              {t('plan')}
+              <span className="project-tool-badge">{t('state.' + view.plan.state)}</span>
+            </h2>
             <label className="grid gap-1">
               {t('revision')}
               <select
@@ -312,44 +321,49 @@ export default function PlanningPage() {
                 ))}
               </select>
             </label>
-            <p className="whitespace-pre-wrap break-words">{view.revision.draft.request}</p>
+            <p className="project-tool-copy whitespace-pre-wrap break-words">
+              {view.revision.draft.request}
+            </p>
             {previous.data && (
               <RevisionChanges before={previous.data.revision} after={view.revision} />
             )}
-            <p>
-              {t('timeRange', {
-                critical: estimate.critical_minutes,
-                effort: estimate.work_minutes,
-              })}
-            </p>
-            {estimate.parallel_lower_bound !== null && (
+            <div className="plan-estimate">
               <p>
-                {t('capacityTime', {
-                  parallel: view.revision.draft.parallelism,
-                  time: estimate.parallel_lower_bound,
+                {t('timeRange', {
+                  critical: estimate.critical_minutes,
+                  effort: estimate.work_minutes,
                 })}
               </p>
-            )}
-            <p>
-              {t('estimate')} · {cost(estimate.min_micros, estimate.max_micros)}
-            </p>
-            {view.revision.price_version.length > 0 && (
-              <p className="break-words">
-                {t('priceVersions')} · {view.revision.price_version.join(', ')}
+              {estimate.parallel_lower_bound !== null && (
+                <p>
+                  {t('capacityTime', {
+                    parallel: view.revision.draft.parallelism,
+                    time: estimate.parallel_lower_bound,
+                  })}
+                </p>
+              )}
+              <p>
+                {t('estimate')} · {cost(estimate.min_micros, estimate.max_micros)}
               </p>
-            )}
-            <ul>
-              {estimate.phase_costs.map((phase) => (
-                <li key={phase.phase}>
-                  {t('phase.' + phase.phase)} · {cost(phase.min_micros, phase.max_micros)}
-                </li>
-              ))}
-            </ul>
+              {view.revision.price_version.length > 0 && (
+                <p className="break-words">
+                  {t('priceVersions')} · {view.revision.price_version.join(', ')}
+                </p>
+              )}
+              <ul className="plan-phases">
+                {estimate.phase_costs.map((phase) => (
+                  <li key={phase.phase}>
+                    {t('phase.' + phase.phase)} · {cost(phase.min_micros, phase.max_micros)}
+                  </li>
+                ))}
+              </ul>
+            </div>
             {view.preview.blocked && <p role="status">{t('errors.' + view.preview.blocked)}</p>}
             {view.revision.approved_by && <p>{t('approvedVersion')}</p>}
             {current && plan?.state === 'started' && control?.manage && (
-              <button
-                className="btn"
+              <Button
+                className="justify-self-start"
+                variant="secondary"
                 disabled={dispatch.isPending}
                 onClick={() =>
                   dispatch.mutate({
@@ -359,26 +373,25 @@ export default function PlanningPage() {
                 }
               >
                 {t(view.paused ? 'resumeDispatch' : 'pauseDispatch')}
-              </button>
+              </Button>
             )}
             {control?.manage && current && plan?.state !== 'started' && view.preview.digest && (
               <div className="flex flex-wrap gap-2">
                 {view.revision.approval_digest !== view.preview.digest ? (
-                  <button
-                    className="btn"
+                  <Button
+                    variant="secondary"
                     onClick={() => decide('approve')}
                     disabled={decision.isPending}
                   >
                     {t('approve')}
-                  </button>
+                  </Button>
                 ) : (
-                  <button
-                    className="btn primary"
+                  <Button
                     onClick={() => decide('start')}
                     disabled={decision.isPending || !plans.data?.enabled}
                   >
                     {t('start')}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -448,7 +461,7 @@ export default function PlanningPage() {
               </ul>
             </Panel>
           )}
-          <ol className="grid gap-3">
+          <ol className="grid gap-4">
             {estimate.order.map((key) => {
               const step = view.revision.draft.steps.find((entry) => entry.key === key)!;
               const dependencies = view.revision.draft.edges
@@ -473,7 +486,7 @@ export default function PlanningPage() {
                       {card ? <Link to={path + '/' + card.card_id}>{step.title}</Link> : step.title}
                     </h2>
                     <p>{step.description}</p>
-                    <p>
+                    <p className="project-tool-meta">
                       {t('role.' + step.role)} · {step.executor} · {step.model} ·{' '}
                       {t('stepTime', { count: step.estimate.minutes })}
                     </p>
@@ -512,9 +525,10 @@ export default function PlanningPage() {
                       />
                     )}
                     {current && control?.review && card?.handoff && !card.handoff.revoked && (
-                      <button
+                      <Button
+                        className="justify-self-start"
                         type="button"
-                        className="btn"
+                        variant="secondary"
                         disabled={dispatch.isPending}
                         onClick={() =>
                           dispatch.mutate({
@@ -528,7 +542,7 @@ export default function PlanningPage() {
                         }
                       >
                         {t('handoff.revoke')}
-                      </button>
+                      </Button>
                     )}
                     {current &&
                       control?.manage &&
@@ -557,8 +571,8 @@ export default function PlanningPage() {
                               ))}
                             </select>
                           </label>
-                          <button
-                            className="btn"
+                          <Button
+                            variant="secondary"
                             disabled={
                               dispatch.isPending ||
                               !runners.some((runner) => runner.id === runnerId)
@@ -575,7 +589,7 @@ export default function PlanningPage() {
                             }
                           >
                             {t('dispatchStep')}
-                          </button>
+                          </Button>
                         </div>
                       )}
                     <p>
@@ -605,7 +619,7 @@ export default function PlanningPage() {
           </ol>
         </>
       )}
-    </main>
+    </div>
   );
 }
 

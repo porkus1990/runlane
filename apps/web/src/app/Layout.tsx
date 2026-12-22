@@ -9,6 +9,7 @@ import { NewTask } from '../components/home/NewTask.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
 import { SettingsShortcuts } from '../components/home/SettingsShortcuts.tsx';
 import { Glyph, initials, ProjectGlyph } from '../components/Glyph.tsx';
+import { ConfirmationProvider } from '../components/Confirmation.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
@@ -16,7 +17,7 @@ import { projectsQuery } from '../board/api.ts';
 import { isPractice } from '../lib/practice.ts';
 import { countQuery, overviewQuery } from '../board/workspace.ts';
 import { useLiveBoard } from '../board/live.ts';
-import { navEntries } from './pages.ts';
+import { navigation } from './pages.ts';
 
 const symbols: Record<string, string> = {
   '/': 'LayoutDashboard',
@@ -28,6 +29,8 @@ const symbols: Record<string, string> = {
   '/import': 'FolderOpen',
   '/settings': 'Settings',
   '/help': 'CircleHelp',
+  '/system': 'Activity',
+  '/welcome': 'Compass',
 };
 export function Layout() {
   const { t } = useTranslation();
@@ -77,9 +80,7 @@ export function Layout() {
   const [compact, setCompact] = useState(false);
   const [task, setTask] = useState(false);
   const [create, setCreate] = useState(false);
-  const pages = navEntries
-    .map((e) => ({ ...e, path: e.path.split('/{')[0]! }))
-    .filter((e) => owner || !['/agents', '/import', '/integrations'].includes(e.path));
+  const pages = navigation(owner);
   const primary = pages.filter((e) => e.order < 20);
   const here = pages.find((e) => e.path === source || source.startsWith(e.path + '/'));
   const label = (e: (typeof pages)[number]) => t(e.path === '/' ? 'home:desk.title' : e.labelKey);
@@ -199,137 +200,147 @@ export function Layout() {
   );
   return (
     <div className={'rl ' + (compact ? 'slim' : '')}>
-      <aside>
-        <div className="wordmark">
-          {brand()}
-          <button
-            className="quiet"
-            onClick={() => setCompact(!compact)}
-            aria-label={t('workspace:sidebar')}
-            aria-expanded={!compact}
-          >
-            <Glyph name="PanelLeft" size={17} />
-          </button>
-        </div>
-        {nav()}
-      </aside>
-      <section className={'layout ' + (wide ? 'is-wide' : '')}>
-        <header>
-          <button
-            className="mob"
-            aria-label={t('nav.label')}
-            aria-expanded={menu}
-            onClick={() => setMenu(true)}
-          >
-            <Glyph name="Menu" size={22} />
-          </button>
-          <div className="crumb">
-            <Glyph name={symbols[here?.path ?? ''] ?? 'Layers'} size={17} />
-            {here ? <Link to={here.path}>{label(here)}</Link> : (project?.name ?? t('appName'))}
-            {(detail || (path === '/board' && project)) && (
-              <>
-                <Glyph name="ChevronRight" size={14} />
-                {detail
-                  ? path.split('/').at(-1)
-                  : project && <Link to={'/projects/' + project.slug}>{project.name}</Link>}
-              </>
-            )}
+      <ConfirmationProvider>
+        <aside>
+          <div className="wordmark">
+            {brand()}
+            <button
+              className="quiet"
+              onClick={() => setCompact(!compact)}
+              aria-label={t('workspace:sidebar')}
+              aria-expanded={!compact}
+            >
+              <Glyph name="PanelLeft" size={17} />
+            </button>
           </div>
-          {brand('mob mbrand')}
-          <div className="tools">
-            <SearchButton />
-            {owner && (
-              <button
-                aria-label={t('home:desk.task')}
-                disabled={!projectList.data}
-                onClick={() => (projects.length ? setTask(true) : setCreate(true))}
-                className="btn primary"
-              >
-                <Glyph name="Plus" />
-                <span>{t('home:desk.task').replace(/^\+\s*/, '')}</span>
-              </button>
-            )}
-          </div>
-        </header>
-        <main className={detail || primary.some((e) => e.path === path) ? '' : 'editor'}>
-          <Notice.Provider value={setNotice}>
-            <Outlet />
-          </Notice.Provider>
-        </main>
-        <nav className="dock" aria-label={t('workspace:shortcuts')}>
-          {primary.map((e) => (
-            <Link key={e.path} to={e.path} className={here === e ? 'current' : ''}>
-              <Glyph name={symbols[e.path]!} size={21} />
-              {e.path === '/integrations'
-                ? t('workspace:services')
-                : e.path === '/inbox'
-                  ? t('workspace:inbox')
-                  : label(e)}
-            </Link>
-          ))}
-        </nav>
-      </section>
-      <div id="toast" className={notice ? 'show' : ''} aria-live="polite" aria-atomic="true">
-        {notice}
-      </div>
-      {menu && (
-        <Dialog title={t('appName')} accessibleTitle={t('nav.label')} onClose={close} workspace>
-          {nav(true)}
-        </Dialog>
-      )}
-      {settings && <SettingsShortcuts owner={owner} onClose={close} />}
-      {account && isPractice && (
-        <Dialog title={t('demo:simulation')} onClose={close} workspace>
-          <p>{t('demo:practice.local')}</p>
-          <a className="btn primary" href="/">
-            {t('demo:practice.exit')}
-          </a>
-        </Dialog>
-      )}
-      {account && !isPractice && (
-        <Dialog title={t('workspace:mine')} onClose={close} workspace>
-          <a className="nav" href="/practice/">
-            <Glyph name="Play" />
-            {t('demo:practice.enter')}
-          </a>
-          {pages
-            .filter((p) => p.order >= 20)
-            .map((p) => (
-              <Link key={p.path} to={p.path} onClick={close} className="nav">
-                <Glyph name={symbols[p.path] ?? 'Layers'} />
-                {label(p)}
+          {nav()}
+        </aside>
+        <section className={'layout ' + (wide ? 'is-wide' : '')}>
+          <header>
+            <button
+              className="mob"
+              aria-label={t('nav.label')}
+              aria-expanded={menu}
+              onClick={() => setMenu(true)}
+            >
+              <Glyph name="Menu" size={22} />
+            </button>
+            <div className="crumb">
+              <Glyph name={symbols[here?.path ?? ''] ?? 'Layers'} size={17} />
+              {here ? <Link to={here.path}>{label(here)}</Link> : (project?.name ?? t('appName'))}
+              {(detail || (path === '/board' && project)) && (
+                <>
+                  <Glyph name="ChevronRight" size={14} />
+                  {detail
+                    ? path.split('/').at(-1)
+                    : project && <Link to={'/projects/' + project.slug}>{project.name}</Link>}
+                </>
+              )}
+            </div>
+            {brand('mob mbrand')}
+            <div className="tools">
+              <SearchButton />
+              {owner && (
+                <button
+                  aria-label={t('home:desk.task')}
+                  disabled={!projectList.data}
+                  onClick={() => (projects.length ? setTask(true) : setCreate(true))}
+                  className="btn primary"
+                >
+                  <Glyph name="Plus" />
+                  <span>{t('home:desk.task').replace(/^\+\s*/, '')}</span>
+                </button>
+              )}
+            </div>
+          </header>
+          <main className={detail || primary.some((e) => e.path === path) ? '' : 'editor'}>
+            <Notice.Provider value={setNotice}>
+              <Outlet />
+            </Notice.Provider>
+          </main>
+          <nav className="dock" aria-label={t('workspace:shortcuts')}>
+            {primary.map((e) => (
+              <Link key={e.path} to={e.path} className={here === e ? 'current' : ''}>
+                <Glyph name={symbols[e.path]!} size={21} />
+                {e.path === '/integrations'
+                  ? t('workspace:services')
+                  : e.path === '/inbox'
+                    ? t('workspace:inbox')
+                    : label(e)}
               </Link>
             ))}
-          {owner && (
-            <button
-              className="nav"
-              onClick={() => {
-                close();
-                setCreate(true);
-              }}
-            >
-              <Glyph name="Plus" />
-              {t('home:new.button')}
-            </button>
-          )}
-          {owner && (
-            <Link className="nav" to="/agents" hash="history" onClick={close}>
-              <Glyph name="History" />
-              {t('home:desk.history')}
-            </Link>
-          )}
-          <div className="between editor">
-            <Language />
-            <button onClick={() => logout.mutate()}>{t('nav.logout')}</button>
-          </div>
-        </Dialog>
-      )}
-      {create && <NewProjectDialog onClose={() => setCreate(false)} />}
-      {task && (
-        <Notice.Provider value={setNotice}>
-          <NewTask projects={projects} initial={project?.slug} close={() => setTask(false)} />
-        </Notice.Provider>
-      )}
+          </nav>
+        </section>
+        <div id="toast" className={notice ? 'show' : ''} aria-live="polite" aria-atomic="true">
+          {notice}
+        </div>
+        {menu && (
+          <Dialog title={t('appName')} accessibleTitle={t('nav.label')} onClose={close} workspace>
+            {nav(true)}
+          </Dialog>
+        )}
+        {settings && <SettingsShortcuts owner={owner} onClose={close} />}
+        {account && isPractice && (
+          <Dialog title={t('demo:simulation')} onClose={close} workspace>
+            <p>{t('demo:practice.local')}</p>
+            <a className="btn primary" href="/">
+              {t('demo:practice.exit')}
+            </a>
+          </Dialog>
+        )}
+        {account && !isPractice && (
+          <Dialog title={t('workspace:mine')} onClose={close} workspace>
+            {project && (
+              <Link className="nav" to={'/projects/' + project.slug} onClick={close}>
+                <Glyph name="Kanban" />
+                {t('planning:board')} · {project.name}
+              </Link>
+            )}
+            <a className="nav" href="/practice/">
+              <Glyph name="Play" />
+              {t('demo:practice.enter')}
+            </a>
+            {pages
+              .filter((p) => p.order >= 20)
+              .map((p) => (
+                <Link key={p.path} to={p.path} onClick={close} className="nav">
+                  <Glyph name={symbols[p.path] ?? 'Layers'} />
+                  {label(p)}
+                </Link>
+              ))}
+            {owner && (
+              <button
+                className="nav"
+                onClick={() => {
+                  close();
+                  setCreate(true);
+                }}
+              >
+                <Glyph name="Plus" />
+                {t('home:new.button')}
+              </button>
+            )}
+            {owner && (
+              <Link className="nav" to="/agents" hash="history" onClick={close}>
+                <Glyph name="History" />
+                {t('home:desk.history')}
+              </Link>
+            )}
+            <div className="account-controls editor">
+              <Language />
+              <button className="btn" onClick={() => logout.mutate()}>
+                {t('nav.logout')}
+              </button>
+            </div>
+          </Dialog>
+        )}
+        {create && <NewProjectDialog onClose={() => setCreate(false)} />}
+        {task && (
+          <Notice.Provider value={setNotice}>
+            <NewTask projects={projects} initial={project?.slug} close={() => setTask(false)} />
+          </Notice.Provider>
+        )}
+      </ConfirmationProvider>
     </div>
   );
 }

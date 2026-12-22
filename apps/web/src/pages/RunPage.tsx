@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { RunActions } from '../components/run/RunActions.tsx';
 import { RunFacts, RunResult } from '../components/run/RunDetails.tsx';
@@ -13,6 +14,7 @@ import { errorText } from '../lib/api.ts';
 import { runnersQuery, runQuery, useAutomation, useLiveRuns } from '../runs/api.ts';
 import { useRunEvents } from '../runs/stream.ts';
 import { buildTimeline, terminalHint } from '../runs/timeline.ts';
+import '../styles/operations.css';
 
 // xterm.js only loads for runs that have a web terminal.
 const WebTerminal = lazy(() => import('../components/run/WebTerminal.tsx'));
@@ -43,7 +45,12 @@ function RunView({ id }: { id: string }) {
       </p>
     );
   }
-  if (!detail.data) return <p className="text-muted">{t('common:loading')}</p>;
+  if (!detail.data)
+    return (
+      <p role="status" className="text-muted">
+        {t('common:loading')}
+      </p>
+    );
   const edit = detail.data.permissions?.edit ?? true;
   const { run, card, knowledge, context_stale } = detail.data;
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
@@ -51,19 +58,17 @@ function RunView({ id }: { id: string }) {
   const reason = run.exit_reason && run.status !== 'cancelled' ? run.exit_reason : null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <Link
-        to={`/tasks/${slug}/${card.ref}`}
-        search={{ edit: true }}
-        className="self-start text-muted hover:underline"
-      >
-        {t('view.back', { ref: card.ref })}
-      </Link>
-      <div>
-        <h1 className="text-2xl font-semibold break-words">
-          {t('view.title', { attempt: run.attempt, title: card.title })}
-        </h1>
-        <p role="status" className="flex flex-wrap items-center gap-x-3">
+    <div className="ops-page run-page">
+      <header className="flex flex-col items-start gap-3">
+        <Link
+          to={`/tasks/${slug}/${card.ref}`}
+          search={{ edit: true }}
+          className="mb-2 inline-flex items-center gap-2 text-[13px] text-muted hover:underline"
+        >
+          <Glyph name="ArrowLeft" size={16} />
+          {t('view.back', { ref: card.ref })}
+        </Link>
+        <p role="status" className="run-status flex flex-wrap items-center gap-3">
           <StatusBadge status={run.status} />
           {reason && (
             <span className="text-sm break-all text-muted">
@@ -71,24 +76,34 @@ function RunView({ id }: { id: string }) {
             </span>
           )}
         </p>
+        <h1 className="ops-title">
+          {t('view.title', { attempt: run.attempt, title: card.title })}
+        </h1>
         {run.status === 'queued' && automation.data?.paused && (
           <p className="text-sm text-warning">{t('paused')}</p>
         )}
         {run.status === 'queued' && automation.data?.budget_exhausted && (
           <p className="text-sm text-warning">{t('budgetExhausted')}</p>
         )}
-      </div>
+      </header>
 
       {run.status === 'needs_input' && (
-        <Panel className="flex flex-col gap-2 !border-warning">
-          <h2 className="font-semibold">{t('answer.title')}</h2>
+        <Panel className="run-attention flex flex-col gap-3">
+          <h2 className="ops-heading">
+            <Glyph name="MessageCircleQuestion" />
+            {t('answer.title')}
+          </h2>
           {question?.kind === 'message' && <p className="break-words">{question.text}</p>}
           {edit && <RunActions run={run} />}
         </Panel>
       )}
       {run.status === 'awaiting_approval' && (
-        <Panel className="!border-warning">
+        <Panel className="run-attention flex flex-wrap items-center justify-between gap-3">
           <p>{t('approvalHint')}</p>
+          <Link className="ops-link" to="/approvals">
+            {t('approvals:nav')}
+            <Glyph name="ArrowRight" size={15} />
+          </Link>
         </Panel>
       )}
       {edit && run.status !== 'needs_input' && (
@@ -100,13 +115,16 @@ function RunView({ id }: { id: string }) {
         </Suspense>
       )}
       {admin && terminal && !terminal.web && !isFinalStatus(run.status) && (
-        <Panel className="flex flex-col gap-1">
-          <h2 className="font-semibold">{t('terminal.title')}</h2>
+        <Panel className="flex flex-col gap-2">
+          <h2 className="ops-heading">
+            <Glyph name="SquareTerminal" />
+            {t('terminal.title')}
+          </h2>
           <p className="text-sm break-words">{terminal.place}</p>
           {terminal.command && (
             <>
               <p className="text-sm text-muted">{t('terminal.command')}</p>
-              <code className="rounded-control bg-surface-2 p-2 text-xs break-all select-all">
+              <code className="rounded-control bg-bg p-3 text-xs break-all select-all">
                 {terminal.command}
               </code>
             </>
@@ -114,12 +132,15 @@ function RunView({ id }: { id: string }) {
         </Panel>
       )}
 
-      <Panel className="flex flex-col gap-4">
+      <Panel className="flex flex-col gap-5">
         <RunFacts run={run} runner={runners.data?.find((r) => r.id === run.runner_id)?.name} />
         <RunResult run={run} />
         {!!knowledge?.length && (
           <section>
-            <h2 className="font-semibold">{t('planning:runSources')}</h2>
+            <h2 className="ops-heading mb-3">
+              <Glyph name="BookOpen" />
+              {t('planning:runSources')}
+            </h2>
             <ul>
               {knowledge.map((ref) => (
                 <li className="break-all" key={ref.entry_id}>
@@ -132,11 +153,14 @@ function RunView({ id }: { id: string }) {
         {context_stale && <p role="status">{t('planning:errors.knowledge_stale')}</p>}
       </Panel>
 
-      <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">{t('events.title')}</h2>
+      <Panel className="flex flex-col gap-4">
+        <h2 className="ops-heading">
+          <Glyph name="History" />
+          {t('events.title')}
+        </h2>
         {items.length === 0 && <p className="text-sm text-muted">{t('events.empty')}</p>}
         {items.length > 0 && (
-          <div className="rounded-control border border-border bg-surface p-3 text-sm">
+          <div className="text-[13px]">
             <p className="text-muted">
               {t('control.summary', {
                 messages: items.filter((i) => i.kind === 'message').length,
@@ -150,13 +174,17 @@ function RunView({ id }: { id: string }) {
           </div>
         )}
         <Timeline items={items} />
-      </section>
+      </Panel>
 
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+          <Glyph name="FileText" size={16} />
           {t('view.prompt')}
+          <span className="group-open:rotate-180">
+            <Glyph name="ChevronDown" size={16} />
+          </span>
         </summary>
-        <pre className="overflow-auto rounded-control bg-surface-2 p-3 text-xs break-words whitespace-pre-wrap">
+        <pre className="overflow-auto rounded-control bg-bg p-3 text-xs break-words whitespace-pre-wrap">
           {run.prompt}
         </pre>
       </details>

@@ -1,0 +1,243 @@
+/* The same controls in the task editor, project tools and configuration forms.
+   The workspace modal and its native controls are defined in reference.css. */
+.form-button,
+.rl :is(.editor, .form-dialog) .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  line-height: 1.48;
+  font-weight: 570;
+  overflow-wrap: anywhere;
+}
+.form-button > svg {
+  flex: none;
+}
+.rl :is(.editor, .form-dialog) .btn,
+.form-button:is(.border, .bg-accent) {
+  border-radius: 8px;
+  border: 1px solid #dedbd4;
+  background: white;
+  padding: 8px 14px;
+  min-height: 37px;
+  font-size: 13px;
+  box-shadow: 0 1px 2px #30210c09;
+}
+.rl :is(.editor, .form-dialog) .btn.primary,
+.form-button.bg-accent {
+  border-color: #f0a332;
+  color: #2e210d;
+  background: #ffb443;
+}
+.form-button:enabled:hover,
+.rl :is(.editor, .form-dialog) .btn:hover {
+  background: #faf8f2;
+  border-color: #cbc3b4;
+  color: #21201e;
+}
+.form-button.bg-accent:enabled:hover,
+.rl :is(.editor, .form-dialog) .btn.primary:enabled:hover {
+  border-color: #e29b31;
+  background: #ffbf5d;
+  opacity: 1;
+}
+.rl :is(.editor, .form-dialog) :where(input, textarea, select):focus-visible {
+  outline: 2px solid #e59624;
+  outline-offset: 2px;
+}
+.rl :is(.editor, .form-dialog) :is(input[type='radio'], input[type='checkbox']) {
+  accent-color: #a45b03;
+}
+.rl :is(.editor, .form-dialog) .rounded-panel.bg-surface {
+  border-radius: 14px;
+  box-shadow:
+    0 2px 3px #44321204,
+    0 1px 2px #44321204;
+}
+.rl dialog.form-dialog {
+  --form-padding: 26px;
+  letter-spacing: -0.016em;
+  line-height: 1.48;
+  box-shadow: 0 20px 80px #23190926;
+}
+.rl .form-modal {
+  border: 0;
+  border-radius: 17px;
+  width: min(460px, 94%);
+}
+.form-dialog::backdrop {
+  background: #201c154d;
+  backdrop-filter: blur(3px);
+}
+.form-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex: none;
+  padding: var(--form-padding) var(--form-padding) 18px;
+}
+.form-heading h2 {
+  font-size: 19px;
+  font-weight: 635;
+  line-height: 1.35;
+  letter-spacing: -0.029em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.form-close {
+  flex: none;
+  margin: -5px -5px -5px auto;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 8px;
+}
+.form-close:hover {
+  background: var(--warm);
+  color: var(--ink);
+}
+.form-content {
+  overscroll-behavior: contain;
+  padding: 4px var(--form-padding) var(--form-padding);
+}
+.form-content :where(label, legend).font-medium {
+  font-size: 13px;
+  font-weight: 560;
+}
+.rl
+  .form-dialog
+  .form-content
+  :is(input:not([type='checkbox'], [type='radio']), textarea, select).rounded-control {
+  font-size: 14px;
+  font-weight: 430;
+  background: #faf9f7;
+  border-color: #dad7cf;
+  min-height: 44px;
+}
+.rl .confirm-message {
+  margin: 18px 0 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.confirm-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.rl .confirm-choices .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .rl dialog.form-dialog {
+    --form-padding: 18px;
+  }
+  .form-button:is(.border, .bg-accent),
+  .rl :is(.editor, .form-dialog) .btn,
+  .form-close {
+    min-height: 44px;
+  }
+  .form-close {
+    width: 44px;
+  }
+}
+.rl .account-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.rl .account-controls .btn {
+  margin-top: 0;
+  width: auto;
+}
+.rl .board-tools-link:is(:hover, :focus-visible) {
+  color: #9a5b08;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rl .agent-history {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.rl .agent-history h1 {
+  font-size: clamp(28px, 2.4vw, 36px);
+  line-height: 1.2;
+  letter-spacing: -0.047em;
+  font-weight: 665;
+}
+.rl .agent-history h2 {
+  font-size: 19px;
+  font-weight: 635;
+  line-height: 1.35;
+  letter-spacing: -0.029em;
+}
+.rl .agent-history .agent-back {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.rl .agent-history .agent-back:hover {
+  color: var(--ink);
+}
+.rl .agent-history details[open] > summary {
+  font-weight: 635;
+}
+.rl .agent-history .ws-tabs button {
+  padding: 0 12px;
+}
+@media (max-width: 460px) {
+  .rl .agent-history .ws-tabs button {
+    padding: 0 7px;
+  }
+}
+.rl .outlook-panel {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.rl .outlook-panel :where(label, fieldset) {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.rl .outlook-panel label {
+  font-size: 13px;
+  font-weight: 560;
+}
+.rl .outlook-panel :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid #dad7cf;
+  background: #faf9f7;
+  padding: 9px 11px;
+  border-radius: 8px;
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 430;
+}
+.rl .outlook-panel textarea {
+  min-height: 114px;
+}
+.rl .outlook-panel :disabled {
+  cursor: default;
+  opacity: 0.65;
+}

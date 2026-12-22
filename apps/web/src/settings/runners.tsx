@@ -1,3 +1,4 @@
+import { useConfirm } from '../components/Confirmation.tsx';
 /** Runner inventory, device pairing and manual access for older clients. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
@@ -278,6 +279,7 @@ function Item({ runner }: { runner: Runner }) {
 
 function Tokens({ projectId }: { projectId?: string }) {
   const { t } = useTranslation('runners');
+  const ask = useConfirm();
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey: tokensQuery.queryKey });
   const tokens = useQuery(tokensQuery);
@@ -400,8 +402,9 @@ function Tokens({ projectId }: { projectId?: string }) {
                   variant="ghost"
                   className="ml-auto"
                   disabled={revoke.isPending}
-                  onClick={() => {
-                    if (confirm(t('confirmRevoke', { name: token.name }))) revoke.mutate(token.id);
+                  onClick={async () => {
+                    if (await ask(t('confirmRevoke', { name: token.name })))
+                      revoke.mutate(token.id);
                   }}
                 >
                   {t('revoke', { name: token.name })}

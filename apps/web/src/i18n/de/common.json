@@ -23,5 +23,6 @@
     "rate_limited": "Zu viele Versuche. Bitte warte eine Minute.",
     "internal": "Im Server ist ein Fehler aufgetreten."
   },
+  "confirmation": { "title": "Aktion bestätigen", "cancel": "Abbrechen", "accept": "Bestätigen" },
   "close": "Schließen"
 }

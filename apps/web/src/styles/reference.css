@@ -423,30 +423,6 @@ body:has(.rl) {
     border-radius: 14px;
     overflow: hidden;
   }
-  .green {
-    --fg: #197252;
-    --pill-bg: #e4f4ea;
-  }
-  .amber {
-    --fg: #a65b00;
-    --pill-bg: #fff0d6;
-  }
-  .red {
-    --fg: #bd4434;
-    --pill-bg: #ffebe6;
-  }
-  .blue {
-    --fg: #365fac;
-    --pill-bg: #e6effe;
-  }
-  .purple {
-    --fg: #7251ab;
-    --pill-bg: #f0eafe;
-  }
-  .gray {
-    --fg: #625f58;
-    --pill-bg: #f0efec;
-  }
   .green,
   .amber,
   .blue,
@@ -651,20 +627,6 @@ body:has(.rl) {
     font-size: 12px;
     color: var(--muted);
     margin-top: 16px;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    padding: 3px 9px;
-    border-radius: 6px;
-    font-weight: 550;
-  }
-  .pill i {
-    background: currentColor;
-    width: 6px;
-    height: 6px;
   }
   .empty {
     display: flex;
@@ -1827,4 +1789,55 @@ body:has(.rl) {
   width: 16px;
   height: 16px;
   margin: 0 6px 0 0;
+}
+
+/* Shared by the cross-project and configurable project boards. */
+@scope (.rl) {
+  .green {
+    --fg: #197252;
+    --pill-bg: #e4f4ea;
+  }
+  .amber {
+    --fg: #a65b00;
+    --pill-bg: #fff0d6;
+  }
+  .red {
+    --fg: #bd4434;
+    --pill-bg: #ffebe6;
+  }
+  .blue {
+    --fg: #365fac;
+    --pill-bg: #e6effe;
+  }
+  .purple {
+    --fg: #7251ab;
+    --pill-bg: #f0eafe;
+  }
+  .gray {
+    --fg: #625f58;
+    --pill-bg: #f0efec;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-weight: 550;
+  }
+  .pill i {
+    background: currentColor;
+    width: 6px;
+    height: 6px;
+  }
+  .project-board .pill {
+    color: var(--fg);
+    background: var(--pill-bg);
+    align-self: flex-start;
+  }
+  .project-board .pill i {
+    border-radius: 50%;
+    flex: none;
+  }
 }

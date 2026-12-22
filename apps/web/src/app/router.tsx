@@ -8,6 +8,7 @@ import {
   type ErrorComponentProps,
 } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { AuthScreen } from '../components/AuthScreen.tsx';
 import { Button } from '../components/Button.tsx';
 import { ApiRequestError, errorText } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
@@ -24,23 +25,21 @@ import { pages } from './pages.ts';
 function NotFound() {
   const { t } = useTranslation();
   return (
-    <div className="p-6">
-      <h1 className="text-xl font-semibold">{t('notFound.title')}</h1>
+    <AuthScreen title={t('notFound.title')}>
       <Link to="/" className="text-accent underline">
         {t('notFound.back')}
       </Link>
-    </div>
+    </AuthScreen>
   );
 }
 
 function Failure({ error }: ErrorComponentProps) {
   const { t } = useTranslation();
   return (
-    <div role="alert" className="flex flex-col items-start gap-3 p-6">
-      <h1 className="text-xl font-semibold">{t('failure.title')}</h1>
-      <p>{errorText(t, error)}</p>
+    <AuthScreen title={t('failure.title')}>
+      <p role="alert">{errorText(t, error)}</p>
       <Button onClick={() => location.reload()}>{t('failure.retry')}</Button>
-    </div>
+    </AuthScreen>
   );
 }
 

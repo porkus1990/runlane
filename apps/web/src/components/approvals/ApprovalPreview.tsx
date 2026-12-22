@@ -9,9 +9,9 @@ export function ApprovalPreview({ preview }: { preview: Preview }) {
   const { t } = useTranslation('approvals');
   const { kind, fields, body, rest } = preview;
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-3">
       {fields.length > 0 && (
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dl className="grid grid-cols-[fit-content(40%)_minmax(0,1fr)] gap-x-4 gap-y-2">
           {fields.map((field) => (
             <div key={field.key} className="contents">
               <dt className="text-sm text-muted">{t(`field.${field.label}`)}</dt>
@@ -21,7 +21,7 @@ export function ApprovalPreview({ preview }: { preview: Preview }) {
         </dl>
       )}
       {body && kind === 'diff' && (
-        <pre className="overflow-x-auto rounded-control bg-surface-2 p-3 font-mono text-sm">
+        <pre className="overflow-x-auto rounded-control bg-bg p-3 font-mono text-sm">
           {body.value.split('\n').map((line, index) => (
             <span key={index} className={`block ${lineClass(line)}`}>
               {line || ' '}
@@ -30,14 +30,12 @@ export function ApprovalPreview({ preview }: { preview: Preview }) {
         </pre>
       )}
       {body && kind !== 'diff' && (
-        <p className="rounded-control bg-surface-2 p-3 break-words whitespace-pre-wrap">
-          {body.value}
-        </p>
+        <p className="rounded-control bg-bg p-3 break-words whitespace-pre-wrap">{body.value}</p>
       )}
       {Object.keys(rest).length > 0 && (
         <div>
           <p className="text-sm text-muted">{t(kind === 'json' ? 'field.call' : 'field.more')}</p>
-          <pre className="rounded-control bg-surface-2 p-3 font-mono text-sm break-words whitespace-pre-wrap">
+          <pre className="mt-1 rounded-control bg-bg p-3 font-mono text-sm break-words whitespace-pre-wrap">
             {JSON.stringify(rest, null, 2)}
           </pre>
         </div>

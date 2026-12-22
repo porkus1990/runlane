@@ -1,3 +1,4 @@
+import { useConfirm } from '../components/Confirmation.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +20,7 @@ interface Setup {
 
 function Account({ connection, setup }: { connection: PublicConnection; setup: Setup }) {
   const { t } = useTranslation('google');
+  const ask = useConfirm();
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey });
   const [drive, setDrive] = useState(
@@ -82,8 +84,8 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
         <Button
           variant="ghost"
           disabled={busy}
-          onClick={() => {
-            if (confirm(t('connections:actions.confirmDelete', { name: connection.name })))
+          onClick={async () => {
+            if (await ask(t('connections:actions.confirmDelete', { name: connection.name })))
               remove.mutate();
           }}
         >

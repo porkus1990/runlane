@@ -57,3 +57,44 @@
     width: 22px;
   }
 }
+.project-board .lane-dot {
+  width: 6px;
+  height: 6px;
+}
+.project-board .lane li > div {
+  padding: 15px;
+  gap: 12px;
+}
+.project-board .lane .card-kind {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: #365fac;
+  background: #e6effe;
+}
+.project-board .lane .column-add {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 37px;
+  font-size: 13px;
+  font-weight: 570;
+  border: 1px dashed #dedbd4;
+  border-radius: 8px;
+  padding: 8px;
+  flex: none;
+}
+.project-board .lane .column-add:hover {
+  background: white;
+  border-color: #cbc3b4;
+}
+@media (max-width: 740px) {
+  .project-board .lane .column-add {
+    min-height: 44px;
+  }
+}

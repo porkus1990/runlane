@@ -100,6 +100,10 @@ function ProjectBoard({ slug }: { slug: string }) {
               <Glyph name="ListChecks" size={16} />
               {t('planning:planTitle')}
             </Link>
+            <Link to={'/projects/' + slug + '/knowledge'} className="tool">
+              <Glyph name="BookOpen" size={16} />
+              {t('planning:knowledgeTitle')}
+            </Link>
             {!board.data.permissions && (
               <>
                 <IssueSync project={board.data.project} />

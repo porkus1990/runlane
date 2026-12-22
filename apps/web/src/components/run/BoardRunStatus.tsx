@@ -1,17 +1,26 @@
+import type { ReactNode } from 'react';
 import { Elapsed } from './Elapsed.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { projectRunsQuery } from '../../runs/api.ts';
 import { Icon } from '../Icon.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 
-/** State of the newest run on a board card; finished and cancelled runs show nothing. */
-export function BoardRunStatus({ projectId, cardId }: { projectId: string; cardId: string }) {
+/** Show live run details while relevant, then the regular workspace badge. */
+export function BoardRunStatus({
+  projectId,
+  cardId,
+  children,
+}: {
+  projectId: string;
+  cardId: string;
+  children: ReactNode;
+}) {
   const run = useQuery({
     ...projectRunsQuery(projectId),
     select: (latest) => latest[cardId],
   }).data;
   const status = run?.status;
-  if (!run || !status || status === 'succeeded' || status === 'cancelled') return null;
+  if (!run || !status || status === 'succeeded' || status === 'cancelled') return children;
   const pending = status === 'needs_input' || status === 'awaiting_approval';
   return (
     <span

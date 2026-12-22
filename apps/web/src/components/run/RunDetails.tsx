@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCost, formatDuration, formatNumber, totalTokens } from '../../runs/format.ts';
 import { formatTime } from '../card/actor.ts';
+import { Glyph } from '../Glyph.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="break-words">{children}</dd>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
     </div>
   );
 }
@@ -25,7 +26,7 @@ export function RunFacts({ run, runner }: { run: Run; runner: string | undefined
       ? Date.parse(run.finished_at) - Date.parse(run.started_at)
       : null);
   return (
-    <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+    <dl className="ops-facts">
       <Fact label={t('facts.cost')}>{formatCost(usage?.cost_usd)}</Fact>
       <Fact label={t('facts.tokens')}>
         {tokens ? formatNumber(tokens) : '–'}
@@ -40,7 +41,13 @@ export function RunFacts({ run, runner }: { run: Run; runner: string | undefined
       </Fact>
       <Fact label={t('facts.started')}>{run.started_at ? formatTime(run.started_at) : '–'}</Fact>
       <Fact label={t('facts.duration')}>{duration === null ? '–' : formatDuration(duration)}</Fact>
-      <Fact label={t('facts.executor')}>{run.executor}</Fact>
+      <Fact label={t('facts.executor')}>
+        <span title={run.executor}>
+          {run.executor === 'codex-cli'
+            ? 'Codex'
+            : t('card:agent.names.' + run.executor, { defaultValue: run.executor })}
+        </span>
+      </Fact>
       <Fact label={t('facts.model')}>{run.model ?? t('facts.auto')}</Fact>
       <Fact label={t('facts.runner')}>{runner ?? '–'}</Fact>
       <Fact label={t('facts.branch')}>
@@ -56,8 +63,14 @@ export function RunResult({ run }: { run: Run }) {
   if (!result) return null;
   const { tests, files_changed: files, open_points: open, pr_url: pr } = result;
   return (
-    <section aria-label={t('result.title')} className="flex flex-col gap-3">
-      <h2 className="font-semibold">{t('result.title')}</h2>
+    <section
+      aria-label={t('result.title')}
+      className="flex flex-col gap-3 border-t border-border pt-5"
+    >
+      <h2 className="ops-heading">
+        <Glyph name="ListChecks" />
+        {t('result.title')}
+      </h2>
       {result.completed === false && (
         <p className="text-warning">
           {t('result.notCompleted', { missing: result.missing ?? '' })}
@@ -65,17 +78,22 @@ export function RunResult({ run }: { run: Run }) {
       )}
       {result.summary && <MarkdownView text={result.summary} />}
       {pr && /^https?:\/\//.test(pr) && (
-        <a href={pr} target="_blank" rel="noreferrer" className="break-all text-accent underline">
+        <a href={pr} target="_blank" rel="noreferrer" className="ops-link self-start">
+          <Glyph name="GitPullRequest" size={16} />
           {t('result.pr')}
+          <Glyph name="ExternalLink" size={15} />
         </a>
       )}
       {tests && (
-        <details className="rounded-control border border-border">
+        <details className="group rounded-control border border-border">
           <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-x-2 px-3">
             <span className={tests.passed ? 'text-success' : 'text-danger'}>
               {t(tests.passed ? 'result.testsPassed' : 'result.testsFailed')}
             </span>
             <code className="text-xs break-all">{tests.command}</code>
+            <span className="ml-auto group-open:rotate-180">
+              <Glyph name="ChevronDown" size={16} />
+            </span>
           </summary>
           {tests.output && (
             <pre className="max-h-72 overflow-auto px-3 pb-3 text-xs whitespace-pre-wrap">
@@ -85,9 +103,13 @@ export function RunResult({ run }: { run: Run }) {
         </details>
       )}
       {!!files?.length && (
-        <details open={files.length <= 10}>
-          <summary className="flex min-h-11 cursor-pointer items-center font-medium">
+        <details className="group" open={files.length <= 10}>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
+            <Glyph name="FileCode2" size={16} />
             {t('result.files', { count: files.length })}
+            <span className="group-open:rotate-180">
+              <Glyph name="ChevronDown" size={16} />
+            </span>
           </summary>
           <ul className="font-mono text-xs break-all">
             {files.map((file) => (

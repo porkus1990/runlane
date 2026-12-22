@@ -1,3 +1,4 @@
+import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { meQuery } from '../../lib/auth.ts';
 import { Recovery } from '../Recovery.tsx';
@@ -21,6 +22,7 @@ export function RunActions({
   onStarted?: (run: RunSummary) => void;
 }) {
   const { t } = useTranslation('runs');
+  const ask = useConfirm();
   const action = useRunAction();
   const owner = useQuery(meQuery).data?.role === 'owner';
   const [reworking, setReworking] = useState(false);
@@ -45,8 +47,8 @@ export function RunActions({
           <Button
             variant="secondary"
             disabled={action.isPending}
-            onClick={() => {
-              if (confirm(t('control.confirm'))) action.mutate({ type: 'interrupt', id: run.id });
+            onClick={async () => {
+              if (await ask(t('control.confirm'))) action.mutate({ type: 'interrupt', id: run.id });
             }}
           >
             {t('control.interrupt')}
@@ -56,8 +58,8 @@ export function RunActions({
           <Button
             variant="secondary"
             disabled={action.isPending}
-            onClick={() => {
-              if (confirm(t('actions.confirmCancel')))
+            onClick={async () => {
+              if (await ask(t('actions.confirmCancel')))
                 action.mutate({ type: 'cancel', id: run.id });
             }}
           >

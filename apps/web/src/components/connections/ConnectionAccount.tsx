@@ -1,3 +1,4 @@
+import { useConfirm } from '../Confirmation.tsx';
 import { BOUNDED_SOURCES } from '@werkbank/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -170,6 +171,7 @@ export function ConnectionAccount({
   allowReplace?: boolean;
 }) {
   const { t } = useTranslation('connections');
+  const ask = useConfirm();
   const invalidate = useInvalidateConnections();
   const [replacing, setReplacing] = useState(false);
   const [secret, setSecret] = useState('');
@@ -267,8 +269,8 @@ export function ConnectionAccount({
         <Button
           variant="ghost"
           disabled={pending}
-          onClick={() => {
-            if (confirm(t('actions.confirmDelete', { name: connection.name }))) remove.mutate();
+          onClick={async () => {
+            if (await ask(t('actions.confirmDelete', { name: connection.name }))) remove.mutate();
           }}
         >
           {t('actions.delete')}

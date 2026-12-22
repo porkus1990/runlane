@@ -83,11 +83,14 @@
   font-size: 13px;
 }
 .rl .editor.task-description {
-  margin: 14px 0 20px;
-  font-size: 14px;
-  line-height: 1.6;
-  letter-spacing: -0.01em;
-  color: #514d46;
+  margin: 9px 0 0;
+  font: inherit;
+  line-height: 1.55;
+  letter-spacing: inherit;
+  color: var(--muted);
+}
+.rl .task-description:has(.markdown > :nth-child(2)) {
+  margin-bottom: 16px;
 }
 .rl .editor .markdown {
   overflow-wrap: anywhere;
@@ -109,14 +112,6 @@
 .rl .editor .markdown :first-child {
   margin-top: 0;
 }
-.rl .property:has(.task-agent) {
-  min-height: 48px;
-  height: auto;
-  align-items: flex-start;
-}
-.rl .property:has(.task-agent) > span {
-  margin-top: 8px;
-}
 .rl .editor.task-agent {
   min-width: 0;
   font-size: 13px;
@@ -131,15 +126,64 @@
 .rl .property .task-agent p {
   text-align: right;
 }
-.rl .property .task-agent select {
-  width: 100%;
-  min-width: 0;
-  min-height: 34px;
-  font-size: 13px;
-  font-weight: 555;
-  padding: 5px;
-  color: var(--ink);
-  background: white;
+/* Use the active executor as the compact select’s face. Keep its full
+   name (including the inheritance rule) in the native options list. */
+.rl .property .task-agent {
+  font: inherit;
+  letter-spacing: inherit;
+  position: relative;
+}
+.rl .agent-choice {
+  position: relative;
+  min-width: 78px;
+  text-align: right;
+}
+.rl .agent-choice b {
+  font-weight: 550;
+}
+.rl .property .agent-choice select {
+  position: absolute;
+  inset: -9px -5px;
+  width: calc(100% + 10px);
+  height: calc(100% + 18px);
+  opacity: 0;
+  cursor: pointer;
+}
+.rl .agent-choice::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: calc(50% - 5px);
+  height: 7px;
+  width: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  visibility: hidden;
+}
+.rl .agent-choice:focus-within {
+  outline: 2px solid #e59624;
+  outline-offset: 6px;
+  border-radius: 3px;
+}
+.rl .panel:hover .agent-choice::before,
+.rl .agent-choice:focus-within::before {
+  visibility: visible;
+}
+.rl .agent-choice:hover,
+.rl .task-edit-link:is(:hover, :focus-visible) {
+  color: #9a5b08;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: none) {
+  .rl .agent-choice::before {
+    visibility: visible;
+  }
+  .rl .task-edit-link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 @media (max-width: 740px) {
   .rl .task-block {
@@ -173,9 +217,6 @@
   .rl .task-editor .ws-editor > section:last-child {
     order: -1;
   }
-  .rl .property .task-agent select {
-    min-height: 44px;
-  }
   .rl .taskmeta .task-mode {
     min-height: 40px;
     margin-left: 0;
@@ -184,10 +225,45 @@
 
 /* Keep the agent choice above long imported descriptions on a phone. */
 @media (max-width: 740px) {
-  .rl .detail:has(> .panel .task-description) > section:has(.task-agent) {
+  .rl .detail:has(> .panel .task-description.long-body) > section:has(.task-agent) {
     display: contents;
   }
-  .rl .detail:has(> .panel .task-description) > section > .panel:has(.task-agent) {
+  .rl .detail:has(> .panel .task-description.long-body) > section > .panel:has(.task-agent) {
     order: -1;
+  }
+}
+/* Show the edit shortcut when working in the title area. The ticket reference
+   and order heading are always links, including on narrow screens. */
+.rl .taskmeta:has(.edit-shortcut) {
+  position: relative;
+}
+.rl .taskmeta .edit-shortcut {
+  margin-left: auto;
+}
+@media (hover: hover) {
+  .rl .taskmeta .edit-shortcut {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    opacity: 0;
+  }
+  .rl .taskmeta:hover .edit-shortcut,
+  .rl .taskmeta:focus-within .edit-shortcut,
+  .rl .taskmeta:has(+ h1:hover) .edit-shortcut {
+    opacity: 1;
+  }
+}
+
+@media (hover: hover) and (max-width: 740px) {
+  .rl .taskmeta .edit-shortcut {
+    top: auto;
+    bottom: calc(100% + 15px);
+    transform: none;
+  }
+}
+@media (max-width: 620px) {
+  .rl .editor.task-description {
+    font-size: 13px;
   }
 }

@@ -1,3 +1,4 @@
+import { useConfirm } from '../components/Confirmation.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState, type FormEvent } from 'react';
@@ -71,6 +72,7 @@ function Details({ plugin }: { plugin: PluginDescription }) {
 
 export function Entry({ plugin }: { plugin: PluginView }) {
   const { t } = useTranslation('plugins');
+  const ask = useConfirm();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [accepted, setAccepted] = useState(false);
@@ -135,8 +137,8 @@ export function Entry({ plugin }: { plugin: PluginView }) {
         {plugin.installed && (
           <Button
             variant="ghost"
-            onClick={() => {
-              if (confirm(t('confirmRemove'))) action.mutate('remove');
+            onClick={async () => {
+              if (await ask(t('confirmRemove'))) action.mutate('remove');
             }}
           >
             {t('remove')}

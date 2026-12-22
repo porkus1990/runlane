@@ -7,7 +7,7 @@ import { projectsQuery } from '../board/api.ts';
 import { slugify } from '../board/slug.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
-import { Panel } from '../components/Panel.tsx';
+import { Glyph, Mark } from '../components/Glyph.tsx';
 import { Select } from '../components/Select.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
@@ -17,8 +17,17 @@ import type { Candidate } from '../components/import/types.ts';
 import { readProgress, writeProgress } from '../components/onboarding/progress.ts';
 
 import { Verify } from '../components/onboarding/Verify.tsx';
+import '../components/onboarding/guide.css';
 
 const STEPS = ['owner', 'choice', 'connection', 'project', 'runner', 'verify'] as const;
+const STEP_ICONS = {
+  owner: 'User',
+  choice: 'Compass',
+  connection: 'PlugZap',
+  project: 'Layers',
+  runner: 'Cpu',
+  verify: 'ListChecks',
+};
 type Mode = 'local' | 'github';
 const modeKey = (id: string) => 'werkbank.onboarding.mode.' + id;
 function readMode(id: string): Mode {
@@ -45,7 +54,12 @@ function Owner() {
   const me = useQuery(meQuery);
   return (
     <>
-      <p>{me.data && t('owner.done', { name: me.data.name, email: me.data.email })}</p>
+      {me.data && (
+        <p className="guide-account">
+          <Glyph name="CircleCheck" size={17} />
+          {t('owner.done', { name: me.data.name, email: me.data.email })}
+        </p>
+      )}
       <p className="text-muted">{t('owner.text')}</p>
     </>
   );
@@ -432,10 +446,16 @@ function Welcome() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+    <div className="guide-page">
+      <div className="guide-heading">
+        <h1>{t('title')}</h1>
+        <Link to="/" className="guide-back">
+          <Glyph name="ArrowLeft" size={15} />
+          {t('leave')}
+        </Link>
+      </div>
       <nav aria-label={t('steps')}>
-        <ol className="flex flex-wrap gap-1">
+        <ol className="guide-steps">
           {active.map((each, i) => (
             <li key={each}>
               <Link
@@ -448,18 +468,19 @@ function Welcome() {
                     : carriedSearch
                 }
                 aria-current={each === step ? 'step' : undefined}
-                className={`flex min-h-11 items-center rounded-control border px-3 text-sm ${
-                  each === step ? 'border-accent font-medium' : 'border-border text-muted'
-                }`}
+                className="guide-step"
               >
-                {i + 1}. {t(`${each}.title`)}
+                <span>{i + 1}</span> {t(`${each}.title`)}
               </Link>
             </li>
           ))}
         </ol>
       </nav>
-      <Panel className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">{t(`${step}.title`)}</h2>
+      <section className="guide-panel ws-panel">
+        <h2>
+          <Glyph name={STEP_ICONS[step]} size={20} />
+          {t(`${step}.title`)}
+        </h2>
         {step === 'owner' && <Owner />}
         {step === 'connection' && <Connection />}
         {step === 'project' && (!requested || !projects.isPending) && (
@@ -494,43 +515,42 @@ function Welcome() {
           <Verification project={project} accountId={accountId} owner={me.data?.role === 'owner'} />
         )}
         {step === 'choice' && (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              className="rounded-control bg-accent px-4 py-3 font-medium text-accent-text"
-              to="/demo"
-            >
+          <div className="guide-options">
+            <Link to="/demo">
+              <Glyph name="Play" />
               {t('choice.demo')}
+              <Glyph name="ChevronRight" size={16} />
             </Link>
             <Button variant="secondary" onClick={() => choose('local')}>
+              <Glyph name="Laptop" />
               {t('choice.local')}
+              <Glyph name="ChevronRight" size={16} />
             </Button>
             <Button variant="secondary" onClick={() => choose('github')}>
+              <Mark name="github" color="currentColor" size={18} />
               GitHub
+              <Glyph name="ChevronRight" size={16} />
             </Button>
           </div>
         )}
-      </Panel>
-      <div className="flex flex-wrap justify-between gap-2">
-        <Link to="/" className="flex min-h-11 items-center text-muted underline">
-          {t('leave')}
-        </Link>
-        {next ? (
-          <Link
-            to={`/welcome/${next}`}
-            search={next === 'project' ? {} : carriedSearch}
-            className="flex min-h-11 items-center rounded-control bg-accent px-4 font-medium text-accent-text"
-          >
-            {t(done ? 'next' : 'skip')}
-          </Link>
-        ) : (
-          <Link
-            to="/"
-            className="flex min-h-11 items-center rounded-control border border-border px-4 font-medium"
-          >
-            {t('skip')}
-          </Link>
-        )}
-      </div>
+        <div className="guide-footer">
+          {next ? (
+            <Link
+              to={`/welcome/${next}`}
+              search={next === 'project' ? {} : carriedSearch}
+              className={done ? 'guide-link primary' : 'guide-link'}
+            >
+              {t(done ? 'next' : 'skip')}
+              <Glyph name="ArrowRight" size={15} />
+            </Link>
+          ) : (
+            <Link to="/" className="guide-link">
+              {t('skip')}
+              <Glyph name="ArrowRight" size={15} />
+            </Link>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -8,7 +8,10 @@ import {
   type KnowledgeContent,
   type KnowledgeVersion,
 } from '@werkbank/shared';
+import { Button } from '../components/Button.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
+import { ProjectToolHeading } from '../planning/ProjectToolHeading.tsx';
 import { formatDateTime } from '../i18n/format.ts';
 import { api, errorText } from '../lib/api.ts';
 import { type KnowledgeResponse, projectPath, usePlanningAction } from '../planning/api.ts';
@@ -45,25 +48,25 @@ export default function ProjectKnowledgePage() {
   const act = (body: object) => action.mutate({ path: path + '/knowledge', body });
 
   return (
-    <main className="grid gap-4">
-      <nav className="flex flex-wrap gap-3">
-        <Link to={path} className="btn">
-          {t('board')}
-        </Link>
-        <Link to={path + '/planning'} className="btn">
-          {t('planTitle')}
-        </Link>
-      </nav>
-      <h1 className="text-2xl font-semibold">{t('knowledgeTitle')}</h1>
-      <label className="grid gap-1">
-        {t('search')}
-        <input type="search" value={query} onChange={(event) => search(event.target.value)} />
+    <div className="project-tool project-knowledge">
+      <ProjectToolHeading path={path} page="knowledge">
+        {data.data?.permissions.manage && !editing && (
+          <Button onClick={() => edit('new')}>
+            <Glyph name="Plus" size={16} />
+            {t('createKnowledge')}
+          </Button>
+        )}
+      </ProjectToolHeading>
+      <label className="knowledge-search">
+        <Glyph name="Search" size={17} />
+        <input
+          type="search"
+          aria-label={t('search')}
+          placeholder={t('search')}
+          value={query}
+          onChange={(event) => search(event.target.value)}
+        />
       </label>
-      {data.data?.permissions.manage && !editing && (
-        <button className="btn primary justify-self-start" onClick={() => edit('new')}>
-          {t('createKnowledge')}
-        </button>
-      )}
       {editing && (
         <KnowledgeEditor
           key={editing === 'new' ? 'new' : editing.id}
@@ -88,31 +91,42 @@ export default function ProjectKnowledgePage() {
       {(data.error || action.error) && (
         <p role="alert">
           {errorText(t, data.error ?? action.error)}{' '}
-          <button className="btn" onClick={() => void data.refetch()}>
+          <Button variant="secondary" onClick={() => void data.refetch()}>
             {t('retry')}
-          </button>
+          </Button>
         </p>
       )}
       {action.isSuccess && <p role="status">{t('saved')}</p>}
-      {data.data && groups.size === 0 && <p>{t('emptyKnowledge')}</p>}
+      {data.data && groups.size === 0 && !editing && (
+        <Panel>
+          <p className="project-tool-empty">
+            <Glyph name="BookOpen" size={23} />
+            {t('emptyKnowledge')}
+          </p>
+        </Panel>
+      )}
       {[...groups.values()].map(([entry, ...history]) => {
         if (!entry) return null;
         const conflict = data.data?.conflicts.some((group) => group.includes(entry.entry_id));
         const active = data.data?.active.find((ref) => ref.entry_id === entry.entry_id);
         const older = history[0];
         return (
-          <Panel className="grid gap-2 break-words" key={entry.entry_id}>
-            <h2 className="font-semibold">{entry.content.title}</h2>
-            <p>
+          <Panel className="knowledge-entry" key={entry.entry_id}>
+            <div className="project-tool-bar">
+              <h2>{entry.content.title}</h2>
+              <span className="project-tool-badge" data-status={entry.status}>
+                {t('knowledgeStatus.' + entry.status)}
+              </span>
+            </div>
+            <p className="project-tool-meta">
               {t('knowledgeType.' + entry.content.type)} ·{' '}
-              {t('visibility.' + entry.content.visibility)} · v{entry.version} ·{' '}
-              {t('knowledgeStatus.' + entry.status)}
+              {t('visibility.' + entry.content.visibility)} · v{entry.version}
             </p>
-            <p>
+            <p className="project-tool-meta">
               {t('source')} · {t('sourceType.' + entry.content.source.type)} ·{' '}
               {entry.content.source.reference}
             </p>
-            <p>
+            <p className="project-tool-meta">
               {entry.actor} · {formatDateTime(entry.created_at)}
             </p>
             {(entry.content.valid_from || entry.content.valid_until) && (
@@ -130,12 +144,15 @@ export default function ProjectKnowledgePage() {
             {entry.content.mandatory && <p>{t('mandatory')}</p>}
             {conflict && <p role="status">{t('errors.knowledge_conflict')}</p>}
             {active && <p>{t('activeVersion', { version: active.version })}</p>}
-            <p className="whitespace-pre-wrap">{entry.content.text}</p>
+            <p className="project-tool-copy whitespace-pre-wrap">{entry.content.text}</p>
             {history.length > 0 && (
               <details>
                 <summary>{t('previousVersions')}</summary>
                 {older && (
-                  <section className="my-2 grid gap-2 sm:grid-cols-2" aria-label={t('compare')}>
+                  <section
+                    className="knowledge-compare my-2 grid gap-2 sm:grid-cols-2"
+                    aria-label={t('compare')}
+                  >
                     <div>
                       <h3>v{older.version}</h3>
                       <p className="whitespace-pre-wrap">{older.content.text}</p>
@@ -166,12 +183,11 @@ export default function ProjectKnowledgePage() {
             )}
             {data.data?.permissions.manage && (
               <div className="flex flex-wrap gap-2">
-                <button className="btn" onClick={() => edit(entry)}>
-                  {t('replace')}
-                </button>
+                <Button variant="secondary" onClick={() => edit(entry)}>
+                  <Glyph name="Pencil" size={16} /> {t('replace')}
+                </Button>
                 {entry.status === 'unverified' && (
-                  <button
-                    className="btn primary"
+                  <Button
                     disabled={action.isPending}
                     onClick={() =>
                       act({
@@ -181,12 +197,12 @@ export default function ProjectKnowledgePage() {
                       })
                     }
                   >
-                    {t('confirmKnowledge')}
-                  </button>
+                    <Glyph name="Check" size={16} /> {t('confirmKnowledge')}
+                  </Button>
                 )}
                 {entry.status !== 'archived' && (
-                  <button
-                    className="btn"
+                  <Button
+                    variant="secondary"
                     disabled={action.isPending}
                     onClick={() =>
                       act({
@@ -196,15 +212,15 @@ export default function ProjectKnowledgePage() {
                       })
                     }
                   >
-                    {t('archive')}
-                  </button>
+                    <Glyph name="Folder" size={16} /> {t('archive')}
+                  </Button>
                 )}
               </div>
             )}
           </Panel>
         );
       })}
-    </main>
+    </div>
   );
 }
 
@@ -224,8 +240,12 @@ function KnowledgeEditor({
   const [error, fail] = useState(false);
   return (
     <Panel>
+      <h2 className="project-tool-title">
+        <Glyph name="BookOpen" size={20} />
+        {t(initial === empty ? 'createKnowledge' : 'replace')}
+      </h2>
       <form
-        className="grid gap-3"
+        className="project-tool-form sm:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const parsed = knowledgeContentSchema.safeParse(value);
@@ -258,9 +278,10 @@ function KnowledgeEditor({
             ))}
           </select>
         </label>
-        <label className="grid gap-1">
+        <label className="col-span-full grid gap-1">
           {t('field.description')}
           <textarea
+            rows={5}
             required
             maxLength={24000}
             value={value.text}
@@ -339,14 +360,18 @@ function KnowledgeEditor({
           />
           {t('mandatory')}
         </label>
-        {error && <p role="alert">{t('formInvalid')}</p>}
-        <div className="flex flex-wrap gap-2">
-          <button className="btn primary" disabled={saving}>
+        {error && (
+          <p className="col-span-full" role="alert">
+            {t('formInvalid')}
+          </p>
+        )}
+        <div className="col-span-full flex flex-wrap gap-2">
+          <Button type="submit" disabled={saving}>
             {t('save')}
-          </button>
-          <button type="button" className="btn" onClick={cancel}>
+          </Button>
+          <Button type="button" variant="secondary" onClick={cancel}>
             {t('cancel')}
-          </button>
+          </Button>
         </div>
       </form>
     </Panel>

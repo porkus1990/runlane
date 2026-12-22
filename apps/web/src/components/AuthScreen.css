@@ -1,0 +1,119 @@
+/* Login and first setup render outside the signed-in workspace. */
+.auth-screen {
+  --bg: white;
+  --surface: white;
+  --border: #dedbd4;
+  --muted: var(--ws-muted);
+  --danger: #b3261e;
+  --accent: #9a5b08;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  color-scheme: light;
+  color: #21201e;
+  background: var(--ws-page);
+  font:
+    14px/1.48 Inter,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.016em;
+  overflow-wrap: anywhere;
+}
+.auth-content {
+  width: min(100%, 416px);
+  min-width: 0;
+}
+.auth-heading,
+.auth-heading strong,
+.auth-form button,
+.auth-sso,
+.auth-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.auth-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+.auth-heading strong {
+  font-size: 21px;
+  font-weight: 720;
+  letter-spacing: -0.05em;
+}
+.auth-heading img {
+  border-radius: 8px;
+}
+.auth-heading select {
+  min-height: 36px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: clamp(20px, 5vw, 32px);
+  background: white;
+  border: 1px solid var(--ws-line);
+  border-radius: 14px;
+  box-shadow:
+    0 2px 3px #44321204,
+    0 1px 2px #44321204;
+}
+.auth-form h1 {
+  font-size: 28px;
+  font-weight: 665;
+  line-height: 1.2;
+  letter-spacing: -0.047em;
+}
+.auth-screen svg {
+  flex: none;
+}
+.auth-form button,
+.auth-sso {
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #f0a332;
+  border-radius: 8px;
+  background: #ffb443;
+  color: #2e210d;
+  font-weight: 570;
+}
+.auth-form button:hover:not(:disabled) {
+  background: #ffbf5d;
+  opacity: 1;
+}
+.auth-sso {
+  border-color: var(--border);
+  background: white;
+}
+.auth-sso:hover {
+  background: var(--ws-tint);
+}
+.auth-form [role='alert'],
+.auth-notice {
+  padding: 12px;
+  border-radius: 8px;
+  background: #fff1ed;
+}
+.auth-notice {
+  align-items: flex-start;
+  background: var(--ws-hero);
+  border: 1px solid var(--ws-hero-line);
+}
+.auth-notice svg {
+  margin-top: 2px;
+  color: var(--accent);
+}
+@media (max-width: 740px) {
+  .auth-screen input {
+    font-size: 16px;
+  }
+  .auth-heading select {
+    min-height: 44px;
+  }
+}

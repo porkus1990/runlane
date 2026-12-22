@@ -1,3 +1,4 @@
+import { useConfirm } from '../Confirmation.tsx';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -71,6 +72,7 @@ export function ServiceAccount({
   close: () => void;
 }) {
   const { t } = useTranslation('service');
+  const ask = useConfirm();
   const client = useQueryClient();
   const [manage, setManage] = useState(false);
   const github = type === 'github';
@@ -107,8 +109,11 @@ export function ServiceAccount({
       type="button"
       className="btn primary submit"
       disabled={disconnect.isPending}
-      onClick={() => {
-        if (!github || confirm(t('connections:actions.confirmDelete', { name: accounts[0]!.name })))
+      onClick={async () => {
+        if (
+          !github ||
+          (await ask(t('connections:actions.confirmDelete', { name: accounts[0]!.name })))
+        )
           disconnect.mutate();
       }}
     >

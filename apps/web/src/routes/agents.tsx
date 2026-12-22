@@ -4,5 +4,5 @@ import { defineRoute } from '../app/route.ts';
 export default defineRoute({
   path: '/agents',
   component: lazyRouteComponent(() => import('../pages/Agents.tsx')),
-  nav: { labelKey: 'home:desk.agents', order: 15 },
+  nav: { ownerOnly: true, labelKey: 'home:desk.agents', order: 15 },
 });

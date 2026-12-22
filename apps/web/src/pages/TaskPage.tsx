@@ -1,3 +1,4 @@
+import { useConfirm } from '../components/Confirmation.tsx';
 import { StartCost, costBlocksStart } from '../components/run/CostPreview.tsx';
 import { isPractice } from '../lib/practice.ts';
 import { useNotice } from '../app/notice.ts';
@@ -159,7 +160,8 @@ function Task() {
                 search={{ edit: true }}
                 state={{ fromWorkspace: source }}
                 replace
-                title={t('openCard')}
+                className="task-edit-link"
+                title={t(canEdit ? 'editTask' : 'openCard')}
               >
                 {ref}
               </Link>
@@ -179,9 +181,9 @@ function Task() {
         ) : (
           <WorkBadge card={item} />
         )}
-        {!isPractice && item && (editing || !item.status || item.role === 'done') && (
+        {!isPractice && item && (
           <Link
-            className="btn task-mode"
+            className={editing ? 'btn task-mode' : 'btn edit-shortcut'}
             to={task}
             search={editing ? {} : { edit: true }}
             state={{ fromWorkspace: source }}
@@ -229,6 +231,7 @@ function Task() {
 }
 function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean }) {
   const { t } = useTranslation('workspace');
+  const ask = useConfirm();
   const client = useQueryClient();
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const runs = useQuery(cardRunsQuery(detail.card.ref));
@@ -267,8 +270,8 @@ function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean 
                         key={String(performed)}
                         className="btn"
                         disabled={save.isPending || (reasons[op.id]?.trim().length ?? 0) < 8}
-                        onClick={() => {
-                          if (confirm(t(performed ? 'confirmPerformed' : 'confirmAbsent')))
+                        onClick={async () => {
+                          if (await ask(t(performed ? 'confirmPerformed' : 'confirmAbsent')))
                             save.mutate({
                               operation_id: op.id,
                               performed,
@@ -430,7 +433,8 @@ function TaskBody({
               search={{ edit: true }}
               state={{ fromWorkspace: source }}
               replace
-              title={t('openCard')}
+              className="task-edit-link"
+              title={t(canEdit ? 'editTask' : 'openCard')}
             >
               {t('order')}
             </Link>
@@ -449,8 +453,8 @@ function TaskBody({
             <TaskAgent
               board={board}
               card={card}
-              offline={cap?.status === 'offline'}
-              compact
+              offline={!item.blocked && cap?.status === 'offline'}
+              effective={{ executor, name: agent }}
               disabled={action.isPending}
             />
           ) : (
@@ -664,6 +668,7 @@ function TaskBody({
                 </select>
               </label>
               {config.error && <Recovery error={config.error} />}
+              {cap?.status === 'offline' && <p role="status">{t('runnerUnavailable')}</p>}
               {eligibleRunners.length === 0 && (
                 <Link className="btn" to="/agents" hash="runners">
                   {t('setup')}
@@ -706,7 +711,7 @@ function TaskBody({
                 : t('status')}
         </h2>
         {!question?.body && !latest?.result?.summary && card.body && !isPractice ? (
-          <div className="editor task-description">
+          <div className={'editor task-description' + (card.body.length > 360 ? ' long-body' : '')}>
             <Suspense fallback={<p>{card.body}</p>}>
               <MarkdownView text={card.body} />
             </Suspense>

@@ -4,8 +4,10 @@ import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { approvalQuery, openApprovalsQuery, useLiveApprovals } from '../approvals/api.ts';
 import { ApprovalItem } from '../components/approvals/ApprovalItem.tsx';
+import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { errorText } from '../lib/api.ts';
+import '../styles/operations.css';
 
 function Approvals() {
   const { t } = useTranslation('approvals');
@@ -15,10 +17,16 @@ function Approvals() {
   useLiveApprovals();
   const others = open.data?.filter((a) => a.id !== id) ?? [];
   const error = open.error ?? linked.error;
+  const loading = open.isPending || (id !== undefined && linked.isPending);
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t('title')}</h1>
+    <div className="ops-page approvals-page">
+      <h1 className="ops-title">{t('title')}</h1>
+      {loading && (
+        <p role="status" className="text-muted">
+          {t('common:loading')}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-danger">
           {errorText(t, error)}
@@ -28,8 +36,13 @@ function Approvals() {
       {others.map((approval) => (
         <ApprovalItem key={approval.id} approval={approval} link />
       ))}
-      {open.data && others.length === 0 && !linked.data && (
-        <Panel className="text-center text-muted">{t('empty')}</Panel>
+      {!loading && !error && others.length === 0 && !linked.data && (
+        <Panel className="ops-empty">
+          <span className="ops-icon">
+            <Glyph name="CheckCheck" size={20} />
+          </span>
+          <p role="status">{t('empty')}</p>
+        </Panel>
       )}
     </div>
   );
