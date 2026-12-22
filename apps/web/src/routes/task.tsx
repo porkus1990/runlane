@@ -19,7 +19,7 @@ import { AgentIcon, Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { Badge, WorkBadge } from '../components/home/Overview.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { TaskRepository } from '../components/project/TaskRepository.tsx';
-import { useQuestion } from '../components/card/Comments.tsx';
+import { useQuestion } from '../components/card/useQuestion.ts';
 import { ReviewPage } from '../components/card/ReviewPage.tsx';
 import { Recovery } from '../components/Recovery.tsx';
 import {

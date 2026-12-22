@@ -1,10 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuestion } from './useQuestion.ts';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAddComment } from '../../board/api.ts';
 import type { CardDetail } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
-import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
+import { useRunAction } from '../../runs/api.ts';
 import { Button } from '../Button.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 import { actorName, formatTime } from './actor.ts';
@@ -31,15 +31,6 @@ export function Comments({ detail }: { detail: CardDetail }) {
       </ul>
     </div>
   );
-}
-
-export function useQuestion(detail: CardDetail) {
-  const waiting = useQuery(cardRunsQuery(detail.card.ref)).data?.runs.find(
-    (run) => run.status === 'needs_input',
-  );
-
-  const open = detail.comments.findLast((c) => c.kind === 'question' || c.kind === 'answer');
-  return { waiting, question: open?.kind === 'question' ? open : undefined };
 }
 
 export function CommentForm({
