@@ -13,6 +13,12 @@ assert(reference, 'Pass the approved Runlane.html as the first argument.');
 const dir = resolve(process.argv[3] ?? 'test-results/comparison');
 fs.mkdirSync(dir, { recursive: true });
 const browserPath = process.env.CHROMIUM_PATH;
+const googlePlugins = ['gmail', 'google-calendar'].map((id) =>
+  JSON.parse(fs.readFileSync(resolve('plugins', id, 'werkbank.plugin.json'), 'utf8')),
+);
+const googleScopes = googlePlugins.flatMap(({ connections }) =>
+  connections.flatMap(({ scopes }) => scopes),
+);
 // Redraw complete frames on both sides. Partial rasterization can change the
 // rounding of SVG edges when the app replaces a loading indicator with content.
 const args = [
@@ -103,16 +109,16 @@ try {
     if (p === 'connections')
       return {
         connections: [
-          { type: 'google', status: 'ok', scopes: ['email'] },
+          { type: 'google', status: 'ok', scopes: googleScopes },
           { type: 'github', status: 'ok' },
         ],
       };
     if (p === 'plugins')
       return {
-        plugins: ['gmail', 'google-calendar'].map((plugin_id) => ({
-          plugin_id,
+        plugins: googlePlugins.map(({ id, connections }) => ({
+          plugin_id: id,
           enabled: true,
-          description: { connections: [] },
+          description: { connections },
         })),
       };
     if (p.startsWith('projects/'))

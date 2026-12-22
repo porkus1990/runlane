@@ -58,7 +58,8 @@ test('GitHub merge requires confirmation and disappears after success', async ({
   await review.getByRole('button', { name: 'Diff', exact: true }).click();
   await expect(review.getByText('app.ts', { exact: true })).toBeVisible();
   await expect(review.getByText('+button')).toBeVisible();
-  await review.getByRole('textbox').fill('Passt so');
+  await review.locator('summary').filter({ hasText: 'Kommentar zum Pull Request' }).click();
+  await review.getByRole('textbox', { name: 'Kommentar zum Pull Request' }).fill('Passt so');
   await review.getByRole('button', { name: 'Auf GitHub kommentieren' }).click();
   await expect(review.getByText('Kommentar veröffentlicht.')).toBeVisible();
   expect(comments).toEqual(['Passt so']);
