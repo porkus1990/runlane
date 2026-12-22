@@ -239,6 +239,12 @@ try {
     await enter(timing, ownerCookies);
     const overview = await timing.newPage();
     const scores = [];
+    let redundantCounts = 0;
+    overview.on('request', (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === '/api/workspace' && url.searchParams.get('view') === 'counts')
+        redundantCounts++;
+    });
     for (let i = 0; i < attempts; i += 1) {
       await overview.goto('/', { waitUntil: 'commit' });
       const ready = await overview.waitForFunction(
@@ -269,6 +275,7 @@ try {
       scores.push(await ready.jsonValue());
       await ready.dispose();
     }
+    assert.equal(redundantCounts, 0, 'Home should derive the badge from the cards it displays');
     const filter = overview.locator('.grid .sectiontitle button[aria-pressed]');
     await filter.click();
     assert.equal(await filter.getAttribute('aria-pressed'), 'true');
@@ -282,6 +289,7 @@ try {
         probe: 'overview-navigation',
         chromium: browser.version(),
         trials: attempts,
+        redundantCounts,
         cards: size,
         seededRuns: 520,
         fixture: 'one visible measurement project plus one one-card control project',

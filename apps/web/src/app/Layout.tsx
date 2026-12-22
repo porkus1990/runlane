@@ -12,7 +12,7 @@ import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
 import { projectsQuery } from '../board/api.ts';
-import { countQuery } from '../board/workspace.ts';
+import { attention, countQuery, workspaceQuery, type WorkCard } from '../board/workspace.ts';
 import { useLiveBoard } from '../board/live.ts';
 import { navEntries } from './pages.ts';
 
@@ -27,16 +27,34 @@ const symbols: Record<string, string> = {
   '/settings': 'Settings',
   '/help': 'CircleHelp',
 };
+function countAttention({ cards }: { cards: WorkCard[] }) {
+  return cards.filter(attention).length;
+}
+
 export function Layout() {
   const { t } = useTranslation();
   const user = useQuery(meQuery).data;
   const owner = user?.role === 'owner';
   const projectList = useQuery(projectsQuery);
   const projects = projectList.data ?? [];
-  const count = useQuery({
+  const locationInfo = useLocation();
+  const path = locationInfo.pathname;
+  // Home and Inbox already need the cards. Counting that same snapshot avoids a
+  // second full workspace scan and keeps the badge consistent with the list.
+  const usesCards = path === '/' || path === '/inbox';
+  const localCount = useQuery({
+    ...workspaceQuery,
+    enabled: usesCards,
+    select: countAttention,
+    refetchInterval: (query) =>
+      query.state.data?.cards.some((card) => card.status === 'queued') ? 15000 : false,
+  });
+  const remoteCount = useQuery({
     ...countQuery,
+    enabled: !usesCards,
     refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
-  }).data?.count;
+  });
+  const count = usesCards ? localCount.data : remoteCount.data?.count;
   const navigate = useNavigate();
   useLiveBoard();
   const logout = useMutation({
@@ -44,8 +62,6 @@ export function Layout() {
     onSuccess: () => location.assign('/login'),
   });
   const wide = useMatches({ select: (matches) => matches.some((m) => m.staticData.wide) });
-  const locationInfo = useLocation();
-  const path = locationInfo.pathname;
   const detail = path.startsWith('/tasks/');
   const source = detail ? (locationInfo.state.fromWorkspace ?? '/') : path;
   const selected = String(locationInfo.search['project'] ?? '');
