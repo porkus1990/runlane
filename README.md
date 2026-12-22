@@ -52,6 +52,7 @@ Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalte
 - [Plugins entwickeln](docs/PLUGINS.md)
 - [Zur Entwicklung beitragen](CONTRIBUTING.md)
 - [Funktionsstand und Nachweise](docs/alpha-status.md)
+- [Abnahme Solo und Team](docs/abnahme-solo-team.md)
 - [Fehlerhilfe](docs/fehlerhilfe.md) und [Upgrade mit Rückweg](docs/upgrade.md)
 - [Änderungen](CHANGELOG.md)
 
