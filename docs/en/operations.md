@@ -11,6 +11,8 @@ docker compose up -d --build
 docker compose logs werkbank
 ```
 
+BuildKit uses a temporary memory-backed filesystem for the development dependencies and intermediate build products. Allow enough RAM for this step. After fetching packages, compilation and installation run offline. The runtime image includes production dependencies, the built web app and the runner.
+
 Open the setup link from the local log and create the owner account. The default local address is `http://localhost:4317`, bound to loopback. To change the host port, set `WERKBANK_HOST_PORT` (for example 8099) before starting and use that port in your browser. Open Demo from the initial project view to explore with sample data. The image includes the server, UI and embedded runner, without LLM agent CLIs. Keep passwords, setup links and tokens private.
 
 For TLS on a VPS, configure DNS, open ports 80 and 443 for Caddy and set `WERKBANK_DOMAIN` in the Compose environment. Use `docker compose -f docker-compose.vps.yml` in all commands. For private Tailscale access, point `tailscale serve --bg 4317` at the local port and use the resulting HTTPS URL for `WERKBANK_PUBLIC_URL`. When this URL is HTTPS, use it for sign-in so secure cookies work.

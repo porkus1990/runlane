@@ -7,6 +7,8 @@ liegen im Volume unter `/data`. Voraussetzung: Docker mit Compose (v2.20 oder ne
 
 Wie weit Agents an Zugangsdaten kommen und wie man Server und Agents trennt: [sicherheit.md](sicherheit.md).
 
+Beim lokalen Image-Bau legt BuildKit die entpackten Entwicklungsabhängigkeiten und die Zwischenprodukte in einem temporären Arbeitsspeicher-Dateisystem ab. Der Bau benötigt daher ausreichend RAM. Der Speicher wird nach dem Build-Schritt wieder freigegeben. Nach dem Abruf der Pakete laufen Installation und Kompilierung ohne Netzwerk. Das Image enthält die produktiven Abhängigkeiten, die gebaute Web-App und den Runner.
+
 ## Lokal
 
 ```bash

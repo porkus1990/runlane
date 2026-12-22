@@ -14,15 +14,19 @@ FROM base AS store
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN pnpm fetch --frozen-lockfile
 
-FROM store AS build
-COPY . .
-RUN pnpm install --offline --frozen-lockfile && pnpm build
-
-# Production dependencies of the server, the built-in plugins and the workspace packages they use.
-# `pnpm fetch` also unpacks development packages into node_modules/.pnpm, so that goes first.
-FROM store AS prod
-COPY . .
-RUN rm -rf node_modules && pnpm install --offline --frozen-lockfile --prod --filter "@werkbank/server..." --filter "./plugins/*..."
+# Keep the intermediate dependency trees out of the image layers. The
+# fetched store is read-only and the temporary build runs without a network.
+FROM base AS build
+RUN --network=none --mount=type=bind,target=/src \
+    --mount=type=bind,from=store,source=/root/.local/share/pnpm/store,target=/fetched \
+    --mount=type=bind,from=store,source=/root/.cache/pnpm,target=/root/.cache/pnpm \
+    --mount=type=tmpfs,target=/work \
+    cp -a /fetched /work/store && cp -a /src/. /work/project/ && cd /work/project \
+    && pnpm install --store-dir /work/store --offline --frozen-lockfile && pnpm build \
+    && cp -a /src/. /app/ && cp -a apps/web/dist /app/apps/web/ \
+    && mkdir -p /app/apps/runner/dist && cp apps/runner/dist/werkbank-runner.mjs /app/apps/runner/dist/ \
+    && cd /app && pnpm install --store-dir /work/store --offline --frozen-lockfile --prod \
+       --filter "@werkbank/server..." --filter "./plugins/*..."
 
 FROM ${NODE_IMAGE} AS tools
 ARG WERKBANK_VERSION
@@ -52,9 +56,7 @@ ENV WERKBANK_PLUGIN_INSTALLER=pnpm
 RUN pnpm --version && ! command -v npm
 # Checkouts created with umask 077 still need to be readable by the node user.
 # Keep the application root-owned and preserve executable bits.
-COPY --from=prod --chmod=u=rwX,go=rX /app ./
-COPY --from=build --chmod=u=rwX,go=rX /app/apps/web/dist ./apps/web/dist
-COPY --from=build --chmod=u=rwX,go=rX /app/apps/runner/dist/werkbank-runner.mjs ./apps/runner/dist/werkbank-runner.mjs
+COPY --from=build --chmod=u=rwX,go=rX /app ./
 ENV NODE_ENV=production \
   WERKBANK_REVISION=${WERKBANK_REVISION} \
   WERKBANK_HOST=0.0.0.0 \
