@@ -1,4 +1,4 @@
-/** Operator-side local recipient. Invoke on a timer. Only alert names and UTC timestamps leave memory. */
+/** Private alert log with optional Slack or Teams delivery. Invoke on a timer. Only alert names and UTC timestamps leave memory. */
 import { appendFileSync, openSync, closeSync, constants } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
@@ -36,11 +36,62 @@ export function deliver(file, warnings) {
   }
 }
 
+export async function forward(endpoint, warnings, fetcher = fetch) {
+  if (!endpoint || !warnings.length) return;
+  try {
+    const url = new URL(endpoint);
+    if (url.protocol !== 'https:' || url.port || url.username || url.password || url.hash)
+      throw new Error();
+    const slack =
+      url.hostname === 'hooks.slack.com' &&
+      /^\/services\/[\w-]+\/[\w-]+\/[\w-]+$/.test(url.pathname);
+    const teams =
+      /^[a-z0-9.-]+\.(?:environment\.api\.powerplatform\.com|logic\.azure\.com)$/.test(
+        url.hostname,
+      ) &&
+      url.pathname.includes('/workflows/') &&
+      url.pathname.endsWith('/invoke') &&
+      url.searchParams.has('sig');
+    if (!slack && !teams) throw new Error();
+    const text = 'Runlane · ' + new Date().toISOString() + ' · ' + warnings.join(', ');
+    const payload = slack
+      ? { text, mrkdwn: false }
+      : {
+          type: 'message',
+          attachments: [
+            {
+              contentType: 'application/vnd.microsoft.card.adaptive',
+              content: {
+                type: 'AdaptiveCard',
+                version: '1.2',
+                body: [{ type: 'TextBlock', text, wrap: true }],
+              },
+            },
+          ],
+        };
+    const response = await fetcher(url.href, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'error',
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok || (slack && (await response.text()).trim() !== 'ok')) throw new Error();
+    if (!slack) await response.body?.cancel();
+  } catch {
+    throw new Error('Alert delivery unconfirmed. Check the recipient and webhook configuration.');
+  }
+}
+async function report(file, warnings) {
+  deliver(file, warnings);
+  await forward(process.env.RUNLANE_ALERT_WEBHOOK, warnings);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [mode, file] = process.argv.slice(2);
   if (!file || !['test', 'check'].includes(mode))
     throw new Error('Usage: check-alerts.mjs test|check FILE');
-  if (mode === 'test') deliver(file, ['test']);
+  if (mode === 'test') await report(file, ['test']);
   else {
     const url = new URL('/metrics', process.env.WERKBANK_PUBLIC_URL);
     const token = process.env.WERKBANK_METRICS_TOKEN;
@@ -60,7 +111,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     } catch {
       warnings = ['unavailable'];
     }
-    deliver(file, warnings);
+    await report(file, warnings);
     if (warnings.length) process.exitCode = 2;
   }
 }

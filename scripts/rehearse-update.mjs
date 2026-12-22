@@ -7,6 +7,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -18,6 +19,7 @@ import { createRepositories } from '../packages/db/src/repositories/index.ts';
 import { seal } from '../apps/server/src/vault/vault.ts';
 import { archiveDigest } from '../deploy/solo/verify.mjs';
 import { runtimePath } from '../deploy/solo/paths.mjs';
+import { prepareWindowsLinks } from '../deploy/solo/windows-links.mjs';
 import { RUNNER_PROTOCOL_VERSION } from '../packages/shared/src/protocol/runner-v1.ts';
 
 if (!process.argv[2]) throw new Error('Provide the path to a locally built Solo archive.');
@@ -26,16 +28,20 @@ try {
   const prior = join(dir, 'prior'),
     candidate = join(dir, 'candidate'),
     data = join(dir, 'data');
-  const archive = join(dir, 'release.tar.gz'),
+  const archive = join(dir, 'release'),
     pub = join(dir, 'trusted-public');
   copyFileSync(resolve(process.argv[2]), archive);
   mkdirSync(prior);
-  execFileSync('tar', ['-xzf', archive, '-C', prior]);
+  const previous = process.argv[3] && resolve(process.argv[3]);
+  execFileSync('tar', ['-xf', previous || archive, '-C', prior]);
+  prepareWindowsLinks(prior);
   const manifest = join(prior, 'apps/server/package.json');
   const installed = JSON.parse(readFileSync(manifest, 'utf8'));
-  const version = installed.version;
-  // Simulate older version metadata in the private copy only. No historic binary is claimed.
-  writeFileSync(manifest, JSON.stringify({ ...installed, version: '0.0.0' }));
+  const version = previous
+    ? JSON.parse(readFileSync(resolve(process.argv[2]) + '.json', 'utf8')).version
+    : installed.version;
+  const from = previous ? installed.version : '0.0.0';
+  if (!previous) writeFileSync(manifest, JSON.stringify({ ...installed, version: from }));
   const { privateKey, publicKey } = generateKeyPairSync('ed25519');
   writeFileSync(pub, publicKey.export({ format: 'pem', type: 'spki' }));
   const info = Buffer.from(
@@ -67,13 +73,21 @@ try {
     env: {
       PATH: process.env.PATH,
       SystemRoot: process.env.SystemRoot,
+      TEMP: dir,
+      TMPDIR: dir,
       WERKBANK_DATA: data,
       WERKBANK_LOG_LEVEL: 'error',
     },
     encoding: 'utf8',
     timeout: 180000,
   };
-  const command = ['deploy/solo/update.mjs', archive, pub, candidate];
+  const launcher = 'deploy/solo/launch.mjs';
+  // The alpha.2 package only accepts the trusted key as a separate path.
+  const legacy = previous && from === '0.1.0-alpha.2';
+  if (!legacy) execFileSync(runtimePath(prior), [launcher, 'update', 'trust', pub], options);
+  const command = legacy
+    ? ['deploy/solo/update.mjs', archive, pub, candidate]
+    : [launcher, 'update', archive, candidate];
   const interrupted = spawnSync(runtimePath(prior), command, { ...options, timeout: 100 });
   assert.equal(interrupted.error?.code, 'ETIMEDOUT');
   assert.equal(existsSync(candidate), false);
@@ -83,15 +97,33 @@ try {
   const stagedMs = Math.round(performance.now() - t);
   const report = JSON.parse(readFileSync(join(candidate, 'upgrade.json'), 'utf8'));
   assert.equal(report.to, version);
+  assert.equal(report.from, from);
   assert.equal(existsSync(join(report.snapshot, 'master.key')), false);
   writeFileSync(attachment, 'after');
+  if (!legacy) {
+    const preview = execFileSync(runtimePath(candidate), [launcher, 'rollback'], {
+      ...options,
+      cwd: candidate,
+    });
+    assert.ok(preview.includes('Rollback to ' + from + ' '));
+  }
+  assert.equal(readFileSync(attachment, 'utf8'), 'after');
   const start = performance.now();
-  execFileSync(
-    runtimePath(prior),
-    ['apps/server/src/main.ts', 'restore', report.snapshot, '--require-key'],
-    options,
-  );
+  if (legacy) {
+    // Use the original release's documented restore command, never forge a new upgrade record.
+    execFileSync(
+      runtimePath(prior),
+      ['apps/server/src/main.ts', 'restore', report.snapshot, '--require-key'],
+      options,
+    );
+  } else
+    execFileSync(runtimePath(candidate), [launcher, 'rollback', '--confirm'], {
+      ...options,
+      cwd: candidate,
+    });
   assert.equal(readFileSync(attachment, 'utf8'), 'snapshot');
+  const laterData = readdirSync(data).find((name) => name.startsWith('before-restore-'));
+  assert.equal(readFileSync(join(data, laterData, 'attachments', 'example'), 'utf8'), 'after');
   const restored = openDatabase(file);
   assert.equal(createRepositories(restored).secrets.list().length, 1);
   restored.$client.close();
@@ -101,7 +133,8 @@ try {
       stagedMs,
       rollbackMs: Math.round(performance.now() - start),
       signer: 'ephemeral',
-      prior: 'same binary, simulated version',
+      prior: previous ? from : 'same binary, simulated version',
+      restore: legacy ? 'previous release CLI' : 'rollback launcher',
       interruption: 'process timeout during start',
       postSnapshotChangesExcluded: 1,
     }),

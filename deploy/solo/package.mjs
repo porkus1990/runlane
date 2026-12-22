@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import {
   constants,
   copyFileSync,
+  chmodSync,
   cpSync,
   existsSync,
   lstatSync,
@@ -19,6 +20,9 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { packageRoot, runtimePath } from './paths.mjs';
+import { prepareWindowsLinks } from './windows-links.mjs';
+import { archiveDigest } from './verify.mjs';
+import { RUNNER_PROTOCOL_VERSION } from '../../packages/shared/src/protocol/runner-v1.ts';
 
 const output = process.argv[2];
 if (!output || process.argv.length > 3)
@@ -36,12 +40,14 @@ if (major < 22 || (major === 22 && minor < 18))
 const root = packageRoot;
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const version = readJson(join(root, 'apps/server/package.json')).version;
-const artifact = `runlane-${version}-${process.platform}-${process.arch}.tar.gz`;
+const windows = process.platform === 'win32';
+const artifact = `runlane-${version}-${process.platform}-${process.arch}.${windows ? 'zip' : 'tar.gz'}`;
 const outputDir = resolve(output);
 const stage = mkdtempSync(join(tmpdir(), 'runlane-package-'));
 const copied = new Set();
 const packageDirectories = new Set();
 const productionLinks = new Set();
+const windowsLinks = [];
 
 function checkRelative(path) {
   if (!path || isAbsolute(path) || path === '..' || path.startsWith(`..${sep}`)) {
@@ -76,7 +82,8 @@ function linkPackage(path) {
   const target = checkRelative(relative(root, resolved));
   const destination = join(stage, path);
   mkdirSync(dirname(destination), { recursive: true });
-  symlinkSync(relative(dirname(source), resolved), destination, 'dir');
+  if (windows) windowsLinks.push([path.split(sep).join('/'), target.split(sep).join('/')]);
+  else symlinkSync(relative(dirname(source), resolved), destination, 'dir');
   linkPackage(target);
 }
 
@@ -122,6 +129,56 @@ function run(command, args) {
   if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}`);
 }
 
+function treeSize(directory) {
+  return readdirSync(directory, { withFileTypes: true }).reduce((bytes, entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return bytes + treeSize(path);
+    return bytes + (entry.isFile() ? lstatSync(path).size : 0);
+  }, 0);
+}
+
+function desktopLaunchers() {
+  const launchers = [
+    ['Runlane Start', ['start']],
+    ['Runlane Runner', ['runner', 'setup']],
+    ['Runlane Autostart', ['service', 'install']],
+  ];
+  if (windows) {
+    launchers.push(['Runlane Codex Login', ['runner', 'login', 'codex']]);
+    launchers.push(['Runlane Claude Login', ['runner', 'login', 'claude']]);
+  }
+  for (const [name, commands] of launchers) {
+    const args = commands.join(' ');
+    if (windows) {
+      const runtime = String.raw`%~dp0runtime\node.exe`;
+      const launcher = String.raw`%~dp0deploy\solo\launch.mjs`;
+      writeFileSync(
+        join(stage, name + '.cmd'),
+        `@echo off\r\n"${runtime}" "${launcher}" ${args}\r\nset "runlane_result=%errorlevel%"\r\nif not "%runlane_result%"=="0" pause\r\nexit /b %runlane_result%\r\n`,
+      );
+    } else {
+      const extension = process.platform === 'darwin' ? '.command' : '.sh';
+      const withTerminal =
+        process.platform === 'linux' && commands[0] !== 'start'
+          ? `if [ ! -t 0 ] && [ -n "\${DISPLAY:-}\${WAYLAND_DISPLAY:-}" ] && [ -z "\${RUNLANE_LAUNCH_IN_TERMINAL:-}" ]; then
+  export RUNLANE_LAUNCH_IN_TERMINAL=1
+  launcher="$PWD/\${0##*/}"
+  if command -v gnome-terminal >/dev/null 2>&1; then exec gnome-terminal -- "$launcher"; fi
+  if command -v kgx >/dev/null 2>&1; then exec kgx -- "$launcher"; fi
+  if command -v konsole >/dev/null 2>&1; then exec konsole -e "$launcher"; fi
+  if command -v x-terminal-emulator >/dev/null 2>&1; then exec x-terminal-emulator -e "$launcher"; fi
+fi
+`
+          : '';
+      writeFileSync(
+        join(stage, name + extension),
+        `#!/bin/sh\ncd -- "$(dirname -- "$0")" || exit 1\n${withTerminal}./runlane ${args}\nstatus=$?\nif [ "$status" != 0 ] && [ -t 0 ]; then\n  printf 'Press Return to close.\\n'\n  read -r line\nfi\nexit "$status"\n`,
+        { mode: 0o755 },
+      );
+    }
+  }
+}
+
 let temporaryArchive;
 try {
   if (
@@ -152,17 +209,19 @@ try {
     'docs/betrieb.md',
     'docs/sicherheit.md',
     'deploy/enterprise/check-alerts.mjs',
+    'deploy/enterprise/runner-account.sh',
     'deploy/solo',
+    'deploy/windows/install-runner.ps1',
   ]) {
     copyTree(path);
   }
-  const accountSetup = join('deploy', 'enterprise', 'runner-account.sh');
-  if (existsSync(join(root, accountSetup))) copyTree(accountSetup);
   copyFileSync(join(root, 'deploy/solo/runlane'), join(stage, 'runlane'));
   copyFileSync(join(root, 'deploy/solo/runlane.cmd'), join(stage, 'runlane.cmd'));
+  desktopLaunchers();
   const runtime = runtimePath(stage);
   mkdirSync(dirname(runtime), { recursive: true });
   copyFileSync(process.execPath, runtime, constants.COPYFILE_FICLONE);
+  if (!windows) chmodSync(runtime, 0o755);
   const runtimeLicense =
     process.env.RUNLANE_NODE_LICENSE ||
     [
@@ -170,6 +229,10 @@ try {
       join(dirname(process.execPath), '..', 'LICENSE'),
     ].find(existsSync);
   if (runtimeLicense) copyFileSync(runtimeLicense, join(stage, 'runtime/LICENSE'));
+  else if (process.env.RUNLANE_RELEASE === '1')
+    throw new Error(
+      'Node.js license file unavailable. Supply RUNLANE_NODE_LICENSE for distribution.',
+    );
   else
     console.warn('Node.js license file unavailable. Supply RUNLANE_NODE_LICENSE for distribution.');
   const revision = spawnSync('git', ['-C', root, 'rev-parse', 'HEAD'], {
@@ -178,7 +241,26 @@ try {
   if (/^[0-9a-f]{40}$/.test(revision ?? ''))
     writeFileSync(join(stage, 'deploy/solo/revision'), revision + '\n');
 
-  // Fail packaging before archiving if the relocated native modules fail to load.
+  mkdirSync(outputDir, { recursive: true });
+  const archive = join(outputDir, artifact);
+  if (existsSync(archive) || existsSync(archive + '.json'))
+    throw new Error(`Release already exists: ${archive}`);
+  temporaryArchive = join(outputDir, `.${artifact}.${process.pid}.tmp`);
+  // Windows can create directory junctions as a regular user after extraction. The ZIP itself
+  // contains only ordinary files and directories so Explorer can extract it without Developer Mode.
+  if (windows) {
+    writeFileSync(join(stage, 'deploy/solo/windows-links.json'), JSON.stringify(windowsLinks));
+    const literal = (value) => "'" + value.replaceAll("'", "''") + "'";
+    const script = `$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory(${literal(stage)},${literal(temporaryArchive)})`;
+    run('powershell.exe', [
+      '-NoProfile',
+      '-NonInteractive',
+      '-EncodedCommand',
+      Buffer.from(script, 'utf16le').toString('base64'),
+    ]);
+    prepareWindowsLinks(stage);
+  }
+  // Fail packaging before publishing if the relocated native modules fail to load.
   run(runtime, [
     '--input-type=module',
     '-e',
@@ -193,12 +275,18 @@ try {
     join(stage, 'packages/db/package.json'),
     join(stage, 'apps/server/package.json'),
   ]);
-  mkdirSync(outputDir, { recursive: true });
-  const archive = join(outputDir, artifact);
-  if (existsSync(archive)) throw new Error(`Archive already exists: ${archive}`);
-  temporaryArchive = join(outputDir, `.${artifact}.${process.pid}.tmp`);
-  run('tar', ['-czf', temporaryArchive, '-C', stage, '.']);
+  if (!windows) run('tar', ['-czf', temporaryArchive, '-C', stage, '.']);
+  const metadata = {
+    schema: 1,
+    version,
+    protocol: RUNNER_PROTOCOL_VERSION,
+    platform: process.platform,
+    arch: process.arch,
+    sha256: await archiveDigest(temporaryArchive),
+    unpacked_bytes: treeSize(stage),
+  };
   renameSync(temporaryArchive, archive);
+  writeFileSync(archive + '.json', JSON.stringify(metadata, null, 2) + '\n', { flag: 'wx' });
   console.log(archive);
 } finally {
   if (temporaryArchive) rmSync(temporaryArchive, { force: true });

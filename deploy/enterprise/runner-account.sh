@@ -17,6 +17,19 @@ for path; do
   [[ -d $resolved && $resolved != / && $resolved != *$'\n'* ]]
   protected+=("$resolved")
 done
+[[ ! -L $policy ]]
+if [[ -f $policy/runner-account ]]; then
+  [[ ! -L $policy/runner-account && $(stat -c '%u' -- "$policy/runner-account") = 0 ]]
+  while IFS= read -r path; do
+    if [[ -d $path ]]; then
+      resolved=$(realpath -e -- "$path")
+      [[ $resolved != / && $resolved != *$'\n'* ]]
+      if ! printf '%s\n' "${protected[@]}" | grep -Fxq -- "$resolved"; then
+        protected+=("$resolved")
+      fi
+    fi
+  done < <(tail -n +2 "$policy/runner-account")
+fi
 
 if ! id "$account" >/dev/null 2>&1; then
   useradd --system --user-group --create-home --home-dir "$home" --shell /bin/bash "$account"

@@ -4,6 +4,7 @@ import {
   constants,
   fstatSync,
   fsyncSync,
+  lstatSync,
   openSync,
   readFileSync,
   renameSync,
@@ -24,11 +25,17 @@ export function writePrivate(path: string, value: string) {
       closeSync(fd);
     }
     renameSync(temp, path);
-    const directory = openSync(dirname(path), 'r');
-    try {
-      fsyncSync(directory);
-    } finally {
-      closeSync(directory);
+    if (process.platform !== 'win32') {
+      const directory = openSync(dirname(path), 'r');
+      try {
+        // APFS does not allow fsync on directories. The private file itself is already synced.
+        fsyncSync(directory);
+      } catch (error) {
+        if (process.platform !== 'darwin' || (error as NodeJS.ErrnoException).code !== 'EINVAL')
+          throw error;
+      } finally {
+        closeSync(directory);
+      }
     }
   } finally {
     rmSync(temp, { force: true });
@@ -38,6 +45,7 @@ export function writePrivate(path: string, value: string) {
 function readPrivate(path: string): string | null {
   let fd;
   try {
+    if (process.platform === 'win32' && !lstatSync(path).isFile()) throw new Error();
     fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
@@ -47,8 +55,8 @@ function readPrivate(path: string): string | null {
     const file = fstatSync(fd);
     if (
       !file.isFile() ||
-      file.uid !== process.getuid?.() ||
-      file.mode & 0o077 ||
+      (process.platform !== 'win32' &&
+        (file.uid !== process.getuid?.() || (file.mode & 0o077) !== 0)) ||
       file.size > 4096
     ) {
       throw new Error('Zugangsdatei ist nicht ausreichend geschützt.');

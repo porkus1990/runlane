@@ -11,11 +11,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { packageRoot, soloConfig } from './paths.mjs';
 import { service } from './service.mjs';
+import { setupRunner } from './runner.mjs';
+import { prepareWindowsLinks } from './windows-links.mjs';
 
 const launch = fileURLToPath(import.meta.url);
 const START_TIME = 30_000;
@@ -307,13 +309,26 @@ function doctor() {
 }
 
 try {
+  prepareWindowsLinks(packageRoot);
   const [command = 'start', arg, ...rest] = process.argv.slice(2);
   if (command === 'foreground-service') {
     if (!arg || rest.length !== 1) throw new Error('Missing service data directory or port.');
     await foreground(soloConfig({ ...process.env, WERKBANK_DATA: arg, WERKBANK_PORT: rest[0] }));
+  } else if (command === 'update') {
+    if (!arg || !rest.length || rest.length > (arg === 'trust' ? 1 : 2))
+      throw new Error(
+        'Use runlane update trust PUBLIC_KEY or runlane update ARCHIVE NEW_DIRECTORY.',
+      );
+  } else if (command === 'runner' && arg === 'login') {
+    if (rest.length !== 1 || !['codex', 'claude'].includes(rest[0]))
+      throw new Error('Use runlane runner login codex or runlane runner login claude.');
   } else if (
     rest.length ||
-    (arg && command !== 'service' && !(command === 'start' && arg === '--no-browser'))
+    (arg &&
+      command !== 'service' &&
+      !(command === 'start' && arg === '--no-browser') &&
+      !(command === 'rollback' && arg === '--confirm') &&
+      !(command === 'runner' && ['setup', 'repair'].includes(arg)))
   ) {
     throw new Error('Use runlane help for available commands.');
   }
@@ -343,12 +358,49 @@ try {
     case 'service':
       await service(arg, config, launch, () => stop(config));
       break;
+    case 'update': {
+      const { pinUpdateKey, stageUpdate } = await import('./update.mjs');
+      if (arg === 'trust') {
+        console.log(`Publisher key pinned at ${pinUpdateKey(resolve(rest[0]))}.`);
+        break;
+      }
+      const archive = resolve(arg);
+      const key = rest.length === 2 ? resolve(rest[0]) : undefined;
+      const target = resolve(rest.at(-1));
+      const report = await stageUpdate(archive, key, target);
+      console.log(`Runlane ${report.to} verified and prepared in ${target}.`);
+      console.log(`Rollback snapshot: ${report.snapshot}`);
+      console.log(
+        'Keep the previous package. Switch autostart to the new package after checking it.',
+      );
+      break;
+    }
+    case 'rollback': {
+      const { rollback } = await import('./update.mjs');
+      rollback(arg === '--confirm');
+      break;
+    }
     case 'doctor':
       doctor();
       break;
+    case 'runner': {
+      if (arg === 'login') {
+        setupRunner(config, { login: rest[0] });
+        break;
+      }
+      if (!['setup', 'repair'].includes(arg))
+        throw new Error('Use runlane runner setup or repair.');
+      const state = await control(config);
+      if (!state?.healthy)
+        throw new Error('Start Runlane first, then open the runner setup again.');
+      setupRunner({ ...config, origin: state.origin }, { repair: arg === 'repair' });
+      break;
+    }
     case 'help':
       console.log(
-        'Runlane: start [--no-browser] | stop | status | doctor | service install|uninstall|status',
+        'Runlane: start [--no-browser] | stop | status | doctor | service install|uninstall|status\n' +
+          '         runner setup|repair | runner login codex|claude (Windows)\n' +
+          '         update trust PUBLIC_KEY | update ARCHIVE NEW_DIRECTORY | rollback [--confirm]',
       );
       break;
     default:

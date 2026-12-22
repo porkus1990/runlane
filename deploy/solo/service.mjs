@@ -17,7 +17,7 @@ const systemdQuote = (value) =>
     .replaceAll('\\', '\\\\')
     .replaceAll('"', '\\"')
     .replaceAll('%', '%%')
-    .replaceAll('$', '$$') +
+    .replaceAll('$', () => '$$') +
   '"';
 const xmlText = (value) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');

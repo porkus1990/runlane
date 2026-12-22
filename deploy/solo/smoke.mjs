@@ -119,6 +119,9 @@ try {
 
   await run(['stop']);
   await assert.rejects(run(['status']));
+  await assert.rejects(run(['runner', 'setup']), (error) =>
+    error.stderr.includes('Start Runlane first'),
+  );
   assert.ok(existsSync(join(data, 'werkbank.db')));
   await run(['start', '--no-browser']);
   assert.deepEqual(await (await fetch(origin + '/api/auth/status')).json(), {

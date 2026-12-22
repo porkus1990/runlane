@@ -118,11 +118,16 @@ function defaultDeps(): InstallDeps {
 }
 
 export async function runInstall(argv: string[], deps = defaultDeps()): Promise<void> {
-  const { env, home, log } = deps;
-  if (deps.platform === 'win32') {
+  const { env, log } = deps;
+  const desktop = argv.includes('--desktop-service');
+  if (desktop && !['darwin', 'win32'].includes(deps.platform)) {
+    throw new Error('Das native Installationsprogramm richtet den Dienst ein.');
+  }
+  if (!desktop && deps.platform === 'win32') {
     throw new Error('Unter Windows: deploy/windows/install-runner.ps1 (siehe docs/betrieb.md).');
   }
-  if (deps.platform !== 'linux') throw new Error('Die Einrichtung gibt es nur für Linux und WSL.');
+  if (!desktop && deps.platform !== 'linux')
+    throw new Error('Auf macOS die Runner-Einrichtung aus dem Solo-Paket öffnen.');
   if (argv.some((a) => a === '--token' || a.startsWith('--token='))) {
     throw new Error(
       '--token gibt es bei „install“ nicht (Prozessliste). WERKBANK_RUNNER_TOKEN setzen oder eingeben.',
@@ -132,12 +137,20 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   const rePair = argv.includes('--re-pair');
   const manual = argv.includes('--manual-token') || !!env.WERKBANK_RUNNER_TOKEN;
   if (rePair && manual) throw new Error('--re-pair und --manual-token schließen sich aus.');
+  const verified = desktop ? (deps.checkAccount ?? runnerAccount)(deps.home) : undefined;
+  const home = verified?.home ?? deps.home;
   // Same options and checks as `runner` itself; the token is handled separately below.
   const options = parseCli(
-    ['runner', ...argv.filter((a) => !['--no-start', '--re-pair', '--manual-token'].includes(a))],
+    [
+      'runner',
+      ...argv.filter(
+        (a) => !['--desktop-service', '--no-start', '--re-pair', '--manual-token'].includes(a),
+      ),
+    ],
     {
       WERKBANK_SERVER: env.WERKBANK_SERVER,
-      WERKBANK_RUNNER_DATA: env.WERKBANK_RUNNER_DATA ?? join(home, '.werkbank-runner'),
+      WERKBANK_RUNNER_DATA:
+        (desktop ? undefined : env.WERKBANK_RUNNER_DATA) ?? join(home, '.werkbank-runner'),
       WERKBANK_RUNNER_TOKEN: 'unused',
     },
   );
@@ -151,7 +164,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
 
   const xdg = (name: string, fallback: string) => {
     const value = env[name];
-    return value && isAbsolute(value) ? value : join(home, fallback);
+    return !desktop && value && isAbsolute(value) ? value : join(home, fallback);
   };
   const config = xdg('XDG_CONFIG_HOME', '.config');
   const configDir = join(config, 'werkbank-runner');
@@ -165,7 +178,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
 
   const managed = !manual && (rePair || existsSync(credentialFile) || !existsSync(tokenFile));
   const server = secureOrigin(options.server);
-  const account = (deps.checkAccount ?? runnerAccount)(home);
+  const account = verified ?? (deps.checkAccount ?? runnerAccount)(home);
   if (
     options.dataDir === account.projects ||
     below(account.projects, options.dataDir) ||
@@ -176,7 +189,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   mkdirSync(options.dataDir, { mode: 0o700, recursive: true });
   assertPrivatePath(account.home, configDir, { mayBeAbsent: true });
   mkdirSync(configDir, { recursive: true, mode: 0o700 });
-  assertPrivatePath(account.home, unitDir, { mayBeAbsent: true });
+  if (!desktop) assertPrivatePath(account.home, unitDir, { mayBeAbsent: true });
   let token = env.WERKBANK_RUNNER_TOKEN?.trim();
   let credential: Credential | null = null;
   if (managed) {
@@ -201,7 +214,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   }
 
   let program = resolve(deps.program);
-  if (program.endsWith('.mjs')) {
+  if (!desktop && program.endsWith('.mjs')) {
     const target = join(xdg('XDG_DATA_HOME', '.local/share'), 'werkbank-runner');
     assertPrivatePath(home, target, { mayBeAbsent: true });
     mkdirSync(target, { recursive: true });
@@ -233,9 +246,11 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     managed: true,
   });
 
-  chmodSync(configDir, 0o700);
-  mkdirSync(unitDir, { recursive: true });
-  writeFileSync(unitFile, unit);
+  if (deps.platform !== 'win32') chmodSync(configDir, 0o700);
+  if (!desktop) {
+    mkdirSync(unitDir, { recursive: true });
+    writeFileSync(unitFile, unit);
+  }
   if (managed) {
     const stale = readPending(pendingFile);
     if (stale) {
@@ -285,6 +300,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     writePrivate(serverFile, `${server}\n`);
     log(`Token:  ${tokenFile} (nur für dich lesbar)`);
   }
+  if (desktop) return;
   log(`Dienst: ${unitFile}`);
 
   if (!start) {

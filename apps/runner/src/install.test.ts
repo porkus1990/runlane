@@ -156,3 +156,35 @@ test('refuses remote cleartext server addresses even for manually supplied secre
   expect(calls).toEqual([]);
   expect(existsSync(join(root, '.config/werkbank-runner/token'))).toBe(false);
 });
+
+test.each(['darwin', 'win32'] as const)(
+  'native %s enrollment leaves service installation to the OS helper',
+  async (platform) => {
+    const token = 'wbp_' + 't'.repeat(43);
+    const responses = [
+      Response.json(
+        {
+          code: 'ABCD-EFGH',
+          device_secret: 'wbd_' + 's'.repeat(43),
+          expires_at: new Date(Date.now() + 300_000).toISOString(),
+        },
+        { status: 201 },
+      ),
+      Response.json({ token }),
+      Response.json({ expires_at: new Date(Date.now() + 3_600_000).toISOString() }),
+    ];
+    await runInstall(
+      ['--desktop-service', '--server', 'http://127.0.0.1:4317'],
+      deps({
+        platform,
+        env: { XDG_CONFIG_HOME: '/outside-the-runner-home' },
+        pollInterval: 0,
+        fetcher: async () => responses.shift()!,
+      }),
+    );
+    expect(JSON.parse(read('.config/werkbank-runner/credential')).token).toBe(token);
+    expect(calls).toEqual([]);
+    expect(existsSync(join(root, '.config/systemd'))).toBe(false);
+    expect(output.join()).not.toContain(token);
+  },
+);

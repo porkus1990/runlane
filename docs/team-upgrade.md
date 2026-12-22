@@ -42,25 +42,26 @@ Wird eine Antwort nach einer externen Aktion unterbrochen, vor der Wiederholung 
 
 Der vorhandene Updatekanal zeigt verfügbare Versionen an. Das folgende Verfahren bereitet ein separat signiertes Archiv in einem neuen Verzeichnis vor. Die installierte Version bleibt während der Vorbereitung erhalten. Ein signiertes Paket und ein unabhängig bezogener öffentlicher Ed25519-Schlüssel des Herausgebers sind Voraussetzung. Der öffentliche Schlüssel darf nicht unkontrolliert mit demselben Archiv ersetzt werden. Die hier erzeugten lokalen Alpha-Archive haben keine Herausgebersignatur.
 
-Neben dem Archiv liegen eine Datei mit der zusätzlichen Endung `.json` und die binäre Signatur der exakten JSON-Bytes mit der Endung `.sig`. Das JSON enthält `schema` mit Wert 1, `version` als Versionsnummer, `protocol` als Zahl, `platform` und `arch` gemäß Node sowie `sha256` als hexadezimale Prüfsumme des Archivs. Der Herausgeber signiert die Datei auf seinem eigenen System. Schlüssel gehören nicht in dieses Repo.
+Der Paketbau legt neben dem Archiv die Datei mit der zusätzlichen Endung `.json` ab. Der Herausgeber signiert deren exakte Bytes und legt die binäre Signatur mit der zusätzlichen Endung `.sig` dazu. Die Metadaten enthalten Versionsnummer, Runner-Protokoll, Zielplattform, Archivprüfsumme und erwartete Größe nach dem Entpacken. Schlüssel gehören nicht in dieses Repo.
 
-Automatik pausieren und lokale Instanz stoppen. Vom alten Programmordner aus aufrufen.
+Die Automatik pausieren und offene Läufe abschließen. Einen vorhandenen Autostart der alten Version entfernen und die lokale Instanz stoppen. Den öffentlichen Schlüssel einmalig aus einer unabhängigen Quelle übernehmen. Vom alten Programmordner aus aufrufen.
 
 ```sh
-./runtime/bin/node deploy/solo/update.mjs "$ARCHIVE" "$TRUSTED_PUBLIC_KEY" "$NEW_DIRECTORY"
+./runlane update trust "$TRUSTED_PUBLIC_KEY"
+./runlane update "$ARCHIVE" "$NEW_DIRECTORY"
 ```
 
-Erst nach Prüfung von Signatur, Prüfsumme, Version, Zielplattform und Protokoll wird eine Kandidatenversion entpackt. Die Vorbereitung führt eine Sicherungsprobe durch und testet die Migration auf einer temporären Kopie. Nur bei Erfolg wird das Zielverzeichnis sichtbar. `upgrade.json` nennt die Versionen und den Sicherungspfad. Bei Abbruch oder voller Platte bleiben das alte Paket und der produktive Datenbestand erhalten. Genügend Platz für das entpackte Paket, Sicherung und Wiederherstellung einplanen. Nach einem Prozessabbruch unvollständige Ordner mit Präfix `.runlane-update-` vor fremdem Zugriff schützen, da sie eine private Testkopie enthalten können.
+Erst nach Prüfung von Signatur, Prüfsumme, Version, Zielplattform und Protokoll wird eine Kandidatenversion entpackt. Die Vorbereitung führt eine Sicherungsprobe durch und testet die Migration auf einer temporären Kopie. Nur bei Erfolg wird das Zielverzeichnis sichtbar. `upgrade.json` nennt die Versionen und den Sicherungspfad. Bei Abbruch oder voller Platte bleiben das alte Paket und der produktive Datenbestand erhalten. Genügend Platz für das entpackte Paket, Sicherung und Wiederherstellung einplanen. Nach einem Prozessabbruch können im Zielordner ein unvollständiges Paket `.runlane-update-*` und im privaten Datenordner eine Testkopie `solo-update-trial-*` zurückbleiben. Die Testkopie kann den Tresorschlüssel enthalten.
 
-Beim Wechsel eine vorhandene Autostart-Registrierung des alten Pakets entfernen, das neue Paket mit demselben Datenpfad starten und erst nach erfolgreicher Prüfung für den Autostart registrieren. Die alte Version behalten. Im Team entscheidet der Betreiber über den Wechsel der getesteten Images und der Runner.
+Unter Windows `runlane.cmd` verwenden. Das neue Paket mit demselben Datenpfad starten und nach erfolgreicher Prüfung für den Autostart registrieren. Die alte Version und deren Pfad behalten. Im Team entscheidet der Betreiber über den Wechsel der getesteten Images und der Runner.
 
 ## Rückweg
 
-Bei Fehlverhalten Automatik anhalten und neue Schreibvorgänge sowie externe Wirkungen seit dem Snapshot festhalten. Zielserver und alle zugehörigen Dienste stoppen. Erst nach Abgleich dieser Änderungen den alten Stand mit passendem Schlüssel und altem Programm verwenden. Bei einem lokalen Update den vor dem Update erstellten Snapshot aus dem alten Paket heraus wiederherstellen.
+Bei Fehlverhalten Automatik anhalten und neue Schreibvorgänge sowie externe Wirkungen seit dem Snapshot festhalten. Autostart entfernen und die Zielinstanz stoppen. Beim Solo-Update den folgenden Befehl aus dem neuen Paket aufrufen. Die Vorschau zeigt die Version und den Snapshot. Die Bestätigung stellt den Snapshot mit der früheren Version wieder her und gibt deren Startort aus.
 
 ```sh
-./runtime/bin/node apps/server/src/main.ts restore "$SNAPSHOT" --require-key
-./runlane start
+./runlane rollback
+./runlane rollback --confirm
 ```
 
 Ein Rückweg auf einen früheren Snapshot übernimmt spätere Änderungen nicht automatisch. Die Wiederherstellung legt den bisherigen Stand gesondert ab. Vor dem Fortsetzen der Automatik prüfen, welche Arbeiten nachgetragen und welche beim Anbieter bereits ausgeführt wurden.

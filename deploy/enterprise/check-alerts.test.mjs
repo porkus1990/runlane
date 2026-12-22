@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { evaluateMetrics, deliver } from './check-alerts.mjs';
+import { evaluateMetrics, deliver, forward } from './check-alerts.mjs';
 
 test('local receiver records backup, budget, runner and queue alarms', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'runlane-alert-'));
@@ -30,4 +30,37 @@ test('local receiver records backup, budget, runner and queue alarms', (t) => {
     'queue-blocked',
   ]);
   assert.throws(() => evaluateMetrics('runlane_backup_enabled 1'), /metric/);
+});
+
+test('Slack and Teams receive only warning names and time, no metrics keys or redirects', async () => {
+  const calls = [];
+  const post = async (url, init) => {
+    calls.push({ url, ...init });
+    return new Response('ok');
+  };
+  await forward('https://hooks.slack.com/services/T1/B1/private', ['budget'], post);
+  await forward(
+    'https://example.environment.api.powerplatform.com/powerautomate/automations/direct/workflows/abc/triggers/manual/paths/invoke?sig=private',
+    ['runner-lost'],
+    post,
+  );
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].body, /budget/);
+  assert.match(calls[1].body, /runner-lost/);
+  for (const call of calls) {
+    assert.doesNotMatch(call.body, /private/);
+    assert.equal(call.redirect, 'error');
+    assert.equal(call.headers.authorization, undefined);
+  }
+  await assert.rejects(
+    forward('https://hooks.slack.com.evil.example/services/T/B/key', ['test'], post),
+    /unconfirmed/,
+  );
+  assert.equal(calls.length, 2);
+  await assert.rejects(
+    forward('https://hooks.slack.com/services/T/B/private', ['test'], async () => {
+      throw new Error('private');
+    }),
+    (e) => !e.message.includes('private'),
+  );
 });

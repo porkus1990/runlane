@@ -21,6 +21,7 @@ export async function verifyUpdate({ archive, manifest, signature, key, installe
     throw new Error('Untrusted release');
   const release = JSON.parse(bytes.toString('utf8'));
   if (
+    !release ||
     release.schema !== 1 ||
     typeof release.version !== 'string' ||
     (compareVersions(release.version, installed) ?? 0) <= 0
@@ -32,6 +33,12 @@ export async function verifyUpdate({ archive, manifest, signature, key, installe
     release.protocol !== RUNNER_PROTOCOL_VERSION
   )
     throw new Error('Incompatible platform or runner protocol');
+  if (
+    !/^[0-9a-f]{64}$/.test(release.sha256) ||
+    (release.unpacked_bytes !== undefined &&
+      (!Number.isSafeInteger(release.unpacked_bytes) || release.unpacked_bytes <= 0))
+  )
+    throw new Error('Invalid release metadata');
   if ((await archiveDigest(archive)) !== release.sha256) throw new Error('Damaged release archive');
   return release;
 }

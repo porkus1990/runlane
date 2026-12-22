@@ -184,12 +184,14 @@ verdeckt ab. Diese Variante setzt eine bereits eingerichtete Isolation voraus.
 
 ### Windows
 
-Ohne WSL: [`deploy/windows/install-runner.ps1`](../deploy/windows/install-runner.ps1) richtet eine Aufgabe ein, die bei
-der Anmeldung startet. **Noch nicht auf Windows ausgeführt**; auch Code-Läufe mit `claude` sind dort ungetestet.
-Empfohlen ist WSL.
+Für Solo die [Runner-Einrichtung](solo-install.md#runner-verbinden) im Windows-Paket öffnen. Für einen separaten
+Rechner richtet [`deploy/windows/install-runner.ps1`](../deploy/windows/install-runner.ps1) nach Administratorfreigabe
+ein getrenntes Konto und eine Aufgabe für den Systemstart ein. Übergib einen privaten Ordner, dessen Inhalt das
+Runner-Konto nicht lesen darf. Bestätige den Gerätecode im Projekt. Die Abnahme mit echtem Windows-Systemstart und
+Agentenlauf steht aus.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File install-runner.ps1 -Server https://werkbank.example.org -Program .\werkbank-runner.mjs
+powershell -ExecutionPolicy Bypass -File install-runner.ps1 -Server https://werkbank.example.org -Program .\werkbank-runner.mjs -PrivateDirectory C:\Runlane-Private
 ```
 
 ### Web-Terminal
