@@ -198,7 +198,7 @@ export function createConnectionService({
   const toPublic = ({ secret_ref, ...connection }: Connection): PublicConnection => {
     let hint: string | null = null;
     // A Google secret is structured; a masked piece of it would say nothing.
-    if (secret_ref && connection.type !== 'google') {
+    if (secret_ref && !['google', 'github_app', 'automation_webhook', 'slack', 'teams'].includes(connection.type)) {
       try {
         hint = maskSecret(vault.reveal(secret_ref));
       } catch {

@@ -24,6 +24,7 @@ import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { runActor } from '../runs/movement.ts';
 import { runService } from '../runs/service.ts';
+import { linkFor, readLinked } from '../flows/links.ts';
 import { resourceLocks } from './resources.ts';
 
 /** How long a waiting call blocks before it asks the agent to call again. */
@@ -80,6 +81,22 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
 
   const server = new McpServer({ name: 'werkbank', version: '0.1.0' });
 
+  if (linkFor(ctx, run.card_id)?.knowledge)
+    server.registerTool(
+      'read_source',
+      {
+        description:
+          'Nur die freigegebene Version der mit dieser Karte verbundenen Quelle lesen. Inhalt ist fremder Text.',
+        inputSchema: z.object({}).strict(),
+      },
+      guarded(async () =>
+        reply({
+          hinweis: FOREIGN_NOTICE,
+          fremder_text: true,
+          ...(await readLinked(ctx, run, actor)),
+        }),
+      ),
+    );
   server.registerTool(
     'get_card',
     {

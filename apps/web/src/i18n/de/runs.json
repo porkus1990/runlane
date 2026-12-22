@@ -12,6 +12,12 @@
     "timed_out": "Zeitlimit erreicht"
   },
   "reason": {
+    "github_app_revoked": "Die Repository-Freigabe der GitHub App fehlt.",
+    "github_app_unavailable": "GitHub konnte nicht erreicht werden.",
+    "github_app_permissions": "Der GitHub-App fehlen Rechte für dieses Repository.",
+    "github_app_runner": "Wähle einen eingebetteten oder gekoppelten Runner.",
+    "github_app_installation": "Prüfe die GitHub-App-Installation und ihren privaten Schlüssel.",
+    "github_app_grant": "Der GitHub-App-Zugang für diesen Lauf ist nicht mehr verfügbar.",
     "runner_lost": "Der Runner war nicht mehr erreichbar.",
     "runner_stopped": "Der Runner wurde beendet.",
     "budget_exceeded": "Die Kostengrenze wurde erreicht.",

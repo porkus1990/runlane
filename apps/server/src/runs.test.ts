@@ -8,7 +8,7 @@ import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
 import type { Card, Column, Run } from '@werkbank/shared';
 import { hashToken, randomToken } from './auth/tokens.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
-import { reserveExternal } from './runs/external.ts';
+import { resolveExternal, unresolved, reserveExternal } from './runs/external.ts';
 import { runnerHub } from './runners/hub.ts';
 import { LEASE_MS, runService } from './runs/service.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
@@ -441,7 +441,7 @@ describe('lost runners', () => {
     expect(service.get(run.id).status).toBe('queued');
   });
 
-  test('an interrupted executor needs a stop receipt before retrying', async () => {
+  test('an interrupted real executor needs reconciliation even after its stop receipt', async () => {
     const service = runService(app.ctx);
     const host = fakeHost(['claude-code']);
     const c = await card({}, { agent_config: { executor: 'claude-code' } });
@@ -475,9 +475,37 @@ describe('lost runners', () => {
       usage: null,
       session_ref: 'test-session',
     });
+    expect(() => service.rework(run.id, 'Weiter', 'system')).toThrow();
+    const [operation] = unresolved(app.ctx.repos.cardEvents.listByCard(c.id));
+    resolveExternal(app.ctx, c.id, operation!.id, false, 'system');
     const followup = service.rework(run.id, 'Weiter', 'system');
     expect(followup.session_ref).toBe('test-session');
     expect(await service.claim(host)).toMatchObject({ run: { id: followup.id } });
+  });
+
+  test('failed command receipts retain the reason and require checking external effects', async () => {
+    const service = runService(app.ctx);
+    const host = fakeHost(['claude-code']);
+    const c = await card({}, { agent_config: { executor: 'claude-code' } });
+    const run = service.enqueue(c.id, { actor: 'system' });
+    expect(await service.claim(host)).not.toBeNull();
+    const receipt = {
+      type: 'finished',
+      run_id: run.id,
+      status: 'failed',
+      exit_reason: 'executor_error',
+      result: null,
+      usage: null,
+      session_ref: null,
+    } as const;
+    await service.finished(host.id, receipt);
+    await service.finished(host.id, receipt);
+    expect(service.get(run.id).exit_reason).toBe('executor_error');
+    const pending = unresolved(app.ctx.repos.cardEvents.listByCard(c.id));
+    expect(pending).toHaveLength(1);
+    expect(() => service.retry(run.id, 'system')).toThrow();
+    resolveExternal(app.ctx, c.id, pending[0]!.id, false, 'system');
+    expect(service.retry(run.id, 'system').parent_run_id).toBe(run.id);
   });
 
   test('the workspace explains blocked claims and clears the reason at handoff', async () => {

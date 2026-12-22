@@ -78,7 +78,7 @@ async function scenario(numProjects, size) {
         let length = 0,
           offset = 0;
         do {
-          const page = await api('GET', path + '?view=compact&offset=' + offset);
+          const page = await api('GET', path + '?view=compact&limit=1000&offset=' + offset);
           httpRequests++;
           length += page.rawPayload.length;
           offset = page.json().next;

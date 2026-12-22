@@ -3,7 +3,7 @@
  * logged-in owner: they decide what runs on a runner and where the code goes.
  */
 import type { Project, ProjectRepo, PublicConnection } from '@werkbank/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { meQuery } from '../../lib/auth.ts';
@@ -84,6 +84,25 @@ function Commands({ project }: { project: Project }) {
 
 const EMPTY = { owner: '', name: '', default_branch: 'main', connection_id: '', local_path: '' };
 
+function refreshRepositories(client: QueryClient) {
+  return Promise.all(
+    ['board', 'projects', 'runs'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+  );
+}
+
+export function useLinkRepository(projectId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      body: Pick<
+        ProjectRepo,
+        'provider' | 'owner' | 'name' | 'default_branch' | 'connection_id' | 'local_path'
+      >,
+    ) => api(`/projects/${projectId}/repos`, { method: 'POST', body }),
+    onSuccess: () => refreshRepositories(client),
+  });
+}
+
 export function Repositories({
   project,
   repos,
@@ -101,38 +120,16 @@ export function Repositories({
     queryKey: ['connections'],
     queryFn: () => api<{ connections: PublicConnection[] }>('/connections'),
   }).data?.connections.filter((c) => c.type === provider);
-  const refresh = () =>
-    Promise.all(
-      ['board', 'projects', 'runs'].map((key) => client.invalidateQueries({ queryKey: [key] })),
-    );
   const local = provider === 'local';
 
-  const add = useMutation({
-    mutationFn: () =>
-      api(`/projects/${project.id}/repos`, {
-        method: 'POST',
-        body: {
-          provider,
-          owner: local ? '' : values.owner.trim(),
-          name: values.name.trim(),
-          default_branch: values.default_branch.trim() || 'main',
-          connection_id: local ? null : values.connection_id || null,
-          local_path: local ? values.local_path.trim() || null : null,
-        },
-      }),
-    onSuccess: async () => {
-      setValues(EMPTY);
-      await refresh();
-      onLinked?.();
-    },
-  });
+  const add = useLinkRepository(project.id);
   const change = useMutation({
     mutationFn: ({ id, remove }: { id: string; remove: boolean }) =>
       api(`/projects/${project.id}/repos/${id}`, {
         method: remove ? 'DELETE' : 'PATCH',
         ...(remove ? {} : { body: { primary: true } }),
       }),
-    onSuccess: refresh,
+    onSuccess: () => refreshRepositories(client),
   });
   const error = add.error ?? change.error;
 
@@ -146,7 +143,22 @@ export function Repositories({
   );
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    add.mutate();
+    add.mutate(
+      {
+        provider,
+        owner: local ? '' : values.owner.trim(),
+        name: values.name.trim(),
+        default_branch: values.default_branch.trim() || 'main',
+        connection_id: local ? null : values.connection_id || null,
+        local_path: local ? values.local_path.trim() || null : null,
+      },
+      {
+        onSuccess: () => {
+          setValues(EMPTY);
+          onLinked?.();
+        },
+      },
+    );
   };
 
   return (

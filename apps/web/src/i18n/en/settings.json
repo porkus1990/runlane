@@ -29,5 +29,32 @@
     "until": "Expires {{date}}",
     "confirm": "End all sessions for {{name}} and disable access?",
     "saved": "Access updated."
+  },
+  "category": "Categories",
+  "search": "Search settings",
+  "clear": "Clear filters",
+  "noResults": "No matching settings. Try a different query or category.",
+  "categories": {
+    "all": "All",
+    "people": "Account and team",
+    "projects": "Projects and workflows",
+    "agents": "Agents and models",
+    "services": "Connections and plugins",
+    "operations": "Operations and security"
+  },
+  "keywords": {
+    "account": "Passwort Password Login",
+    "team": "Rollen Rechte Rollenwechsel Zugriff Login SSO OIDC access permissions roles",
+    "runners": "Installation Geräte Agent CLI pairing koppeln verbinden",
+    "google": "OAuth Drive Docs Gmail Kalender Calendar",
+    "connections": "GitHub GitLab Gitea API Token Schlüssel key Linear Jira Notion Sentry n8n Google Drive",
+    "automation-links": "GitHub App n8n Webhook",
+    "flows": "Slack Teams Linear Jira Notion Sentry Drive Docs Synchronisation import chat",
+    "automation": "Budget Kosten Limit Pause costs",
+    "system": "Version Update Sicherung Backup Speicher Daten Export",
+    "notifications": "Push Alarm E-Mail mail",
+    "models": "Codex Claude OpenAI Anthropic Modell",
+    "audit-log": "Protokoll Verlauf Log",
+    "plugins": "Gmail Kalender Calendar"
   }
 }

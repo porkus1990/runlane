@@ -1,3 +1,4 @@
+import { pluginTokens } from '../plugins/tokens.ts';
 /** Google connection and the token handover to a run, against a fake Google. */
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -238,6 +239,16 @@ describe('tokens of a run', () => {
       await client.close();
       await gateway.close();
     }
+  });
+
+  test('dedicated document access cannot be delegated through an ordinary plugin ticket', async () => {
+    const run = createRun();
+    const ticket = pluginTokens(app.ctx).issue(run.id, id);
+    app.ctx.repos.connections.update(id, {
+      scopes: [...scopes, 'https://www.googleapis.com/auth/drive.readonly'],
+    });
+    expect(forRun(run.id).config).toBeNull();
+    expect(await pluginTokens(app.ctx).redeem(ticket)).toBeNull();
   });
 
   test('without the needed scopes the plugin is skipped', () => {

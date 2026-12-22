@@ -16,7 +16,9 @@ export const FOREIGN_NOTICE =
 
 /** Cards written from a GitHub issue or from a repository analysis, not by the owner. */
 export const isForeignCard = (card: Pick<Card, 'external_ref'>): boolean =>
-  card.external_ref?.type === 'issue' || card.external_ref?.provider === 'import';
+  card.external_ref?.type === 'issue' ||
+  card.external_ref?.type === 'source' ||
+  card.external_ref?.provider === 'import';
 
 /** Comments mirrored from GitHub (see the issue sync). */
 export const isForeignComment = (comment: Pick<CardComment, 'author' | 'body'>): boolean =>

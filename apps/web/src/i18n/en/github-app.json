@@ -1,0 +1,15 @@
+{
+  "errors": {
+    "no_columns": "This project has no columns.",
+    "installation": "Check the GitHub App ID, installation ID and private key.",
+    "unavailable": "GitHub could not be reached. Try again later.",
+    "too_many": "Limit the GitHub installation to selected repositories.",
+    "exists": "This installation is already connected.",
+    "revoked": "This repository is no longer authorized in the GitHub App installation.",
+    "permissions": "The GitHub App is missing the repository permissions required for this action.",
+    "not_bound": "Link the repository to the project first.",
+    "project_changed": "The project changed. Try again.",
+    "runner": "Select an embedded or paired runner for this GitHub App repository.",
+    "grant": "The GitHub credential for this run is no longer available."
+  }
+}

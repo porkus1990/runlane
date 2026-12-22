@@ -21,9 +21,15 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
   const { t } = useTranslation('google');
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey });
+  const [drive, setDrive] = useState(
+    connection.scopes.includes('https://www.googleapis.com/auth/drive.readonly'),
+  );
   const connect = useMutation({
     mutationFn: () =>
-      api<{ url: string }>(`/connections/${connection.id}/google/authorize`, { method: 'POST' }),
+      api<{ url: string }>(`/connections/${connection.id}/google/authorize`, {
+        method: 'POST',
+        body: { drive },
+      }),
     onSuccess: ({ url }) => window.location.assign(url),
   });
   const check = useMutation({
@@ -36,7 +42,9 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
   });
   const busy = check.isPending || remove.isPending || connect.isPending;
   const connected = connection.scopes.length > 0;
-  const missing = setup.scopes.filter((scope) => !connection.scopes.includes(scope));
+  const missing = (
+    drive ? ['https://www.googleapis.com/auth/drive.readonly'] : setup.scopes
+  ).filter((scope) => !connection.scopes.includes(scope));
   const error = connect.error ?? check.error ?? remove.error;
 
   return (
@@ -51,6 +59,15 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
         </span>
       </div>
       <ConnectionDetails connection={connection} />
+      <label className="flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0"
+          checked={drive}
+          onChange={(e) => setDrive(e.target.checked)}
+        />
+        {t('flows:driveScope')}
+      </label>
       {connected && missing.length > 0 && <p className="text-sm">{t('state.missing')}</p>}
       {error && <p role="alert">{errorText(t, error)}</p>}
       <div className="flex flex-wrap gap-2">

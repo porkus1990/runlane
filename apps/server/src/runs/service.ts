@@ -53,6 +53,8 @@ import type {
 } from '../runners/dispatcher.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { chooseModel } from './model-auto.ts';
+import { appSelection, githubAppToken, isGithubApp } from '../git/github-app.ts';
+import { issueGitGrant, RUNNER_GIT_PATH } from '../git/runner-grant.ts';
 import { gitService } from '../git/service.ts';
 import {
   createProject,
@@ -187,6 +189,10 @@ export class RunService implements Dispatcher {
     }
     if (this.openRun(card.id)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
+    }
+    const repo = this.#repo(card);
+    if (repo?.provider === 'github' && repo.connection_id && isGithubApp(ctx, repo.connection_id)) {
+      appSelection(ctx, repo.connection_id, repo);
     }
     const parentId = options.parent?.id;
     const stopping = parentId && runnerHub(ctx).hasAssignedRun(parentId) ? parentId : undefined;
@@ -511,12 +517,18 @@ export class RunService implements Dispatcher {
       let plugins: RunPlugins;
       try {
         plugins = this.#plugins(run, card.id, this.#pluginTools(card), level);
-        secrets = this.#secrets(run, repo, runner);
+        secrets = await this.#secrets(run, repo, runner);
       } catch (error) {
         this.log(`Geheimnis für Lauf ${run.id} fehlt: ${(error as Error).message}`);
-        this.#fail(run, 'secret_unavailable');
+        this.#fail(
+          run,
+          error instanceof AppError && error.code.startsWith('github-app.')
+            ? error.code.replace(/^github-app\./, 'github_app_')
+            : 'secret_unavailable',
+        );
         continue;
       }
+      if (ctx.repos.runs.get(run.id)?.status !== 'claimed') continue;
       // A shell could read the secrets out of the plugin servers (`docs/sicherheit.md`).
       if (plugins.secretive && !RESTRICTABLE.includes(run.executor)) {
         this.#fail(run, 'shell_lock_unsupported');
@@ -638,7 +650,12 @@ export class RunService implements Dispatcher {
     }
     const session_ref = message.session_ref ?? run.session_ref;
     if (isFinalStatus(run.status)) {
-      if (message.exit_reason !== 'stop_unconfirmed' && message.exit_reason !== 'run_not_found') {
+      // A confirmed process exit alone does not establish whether a cancelled shell already wrote.
+      if (
+        message.status === 'succeeded' &&
+        message.exit_reason !== 'stop_unconfirmed' &&
+        message.exit_reason !== 'run_not_found'
+      ) {
         const { cardEvents } = this.#ctx.repos;
         const stop = unresolved(cardEvents.listByCard(run.card_id)).find(
           (event) => event.payload.run_id === run.id && event.payload.awaiting_receipt === true,
@@ -696,6 +713,9 @@ export class RunService implements Dispatcher {
     const exit_reason = incomplete
       ? NOT_COMPLETED
       : message.exit_reason && this.#ctx.redactor.redact(message.exit_reason);
+    // A real runner may have pushed or run a command before reporting a failure.
+    // Keep the failure reason and require reconciliation before a retry or rework.
+    if (status !== 'succeeded' && run.executor !== 'fake') this.#recordRunnerEffects(updated);
     this.#store(updated, {
       type: 'status',
       payload: { status, ...(exit_reason ? { reason: exit_reason } : {}) },
@@ -1418,10 +1438,32 @@ export class RunService implements Dispatcher {
     });
   }
 
-  #secrets(run: Run, repo: ReturnType<typeof runRepo>, runner: Runner): Record<string, string> {
-    const secrets: Record<string, string> = repo
-      ? gitService(this.#ctx).runSecrets(repo, run.id)
-      : {};
+  async #secrets(
+    run: Run,
+    repo: ReturnType<typeof runRepo>,
+    runner: Runner,
+  ): Promise<Record<string, string>> {
+    const ctx = this.#ctx;
+    const secrets: Record<string, string> = {};
+    if (repo?.provider === 'github' && repo.connection_id && isGithubApp(ctx, repo.connection_id)) {
+      if (runner.kind === 'cloud')
+        throw new AppError(
+          409,
+          'github-app.runner',
+          'Wähle für dieses Repository einen eingebetteten oder gekoppelten Runner.',
+        );
+      secrets.WERKBANK_GIT_TOKEN = await githubAppToken(
+        ctx,
+        repo.connection_id,
+        repo,
+        { actor: runActor(run.id), purpose: 'git.fetch' },
+        'fetch',
+      );
+      secrets.WERKBANK_GIT_GRANT = issueGitGrant(ctx, run.id, repo);
+      secrets.WERKBANK_GIT_GRANT_PATH = RUNNER_GIT_PATH;
+    } else if (repo) {
+      Object.assign(secrets, gitService(ctx).runSecrets(repo, run.id));
+    }
     const read = (id: string, purpose: string) =>
       this.#ctx.connections.getSecret(id, { actor: runActor(run.id), purpose });
     const anthropic = ['claude-code', 'agent-sdk'].includes(run.executor)

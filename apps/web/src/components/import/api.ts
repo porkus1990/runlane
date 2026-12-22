@@ -2,7 +2,13 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { useState } from 'react';
 import { api } from '../../lib/api.ts';
 import { useServerEvent } from '../../lib/events.ts';
-import type { Import, ImportSummary } from './types.ts';
+import type { Candidate, Import, ImportSummary } from './types.ts';
+
+export const importReposQuery = (connection: string) => queryOptions({
+  queryKey: ['import-repos', connection],
+  queryFn: () => api<{ repos: Candidate[] }>('/import/repos?connection_id=' + encodeURIComponent(connection)),
+  enabled: !!connection,
+});
 
 export const importsQuery = queryOptions({
   queryKey: ['imports'],

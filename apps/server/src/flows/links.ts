@@ -1,0 +1,180 @@
+import { isFinalStatus, type Actor, type Run } from '@werkbank/shared';
+import { z } from 'zod';
+import { createCard, updateCard } from '../board/cards.ts';
+import { cardRef, findProject } from '../board/common.ts';
+import type { AppContext } from '../context.ts';
+import { denied, digest, invalid, revision, stale } from './http.ts';
+import { source } from './sources.ts';
+
+const linkSchema = z.object({
+  card: z.string(),
+  connection: z.string(),
+  item: z.string(),
+  version: z.string(),
+  stamp: z.string(),
+  local: z.string(),
+  remote: z.string(),
+  knowledge: z.boolean(),
+});
+const localHash = ({ title, body }: { title: string; body: string }) => digest([title, body]);
+export const linkFor = (ctx: AppContext, id: string) =>
+  linkSchema.safeParse(ctx.repos.settings.findByKey('flow.card.' + id)?.value).data;
+
+export async function inspect(
+  ctx: AppContext,
+  actor: Actor,
+  input: { connection: string; project: string; key: string },
+) {
+  const item = await source(ctx, input.connection, actor, input.key);
+  const scope = item.provider === 'google' ? 'googledrive' : item.provider;
+  const identity = digest([input.project, scope, item.tenant, item.id]);
+  const key = 'flow.item.' + identity;
+  const project = findProject(ctx, input.project);
+  const bound = ctx.repos.settings.findByKey(key)?.value;
+  const externalRef = {
+    provider: item.provider,
+    type: item.privateText ? 'source' : 'issue',
+    id: item.id,
+    url: item.url,
+  };
+  const current = typeof bound === 'string' ? ctx.repos.cards.get(bound) : undefined;
+  const prev = current && linkFor(ctx, current.id);
+  if (
+    project.archived ||
+    (bound &&
+      (!prev ||
+        !current ||
+        current.project_id !== project.id ||
+        current.archived ||
+        current.external_ref?.id !== item.id ||
+        current.external_ref.type !== externalRef.type ||
+        (current.external_ref.provider !== item.provider &&
+          ![item.provider, current.external_ref.provider].every((t) =>
+            ['google', 'googledrive'].includes(t),
+          ))))
+  )
+    throw stale();
+  const column = ctx.repos.columns
+    .listByProject(project.id)
+    .find((c) => c.role === 'backlog' && c.trigger?.on_enter !== 'start_run');
+  if (!current && !column) throw invalid();
+  const fields = {
+    title: item.title,
+    body: [
+      item.provider + ' · ' + item.key + ' · ' + item.version,
+      item.url,
+      item.privateText ? 'Runlane MCP · read_source' : item.body,
+    ].join('\n\n'),
+  };
+  const conflict = Boolean(
+    current &&
+    prev &&
+    (prev.local !== localHash(current) ||
+      prev.connection !== input.connection ||
+      prev.stamp !== item.stamp),
+  );
+  const remote = digest(item);
+  const token = digest([
+    actor,
+    input,
+    remote,
+    identity,
+    prev,
+    current?.updated_at,
+    current && localHash(current),
+    column?.id,
+  ]);
+  const preview = {
+    ...fields,
+    url: item.url,
+    version: item.version,
+    excerpt: item.privateText ? item.body.slice(0, 3200) : undefined,
+    knowledge: !!item.privateText,
+    conflict,
+    token,
+    ref: current && cardRef(project, current),
+    local: conflict && current ? { title: current.title, body: current.body } : undefined,
+  };
+  return {
+    preview,
+    apply(confirmed: string, replace = false) {
+      if (
+        token !== confirmed ||
+        (conflict && !replace) ||
+        item.stamp !== revision(ctx, input.connection)
+      )
+        throw stale();
+      if (current && ctx.repos.runs.listByCard(current.id).some((r) => !isFinalStatus(r.status)))
+        throw stale();
+      return ctx.db.transaction(
+        () => {
+          // Recheck under the write lock. Two imports can finish their provider reads together.
+          const now = ctx.repos.settings.findByKey(key)?.value;
+          if (
+            now !== bound ||
+            digest(ctx.repos.projects.get(project.id)) !== digest(project) ||
+            (current &&
+              (digest(ctx.repos.cards.get(current.id)) !== digest(current) ||
+                digest(linkFor(ctx, current.id)) !== digest(prev))) ||
+            (!current && column && digest(ctx.repos.columns.get(column.id)) !== digest(column))
+          )
+            throw stale();
+          const card = current
+            ? updateCard(ctx, current.id, fields, actor, externalRef)
+            : createCard(
+                ctx,
+                project,
+                { ...fields, kind: item.privateText ? 'research' : 'code', column_id: column!.id },
+                actor,
+                externalRef,
+              );
+          ctx.repos.settings.setValue(key, card.id);
+          ctx.repos.settings.setValue('flow.card.' + card.id, {
+            card: card.id,
+            connection: input.connection,
+            item: item.id,
+            version: item.version,
+            stamp: item.stamp,
+            local: localHash(card),
+            remote,
+            knowledge: !!item.privateText,
+          });
+          ctx.repos.auditLog.create({
+            action: current ? 'flow.refreshed' : 'flow.linked',
+            actor,
+            target: card.id,
+            details: { provider: item.provider, remote, replace },
+          });
+          return { ref: card.ref, slug: project.slug };
+        },
+        { behavior: 'immediate' },
+      );
+    },
+  };
+}
+
+/** No document text in the board, settings or tool arguments. A live run can only fetch its own approved version. */
+export async function readLinked(ctx: AppContext, run: Run, actor: Actor) {
+  const link = linkFor(ctx, run.card_id);
+  if (!link?.knowledge) throw denied();
+  function active() {
+    const now = ctx.repos.runs.get(run.id);
+    const card = ctx.repos.cards.get(run.card_id);
+    if (
+      !now ||
+      now.card_id !== run.card_id ||
+      now.status !== 'running' ||
+      !card ||
+      card.archived ||
+      ctx.repos.projects.get(card.project_id)?.archived !== false ||
+      digest(linkFor(ctx, run.card_id)) !== digest(link) ||
+      revision(ctx, link!.connection) !== link!.stamp
+    )
+      throw denied();
+  }
+  active();
+  const item = await source(ctx, link.connection, actor, link.item);
+  active();
+  if (!item.privateText || digest(item) !== link.remote) throw stale();
+  return { title: item.title, version: item.version, text: item.body };
+}

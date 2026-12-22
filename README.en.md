@@ -17,6 +17,10 @@ Existing installations use the same `WERKBANK_*` configuration names and `werkba
 
 ## Start locally
 
+Open **Runlane Start** in the [Solo package](docs/solo-install.md). Open **Runlane Runner** to set up a separate runner account with OS administrator consent, then confirm the device code for your project in the web app. Local Git checks require no model account. The Linux x64 package has passed local tests. Windows, macOS, and WSL device checks are pending.
+
+### Docker Compose
+
 You need Docker with Compose 2.20 or later. From a checkout:
 
 ```sh

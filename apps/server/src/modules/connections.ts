@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { connectionCreateSchema, jsonRecordSchema } from '@werkbank/shared';
 import { actorOf } from '../auth/guard.ts';
 import { codexLogin } from '../connections/codex-login.ts';
-import { parse } from '../errors.ts';
+import { AppError, parse } from '../errors.ts';
 
 // Secrets are only managed from a logged-in browser, never with an API token.
 const config = { ownerOnly: true };
@@ -24,6 +24,15 @@ const updateSchema = z.object({
 });
 
 type ById = { Params: { id: string } };
+
+function assertGeneric(type: string) {
+  if (['github_app', 'automation_webhook', 'slack', 'teams'].includes(type))
+    throw new AppError(
+      403,
+      'connections.managed',
+      'Diese Verbindung wird in ihrer eigenen Einstellung verwaltet.',
+    );
+}
 
 const connections: FastifyPluginAsync = async (app) => {
   const service = app.ctx.connections;
@@ -72,19 +81,24 @@ const connections: FastifyPluginAsync = async (app) => {
 
   app.post('/api/connections', { config }, async (request, reply) => {
     const input = parse(createSchema, request.body);
+    assertGeneric(input.type);
     const connection = service.create(input, actorOf(request));
     return reply.status(201).send({ connection });
   });
 
-  app.patch<ById>('/api/connections/:id', { config }, async (request) => ({
-    connection: service.update(
-      request.params.id,
-      parse(updateSchema, request.body),
-      actorOf(request),
-    ),
-  }));
+  app.patch<ById>('/api/connections/:id', { config }, async (request) => {
+    assertGeneric(service.get(request.params.id).type);
+    return {
+      connection: service.update(
+        request.params.id,
+        parse(updateSchema, request.body),
+        actorOf(request),
+      ),
+    };
+  });
 
   app.delete<ById>('/api/connections/:id', { config }, async (request, reply) => {
+    assertGeneric(service.get(request.params.id).type);
     service.delete(request.params.id, actorOf(request));
     return reply.status(204).send();
   });
@@ -92,7 +106,10 @@ const connections: FastifyPluginAsync = async (app) => {
   app.post<ById>(
     '/api/connections/:id/check',
     { config: { ...config, rateLimit: { max: 10, timeWindow: '1 minute' } } },
-    async (request) => service.check(request.params.id, actorOf(request)),
+    async (request) => {
+      assertGeneric(service.get(request.params.id).type);
+      return service.check(request.params.id, actorOf(request));
+    },
   );
 };
 

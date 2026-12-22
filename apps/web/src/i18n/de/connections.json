@@ -41,6 +41,7 @@
     "add": "Verbindung hinzufügen",
     "type": "Dienst",
     "name": "Name",
+    "addAccount": "Weiteres Konto hinzufügen",
     "secretGithub": "Token",
     "secretGithubHint": "Feingranulares Token (github.com → Settings → Developer settings). Rechte: Contents, Pull requests und Issues jeweils „Read and write“.",
     "secretAnthropic": "API-Schlüssel",
@@ -106,6 +107,7 @@
     "api": "api"
   },
   "errors": {
+    "managed": "Diese Verbindung wird in ihrer eigenen Einstellung verwaltet.",
     "invalid_repository": "Das Repository muss als „besitzer/name“ angegeben werden.",
     "claude_token": "Abo-Token von claude.ai speichert Runlane nicht. Nutze einen API-Schlüssel oder melde Claude Code auf dem Runner an.",
     "decrypt_failed": "Das Geheimnis lässt sich nicht entschlüsseln. Stimmt der Tresor-Schlüssel?",
@@ -131,19 +133,21 @@
       "gitea": "Repository und Berechtigungen prüfen",
       "anthropic": "Modellliste prüfen",
       "openai": "Modellliste prüfen",
-      "google": "E-Mails und Kalender mit aktivierten Plugins und erteilten Berechtigungen lesen",
-      "linear": "Benutzerprofil prüfen",
-      "sentry": "Organisationen prüfen",
+      "google": "E-Mails und Kalender mit aktivierten Plugins und erteilten Berechtigungen lesen. Optional Drive und Docs mit Lesezugriff.",
+      "linear": "Benutzerprofil und ausgewählte Tickets",
+      "sentry": "Organisationen und einzelne Fehlergruppen",
       "n8n": "Workflow-Liste prüfen",
-      "googledrive": "Kontokennung prüfen",
-      "notion": "Bot-Profil prüfen",
-      "jira": "Benutzerprofil prüfen"
+      "googledrive": "Kontokennung und ausgewählte Dokumente",
+      "notion": "Bot-Profil prüfen und ausgewählte Seiten lesen",
+      "jira": "Benutzerprofil und ausgewählte Tickets"
     },
     "writes": {
       "github": "Branches pushen, Pull Requests und Issues mit den erforderlichen Rechten bearbeiten",
       "gitlab": "Branches pushen, Merge Requests und Issues mit den erforderlichen Rechten bearbeiten",
       "gitea": "Branches pushen, Pull Requests und Issues mit den erforderlichen Rechten bearbeiten",
-      "google": "E-Mails senden und Termine erstellen mit aktivierten Plugins und erteilten Berechtigungen. Die Freigabe zeigt Ziel und Inhalt vor dem Versand."
+      "google": "E-Mails senden und Termine erstellen mit aktivierten Plugins und erteilten Berechtigungen. Die Freigabe zeigt Ziel und Inhalt vor dem Versand.",
+      "linear": "Ergebniskommentar nach bestätigter Vorschau",
+      "jira": "Ergebniskommentar nach bestätigter Vorschau"
     },
     "readVerified": "Der Lesezugriff für die Kontoprüfung wurde bestätigt."
   },

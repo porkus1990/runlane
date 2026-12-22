@@ -27,7 +27,8 @@ export const boardQuery = (slug: string) =>
   queryOptions({
     queryKey: ['board', slug],
     queryFn: async ({ signal }) => {
-      const path = '/projects/' + encodeURIComponent(slug) + '/board?view=compact&offset=';
+      const path =
+        '/projects/' + encodeURIComponent(slug) + '/board?view=compact&limit=1000&offset=';
       type Page = BoardData & { next?: number | null };
       const first = await api<Page>(path + 0, { signal });
       const cards = [...first.cards];

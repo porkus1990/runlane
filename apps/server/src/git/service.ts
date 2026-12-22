@@ -7,6 +7,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import {
+  createGithubProvider,
   createHostedProvider,
   parseBaseUrl,
   ProviderError,
@@ -23,6 +24,7 @@ import { apiCard, findCard } from '../board/common.ts';
 import { newProjectRepo } from '../new-project/state.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
+import { appSelection, githubAppProviderFetch, githubAppToken, isGithubApp } from './github-app.ts';
 import { followRun, runActor } from '../runs/movement.ts';
 
 const HOSTED: readonly string[] = ['github', 'gitea', 'gitlab'];
@@ -88,6 +90,12 @@ export class GitService {
    */
   runSecrets(repo: ProjectRepo, runId: string): Record<string, string> {
     if (repo.provider === 'local') return {};
+    if (isGithubApp(this.#ctx, repo.connection_id))
+      throw new AppError(
+        409,
+        'github-app.runner',
+        'Dieser Ablauf ist für GitHub-App-Verbindungen nicht freigegeben.',
+      );
     const connection = this.#connectionFor(repo);
     if (!connection) return {};
     const token = this.#ctx.connections.getSecret(connection.id, {
@@ -116,7 +124,20 @@ export class GitService {
     const found = this.#matchPr(repos, url);
     if (!found || card.pr?.url === url) return;
     const { number } = found;
+    if (found.repo.connection_id && isGithubApp(this.#ctx, found.repo.connection_id)) {
+      if (
+        pullRequestUrl('github', 'https://github.com', found.repo, number).toLowerCase() !==
+        url.toLowerCase()
+      )
+        return;
+      appSelection(this.#ctx, found.repo.connection_id, found.repo);
+    }
     this.#store(project, card.id, { pr: { url, number, state: 'open', checks: 'none' } });
+    this.#ctx.events.publish({
+      type: 'git.pull_request_opened',
+      project_id: project.id,
+      data: { card_id: card.id, url, run_id: runId },
+    });
     this.#comment(card.id, `Pull Request #${number} geöffnet: ${url}`);
     followRun(this.#ctx, card.id, runId, 'pr_opened');
   }
@@ -204,11 +225,21 @@ export class GitService {
       throw new AppError(409, 'git.merge_busy', 'Der Merge läuft bereits.');
     if (confirmation) this.#merging.add(pr.url);
     try {
-      const token = this.#ctx.connections.getSecret(connection.id, {
-        actor,
-        purpose: review ? 'git.review' : confirmation ? 'git.merge' : 'git.pr_status',
-      });
-      const provider = this.#factory(token, 'github', undefined);
+      const purpose = review ? 'git.review' : confirmation ? 'git.merge' : 'git.pr_status';
+      const managed = isGithubApp(this.#ctx, connection.id);
+      const provider = managed
+        ? await this.#appProvider(
+            connection.id,
+            repo,
+            actor,
+            purpose,
+            review?.action === 'comment' ? 'review' : confirmation ? 'merge' : 'read',
+          )
+        : this.#factory(
+            this.#ctx.connections.getSecret(connection.id, { actor, purpose }),
+            'github',
+            undefined,
+          );
       const found = await provider.getPullRequest(repo, pr.number);
       if (
         found.state !== 'open' ||
@@ -278,6 +309,7 @@ export class GitService {
       }
       if (review?.action === 'comment') {
         if (preview.sha !== review.sha || preview.url !== review.url) throw stale();
+        if (managed) appSelection(this.#ctx, connection.id, repo);
         await provider.commentIssue(repo, pr.number, this.#ctx.redactor.redact(review.body));
         this.#ctx.repos.auditLog.create({
           actor,
@@ -298,6 +330,7 @@ export class GitService {
         throw stale();
       if (checks === 'none' && requireChecks)
         throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
+      if (managed) appSelection(this.#ctx, connection.id, repo);
       await provider.mergePullRequest(repo, pr.number, found.head_sha, confirmation.method);
       this.#ctx.repos.auditLog.create({
         actor,
@@ -308,6 +341,7 @@ export class GitService {
       this.#applyPr(project, card, 'merged', checks);
       return preview;
     } catch (error) {
+      if (isGithubApp(this.#ctx, connection.id)) appSelection(this.#ctx, connection.id, repo);
       if (error instanceof AppError) throw error;
       if (error instanceof ProviderError) {
         if (error.status === 409) throw stale();
@@ -336,6 +370,26 @@ export class GitService {
     } finally {
       if (confirmation) this.#merging.delete(pr.url);
     }
+  }
+
+  async #appProvider(
+    connectionId: string,
+    repo: RepoRef,
+    actor: Actor,
+    purpose: string,
+    capability: 'read' | 'review' | 'merge',
+  ) {
+    const token = await githubAppToken(
+      this.#ctx,
+      connectionId,
+      repo,
+      { actor, purpose },
+      capability,
+    );
+    return createGithubProvider({
+      token,
+      fetcher: githubAppProviderFetch(this.#ctx, connectionId, repo),
+    });
   }
 
   /** Looks at open pull requests again; passes run one after the other. */
@@ -373,7 +427,10 @@ export class GitService {
         try {
           const connection = this.#connectionFor(repo);
           if (!connection || limited.has(connection.id)) continue;
-          let provider = providers.get(connection.id);
+          const managed = isGithubApp(this.#ctx, connection.id);
+          let provider = managed
+            ? await this.#appProvider(connection.id, repo, 'system', 'git.pr_status', 'read')
+            : providers.get(connection.id);
           if (!provider) {
             const token = this.#ctx.connections.getSecret(connection.id, {
               actor: 'system',
@@ -472,7 +529,11 @@ export class GitService {
       : all.length === 1
         ? all[0]
         : undefined;
-    if (connection?.type !== repo.provider) return null;
+    if (
+      connection?.type !== repo.provider &&
+      !(repo.provider === 'github' && connection?.type === 'github_app')
+    )
+      return null;
     if (repo.provider === 'github') return { id: connection.id, baseUrl: undefined };
     try {
       return { id: connection.id, baseUrl: parseBaseUrl(connection.config['base_url']) };

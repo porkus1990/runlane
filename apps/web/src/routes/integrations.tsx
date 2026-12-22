@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { PublicConnection } from '@werkbank/shared';
 import { defineRoute } from '../app/route.ts';
@@ -8,15 +8,17 @@ import { meQuery } from '../lib/auth.ts';
 import { Dialog } from '../components/Dialog.tsx';
 import { Glyph, Mark } from '../components/Glyph.tsx';
 import { Badge } from '../components/home/Overview.tsx';
-import { Connect } from '../components/home/Connect.tsx';
+import { Connect, ProviderActionsLink } from '../components/home/Connect.tsx';
 import { pluginsQuery, type PluginView } from '../components/plugins/types.ts';
-import { Connections, type Type } from '../settings/connections.tsx';
+import { ProviderConnections } from '../settings/connections.tsx';
 import google from '../settings/google.tsx';
 import plugins from '../settings/plugins.tsx';
 
 const Google = google.component;
 const Plugins = plugins.component;
-type Target = Type | 'google' | 'plugins';
+type Target =
+  | (({ type: 'github' } | { type: 'google' }) & { name: string; icon: string; id: string })
+  | 'plugins';
 const categories = [
   'all',
   'connected',
@@ -49,6 +51,11 @@ function Catalog() {
   const [filter, setFilter] = useState<(typeof categories)[number]>('all');
   const [tool, setTool] = useState<(typeof tools)[number]>();
   const [target, setTarget] = useState<Target | null>(null);
+  const client = useQueryClient();
+  const disable = useMutation({
+    mutationFn: (id: string) => api(`/plugins/${id}/disable`, { method: 'POST' }),
+    onSuccess: () => client.invalidateQueries(pluginsQuery),
+  });
   const list = useQuery({
     queryKey: ['connections'],
     queryFn: () => api<{ connections: PublicConnection[] }>('/connections'),
@@ -80,14 +87,14 @@ function Catalog() {
           (!google ||
             (plugin?.enabled &&
               !plugin.problem &&
-              a.scopes.length > 0 &&
+              scopes.length > 0 &&
               scopes.every((s) => a.scopes.includes(s)))),
       );
       const warning = matches.some((a) => a.status === 'error')
         ? 'error'
         : matches.some((a) => a.status === 'unchecked')
           ? 'unchecked'
-          : matches.length
+          : matches.length && (!google || plugin?.enabled)
             ? 'scopes'
             : '';
       const icon = id === 'google-calendar' ? 'googlecalendar' : id;
@@ -99,8 +106,10 @@ function Catalog() {
         warning,
         icon,
         manage: () => {
-          if (google) setTarget('google');
-          else if (id === 'github') setTarget('github');
+          if (google) {
+            disable.reset();
+            setTarget({ type: 'google', name, icon, id });
+          } else if (id === 'github') setTarget({ type: 'github', name, icon, id });
           else setTool(tools.find((row) => row[0] === id));
         },
       };
@@ -157,17 +166,29 @@ function Catalog() {
         <Connect
           type={tool[0]}
           name={tool[1]}
+          icon={<Mark name={tool[0]} color={colors[tool[0]]!} size={22} />}
           accounts={accounts.filter((a) => a.type === tool[0])}
           close={() => setTool(undefined)}
         />
       )}
       {target && (
         <Dialog
-          side
-          title={target === 'plugins' ? t('plugins') : t('connections:types.' + target)}
+          workspace
+          title={target === 'plugins' ? t('plugins') : target.name}
+          accessibleTitle={
+            target !== 'plugins' && target.type === 'google'
+              ? t('connections:types.google')
+              : undefined
+          }
+          titleIcon={
+            target === 'plugins' ? undefined : (
+              <Mark name={target.icon} color={colors[target.icon]!} size={22} />
+            )
+          }
           onClose={() => setTarget(null)}
         >
-          {target === 'google' ? (
+          {target !== 'plugins' && <p>{t(target.id)}</p>}
+          {target !== 'plugins' && target.type === 'google' ? (
             <>
               <p>{t('googleHint')}</p>
               <button
@@ -176,12 +197,35 @@ function Catalog() {
               >
                 {t('plugins')}
               </button>
-              <Google />
+              <div className="editor">
+                <Google />
+              </div>
+              {extensions.data.plugins.some(
+                (plugin) => plugin.plugin_id === target.id && plugin.enabled,
+              ) && (
+                <button
+                  className="btn primary"
+                  disabled={disable.isPending}
+                  onClick={() => disable.mutate(target.id)}
+                >
+                  {t('disconnectService')}
+                </button>
+              )}
+              {disable.error && <p role="alert">{errorText(t, disable.error)}</p>}
+              <ProviderActionsLink type={target.type} close={() => setTarget(null)} />
             </>
           ) : target === 'plugins' ? (
-            <Plugins />
+            <div className="editor">
+              <Plugins />
+            </div>
           ) : (
-            <Connections initial={target} />
+            <div className="editor">
+              <ProviderConnections
+                type={target.type}
+                accounts={accounts.filter((a) => a.type === target.type)}
+              />
+              <ProviderActionsLink type={target.type} close={() => setTarget(null)} />
+            </div>
           )}
         </Dialog>
       )}

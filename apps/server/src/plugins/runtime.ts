@@ -9,6 +9,8 @@ import { tokenMarker } from '@werkbank/mcp-gateway/token';
 import { PLACEHOLDER } from '@werkbank/plugin-sdk';
 import type { ApprovalLevel, PluginManifest } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
+import { includesDocuments } from '../connections/google.ts';
+import { workspaceTypes } from '../connections/workspace.ts';
 import { createPluginService, type PluginService } from './service.ts';
 import { pluginTokens, tokenUrls } from './tokens.ts';
 
@@ -41,18 +43,26 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
   ): string {
     return value.replace(PLACEHOLDER, (placeholder, path: string) => {
       const [, type = '', field = ''] = path.split('.');
-      const connections = ctx.connections.list(type);
+      // A server-side connector is never an MCP plugin credential.
+      if ([...workspaceTypes, 'github_app', 'automation_webhook', 'slack', 'teams'].includes(type))
+        throw new Unavailable('Dieser Zugang ist nur für Runlane freigegeben.');
+      const needed = manifest.connections.find((c) => c.type === type)?.scopes ?? [];
+      const connections = ctx.connections
+        .list(type)
+        .filter(
+          (c) =>
+            type !== 'google' ||
+            (!includesDocuments(c.scopes) && needed.every((scope) => c.scopes.includes(scope))),
+        );
       const connection = connections.find((c) => c.status === 'ok') ?? connections[0];
+      if (!connection && type === 'google')
+        throw new Unavailable(
+          'Google ist nicht verbunden oder es fehlen Rechte. Bitte unter Einstellungen verbinden.',
+        );
       if (!connection) throw new Unavailable(`Es gibt keine Verbindung vom Typ „${type}“.`);
       // The token itself must not end up in the MCP config, which the agent can read: the gateway
       // gets a one-time ticket and fetches the token when it starts the plugin.
       if (type === 'google' && field === 'access_token') {
-        const needed = manifest.connections.find((c) => c.type === type)?.scopes ?? [];
-        if (needed.some((scope) => !connection.scopes.includes(scope))) {
-          throw new Unavailable(
-            'Google ist nicht verbunden oder es fehlen Rechte. Bitte unter Einstellungen verbinden.',
-          );
-        }
         const ticket = pluginTokens(ctx).issue(runId, connection.id);
         // A Google token counts as a secret like any other: such a run gets no shell (D-270).
         secrets.add(ticket);

@@ -3,7 +3,13 @@ import { randomBytes } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { actorOf } from '../auth/guard.ts';
-import { authorizationUrl, createPkce } from '../connections/google.ts';
+import { revision } from '../flows/http.ts';
+import {
+  authorizationUrl,
+  createPkce,
+  DRIVE_SCOPE,
+  includesDocuments,
+} from '../connections/google.ts';
 import { AppError, notFound, parse } from '../errors.ts';
 import { pluginService } from '../plugins/runtime.ts';
 import { pluginTokens, TOKEN_PATH } from '../plugins/tokens.ts';
@@ -15,6 +21,7 @@ const config = { ownerOnly: true };
 
 interface Pending {
   connectionId: string;
+  stamp: string;
   sessionId: string;
   verifier: string;
   scopes: string[];
@@ -40,7 +47,7 @@ const google: FastifyPluginAsync = async (app) => {
 
   app.get('/api/google', { config }, async () => ({
     redirect_uri: redirectUri,
-    scopes: requiredScopes(),
+    scopes: requiredScopes().filter((scope) => !includesDocuments([scope])),
   }));
 
   app.post<{ Params: { id: string } }>(
@@ -53,7 +60,10 @@ const google: FastifyPluginAsync = async (app) => {
       if (typeof clientId !== 'string' || !clientId) {
         throw new AppError(409, 'google.no_client_id', 'Für diese Verbindung fehlt die Client-ID.');
       }
-      const scopes = requiredScopes();
+      const drive = parse(z.object({ drive: z.boolean().optional() }), request.body).drive;
+      const scopes = drive
+        ? [DRIVE_SCOPE]
+        : requiredScopes().filter((scope) => !includesDocuments([scope]));
       if (scopes.length === 0) {
         throw new AppError(
           409,
@@ -68,6 +78,7 @@ const google: FastifyPluginAsync = async (app) => {
       const { verifier, challenge } = createPkce();
       pending.set(state, {
         connectionId: connection.id,
+        stamp: revision(ctx, connection.id),
         sessionId: request.auth.sessionId,
         verifier,
         scopes,
@@ -91,6 +102,7 @@ const google: FastifyPluginAsync = async (app) => {
     if (!entry || !sameSession || entry.expires < Date.now()) return back('expired');
     if (!query.code) return back('denied');
     try {
+      if (entry.stamp !== revision(ctx, entry.connectionId)) return back('expired');
       const { scopes } = await ctx.connections.connectGoogle(
         entry.connectionId,
         { code: query.code, verifier: entry.verifier, redirectUri },

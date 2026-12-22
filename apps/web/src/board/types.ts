@@ -31,7 +31,10 @@ export type BoardCard = Pick<
   pr: Pick<NonNullable<ApiCard['pr']>, 'number' | 'checks'> | null;
 };
 
-export type ProjectSummary = Project & { card_counts: Partial<Record<ColumnRole, number>> };
+export type ProjectSummary = Project & {
+  permissions?: { edit: boolean; review: boolean; manage: boolean };
+  card_counts: Partial<Record<ColumnRole, number>>;
+};
 
 export interface BoardData {
   permissions?: { edit: boolean; manage: boolean; review: boolean };

@@ -1,0 +1,15 @@
+{
+  "errors": {
+    "no_columns": "Das Projekt hat keine Spalten.",
+    "installation": "Prüfe GitHub-App-ID, Installations-ID und privaten Schlüssel.",
+    "unavailable": "GitHub ist gerade nicht erreichbar. Versuche es später erneut.",
+    "too_many": "Begrenze die GitHub-Installation auf ausgewählte Repositories.",
+    "exists": "Diese Installation ist bereits verbunden.",
+    "revoked": "Für dieses Repository fehlt die Freigabe der GitHub-App-Installation.",
+    "permissions": "Der GitHub-App fehlen die Repository-Rechte für diese Aktion.",
+    "not_bound": "Verknüpfe zuerst das Repository mit dem Projekt.",
+    "project_changed": "Das Projekt wurde geändert. Versuche es erneut.",
+    "runner": "Wähle für dieses GitHub-App-Repository einen eingebetteten oder gekoppelten Runner.",
+    "grant": "Der GitHub-Zugang für diesen Lauf ist nicht mehr verfügbar."
+  }
+}

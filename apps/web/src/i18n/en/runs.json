@@ -12,6 +12,12 @@
     "timed_out": "Timed out"
   },
   "reason": {
+    "github_app_revoked": "This repository is no longer authorized in the GitHub App.",
+    "github_app_unavailable": "GitHub could not be reached.",
+    "github_app_permissions": "The GitHub App is missing permissions for this repository.",
+    "github_app_runner": "Select an embedded or paired runner.",
+    "github_app_installation": "Check the GitHub App installation and its private key.",
+    "github_app_grant": "The GitHub App credential for this run is no longer available.",
     "runner_lost": "The runner became unreachable.",
     "runner_stopped": "The runner shut down.",
     "budget_exceeded": "The cost limit was reached.",

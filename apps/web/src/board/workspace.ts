@@ -27,7 +27,7 @@ export const workspaceQuery = queryOptions({
     let offset: number | null = 0;
     do {
       const row: { rows: WorkRow[]; next: number | null } | { cards: WorkCard[] } = await api(
-        '/workspace?view=compact&offset=' + offset,
+        '/workspace?view=compact&limit=1000&offset=' + offset,
         { signal },
       );
       const page = 'cards' in row ? row.cards : row.rows.map(unpackWork);

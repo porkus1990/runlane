@@ -12,6 +12,8 @@ export function Dialog({
   side = false,
   workspace = false,
   expanded = false,
+  accessibleTitle,
+  titleIcon,
   heading,
   footer,
   children,
@@ -21,6 +23,8 @@ export function Dialog({
   side?: boolean;
   workspace?: boolean;
   expanded?: boolean;
+  accessibleTitle?: string;
+  titleIcon?: ReactNode;
   /** Extra content next to the title. */
   heading?: ReactNode;
   footer?: ReactNode;
@@ -34,17 +38,20 @@ export function Dialog({
     const opener = document.activeElement;
     dialog.showModal();
     // React's `autoFocus` runs before the dialog is open; fields ask for focus with `data-autofocus`.
-    (dialog.querySelector<HTMLElement>('[data-autofocus]') ?? dialog).focus();
+    const field = dialog.querySelector<HTMLElement>('[data-autofocus]');
+    if (field) field.focus();
+    else if (!workspace) dialog.focus();
     return () => {
       dialog.close();
       if (opener instanceof HTMLElement) opener.focus();
     };
-  }, []);
+  }, [workspace]);
 
   return (
     <dialog
       ref={ref}
-      aria-labelledby={titleId}
+      aria-labelledby={accessibleTitle ? undefined : titleId}
+      aria-label={accessibleTitle}
       tabIndex={-1}
       // A second Escape without any other input closes a dialog natively, without `cancel`.
       onKeyDown={(event) => {
@@ -78,8 +85,16 @@ export function Dialog({
       {workspace ? (
         <div>
           <div className="between">
-            <h2 id={titleId}>{title}</h2>
-            <button type="button" className="quiet" aria-label={t('close')} onClick={onClose}>
+            <h2 id={titleId} className={titleIcon ? 'dialog-title' : undefined}>
+              {titleIcon}
+              {title}
+            </h2>
+            <button
+              type="button"
+              className="quiet dialog-close"
+              aria-label={t('close')}
+              onClick={onClose}
+            >
               <Glyph name="X" />
             </button>
           </div>

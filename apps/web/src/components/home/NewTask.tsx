@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNotice } from '../../app/notice.ts';
 import { boardQuery, useCreateCard } from '../../board/api.ts';
 import type { ProjectSummary } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
@@ -18,6 +19,7 @@ export function NewTask({
 }) {
   const { t } = useTranslation('home');
   const navigate = useNavigate();
+  const notify = useNotice();
   const [slug, setSlug] = useState(initial ?? projects[0]?.slug ?? '');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
@@ -37,6 +39,7 @@ export function NewTask({
             { title: title.trim(), kind: 'code', body: body.trim(), column_id: target.id },
             {
               onSuccess: () => {
+                notify(t('workspace:draftSaved'));
                 close();
                 void navigate({ to: '/board', search: { project: slug } });
               },
@@ -50,6 +53,7 @@ export function NewTask({
             data-autofocus
             value={title}
             required
+            pattern={'.*\\S.*'}
             maxLength={90}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('workspace:titleHint')}
@@ -84,11 +88,7 @@ export function NewTask({
           </p>
         )}
         {board.data && !target && <p role="alert">{t('desk.noTarget')}</p>}
-        <button
-          className="btn primary"
-          type="submit"
-          disabled={!target || create.isPending || !title.trim()}
-        >
+        <button className="btn primary" type="submit" disabled={!target || create.isPending}>
           {t('workspace:draftSubmit')}
         </button>
       </form>

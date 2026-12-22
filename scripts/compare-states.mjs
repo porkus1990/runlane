@@ -90,7 +90,10 @@ try {
     priority: 'mittel',
     kind: 'code',
     created_at: '2026-12-16T08:02:00Z',
-    acceptance: '',
+    acceptance:
+      t.key === 'fix'
+        ? 'Zeige bei einer leeren Suche einen Hinweis und einen Link zum Zurücksetzen der Filter.'
+        : '',
   }));
   const reviewUrl = 'https://github.com/radatlas.app/touren/pull/42';
   const reviewSha = '7a2bd01ab'.padEnd(40, '0');
@@ -134,7 +137,7 @@ try {
     ),
   ];
 
-  const reset = () => {
+  const reset = (view) => {
     const cards = structuredClone(initialCards);
     const runs = cards
       .filter((card) => card.status === 'running')
@@ -144,6 +147,7 @@ try {
         id: card.ref,
         executor: i ? 'claude-code' : 'codex-cli',
         status: 'running',
+        created_at: new Date(+now - 3600000 * (i + 1)).toISOString(),
         started_at: new Date(+now - 1000 * (i ? 381 : 768)).toISOString(),
         activity: i ? 'editing' : 'tests',
         result: { summary: card.hint },
@@ -169,7 +173,12 @@ try {
       cards,
       runs,
       repos: new Map(
-        spaces.map((p) => [p.id, p.slug === 'fahrplan' ? [] : [makeRepo(p.slug + '-web')]]),
+        spaces.map((p) => [
+          p.id,
+          p.slug === 'fahrplan' && !['job0', 'd2'].includes(view)
+            ? []
+            : [makeRepo(p.slug + '-web')],
+        ]),
       ),
       connections: [
         makeConnection('google', 'Google', googleScopes),
@@ -180,6 +189,7 @@ try {
           { id: 'question', kind: 'question', body: 'Soll Google als Login-Option bleiben?' },
         ],
       },
+      disabledPlugins: new Set(),
       automation: {
         paused: false,
         spent_today_usd: 4.28,
@@ -196,10 +206,22 @@ try {
   let shot, beforeShot, previewSize;
   const get = (p, query) => {
     const { cards, repos, runs, connections, comments, automation } = fixture;
-    if (p === 'auth/me') return { user: { id: 'owner', name: 'Alex Keller', role: 'owner' } };
+    if (p === 'auth/me') {
+      return {
+        user: {
+          id: 'owner',
+          name: 'Alex Keller',
+          email: 'alex.keller@example.test',
+          role: 'owner',
+        },
+      };
+    }
     if (p === 'auth/sessions') return { sessions: [] };
     if (p === 'audit-log') return { entries: [] };
     if (p === 'team') return { members: [], oidc: false, required: false };
+    if (p === 'automation/webhooks') return { endpoints: [] };
+    if (p === 'github-apps') return { installations: [] };
+    if (p === 'flows/pending' || p === 'flows/reviews') return [];
     if (p === 'google')
       return { scopes: googleScopes, redirect_uri: 'http://runlane.test/api/google/callback' };
     if (p === 'api-tokens') return { tokens: [] };
@@ -239,7 +261,9 @@ try {
           ? runs.filter((run) =>
               cards.some((card) => card.id === run.card_id && card.project_id === projectId),
             )
-          : runs.filter((run) => ['queued', 'running', 'starting'].includes(run.status)),
+          : runs
+              .filter((run) => ['queued', 'running', 'preparing', 'claimed'].includes(run.status))
+              .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
       };
     }
     if (p === 'automation') return automation;
@@ -259,6 +283,22 @@ try {
         ],
       };
     if (p === 'connections') return { connections };
+    if (p === 'import/repos' && query.get('connection_id') === 'connection-github') {
+      return {
+        repos: [
+          {
+            repo: {
+              ...makeRepo('fahrplan-web'),
+              owner: 'fahrplan',
+              key: 'github:fahrplan/fahrplan-web',
+              connection_id: 'connection-github',
+            },
+            archived: false,
+            imported: null,
+          },
+        ],
+      };
+    }
     if (p === 'plugins')
       return {
         plugins: googlePlugins.map((manifest) => ({
@@ -266,7 +306,7 @@ try {
           source: 'builtin',
           location: null,
           installed: true,
-          enabled: true,
+          enabled: !fixture.disabledPlugins.has(manifest.id),
           problem: null,
           description: {
             plugin_id: manifest.id,
@@ -324,7 +364,7 @@ try {
     if (p.startsWith('cards/')) {
       const card = cards.find((c) => c.ref === p.split('/')[1]);
       if (card && p.endsWith('/runs')) {
-        const eligible = repos.get(card.project_id)?.length ? ['runner'] : [];
+        const eligible = ['runner'];
         return {
           runs: runs.filter((r) => r.card_id === card.id),
           waiting_for: [],
@@ -362,20 +402,41 @@ try {
       return data;
     };
     const enqueue = (card, executor) => {
-      const run = { id: 'run-' + card.id, card_id: card.id, card, executor, status: 'queued' };
+      const run = {
+        id: 'run-' + card.id,
+        card_id: card.id,
+        card,
+        executor,
+        status: 'queued',
+        created_at: now.toISOString(),
+      };
       runs.push(run);
       Object.assign(card, { role: 'running', status: run.status, blocked: false });
       return run;
+    };
+    const dispatch = (card, run, status) => {
+      run.status = status;
+      run.started_at = new Date(+now - 1000).toISOString();
+      card.status = status;
     };
     if (method === 'PATCH' && path === 'automation' && typeof body.paused === 'boolean') {
       Object.assign(automation, body);
       return accept(automation);
     }
+    if (
+      method === 'POST' &&
+      path.startsWith('plugins/') &&
+      resource === 'disable' &&
+      googlePlugins.some((plugin) => plugin.id === id)
+    ) {
+      fixture.disabledPlugins.add(id);
+      return accept({ plugin: { plugin_id: id, enabled: false } });
+    }
     if (path.startsWith('projects/') && project && method === 'POST') {
       if (resource === 'cards' && body.title && body.column_id === 'backlog') {
         const ref = project.slug.slice(0, 3).toUpperCase() + '-125';
         const draft = { ...cardDefaults(), ...body, id: ref, ref, project_id: project.id };
-        cards.push(draft);
+        cards.unshift(draft);
         return accept({ card: draft });
       }
       if (resource === 'repos' && body.name && body.owner && body.provider === 'github') {
@@ -394,8 +455,7 @@ try {
       if (
         resource === 'agent-config' &&
         method === 'PATCH' &&
-        body.runner_selector?.runner_id === 'runner' &&
-        repos.get(card.project_id).length
+        body.runner_selector?.runner_id === 'runner'
       ) {
         Object.assign(card, {
           agent_config: { ...card.agent_config, ...body },
@@ -411,7 +471,11 @@ try {
         repos.get(card.project_id).length &&
         card.agent_config.runner_selector?.runner_id
       ) {
-        return accept({ run: enqueue(card, 'codex-cli') });
+        const run = enqueue(card, 'codex-cli');
+        const queued = { ...run };
+        dispatch(card, run, 'running');
+        run.result = { summary: 'Codex bearbeitet die Suche.' };
+        return accept({ run: queued });
       }
       if (
         resource === 'pull-request' &&
@@ -431,7 +495,7 @@ try {
       if (resource === 'input' && run.status === 'needs_input' && body.text?.trim()) {
         run.status = 'succeeded';
         comments[card.id].push({ id: 'answer', kind: 'answer', body: body.text });
-        enqueue(card, run.executor);
+        dispatch(card, enqueue(card, run.executor), 'preparing');
         return accept({ run });
       }
       if (resource === 'rework' && run.status === 'succeeded' && body.feedback?.trim()) {
@@ -568,6 +632,35 @@ try {
     ({ name, width }) => !filter || filter.test(name) || filter.test(`${name}@${width}`),
   );
   assert(cases.length, 'No state comparison cases match VISUAL_CASE');
+  if (process.env.VISUAL_VERIFY_GOOGLE_SCOPE === '1') {
+    fixture = reset();
+    fixture.connections.find((account) => account.type === 'google').scopes = [
+      'https://www.googleapis.com/auth/drive.readonly',
+    ];
+    await page.setViewportSize({ width: 1440, height: 940 });
+    await page.goto('http://runlane.test/integrations');
+    await page.getByRole('article').filter({ hasText: 'Google Kalender' }).waitFor();
+    const managed = page.locator('.product').filter({
+      has: page.getByRole('heading', { name: /^(Gmail|Google Kalender)$/ }),
+    });
+    assert.equal(await managed.count(), 2);
+    for (const product of await managed.all()) {
+      assert.equal(await product.getByText('Verbunden', { exact: true }).count(), 0);
+    }
+    await page.getByRole('button', { name: 'Verbunden', exact: true }).click();
+    await page.getByRole('heading', { name: 'GitHub', exact: true }).waitFor();
+    await managed.first().waitFor({ state: 'hidden', timeout: 15000 });
+    assert.equal(await managed.count(), 0);
+    fs.writeFileSync(
+      resolve(dir, 'google-drive-only.json'),
+      JSON.stringify(
+        { scope: 'drive.readonly', gmailConnected: false, calendarConnected: false },
+        null,
+        2,
+      ),
+    );
+    console.log('CHECKED Drive-only Google consent');
+  }
   const notices = {
     paused: 'Neue Läufe pausiert',
     resumed: 'Neue Läufe zugelassen',
@@ -576,6 +669,7 @@ try {
     'answer-empty': 'Bitte eine Antwort eingeben.',
     'yes-sent': 'Antwort gespeichert',
     'no-sent': 'Antwort gespeichert',
+    'draft-created': 'Entwurf im Board gespeichert',
   };
   const writeReport = () =>
     fs.writeFileSync(
@@ -599,7 +693,7 @@ try {
     let attempted = 'initial view';
     let frozen = false;
     try {
-      fixture = reset();
+      fixture = reset(view);
       await page.setViewportSize({ width, height });
       if (view === 'review') {
         const viewport = `${width}x${height}`;
@@ -651,6 +745,15 @@ try {
         });
       const click = (locator) => locator.click({ timeout: 15000 });
       const wait = (locator) => locator.waitFor({ timeout: 15000 });
+      const freezeNotice = async () => {
+        const notice = page.locator('#toast.show').filter({ hasText: notices[name] });
+        await wait(notice);
+        frozen = true;
+        // Keep the observed confirmation visible while the renderer takes both frames.
+        await page.clock.setFixedTime(now);
+        await page.clock.pauseAt(new Date(+now + 1));
+        assert(await notice.isVisible(), 'The confirmation expired before capture');
+      };
       const confirmRemoval = async (target) => {
         const handle = (confirmation) => confirmation.accept();
         page.once('dialog', handle);
@@ -696,9 +799,10 @@ try {
         } else if (/^step[0-2]$/.test(action)) {
           await click(page.locator('.step button').nth(Number(action.slice(4))));
           await wait(dialog);
+          if (action === 'step1') await wait(dialog.getByRole('combobox', { name: 'GitHub' }));
         } else if (action === 'start') {
           await click(button('Lauf starten'));
-          await wait(main.getByText('In der Warteschlange', { exact: true }).first());
+          await wait(main.getByRole('link', { name: 'Lauf aktiv', exact: true }));
           assertMutation('POST', `cards/${prepareCard.id}/runs`);
         } else if (action === 'pause') {
           if (view === 'fix') {
@@ -790,11 +894,9 @@ try {
             await wait(main.getByRole('heading', { name: 'Beschreibung gespeichert' }));
             assertMutation('PATCH', `cards/${prepareCard.id}`);
           } else if (previousAction === 'step1') {
-            await dialog.getByRole('textbox', { name: 'Besitzer', exact: true }).fill('fahrplan');
-            await dialog.getByRole('textbox', { name: 'Name', exact: true }).fill('fahrplan-web');
             await dialog
-              .getByRole('combobox', { name: 'Verbindung', exact: true })
-              .selectOption('connection-github');
+              .getByRole('combobox', { name: 'GitHub', exact: true })
+              .selectOption('github:fahrplan/fahrplan-web');
             await click(dialog.getByRole('button', { name: 'Repository verknüpfen' }));
             await wait(main.getByRole('heading', { name: 'fahrplan-web', exact: true }));
             assertMutation('POST', 'projects/0/repos');
@@ -818,14 +920,18 @@ try {
             assertMutation('POST', 'runs/review/rework');
           } else if (/^app\d+$/.test(previousAction)) {
             const index = Number(previousAction.slice(3));
-            if (index < 3) {
+            if (index === 0) {
               await confirmRemoval(
                 dialog.getByRole('button', { name: 'Löschen', exact: true }).first(),
               );
               await wait(product(index).getByRole('button', { name: /Verbinden$/ }));
+              assertMutation('DELETE', 'connections/connection-github');
+            } else if (index < 3) {
+              await click(dialog.getByRole('button', { name: 'Dienst deaktivieren', exact: true }));
+              await wait(product(index).getByRole('button', { name: /Verbinden$/ }));
               assertMutation(
-                'DELETE',
-                'connections/connection-' + (index === 0 ? 'github' : 'google'),
+                'POST',
+                `plugins/${index === 1 ? 'gmail' : 'google-calendar'}/disable`,
               );
             } else {
               const type = productNames[index];
@@ -853,13 +959,7 @@ try {
         previousAction = action;
       }
       if (notices[name]) {
-        const notice = page.locator('#toast.show').filter({ hasText: notices[name] });
-        await wait(notice);
-        frozen = true;
-        // Keep the observed confirmation visible while the renderer takes both frames.
-        await page.clock.setFixedTime(now);
-        await page.clock.pauseAt(new Date(+now + 1));
-        assert(await notice.isVisible(), 'The confirmation expired before capture');
+        await freezeNotice();
       }
       // Match the catalogue viewport after using the app controls, including when a click scrolled.
       await page.mouse.move(0, 0);

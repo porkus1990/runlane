@@ -2,7 +2,14 @@
 
 [Deutsch](../../CHANGELOG.md)
 
-## 0.1.0-alpha.2 in development
+## 0.1.0-alpha.3 · Local candidate
+
+- Runner 0.5.0 and platform launchers. Update runners for GitHub App support and permission checks.
+- Searchable settings, role-aware inbox actions, compact pagination and separately loaded pages.
+- GitHub App, n8n, issue sync, versioned reference material, thread replies and alerts. Providers have been simulated.
+- Additional checks before repeated delivery and after interrupted or failed CLI runs.
+
+## 0.1.0-alpha.2 · Local candidate
 
 - Embedded execution now requires opt-in. The upgrade revokes browser sessions. Read [deployment notes](enterprise.md) before upgrading.
 - Project roles, project-bound API and runner tokens, OIDC, session controls and isolated plugin documents.

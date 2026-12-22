@@ -42,6 +42,10 @@ Abnahme und Merge sind dem Besitzerkonto vorbehalten. Die bestehenden Projektrol
 
 ## Integrationen
 
+Die fünf Bereiche unter **Einstellungen** lassen sich nach Dienst, Funktion und Überschrift durchsuchen. Filtern erhält angefangene Formulare. Im Posteingang können Mitglieder die Liste auf Vorgänge beschränken, die sie mit ihrer Rolle bearbeiten dürfen.
+
+[GitHub App und n8n](integrations.md) und [Tickets, Wissen und Chat](quellen-und-versand.md) erklären die Einrichtung, erlaubte Aktionen, Freigaben und den Widerruf.
+
 Die neun Karten entsprechen dem Entwurf. GitHub, Gmail und Google Kalender nutzen die bestehenden Zugänge. Für die beiden Google-Dienste sind ein aktiviertes Plugin und die erforderlichen OAuth-Berechtigungen nötig. GitLab, Gitea oder Forgejo, Anthropic, OpenAI und zusätzliche Plugins bleiben in den Einstellungen erreichbar.
 
 Das Besitzerkonto kann sechs weitere Zugänge anlegen, prüfen und löschen. Die Geheimnisse liegen im vorhandenen Tresor. Der Filter „Verbunden“ beruht auf der letzten erfolgreichen Prüfung. Eine erneute Prüfung erfolgt über „Verwalten“. Der Verbindungsdialog erklärt die Grenzen. Diese Prüfungen synchronisieren keine Tickets oder Dokumente und starten keine Workflows.
@@ -51,13 +55,13 @@ Das Besitzerkonto kann sechs weitere Zugänge anlegen, prüfen und löschen. Die
 | Linear | Persönlicher API-Key, GraphQL-Abfrage des angemeldeten Benutzers |
 | Sentry | Token für die Liste der Organisationen auf sentry.io |
 | n8n Cloud | Subdomain und API-Schlüssel, Liste mit höchstens einem Workflow |
-| Google Drive | Zeitlich begrenztes OAuth-Zugriffstoken, Identität über die Drive-API. Keine automatische Erneuerung |
+| Google Drive | Zeitlich begrenztes OAuth-Zugriffstoken, Identität über die Drive-API. Alternativ eigener OAuth-Zugang mit Erneuerung |
 | Notion | Integrationstoken, Identität des Bots |
 | Jira Cloud | Atlassian-Subdomain, E-Mail und API-Token, eigenes Profil |
 
 ## Technische Hinweise
 
-`GET /api/workspace` liest aus sichtbaren, aktiven Projekten. Offene Rückfragen und Ergebniszusammenfassungen können einen Auszug von bis zu 160 Zeichen liefern. Kartenbeschreibungen, Prompts und vollständige Protokolle bleiben außerhalb der Übersicht. `POST /api/cards/:id/pull-request/accept` prüft URL, Commit, Zielbranch und Checkstatus. Es ist keine Datenbankmigration nötig.
+`GET /api/workspace` liest aus sichtbaren, aktiven Projekten. Offene Rückfragen und Ergebniszusammenfassungen können einen Auszug von bis zu 160 Zeichen liefern. Für kompakte Listen kann die Web-App bis zu 1.000 Einträge je Seite anfordern. Die Voreinstellung der API bleibt 500. Kartenbeschreibungen, Prompts und vollständige Protokolle bleiben außerhalb der Übersicht. `POST /api/cards/:id/pull-request/accept` prüft URL, Commit, Zielbranch und Checkstatus. Es ist keine Datenbankmigration nötig.
 
 `e2e/workspace.spec.ts` prüft Desktop und Mobil mit einer lokalen Datenbank und simuliertem GitHub. Die [Anleitung zum Bildvergleich](reference/README.md) beschreibt den strengen Vergleich mit HTML und PDF sowie die weiterhin offenen Dialogvergleiche.
 
@@ -65,7 +69,7 @@ Das Besitzerkonto kann sechs weitere Zugänge anlegen, prüfen und löschen. Die
 
 Eine eingereihte Aufgabe zeigt Pause, erschöpftes Tagesbudget, fehlende Runner oder belegte Kapazität an. Die Einstellung der Spalte bestimmt weiterhin, ob die Startautomatik alle Pflichtfelder verlangt. Der manuelle Start prüft sie immer.
 
-Für externe Plugin-Aktionen im Server-Gateway speichert Runlane vor dem Aufruf eine Vorgangs-ID. Bei fehlender Bestätigung bleibt die Karte für einen neuen Versuch gesperrt. Prüfe im Zielsystem zuerst die tatsächliche Wirkung. Als Besitzer kannst du den Vorgang in der Aufgabe als **Ausgeführt** oder **Nicht ausgeführt** bestätigen. Im Zweifel offen lassen. Die Bestätigung startet keinen Lauf. Gleiche bestätigte Aufrufe bleiben innerhalb der Versuchskette gesperrt. Direkte Shell-Befehle, Git-Push und andere Wege außerhalb des Gateways haben diesen Schutz nicht.
+Für externe Plugin-Aktionen im Server-Gateway speichert Runlane vor dem Aufruf eine Vorgangs-ID. Bei fehlender Bestätigung bleibt die Karte für einen neuen Versuch gesperrt. Prüfe im Zielsystem zuerst die tatsächliche Wirkung. Als Besitzer kannst du den Vorgang in der Aufgabe als **Ausgeführt** oder **Nicht ausgeführt** bestätigen. Im Zweifel offen lassen. Die Bestätigung startet keinen Lauf. Gleiche bestätigte Aufrufe bleiben innerhalb der Versuchskette gesperrt. Nach einem fehlgeschlagenen oder unterbrochenen echten CLI-Lauf verlangt Runlane ebenfalls einen Abgleich, auch wenn der Runner den Prozessabbruch bestätigt hat. Einzelne Shell-Befehle und Git-Pushes außerhalb des Gateways können nicht automatisch rekonstruiert werden.
 
 ## Prüfregeln pro Projekt
 

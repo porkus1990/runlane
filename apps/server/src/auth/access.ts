@@ -35,6 +35,7 @@ export function visible(ctx: AppContext, auth: Auth | null, project: string | nu
 }
 
 const shared = new Set([
+  '/api/flows/reviews',
   '/api/workspace',
   '/api/projects',
   '/api/cards',
@@ -81,6 +82,7 @@ const manage = new Set([
   'POST /api/columns/:id/move',
 ]);
 const review = new Set([
+  'POST /api/projects/:id/flow-review',
   'POST /api/approvals/:id/decision',
   'POST /api/approvals/:id/resume',
   'GET /api/cards/:id/pull-request/review',

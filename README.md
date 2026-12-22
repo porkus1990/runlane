@@ -19,7 +19,7 @@ Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `WERKBANK_
 
 ## Lokal starten
 
-Das [Solo-Paket](docs/solo-install.md) startet mit `./runlane start` und öffnet die Web-App auf dem eigenen Rechner. Natives Windows verwendet `runlane.cmd start`. Derzeit ist Linux die erste Testplattform. Der lokale Git-Prüflauf im Einrichtungsassistenten verwendet einen projektgebundenen Runner und keine kostenpflichtige Agenten-CLI.
+Öffne **Runlane Start** im [Solo-Paket](docs/solo-install.md), um die Web-App auf deinem Rechner zu starten. **Runlane Runner** richtet nach Administratorfreigabe ein getrenntes Konto ein. Bestätige den Gerätecode für dein Projekt in der Web-App. Der lokale Git-Prüflauf benötigt keinen Modellzugang. Linux x64 ist lokal geprüft. Die Abnahme auf Windows, macOS und WSL steht aus.
 
 ### Docker Compose
 
@@ -51,6 +51,7 @@ Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalte
 - [Sicherheitsmodell und Grenzen](docs/sicherheit.md)
 - [Plugins entwickeln](docs/PLUGINS.md)
 - [Zur Entwicklung beitragen](CONTRIBUTING.md)
+- [GitHub App und n8n](docs/integrations.md) · [Tickets, Wissen und Chat](docs/quellen-und-versand.md)
 - [Funktionsstand und Nachweise](docs/alpha-status.md)
 - [Abnahme Solo und Team](docs/abnahme-solo-team.md)
 - [Fehlerhilfe](docs/fehlerhilfe.md) und [Upgrade mit Rückweg](docs/upgrade.md)

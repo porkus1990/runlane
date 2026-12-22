@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
@@ -21,13 +21,22 @@ type Report = Changes & {
   screenshots?: Partial<Record<Side, string>>;
   title?: string;
 };
-export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }) {
+export function ReviewPage({
+  card,
+  onDecisionStart,
+  onDecision,
+}: {
+  card: ApiCard;
+  onDecisionStart: () => void;
+  onDecision: (decision: 'accept' | 'revise') => void;
+}) {
   const { t } = useTranslation('workspace');
   const [mode, setMode] = useState<Side | 'diff'>('after');
   const [dialog, setDialog] = useState('');
   const [feedback, setFeedback] = useState('');
   const [comment, setComment] = useState('');
   const [failed, setFailed] = useState<Side>();
+  const [decision, setDecision] = useState<{ type: 'accept' | 'revise'; feedback?: string }>();
   const owner = useQuery(meQuery).data?.role === 'owner';
   const client = useQueryClient();
   const history = useQuery(cardRunsQuery(card.ref));
@@ -53,26 +62,34 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
         body: { sha, url, base, checks, acceptance: card.acceptance },
       }),
     onSuccess: async () => {
+      setDecision({ type: 'accept' });
+      onDecision('accept');
+      setDialog('');
       await Promise.all(
         ['board', 'projects', 'card'].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
-      close();
     },
   });
   const revise = useRunAction();
   const data = read.data;
   if (read.error || history.error) return <Recovery error={read.error ?? history.error} />;
   if (!data || !history.data) return <p>{t('common:loading')}</p>;
-  const current =
-    latest?.status === 'succeeded' &&
-    latest.result?.revision === data.sha &&
-    latest.result.pr_url === data.url;
-  const result = current ? latest?.result : undefined;
+  const isReviewed = (run: NonNullable<typeof latest>) =>
+    run.status === 'succeeded' &&
+    run.result?.revision === data.sha &&
+    run.result.pr_url === data.url;
+  const reviewedRun =
+    decision?.type === 'revise'
+      ? history.data.runs.findLast(isReviewed)
+      : latest && isReviewed(latest)
+        ? latest
+        : undefined;
+  const result = reviewedRun?.result;
   const needsChecks = data.checks === 'none' && data.requireChecks !== false;
   const pending = send.isPending || accept.isPending || revise.isPending;
   const canChange = owner && (!latest || isFinalStatus(latest.status));
   const image = mode === 'diff' || mode === failed ? null : data.screenshots?.[mode];
-  const executor = latest?.executor ?? card.agent_config.executor;
+  const executor = reviewedRun?.executor ?? latest?.executor ?? card.agent_config.executor;
   const agent =
     executor === 'codex-cli'
       ? 'Codex'
@@ -140,7 +157,7 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
               {mode !== 'diff' && <p className="tiny">{t('noImage', { side: t(mode) })}</p>}
               <div className="diff">
                 {data.files.map((f) => (
-                  <div key={f.filename}>
+                  <Fragment key={f.filename}>
                     <b>{f.filename}</b>
                     {f.patch
                       ?.split('\n')
@@ -162,10 +179,10 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
                               : ''
                           }
                         >
-                          {mode === 'diff' ? line : line.replace(/^[-+ ]/, '')}
+                          {mode === 'diff' ? line.replace(/^-/, '−') : line.replace(/^[-+ ]/, '')}
                         </pre>
                       )) ?? t('card:review.binary')}
-                  </div>
+                  </Fragment>
                 ))}
               </div>
             </>
@@ -181,12 +198,15 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
             <b className="green">{'+' + data.files.reduce((sum, f) => sum + f.additions, 0)}</b>
             <b className="red">{'−' + data.files.reduce((sum, f) => sum + f.deletions, 0)}</b>
           </div>
-          {mode === 'diff' && (
-            <>
+        </div>
+        {mode === 'diff' && (
+          <div className="pad">
+            <div className="editor">
+              <ScreenshotCompare />
+            </div>
+            <details>
+              <summary>{t('card:review.comment')}</summary>
               <p className="tiny">{t('card:review.limit')}</p>
-              <div className="editor">
-                <ScreenshotCompare />
-              </div>
               <label>
                 {t('card:review.comment')}
                 <textarea
@@ -207,9 +227,9 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
               </button>
               {send.isSuccess && <p role="status">{t('card:review.sent')}</p>}
               {send.error && <Recovery error={send.error} />}
-            </>
-          )}
-        </div>
+            </details>
+          </div>
+        )}
       </section>
       <section>
         <div className="panel pad">
@@ -225,43 +245,68 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
               <span>{label}</span>
             </div>
           ))}
-          {!current && latest?.result && <p className="tiny">{t('previousRevision')}</p>}
+          {!reviewedRun && latest?.result && <p className="tiny">{t('previousRevision')}</p>}
           {card.acceptance && (
             <p className="tiny">
               {t('card:acceptance')} · {card.acceptance}
             </p>
           )}
           <hr />
-          {canChange && (
-            <>
-              <div className="decide">
-                <button
-                  className="btn primary"
-                  disabled={pending || needsChecks || !['success', 'none'].includes(data.checks)}
-                  onClick={() => setDialog('accept')}
-                >
-                  <Glyph name="Check" size={16} />
-                  {t('accept')}
-                </button>
-                <button
-                  className="btn"
-                  disabled={pending || !latest}
-                  onClick={() => setDialog('revise')}
-                >
-                  <Glyph name="MessageCircle" size={16} />
-                  {t('revise')}
-                </button>
+          {decision ? (
+            <div role="status">
+              <div className="flex">
+                <Glyph name="CircleCheck" />
+                {t(decision.type === 'accept' ? 'accepted' : 'reworkRequested')}
               </div>
-              <p className="tiny">{t('noMerge')}</p>
-            </>
+              <p>{decision.feedback ?? t('pullRemainsOpen')}</p>
+            </div>
+          ) : (
+            canChange && (
+              <>
+                <div className="decide">
+                  <button
+                    className="btn primary"
+                    disabled={pending || needsChecks || !['success', 'none'].includes(data.checks)}
+                    onClick={() => setDialog('accept')}
+                  >
+                    <Glyph name="Check" size={16} />
+                    {t('accept')}
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={pending || !latest}
+                    onClick={() => {
+                      if (!feedback) setFeedback(result?.open_points?.join('\n') ?? '');
+                      setDialog('revise');
+                    }}
+                  >
+                    <Glyph name="MessageCircle" size={16} />
+                    {t('revise')}
+                  </button>
+                </div>
+                <p className="tiny">{t('noMerge')}</p>
+              </>
+            )
           )}
         </div>
       </section>
       {dialog === 'accept' && (
         <Dialog workspace title={t('accept') + '?'} onClose={() => setDialog('')}>
-          <p>{t('confirm')}</p>
+          <p>
+            {result?.open_points?.length
+              ? t('reviewOpenPoints', { points: result.open_points.join(' · ') }) + '. '
+              : ''}
+            {t('confirm')}
+          </p>
           {accept.error && <Recovery error={accept.error} />}
-          <button className="btn primary" disabled={pending} onClick={() => accept.mutate(data)}>
+          <button
+            className="btn primary"
+            disabled={pending}
+            onClick={() => {
+              onDecisionStart();
+              accept.mutate(data);
+            }}
+          >
             {t('finish')}
           </button>
         </Dialog>
@@ -280,12 +325,21 @@ export function ReviewPage({ card, close }: { card: ApiCard; close: () => void }
           <button
             className="btn primary"
             disabled={pending || !feedback.trim()}
-            onClick={() =>
+            onClick={() => {
+              const request = feedback.trim();
+              if (!request) return;
+              onDecisionStart();
               revise.mutate(
-                { type: 'rework', id: latest.id, feedback: feedback.trim() },
-                { onSuccess: close },
-              )
-            }
+                { type: 'rework', id: latest.id, feedback: request },
+                {
+                  onSuccess: () => {
+                    setDecision({ type: 'revise', feedback: request });
+                    onDecision('revise');
+                    setDialog('');
+                  },
+                },
+              );
+            }}
           >
             {t('revise')}
           </button>

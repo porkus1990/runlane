@@ -50,7 +50,14 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       createHostedProvider(repo.provider as 'github' | 'gitea' | 'gitlab', { token, baseUrl }));
   const hooks = options.hooks ?? loadHooks();
 
-  const publish: AfterRun = async ({ assignment, workspace, outcome, emit, signal }) => {
+  const publish: AfterRun = async ({
+    assignment,
+    workspace,
+    outcome,
+    emit,
+    signal,
+    repositoryToken,
+  }) => {
     const { card, project, repo, secrets } = assignment;
     if (!workspace || !repo || outcome.status !== 'succeeded') return outcome;
 
@@ -86,7 +93,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         const names = await mirror(['ls-tree', '-r', '--name-only', workspace.branch]);
         result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
         await test(assignment, workspace, result, openPoints, log, signal);
-        const token = secrets.WERKBANK_GIT_TOKEN;
+        const token = repositoryToken ? await repositoryToken('push') : secrets.WERKBANK_GIT_TOKEN;
         const base = secrets.WERKBANK_GIT_BASE_URL;
         await pushFirst(workspace, tokenFor(repo, workspace.remoteUrl, token, base), signal);
         log(`Erster Commit auf „${workspace.branch}“ gepusht.`);
@@ -112,12 +119,19 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         log(`Ergebnis liegt auf dem Branch „${workspace.branch}“ (nicht gepusht).`);
         return { ...outcome, result };
       }
-      const token = secrets.WERKBANK_GIT_TOKEN;
+      const token = repositoryToken ? await repositoryToken('fetch') : secrets.WERKBANK_GIT_TOKEN;
       const baseUrl = secrets.WERKBANK_GIT_BASE_URL;
       if (repo.provider !== 'local' && !token) {
         throw new Error('Für dieses Repository fehlt ein Token (Verbindung).');
       }
-      await push(workspace, tokenFor(repo, workspace.remoteUrl, token, baseUrl), signal);
+      await push(
+        workspace,
+        tokenFor(repo, workspace.remoteUrl, token, baseUrl),
+        signal,
+        repositoryToken
+          ? async () => tokenFor(repo, workspace.remoteUrl, await repositoryToken('push'), baseUrl)
+          : undefined,
+      );
       log(`Branch „${workspace.branch}“ gepusht.`);
 
       if (repo.provider === 'local') {
@@ -127,12 +141,33 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       const link = options.serverUrl
         ? `${options.serverUrl.replace(/\/+$/, '')}/projects/${project.slug}/${ref}`
         : null;
-      const pr = await publishPr(providerFor(repo, token!, baseUrl), repo, {
-        head: workspace.branch,
-        base: workspace.defaultBranch,
-        title: `${ref}: ${card.title}`,
-        body: prBody(ref, result, link),
-      });
+      const reader = providerFor(
+        repo,
+        repositoryToken ? await repositoryToken('inspect') : token!,
+        baseUrl,
+      );
+      const issue = card.external_ref;
+      const number =
+        issue?.provider === 'github' && issue.type === 'issue'
+          ? /^([^/]+\/[^/#]+)#(\d+)$/.exec(issue.id)
+          : null;
+      const linkedIssue =
+        number?.[1]?.toLowerCase() === `${repo.owner}/${repo.name}`.toLowerCase()
+          ? Number(number[2])
+          : undefined;
+      const pr = await publishPr(
+        reader,
+        repo,
+        {
+          head: workspace.branch,
+          base: workspace.defaultBranch,
+          title: `${ref}: ${card.title}`,
+          body: prBody(ref, result, link, linkedIssue),
+        },
+        repositoryToken
+          ? async () => providerFor(repo, await repositoryToken('pull'), baseUrl)
+          : undefined,
+      );
       signal.throwIfAborted();
       result.pr_url = pr.url;
       log(`Pull Request #${pr.number}: ${pr.url}`);
@@ -206,13 +241,15 @@ async function publishPr(
   provider: GitProvider,
   repo: ProjectRepo,
   pr: { head: string; base: string; title: string; body: string },
+  writer?: () => Promise<GitProvider>,
 ): Promise<PrInfo> {
   const existing = await provider.findPullRequest(repo, pr.head);
-  if (!existing) return provider.openPullRequest(repo, pr);
-  return provider.updatePullRequest(repo, existing.number, { body: pr.body });
+  const target = writer ? await writer() : provider;
+  if (!existing) return target.openPullRequest(repo, pr);
+  return target.updatePullRequest(repo, existing.number, { body: pr.body });
 }
 
-function prBody(ref: string, result: RunResult, link: string | null): string {
+function prBody(ref: string, result: RunResult, link: string | null, linkedIssue?: number): string {
   const parts = [result.summary];
   if (result.tests) {
     const state = result.tests.passed ? 'bestanden' : '**fehlgeschlagen**';
@@ -222,6 +259,7 @@ function prBody(ref: string, result: RunResult, link: string | null): string {
     parts.push(['Offene Punkte:', ...result.open_points.map((p) => `- ${p}`)].join('\n'));
   }
   parts.push(`Closes ${ref}`);
+  if (linkedIssue && Number.isSafeInteger(linkedIssue)) parts.push(`Refs #${linkedIssue}`);
   if (link) parts.push(`Karte: ${link}`);
   return parts.join('\n\n');
 }
@@ -330,6 +368,7 @@ async function push(
   workspace: Workspace,
   token: string | undefined,
   signal: AbortSignal,
+  writeToken?: () => Promise<string | undefined>,
 ): Promise<void> {
   const { mirror, branch, remoteUrl, defaultBranch } = workspace;
   if (branch === defaultBranch) throw new Error('Auf den Standard-Branch wird nie gepusht.');
@@ -349,9 +388,10 @@ async function push(
     if (symref.split('\n').some((line) => line.startsWith(`ref: ${ref}\t`))) {
       throw new Error('Auf den Standard-Branch wird nie gepusht.');
     }
+    const writeEnv = writeToken ? gitEnv(authEnv(remoteUrl, await writeToken())) : env;
     await git(clean, ['push', '--quiet', '--no-verify', '--', remoteUrl, `${ref}:${ref}`], {
       signal,
-      env,
+      env: writeEnv,
     });
   });
 }

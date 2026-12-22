@@ -2,7 +2,14 @@
 
 [English](docs/en/changelog.md)
 
-## 0.1.0-alpha.2 in Vorbereitung
+## 0.1.0-alpha.3 · Lokaler Kandidat
+
+- Runner 0.5.0 und plattformspezifische Starter. Für GitHub App und Berechtigungsprüfungen alle Runner aktualisieren.
+- Durchsuchbare Einstellungen, projektabhängige Aktionen im Posteingang, kleinere Seitenabrufe und separat geladene Ansichten.
+- GitHub App, n8n, Ticketabgleich, versionsgebundene Wissensquellen, Antworten im Chat und externe Alarme. Anbieterprüfung bisher mit Testdaten.
+- Zusätzliche Sicherungen vor wiederholtem Versand sowie nach fehlgeschlagenen oder unterbrochenen CLI-Läufen.
+
+## 0.1.0-alpha.2 · Lokaler Kandidat
 
 - Der eingebaute Runner ist standardmäßig aus. Vor der Migration [Umstieg und Teamzugriff](docs/enterprise.md) lesen. Das Upgrade beendet bestehende Sitzungen.
 - Projektrollen, projektgebundene Tokens, SSO, widerrufbare Sitzungen und Sandbox für Plugin-Seiten.

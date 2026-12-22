@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { PublicConnection } from '@werkbank/shared';
 import { api, errorText } from '../../lib/api.ts';
-import { Button } from '../Button.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Field } from '../Field.tsx';
 import {
@@ -12,14 +12,28 @@ import {
   useInvalidateConnections,
 } from '../connections/ConnectionAccount.tsx';
 
+export function ProviderActionsLink({ type, close }: { type: string; close: () => void }) {
+  const { t } = useTranslation('flows');
+  const hash = type === 'github' || type === 'n8n' ? 'settings-automation-links' : 'settings-flows';
+  return (
+    <p className="tiny">
+      <Link to="/settings" hash={hash} className="underline" onClick={close}>
+        {t('actions')}
+      </Link>
+    </p>
+  );
+}
+
 export function Connect({
   type,
   name,
+  icon,
   accounts,
   close,
 }: {
   type: string;
   name: string;
+  icon: ReactNode;
   accounts: PublicConnection[];
   close: () => void;
 }) {
@@ -41,8 +55,8 @@ export function Connect({
     onSettled: invalidate,
   });
   return (
-    <Dialog workspace title={name} onClose={close}>
-      <p>{t('verifyOnly')}</p>
+    <Dialog workspace title={name} titleIcon={icon} onClose={close}>
+      <p>{t(type)}</p>
       {accounts.length > 0 ? (
         <ul className="space-y-2">
           {accounts.map((connection) => (
@@ -51,10 +65,10 @@ export function Connect({
         </ul>
       ) : (
         <form
-          className="flex flex-col gap-3"
+          className="connector-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!save.isPending && label.trim()) save.mutate();
+            if (!save.isPending && label.trim() && secret.trim().length >= 8) save.mutate();
           }}
         >
           <ConnectionAccess type={type} />
@@ -96,16 +110,17 @@ export function Connect({
             value={secret}
             onChange={(event) => setSecret(event.target.value)}
           />
-          <Button
-            className="self-start"
+          <button
+            className="btn primary"
             disabled={save.isPending || !label.trim() || secret.trim().length < 8}
             type="submit"
           >
             {t(save.isPending ? 'connections:actions.checking' : 'connect')}
-          </Button>
+          </button>
         </form>
       )}
       {save.error && <p role="alert">{errorText(t, save.error)}</p>}
+      <ProviderActionsLink type={type} close={close} />
     </Dialog>
   );
 }

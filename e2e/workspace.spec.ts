@@ -173,7 +173,9 @@ test('integrations use live providers, preserve unchecked status and open the co
     await expect(page.getByRole('heading', { name: 'Gmail' })).toHaveCount(0);
     await expect(page.getByRole('article')).toHaveCount(4);
     await page.getByRole('button', { name: /GitHub ·/ }).click();
-    await expect(page.getByRole('dialog').getByRole('combobox').first()).toHaveValue('github');
+    const github = page.getByRole('dialog', { name: 'GitHub', exact: true });
+    await expect(github.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
+    await expect(github.locator('input[type=password]')).toBeVisible();
     await page.keyboard.press('Escape');
   }
   const result = await page.request.post('/api/connections', {

@@ -18,7 +18,7 @@
   },
   "scopes": {
     "title": "Die aktiven Plugins brauchen diese Rechte:",
-    "none": "Noch kein aktives Plugin braucht Google. Aktiviere zuerst eines unter „Plugins“."
+    "none": "Keine Google-Rechte für Plugins angefordert. Für Drive und Docs den Lesezugriff beim Verbinden wählen."
   },
   "form": {
     "add": "Google-Client anlegen",
@@ -32,7 +32,11 @@
     "error": "Fehler – neu verbinden",
     "missing": "Es fehlen Rechte für aktive Plugins. Bitte erneut verbinden."
   },
-  "actions": { "connect": "Verbinden", "reconnect": "Neu verbinden", "check": "Prüfen" },
+  "actions": {
+    "connect": "Verbinden",
+    "reconnect": "Neu verbinden",
+    "check": "Prüfen"
+  },
   "outcome": {
     "ok": "Google ist verbunden.",
     "denied": "Die Anmeldung wurde bei Google abgebrochen.",

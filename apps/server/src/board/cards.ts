@@ -73,6 +73,7 @@ export function createCard(
   project: Project,
   input: CardCreate & Partial<Position>,
   actor: Actor,
+  externalRef?: NonNullable<Card['external_ref']>,
 ): ApiCard {
   const { after_id = null, before_id = null, ...rest } = input;
   const values = cardCreateSchema.parse(rest);
@@ -86,6 +87,7 @@ export function createCard(
       : undefined;
     const created = repos.cards.create({
       ...values,
+      ...(externalRef ? { external_ref: externalRef } : {}),
       depends_on,
       project_id: project.id,
       ...(sort === undefined ? {} : { sort }),
@@ -162,17 +164,20 @@ export function updateCard(
   cardId: string,
   patch: CardUpdate,
   actor: Actor,
+  source?: NonNullable<Card['external_ref']>,
 ): ApiCard {
   const { card, project } = findCard(ctx, cardId);
   const changed = Object.entries(patch).filter(
     ([key, value]) =>
       value !== undefined && JSON.stringify(value) !== JSON.stringify(card[key as keyof Card]),
   );
-  if (changed.length === 0) return apiCard(project, card);
+  const relink = source && JSON.stringify(card.external_ref) !== JSON.stringify(source);
+  if (changed.length === 0 && !relink) return apiCard(project, card);
 
   const values = Object.fromEntries(changed) as CardUpdate;
   if (values.schedule) checkSchedule(values.schedule);
   const fields = changed.map(([key]) => key).filter((key) => key !== 'archived');
+  if (relink) fields.push('external_ref');
   const updated = transaction(ctx, (repos) => {
     if (values.depends_on) {
       values.depends_on = checkDependencies(repos, project.id, card.id, values.depends_on);
@@ -184,6 +189,7 @@ export function updateCard(
         : undefined;
     const row = repos.cards.update(card.id, {
       ...(values as Partial<Card>),
+      ...(relink ? { external_ref: source } : {}),
       ...(sort === undefined ? {} : { sort }),
     })!;
     const event = (type: string, payload: JsonRecord = {}) =>

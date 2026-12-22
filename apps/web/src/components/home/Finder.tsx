@@ -61,7 +61,7 @@ function Finder({ close }: { close: () => void }) {
               to={'/tasks/' + slugs.get(c.project_id) + '/' + c.ref}
               onClick={close}
             >
-              {c.title} · {c.ref}
+              {c.title + ' · ' + c.ref}
             </Link>
           ))}
         {[

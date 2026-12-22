@@ -19,10 +19,17 @@ import {
   type IssueInfo,
   type RepoRef,
 } from '@werkbank/providers';
-import type { Card, CardUpdate, Column, Project, ProjectRepo } from '@werkbank/shared';
+import type { Actor, Card, CardUpdate, Column, Project, ProjectRepo } from '@werkbank/shared';
 import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
 import { apiCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
+import { AppError } from '../errors.ts';
+import {
+  appSelection,
+  githubAppProviderFetch,
+  githubAppToken,
+  isGithubApp,
+} from '../git/github-app.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
 import { ISSUE_SYNC_ACTOR } from './actor.ts';
 
@@ -116,7 +123,7 @@ export class IssueSyncService {
         if (wanted && issueKey(repo.owner, repo.name, 0) !== issueKey(wanted.owner, wanted.name, 0))
           continue;
         try {
-          const provider = this.#provider(providers, repo);
+          const provider = await this.#provider(providers, repo, mode);
           if (!provider) {
             result.errors.push(`${repo.owner}/${repo.name}: Keine GitHub-Verbindung gewählt.`);
             continue;
@@ -135,10 +142,25 @@ export class IssueSyncService {
     return result;
   }
 
-  #provider(cache: Map<string, GitProvider>, repo: ProjectRepo): GitProvider | null {
+  async #provider(
+    cache: Map<string, GitProvider>,
+    repo: ProjectRepo,
+    mode: Mode,
+  ): Promise<GitProvider | null> {
     const all = repo.connection_id ? [] : this.#ctx.repos.connections.listByType('github');
     const id = repo.connection_id ?? (all.length === 1 ? all[0]!.id : null);
     if (!id) return null;
+    if (isGithubApp(this.#ctx, id)) {
+      const token = await githubAppToken(
+        this.#ctx,
+        id,
+        repo,
+        { actor: 'system', purpose: 'git.issues' },
+        mode === 'two_way' ? 'issues' : 'read',
+      );
+      return createGithubProvider({ token, fetcher: githubAppProviderFetch(this.#ctx, id, repo) });
+    }
+    if (this.#ctx.repos.connections.get(id)?.type !== 'github') return null;
     let provider = cache.get(id);
     if (!provider) {
       const token = this.#ctx.connections.getSecret(id, {
@@ -177,6 +199,29 @@ export class IssueSyncService {
         await this.#mirror(provider, project, repo, issue, cardId);
       }
     }
+  }
+
+  /** Import one explicitly selected issue through the same link as the optional mirror. */
+  importSelected(project: Project, repo: ProjectRepo, issue: IssueInfo, actor: Actor) {
+    if (!repo.connection_id)
+      throw new AppError(409, 'github-app.not_bound', 'Repository nicht verbunden.');
+    appSelection(this.#ctx, repo.connection_id, repo);
+    return this.#ctx.db.transaction(() => {
+      const key = issueKey(repo.owner, repo.name, issue.number);
+      const existing = this.#ctx.repos.cards
+        .search({ project_id: project.id })
+        .find((card) => linkedIssue(card) === key);
+      if (existing) return { card: existing, created: false };
+      const id = this.#import(project, repo, issue);
+      if (!id) throw new AppError(409, 'github-app.no_columns', 'Das Projekt hat keine Spalten.');
+      this.#ctx.repos.auditLog.create({
+        actor,
+        action: 'github-app.issue_imported',
+        target: id,
+        details: { repository_id: repo.id, issue: issue.number },
+      });
+      return { card: this.#ctx.repos.cards.get(id)!, created: true };
+    });
   }
 
   #import(project: Project, repo: ProjectRepo, issue: IssueInfo): string | null {

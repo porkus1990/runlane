@@ -8,6 +8,11 @@ import { createHash, randomBytes } from 'node:crypto';
 import { AppError } from '../errors.ts';
 import { result, type CheckResult } from './types.ts';
 
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
+export const includesDocuments = (scopes: string[]) =>
+  scopes.some((scope) =>
+    /^https:\/\/www\.googleapis\.com\/auth\/(drive|documents)(\.|$)/.test(scope),
+  );
 export const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
@@ -48,7 +53,7 @@ export function authorizationUrl(options: {
     // `offline` plus `consent` so that Google hands out a refresh token every time.
     access_type: 'offline',
     prompt: 'consent',
-    include_granted_scopes: 'true',
+    include_granted_scopes: 'false',
     state: options.state,
     code_challenge: options.challenge,
     code_challenge_method: 'S256',
@@ -69,6 +74,7 @@ async function tokenRequest(
   let response: Response;
   try {
     response = await fetcher(TOKEN_URL, {
+      redirect: 'error',
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(body).toString(),

@@ -57,6 +57,7 @@ const projects: FastifyPluginAsync = async (app) => {
         )
         .map((p) => ({
           ...p,
+          ...permissions(ctx, request.auth, p.id),
           card_counts: Object.fromEntries(
             counts.filter((c) => c.project_id === p.id).map((c) => [c.role, c.count]),
           ),
@@ -99,25 +100,26 @@ const projects: FastifyPluginAsync = async (app) => {
   /** Everything the board page needs in one request. */
   app.get<Id>('/api/projects/:id/board', async (request) => {
     const project = findProject(ctx, request.params.id);
-    const { view, offset } = parse(
+    const { view, offset, limit } = parse(
       z.object({
         view: z.literal('compact').optional(),
+        limit: z.coerce.number().int().min(1).max(1000).default(500),
         offset: z.coerce.number().int().min(0).max(1e8).default(0),
       }),
       request.query,
     );
     if (view === 'compact') {
-      const rows = repos.cards.board(project.id, offset, 501);
+      const rows = repos.cards.board(project.id, offset, limit + 1);
       return {
         ...permissions(ctx, request.auth, project.id),
         ...details(project),
-        cards: rows.slice(0, 500).map((row) => ({
+        cards: rows.slice(0, limit).map((row) => ({
           ...row,
           project_id: project.id,
           ref: cardRef(project, row),
           schedule: !!row.schedule,
         })),
-        next: rows.length > 500 ? offset + 500 : null,
+        next: rows.length > limit ? offset + limit : null,
       };
     }
     const cards = repos.cards.search({ project_id: project.id, archived: false });

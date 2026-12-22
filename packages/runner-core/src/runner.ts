@@ -82,6 +82,7 @@ export interface RunnerOptions {
     outcome: RunOutcome;
     emit: (event: RunEventData) => void;
     signal: AbortSignal;
+    repositoryToken?: (capability: 'fetch' | 'inspect' | 'push' | 'pull') => Promise<string>;
   }) => Promise<RunOutcome>;
   /** The server rejected the runner for good (token, protocol version, replaced). */
   onFatal?: (message: string) => void;
@@ -609,6 +610,39 @@ export class RunnerAgent {
           },
           emit: (event) => this.#emit(run, event),
           signal: run.abort.signal,
+          ...(assignment.secrets.WERKBANK_GIT_GRANT
+            ? {
+                repositoryToken: async (capability) => {
+                  const server = this.#connection?.serverUrl;
+                  const path = assignment.secrets.WERKBANK_GIT_GRANT_PATH;
+                  if (!server || path !== '/api/runner-git/credential')
+                    throw new Error('Der GitHub-App-Zugang für den Lauf ist nicht erreichbar.');
+                  const response = await fetch(server.replace(/\/+$/, '') + path, {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${assignment.secrets.WERKBANK_GIT_GRANT}`,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ capability }),
+                    redirect: 'error',
+                    signal: AbortSignal.any([run.abort.signal, AbortSignal.timeout(15_000)]),
+                  });
+                  if (!response.ok) {
+                    await response.body?.cancel().catch(() => {});
+                    throw new Error(
+                      response.status === 403
+                        ? 'GitHub-App-Zugriff verweigert. Prüfe die Repository-Freigabe und App-Rechte.'
+                        : 'Der GitHub-App-Zugang für den Lauf ist nicht erreichbar.',
+                    );
+                  }
+                  const { token } = (await response.json()) as { token?: string };
+                  if (!token || typeof token !== 'string')
+                    throw new Error('GitHub-App-Zugang fehlt.');
+                  run.redactor.addSecret(token);
+                  return token;
+                },
+              }
+            : {}),
         });
       }
     } catch (error) {

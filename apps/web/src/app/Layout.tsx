@@ -262,7 +262,7 @@ export function Layout() {
         {notice}
       </div>
       {menu && (
-        <Dialog title={t('nav.label')} onClose={close} workspace>
+        <Dialog title={t('appName')} accessibleTitle={t('nav.label')} onClose={close} workspace>
           {nav(true)}
         </Dialog>
       )}
@@ -301,7 +301,11 @@ export function Layout() {
         </Dialog>
       )}
       {create && <NewProjectDialog onClose={() => setCreate(false)} />}
-      {task && <NewTask projects={projects} initial={project?.slug} close={() => setTask(false)} />}
+      {task && (
+        <Notice.Provider value={setNotice}>
+          <NewTask projects={projects} initial={project?.slug} close={() => setTask(false)} />
+        </Notice.Provider>
+      )}
     </div>
   );
 }

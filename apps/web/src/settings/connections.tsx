@@ -136,7 +136,16 @@ function AddForm({ type }: { type: Type }) {
 }
 
 /** Kept by the notification settings (AP 3.5), which have their own section. */
-const INTERNAL = ['webpush', 'ntfy', 'smtp', 'google'];
+const INTERNAL = [
+  'github_app',
+  'automation_webhook',
+  'slack',
+  'teams',
+  'webpush',
+  'ntfy',
+  'smtp',
+  'google',
+];
 
 interface LoginInfo {
   status: 'chatgpt' | 'apiKey' | 'signedOut' | 'unknown' | 'unavailable';
@@ -198,6 +207,30 @@ function CodexStatus({ selected, apiRuns }: { selected: boolean; apiRuns: boolea
         </details>
       )}
     </div>
+  );
+}
+
+export function ProviderConnections({
+  type,
+  accounts,
+}: {
+  type: Type;
+  accounts: PublicConnection[];
+}) {
+  const { t } = useTranslation('connections');
+  if (!accounts.length) return <AddForm type={type} />;
+  return (
+    <>
+      <ul className="flex flex-col gap-2">
+        {accounts.map((connection) => (
+          <ConnectionAccount key={connection.id} connection={connection} checkable />
+        ))}
+      </ul>
+      <details className="mt-3">
+        <summary>{t('form.addAccount')}</summary>
+        <AddForm type={type} />
+      </details>
+    </>
   );
 }
 

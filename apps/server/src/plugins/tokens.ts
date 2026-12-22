@@ -2,6 +2,8 @@
  * Tickets with which the gateway of a run fetches access tokens. Kept in memory: a ticket is only
  * valid while its run is active, and `redeem` tickets work once.
  */
+import { includesDocuments } from '../connections/google.ts';
+import { revision } from '../flows/http.ts';
 import { randomBytes } from 'node:crypto';
 import { isFinalStatus } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
@@ -12,6 +14,7 @@ interface Entry {
   runId: string;
   connectionId: string;
   once: boolean;
+  stamp: string;
 }
 
 /** The public address first; loopback covers the embedded runner if that is not reachable. */
@@ -41,7 +44,7 @@ function createPluginTokens(ctx: AppContext) {
       for (const [ticket, entry] of entries) {
         if (!active(entry.runId)) entries.delete(ticket);
       }
-      return add({ runId, connectionId, once: true });
+      return add({ runId, connectionId, stamp: revision(ctx, connectionId), once: true });
     },
 
     /** `null` if the ticket is unknown, spent or its run is over. */
@@ -50,11 +53,17 @@ function createPluginTokens(ctx: AppContext) {
       if (!entry) return null;
       // Spent before the first await, so that it cannot be used twice in parallel.
       if (entry.once) entries.delete(ticket);
-      if (!active(entry.runId)) return null;
+      const valid = () =>
+        active(entry.runId) &&
+        !!ctx.repos.connections.get(entry.connectionId)?.secret_ref &&
+        !includesDocuments(ctx.connections.get(entry.connectionId).scopes) &&
+        entry.stamp === revision(ctx, entry.connectionId);
+      if (!valid()) return null;
       const access_token = await ctx.connections.googleAccessToken(entry.connectionId, {
         actor: `agent:${entry.runId}`,
         purpose: 'plugin.run',
       });
+      if (!valid()) return null;
       const renew = entry.once ? add({ ...entry, once: false }) : ticket;
       return { access_token, renew };
     },

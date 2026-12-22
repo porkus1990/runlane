@@ -41,6 +41,7 @@
     "add": "Add connection",
     "type": "Service",
     "name": "Name",
+    "addAccount": "Add another account",
     "secretGithub": "Token",
     "secretGithubHint": "Fine-grained token (github.com → Settings → Developer settings). Grant “Read and write” for Contents, Pull requests and Issues.",
     "secretAnthropic": "API key",
@@ -106,6 +107,7 @@
     "api": "api"
   },
   "errors": {
+    "managed": "Manage this connection in its dedicated settings.",
     "invalid_repository": "Use “owner/name” for the repository.",
     "claude_token": "Runlane does not store subscription tokens from claude.ai. Use an API key or sign in to Claude Code on the runner.",
     "decrypt_failed": "The secret could not be decrypted. Check the vault key.",
@@ -131,19 +133,21 @@
       "gitea": "Repository and permission checks",
       "anthropic": "Model list check",
       "openai": "Model list check",
-      "google": "Mail and calendar reads with enabled plugins and granted scopes",
-      "linear": "User profile check",
-      "sentry": "Organization check",
+      "google": "Mail and calendar reads with enabled plugins and granted scopes. Optional read-only access to Drive and Docs.",
+      "linear": "Profile and selected issues",
+      "sentry": "Organizations and selected issue groups",
       "n8n": "Workflow list check",
-      "googledrive": "Account ID check",
-      "notion": "Bot profile check",
-      "jira": "User profile check"
+      "googledrive": "Account ID and selected documents",
+      "notion": "Bot profile and selected pages",
+      "jira": "Profile and selected issues"
     },
     "writes": {
       "github": "Branch pushes, pull requests and issue updates with the required permissions",
       "gitlab": "Branch pushes, merge requests and issue updates with the required permissions",
       "gitea": "Branch pushes, pull requests and issue updates with the required permissions",
-      "google": "Mail and event creation with enabled plugins and scopes. Approval previews show the destination and content before sending."
+      "google": "Mail and event creation with enabled plugins and scopes. Approval previews show the destination and content before sending.",
+      "linear": "Outcome comment after preview confirmation",
+      "jira": "Outcome comment after preview confirmation"
     },
     "readVerified": "Read access for the account check was verified."
   },

@@ -63,9 +63,9 @@ try {
       return { bytes, rows, ms: Math.round(performance.now() - start) };
     }
     const board = await api('projects/projekt-a/board');
-    const compact = await pages('projects/projekt-a/board?view=compact', 'cards');
+    const compact = await pages('projects/projekt-a/board?view=compact&limit=1000', 'cards');
     const workspace = await api('workspace');
-    const list = await pages('workspace?view=compact', 'rows');
+    const list = await pages('workspace?view=compact&limit=1000', 'rows');
     const totals = await api('workspace?view=counts');
     assert.equal(totals.data.count, workspace.data.cards.filter(attention).length);
     assert.deepEqual(

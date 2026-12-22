@@ -18,7 +18,7 @@ import { attention, workspaceQuery, type WorkCard } from '../board/workspace.ts'
 import { AgentIcon, Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { Badge, WorkBadge } from '../components/home/Overview.tsx';
 import { Dialog } from '../components/Dialog.tsx';
-import { Repositories } from '../components/project/ProjectSettings.tsx';
+import { TaskRepository } from '../components/project/TaskRepository.tsx';
 import { useQuestion } from '../components/card/Comments.tsx';
 import { ReviewPage } from '../components/card/ReviewPage.tsx';
 import { Recovery } from '../components/Recovery.tsx';
@@ -45,6 +45,8 @@ function Task() {
   const work = useQuery(workspaceQuery);
   useLiveRuns();
   const item = detail.data && work.data?.byId.get(detail.data.card.id);
+  const [reviewDecision, setReviewDecision] = useState<'accept' | 'revise'>();
+  const [keepReview, setKeepReview] = useState(false);
   const capacity = useQuery({ ...cardRunsQuery(ref), enabled: !!item?.blocked }).data?.capacity;
   const back = () =>
     router.history.canGoBack() ? router.history.back() : void navigate({ to: '/board' });
@@ -71,7 +73,7 @@ function Task() {
     capacity.status !== 'offline';
   const edit = '/projects/' + slug + '/' + ref;
   const review =
-    (attention(item) === 'review' || requestedReview) &&
+    (attention(item) === 'review' || requestedReview || keepReview) &&
     card.pr?.state === 'open' &&
     /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(card.pr.url) &&
     (!board.data.permissions || board.data.permissions.review);
@@ -89,10 +91,14 @@ function Task() {
             {ref}
           </Link>
         </em>
-        {ready ? (
+        {reviewDecision === 'revise' ? (
+          <Badge text={t('reworkRequested')} color="green" />
+        ) : ready ? (
           <Badge text={t('startReady')} color="green" />
         ) : item.status === 'running' ? (
           <Badge text={t('runs:status.running')} color="green" />
+        ) : !item.status && !item.scheduled && !attention(item) && item.role !== 'done' ? (
+          <Badge text={t('draft')} color="green" />
         ) : (
           <WorkBadge card={item} />
         )}
@@ -102,7 +108,12 @@ function Task() {
         <ExternalReview detail={detail.data} owner={!board.data.permissions} />
       )}
       {review ? (
-        <ReviewPage key={ref} card={card} close={back} />
+        <ReviewPage
+          key={ref}
+          card={card}
+          onDecisionStart={() => setKeepReview(true)}
+          onDecision={setReviewDecision}
+        />
       ) : (
         <TaskBody key={ref} detail={detail.data} board={board.data} item={item} />
       )}
@@ -190,6 +201,19 @@ function TaskBody({
   const runners = useQuery({ ...runnersQuery, enabled: owner, refetchInterval: 15000 });
   const assigned = card.agent_config.runner_selector?.runner_id ?? board.project.defaults.runner;
   const runner = runners.data?.find((r) => r.id === assigned || r.name === assigned);
+  const eligibleRunners =
+    runners.data?.filter((r) => r.status !== 'offline' && cap?.eligible?.includes(r.id)) ?? [];
+  const login = useQuery({
+    queryKey: ['codex-login'],
+    queryFn: () => api<{ status: string }>('/connections/codex-login'),
+    enabled: owner && item.blocked && runner?.kind === 'embedded' && executor === 'codex-cli',
+    retry: false,
+    staleTime: 15000,
+  });
+  const signedIn =
+    runner?.kind === 'embedded' &&
+    executor === 'codex-cli' &&
+    ['chatgpt', 'apiKey'].includes(login.data?.status ?? '');
   const [selection, setSelection] = useState('');
   const repo = board.repos.find((r) => r.primary) ?? board.repos[0];
   const auto = useAutomation(owner);
@@ -198,6 +222,10 @@ function TaskBody({
   const config = useUpdateAgentConfig(card.ref);
   const action = useRunAction();
   const { waiting, question } = useQuestion(detail);
+  const googleQuestion =
+    !!question?.body && /google/i.test(question.body) && /mail|login|anmeld/i.test(question.body);
+  const putContext = (context: string) =>
+    setText((draft) => [draft.trim(), context].filter(Boolean).join('\n\n').slice(0, 600));
   const close = () => setDialog('');
   const steps = [
     {
@@ -236,7 +264,9 @@ function TaskBody({
             hint: t('runnerHint', { agent }),
             action: t('choose'),
             done: runner?.name,
-            value: agent + ' · ' + t('home:desk.' + cap.status),
+            value: signedIn
+              ? t('agentSignedIn', { agent })
+              : agent + ' · ' + t('home:desk.' + cap.status),
           },
         ]
       : []),
@@ -281,8 +311,15 @@ function TaskBody({
           </>
         ) : (
           <p>
-            {card.ref} ·{' '}
-            {waiting ? t('question') : latest ? t('runs:status.' + latest.status) : t('draft')}
+            {card.ref +
+              ' · ' +
+              (waiting
+                ? t('question')
+                : item.accepted
+                  ? t('accepted')
+                  : latest
+                    ? t('runs:status.' + latest.status)
+                    : t('draft'))}
           </p>
         )}
         <p>{time(card.created_at) + ' · ' + t('created')}</p>
@@ -337,8 +374,10 @@ function TaskBody({
                   <button
                     className={'btn ' + (i === steps.findIndex((x) => !x.ok) ? 'primary' : '')}
                     onClick={() => {
-                      setSelection(runner?.id ?? '');
-                      setText(card.body);
+                      setSelection(
+                        runner?.id ?? (eligibleRunners.length === 1 ? eligibleRunners[0]!.id : ''),
+                      );
+                      setText(s.id === 'body' && !card.body.trim() ? card.acceptance : card.body);
                       setDialog(s.id);
                     }}
                   >
@@ -349,13 +388,11 @@ function TaskBody({
             ))}
             <div className="between start">
               <span>
-                {auto.data?.paused
-                  ? t('runs:paused')
-                  : runs.data?.waiting_for.length
-                    ? t('dependencies')
-                    : ready
-                      ? [agent, runner?.name].filter(Boolean).join(' · ')
-                      : t('noQueue')}
+                {runs.data?.waiting_for.length
+                  ? t('dependencies')
+                  : ready
+                    ? [agent, runner?.name].filter(Boolean).join(' · ')
+                    : t('noQueue')}
               </span>
               <button
                 className="btn primary"
@@ -414,9 +451,7 @@ function TaskBody({
             </Dialog>
           )}
           {dialog === 'repo' && (
-            <Dialog title={t('project:link')} onClose={close}>
-              <Repositories project={board.project} repos={board.repos} onLinked={close} />
-            </Dialog>
+            <TaskRepository project={board.project} repos={board.repos} close={close} />
           )}
           {dialog === 'runner' && (
             <Dialog workspace title={t('assign')} onClose={close}>
@@ -425,19 +460,19 @@ function TaskBody({
                 {t('availableRunner')}
                 <select value={selection} onChange={(e) => setSelection(e.target.value)}>
                   <option value="">–</option>
-                  {runners.data
-                    ?.filter((r) => r.status !== 'offline' && cap?.eligible?.includes(r.id))
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} · {agent} · {t('home:desk.' + r.status)}
-                      </option>
-                    ))}
+                  {eligibleRunners.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} · {agent} · {t('home:desk.' + r.status)}
+                    </option>
+                  ))}
                 </select>
               </label>
               {config.error && <Recovery error={config.error} />}
-              <Link className="btn" to="/agents" hash="runners">
-                {t('setup')}
-              </Link>
+              {eligibleRunners.length === 0 && (
+                <Link className="btn" to="/agents" hash="runners">
+                  {t('setup')}
+                </Link>
+              )}
               <button
                 className="btn primary"
                 disabled={!selection || !cap?.eligible?.includes(selection) || config.isPending}
@@ -465,25 +500,56 @@ function TaskBody({
   return (
     <div className="grid detail">
       <div className="panel pad shrink">
-        <h2>{waiting ? t('asks', { agent }) : !latest ? t('card:body') : t('status')}</h2>
+        <h2>
+          {waiting
+            ? t('asks', { agent })
+            : item.accepted
+              ? t('runs:result.title')
+              : !latest
+                ? t('card:body')
+                : t('status')}
+        </h2>
         <p>{question?.body || latest?.result?.summary || card.body || t('emptyBody')}</p>
         {waiting && canEdit ? (
           <>
             <div className="options">
-              {question?.body &&
-                /google/i.test(question.body) &&
-                /mail|login|anmeld/i.test(question.body) && (
-                  <>
-                    <button className="btn" onClick={() => setText(t('keepGoogle'))}>
+              {googleQuestion ? (
+                <>
+                  <button className="btn" onClick={() => setText(t('keepGoogle'))}>
+                    <Glyph name="Check" size={16} />
+                    {t('keep')}
+                  </button>
+                  <button className="btn" onClick={() => setText(t('onlyMail'))}>
+                    <Glyph name="Minus" size={16} />
+                    {t('mail')}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      putContext(
+                        [
+                          board.project.name + ' · ' + card.ref + ' · ' + card.title,
+                          card.body.trim(),
+                        ]
+                          .filter(Boolean)
+                          .join('\n'),
+                      )
+                    }
+                  >
+                    <Glyph name="FileText" size={16} />
+                    {t('insertTaskContext')}
+                  </button>
+                  {!!card.acceptance?.trim() && (
+                    <button className="btn" onClick={() => putContext(card.acceptance)}>
                       <Glyph name="Check" size={16} />
-                      {t('keep')}
+                      {t('insertAcceptance')}
                     </button>
-                    <button className="btn" onClick={() => setText(t('onlyMail'))}>
-                      <Glyph name="Minus" size={16} />
-                      {t('mail')}
-                    </button>
-                  </>
-                )}
+                  )}
+                </>
+              )}
             </div>
             <label>
               {t('reply')}

@@ -974,6 +974,18 @@ body:has(.rl) {
     background: #201c154d;
     backdrop-filter: blur(3px);
   }
+  .dialog-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .connector-form > .flex {
+    align-items: stretch;
+    gap: 0;
+  }
+  .connector-form > .flex label {
+    margin-bottom: 0;
+  }
   label {
     display: block;
     font-weight: 560;
@@ -1001,9 +1013,30 @@ body:has(.rl) {
     margin-top: 13px;
     width: 100%;
   }
-  dialog.rl-modal #q,
-  dialog.rl-modal .side:scope {
+  dialog.rl-modal #q {
     margin-top: 20px;
+  }
+  dialog.rl-modal :is(.sidebody, .foot) {
+    display: contents;
+  }
+  dialog.rl-modal .sidebody small {
+    display: inline;
+    color: inherit;
+    margin: 0;
+    font-size: smaller;
+    font-weight: normal;
+    letter-spacing: inherit;
+    text-transform: none;
+  }
+  dialog.rl-modal .foot .nav {
+    font-size: inherit;
+  }
+  dialog.rl-modal .foot .sep {
+    margin: 20px 0;
+  }
+  dialog.rl-modal .dialog-close:focus {
+    outline: 3px solid #bc6c11;
+    outline-offset: 3px;
   }
   #results {
     margin-top: 12px;
@@ -1733,7 +1766,8 @@ body:has(.rl) {
 }
 /* Match the native placeholder tone used by the workspace reference. */
 .rl dialog.rl-modal input::placeholder,
-.rl dialog.rl-modal textarea::placeholder {
+.rl dialog.rl-modal textarea::placeholder,
+.rl main:not(.editor) textarea::placeholder {
   color: #757575;
   opacity: 1;
 }

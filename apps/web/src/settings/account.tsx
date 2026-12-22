@@ -1,3 +1,4 @@
+import { FlowReviews } from '../components/FlowReviews.tsx';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { defineSection } from '../app/section.ts';
@@ -23,6 +24,7 @@ function Account() {
   return (
     <>
       <p>{t('account.signedInAs', { name: me.data.name, email: me.data.email })}</p>
+      {me.data.role === 'member' && <FlowReviews />}
       <h3 className="font-medium">{t('team.sessions')}</h3>
       {failure && <p role="alert">{errorText(t, failure)}</p>}
       {sessions.data?.sessions.map((s) => (

@@ -12,9 +12,10 @@ import { TRIGGER_JOB } from '../runs/triggers.ts';
 const workspace: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   app.get('/api/workspace', async (request) => {
-    const { view, offset } = parse(
+    const { view, offset, limit } = parse(
       z.object({
         view: z.enum(['compact', 'counts']).optional(),
+        limit: z.coerce.number().int().min(1).max(1000).default(500),
         offset: z.coerce.number().int().min(0).max(1e8).default(0),
       }),
       request.query,
@@ -29,7 +30,10 @@ const workspace: FastifyPluginAsync = async (app) => {
     const pending = new Set(ctx.repos.jobs.listByType(TRIGGER_JOB).map((j) => j.payload.card_id));
     const withRepo = new Set(ctx.repos.projectRepos.list().map((r) => r.project_id));
     const cards = ctx.repos.cards
-      .workspace([...projects.keys()], view === 'compact' ? { offset, limit: 501 } : undefined)
+      .workspace(
+        [...projects.keys()],
+        view === 'compact' ? { offset, limit: limit + 1 } : undefined,
+      )
       .map((row) => {
         const { id, project_id, title, role, status, trigger, kind } = row;
         const project = projects.get(project_id)!;
@@ -73,8 +77,8 @@ const workspace: FastifyPluginAsync = async (app) => {
       };
     if (view === 'compact')
       return {
-        rows: cards.slice(0, 500).map(packWork),
-        next: cards.length > 500 ? offset + 500 : null,
+        rows: cards.slice(0, limit).map(packWork),
+        next: cards.length > limit ? offset + limit : null,
       };
     return { cards };
   });

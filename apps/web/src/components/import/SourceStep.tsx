@@ -7,7 +7,7 @@ import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
 import { Panel } from '../Panel.tsx';
 import { Select } from '../Select.tsx';
-import { useRunners } from './api.ts';
+import { importReposQuery, useRunners } from './api.ts';
 import { repoLabel, type Candidate, type Import, type ImportRepo } from './types.ts';
 
 const SOURCES = ['github', 'list', 'folders'] as const;
@@ -175,8 +175,7 @@ export function SourceStep({ onCreated }: { onCreated: (id: string) => void }) {
     });
 
   const listed = useQuery({
-    queryKey: ['import-repos', connection],
-    queryFn: () => api<{ repos: Candidate[] }>(`/import/repos?connection_id=${connection}`),
+    ...importReposQuery(connection),
     enabled: source === 'github' && !!connection,
   });
   const resolve = useMutation({

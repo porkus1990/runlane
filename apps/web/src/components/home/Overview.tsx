@@ -81,18 +81,28 @@ export function Overview({
   const count = cards.filter((c) => c.status && isWorking(c.status)).length;
   const approvalsByCard = new Map(approvals.data?.map((a) => [a.card.id, a]));
   const [filter, setFilter] = useState(false);
+  const [mine, setMine] = useState(false);
   const entries = cards.flatMap((c) => {
     const reason = attention(c);
     const project = projectMap.get(c.project_id);
     if (!reason || !project) return [];
     const open = approvalsByCard.get(c.id);
+    const actionable =
+      open?.can_decide !== false &&
+      (owner ||
+        Boolean(
+          open || reason === 'approval' || reason === 'review'
+            ? project.permissions?.review
+            : project.permissions?.edit,
+        ));
     const to = '/tasks/' + project.slug + '/' + c.ref;
     return [
       {
         c,
         project,
         reason: open ? ('approval' as const) : reason,
-        to: open ? '/approvals/' + open.id : to,
+        actionable,
+        to: open && actionable ? '/approvals/' + open.id : to,
       },
     ];
   });
@@ -100,7 +110,9 @@ export function Overview({
   const loading = workspace.isPending || approvals.isPending || runs.isPending;
   const now = new Date();
   const greeting = now.getHours() < 11 ? 'morning' : now.getHours() < 18 ? 'day' : 'evening';
-  const visible = entries.filter((e) => !filter || e.reason !== 'review');
+  const visible = entries.filter(
+    (e) => (!filter || e.reason !== 'review') && (!mine || e.actionable),
+  );
   const rows = (
     <div className="panel">
       {failure && (
@@ -114,7 +126,7 @@ export function Overview({
           {loading ? t('common:loading') : filter ? t('filtered') : t('clear')}
         </p>
       )}
-      {visible.map(({ c, reason, project, to }) => {
+      {visible.map(({ c, reason, project, to, actionable }) => {
         const [tone, symbol, action] = signals[reason];
         const detail =
           c.missingBody && c.missingRepo
@@ -142,7 +154,7 @@ export function Overview({
               </div>
             </div>
             <span className="go">
-              {t(action)}
+              {t(actionable ? action : 'openCard')}
               <Glyph name="ArrowRight" size={15} />
             </span>
           </Link>
@@ -156,6 +168,12 @@ export function Overview({
         <div className="pagetitle">
           <h1>{t('home:desk.inbox')}</h1>
           <p>{t('inboxIntro')}</p>
+          {!owner && (
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />
+              {t('actionableOnly')}
+            </label>
+          )}
         </div>
         {rows}
       </>
@@ -298,9 +316,11 @@ export function RunRow({
         {isWorking(r.status) && <span className="live" />}
         {r.status === 'queued' && queueReason
           ? t('workspace:queue.' + queueReason)
-          : r.activity
-            ? t('workspace:' + r.activity)
-            : t('runs:status.' + r.status)}
+          : r.status === 'preparing'
+            ? t('workspace:preparingRun')
+            : r.activity
+              ? t('workspace:' + r.activity)
+              : t('runs:status.' + r.status)}
       </em>
     </Link>
   );

@@ -18,7 +18,7 @@
   },
   "scopes": {
     "title": "Active plugins require these permissions:",
-    "none": "No enabled plugin uses Google. Enable one under Plugins first."
+    "none": "No Google permissions requested for plugins. For Drive and Docs, select read access when connecting."
   },
   "form": {
     "add": "Create Google client",
