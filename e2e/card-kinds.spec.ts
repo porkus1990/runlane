@@ -22,9 +22,10 @@ test('a plugin card kind can be chosen and left again', async ({ page }) => {
   );
   await page.goto('/');
   await page.getByRole('button', { name: 'Neues Projekt' }).click();
-  await page.getByLabel('Name').fill('Kartentypen');
-  await page.getByLabel('Kürzel').fill('typen');
-  await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+  const project = page.getByRole('dialog', { name: 'Neues Projekt' });
+  await project.getByLabel('Name').fill('Kartentypen');
+  await project.getByLabel('Kürzel').fill('typen');
+  await project.getByRole('button', { name: 'Projekt anlegen' }).click();
   await expect(page).toHaveURL(/\/projects\/typen$/);
 
   await page.getByRole('button', { name: 'Karte in „Ideen“ anlegen' }).click();

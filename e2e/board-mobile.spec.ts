@@ -1,4 +1,4 @@
-/** AP 1.2: the board on a phone (touch, swipeable columns, card panel full screen). */
+/** AP 1.2: the board on a phone (touch, swipeable columns, full-page task editor). */
 import { devices, expect, test, type Page } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
 
@@ -36,8 +36,9 @@ async function touchDrag(page: Page, from: { x: number; y: number }, to: { x: nu
 test('create a project, add cards and drag one with the finger', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Neues Projekt' }).tap();
-  await page.getByLabel('Name').fill('Handy');
-  await page.getByRole('button', { name: 'Projekt anlegen' }).tap();
+  const project = page.getByRole('dialog', { name: 'Neues Projekt' });
+  await project.getByLabel('Name').fill('Handy');
+  await project.getByRole('button', { name: 'Projekt anlegen' }).tap();
   await expect(column(page, 'Ideen')).toBeInViewport();
   await expectNoPageOverflow(page);
 
@@ -63,7 +64,7 @@ test('create a project, add cards and drag one with the finger', async ({ page }
   await expect(column(page, 'Ideen').getByRole('listitem')).toHaveText([/Zweite/, /Erste/]);
 });
 
-test('swipe to further columns and move a card in the panel', async ({ page }) => {
+test('swipe to further columns and move a card in the task editor', async ({ page }) => {
   await page.goto('/projects/handy');
   await expect(column(page, 'Erledigt')).not.toBeInViewport();
   await column(page, 'Erledigt').scrollIntoViewIfNeeded();

@@ -1,4 +1,4 @@
-/** AP 1.2: projects, columns, cards, drag and drop and the card panel on the desktop. */
+/** AP 1.2: projects, columns, cards, drag and drop and the task editor on the desktop. */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
 
@@ -128,7 +128,9 @@ test('add, rename, reorder and delete columns including role and trigger', async
   await expect(cardIn(column(page, 'Erledigt'), 'Rechnung prüfen')).toBeVisible();
 });
 
-test('card panel: own URL, fields, markdown, dependencies and comments', async ({ page }) => {
+test('task editor with its own URL, fields, markdown, dependencies and comments', async ({
+  page,
+}) => {
   await page.goto('/projects/buero');
   await page.getByRole('button', { name: /Angebot schreiben/ }).click();
   await expect(page).toHaveURL(/\/tasks\/buero\/BUERO-1\?edit=true$/);
