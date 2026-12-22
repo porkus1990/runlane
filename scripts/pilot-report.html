@@ -1,0 +1,834 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Runlane · Pilotprotokoll</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #172e2c;
+        background: #edf2eb;
+        --line: #c4d2c8;
+        --accent: #145549;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 72rem;
+        margin: auto;
+        padding: 2rem clamp(1rem, 4vw, 3rem) 4rem;
+      }
+      header {
+        background: #133e36;
+        color: #fff;
+        padding: clamp(1.25rem, 5vw, 3rem);
+        border-radius: 1.25rem;
+      }
+      h1 {
+        margin: 0.15rem 0 0.4rem;
+        font-size: clamp(2.15rem, 6vw, 4rem);
+        line-height: 1.08;
+        letter-spacing: -0.05em;
+      }
+      h2 {
+        margin: 0 0 0.65rem;
+        font-size: 1.45rem;
+        letter-spacing: -0.02em;
+      }
+      h3 {
+        margin: 0 0 0.55rem;
+        font-size: 1.05rem;
+      }
+      p {
+        margin: 0.35rem 0 0.85rem;
+      }
+      .brand {
+        color: #c7e9c5;
+        font-weight: 750;
+      }
+      .panel {
+        margin-top: 1.15rem;
+        padding: clamp(1rem, 3vw, 1.6rem);
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 1rem;
+      }
+      nav,
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.55rem;
+      }
+      nav {
+        margin-top: 1.1rem;
+      }
+      nav a {
+        color: #fff;
+        padding: 0.3rem 0.6rem;
+        border: 1px solid #639888;
+        border-radius: 0.4rem;
+      }
+      input,
+      select,
+      textarea,
+      button {
+        font: inherit;
+        max-width: 100%;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        min-width: 0;
+        border: 1px solid #829990;
+        border-radius: 0.4rem;
+        color: inherit;
+        background: #fff;
+        padding: 0.5rem;
+      }
+      input[type='file'] {
+        max-width: 23rem;
+        width: auto;
+      }
+      textarea {
+        min-height: 4.5rem;
+        resize: vertical;
+      }
+      label {
+        display: grid;
+        min-width: 0;
+        gap: 0.25rem;
+        font-size: 0.9rem;
+        font-weight: 650;
+      }
+      button {
+        min-height: 2.7rem;
+        border: 1px solid var(--accent);
+        background: var(--accent);
+        border-radius: 0.45rem;
+        padding: 0.35rem 0.85rem;
+        color: #fff;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #163e36;
+      }
+      :focus-visible {
+        outline: 3px solid #ad5700;
+        outline-offset: 3px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+        gap: 0.75rem;
+      }
+      .stack {
+        display: grid;
+        gap: 0.65rem;
+      }
+      .card {
+        min-width: 0;
+        padding: 0.85rem;
+        background: #f5f8f4;
+        border: 1px solid var(--line);
+        border-radius: 0.6rem;
+      }
+      details > summary {
+        cursor: pointer;
+        font-weight: 720;
+        padding: 0.2rem 0;
+      }
+      details[open] > summary {
+        margin-bottom: 0.65rem;
+      }
+      .wide {
+        grid-column: 1/-1;
+      }
+      .muted {
+        color: #425f57;
+      }
+      #feedback:empty {
+        display: none;
+      }
+      #criteria {
+        padding: 0;
+        margin: 0.75rem 0 0;
+        list-style: none;
+      }
+      #criteria li {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 0.65rem;
+        padding: 0.45rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .badge {
+        display: inline-block;
+        border-radius: 0.35rem;
+        padding: 0.2rem 0.55rem;
+        font-size: 0.85rem;
+        font-weight: 720;
+        background: #f6e8c9;
+        color: #5e410d;
+      }
+      .badge[data-status='pass'] {
+        background: #dcefe1;
+        color: #174e34;
+      }
+      .badge[data-status='fail'] {
+        background: #f9deda;
+        color: #7b2c26;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+        gap: 0.6rem;
+      }
+      .metrics div {
+        padding: 0.65rem;
+        border-radius: 0.5rem;
+        background: #edf3ee;
+      }
+      .metrics dt {
+        font-size: 0.85rem;
+        color: #425f57;
+      }
+      .metrics dd {
+        margin: 0.2rem 0 0;
+        font-weight: 750;
+      }
+      @media print {
+        body {
+          background: #fff;
+        }
+        main {
+          padding: 0;
+        }
+        header {
+          color: #172e2c;
+          background: #fff;
+          padding: 0;
+        }
+        .brand {
+          color: inherit;
+        }
+        nav,
+        #transfer {
+          display: none;
+        }
+        .panel {
+          break-inside: avoid;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">Runlane</div>
+        <h1>Pilotprotokoll</h1>
+        <p>
+          Erfasse sechs technische Prüffälle und fünf anonyme Sitzungen. Prüfe danach, welche
+          Nachweise für eine Freigabe vorliegen.
+        </p>
+        <nav aria-label="Abschnitte">
+          <a href="#auswertung">Auswertung</a><a href="#release-panel">Version</a
+          ><a href="#faelle">Prüffälle</a><a href="#sitzungen">Sitzungen</a
+          ><a href="#freigabe">Entscheidungen</a>
+        </nav>
+      </header>
+      <section class="panel" id="transfer">
+        <h2>Protokolldatei</h2>
+        <p>
+          Die Eingaben bleiben bis zum Schließen im Arbeitsspeicher. Exportiere den Stand als JSON.
+          Verwende P1 bis P5 und trage in Freitextfeldern keine Namen, Kontokennungen oder
+          Zugangsdaten ein.
+        </p>
+        <div class="actions">
+          <label>JSON laden<input id="import" type="file" accept="application/json,.json" /></label>
+          <button id="export" type="button">JSON herunterladen</button>
+        </div>
+        <p id="feedback" role="status" aria-live="polite"></p>
+      </section>
+      <section class="panel" id="auswertung" aria-labelledby="result-heading">
+        <h2 id="result-heading">
+          Auswertung <span id="overall" class="badge" aria-live="polite"></span>
+        </h2>
+        <ul id="criteria"></ul>
+        <dl id="metrics" class="metrics"></dl>
+        <p class="muted">
+          Kosten, Wartezeit und Nacharbeit je Erfolg basieren auf den Summen aller fünf Sitzungen,
+          einschließlich der Versuche ohne erfolgreiche Änderung.
+        </p>
+      </section>
+      <section class="panel" id="release-panel">
+        <h2>Version und Betriebsnachweise</h2>
+        <div class="grid" id="release"></div>
+      </section>
+      <section class="panel" id="faelle">
+        <h2>Technische Prüffälle</h2>
+        <div class="stack" id="cases"></div>
+      </section>
+      <section class="panel" id="sitzungen">
+        <h2>Anonyme Sitzungen</h2>
+        <p class="muted">
+          Sekunden ab Aufgabenbeginn bzw. sichtbarer Blockade messen. Sitzungskosten in derselben
+          Währung erfassen. Leere Zahlenfelder gelten als unbekannt.
+        </p>
+        <div class="stack" id="sessions"></div>
+      </section>
+      <section class="panel" id="freigabe">
+        <h2>Freigabeentscheidungen</h2>
+        <p class="muted">
+          Dokumentiere menschliche Entscheidungen. Bestätigte Freigaben setzen vollständige
+          Pilotnachweise und einen bestandenen Plattformtest voraus. Änderungen an Nachweisen setzen
+          erteilte Freigaben zurück.
+        </p>
+        <div class="grid" id="decisions"></div>
+      </section>
+    </main>
+    <script id="pilot-core">
+      'use strict';
+      globalThis.pilot = (() => {
+        const cases = {
+          start: 'Start mit Agenten-CLI',
+          waiting: 'Warten und Blockade erkennen',
+          'failure-retry': 'Fehler und Wiederholung',
+          'team-roles': 'Teamrollen und Berechtigungen',
+          'pull-request-review': 'Pull Request prüfen',
+          events: 'Ereignisse und Wiederverbindung',
+        };
+        const participants = ['P1', 'P2', 'P3', 'P4', 'P5'];
+        const platforms = { linux: 'Linux', macos: 'macOS', windows: 'Windows' };
+        const text = (value) => (typeof value === 'string' ? value.trim().slice(0, 4000) : '');
+        const number = (value) =>
+          typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+        const flag = (value) => (typeof value === 'boolean' ? value : null);
+        const state = (value) =>
+          ['not-run', 'pass', 'fail', 'skipped'].includes(value) ? value : 'not-run';
+        const decision = (value) =>
+          ['approved', 'rejected'].includes(value) ? value : 'not-reviewed';
+        const rowFor = (rows, key, value) => {
+          const matches = Array.isArray(rows) ? rows.filter((row) => row?.[key] === value) : [];
+          if (matches.length > 1) throw new Error('Doppelte Einträge für ' + value + '.');
+          return matches[0] ?? {};
+        };
+        function read(input) {
+          if (input?.schemaVersion !== 1)
+            throw new Error('Die Datei muss ein Pilotprotokoll mit schemaVersion 1 sein.');
+          const release = input.release ?? {};
+          const current = input.formVersion === 1;
+          const decisionValues = input.decision ?? {};
+          return {
+            schemaVersion: 1,
+            formVersion: 1,
+            note: 'Anonymisierte Pilotbeobachtungen. Keine Zugangsdaten oder personenbezogenen Angaben.',
+            release: {
+              version: text(release.version),
+              revision: text(release.revision),
+              date: text(release.date),
+              operator: '',
+              status: state(release.status),
+              rollback: text(release.rollback),
+              verification: text(release.verification),
+              currency: /^[A-Z]{3}$/.test(release.currency ?? '') ? release.currency : '',
+            },
+            platformResults: Object.keys(platforms).map((platform) => {
+              const row = rowFor(input.platformResults, 'platform', platform);
+              return { platform, status: state(row.status), evidence: text(row.evidence) };
+            }),
+            technicalCases: Object.keys(cases).map((id) => {
+              const row = rowFor(input.technicalCases, 'id', id);
+              return {
+                id,
+                status: state(row.status),
+                evidence: text(row.evidence),
+                durationSeconds: number(row.durationSeconds),
+                issue: text(row.issue),
+              };
+            }),
+            participantSessions: participants.map((participant) => {
+              const row = rowFor(input.participantSessions, 'participant', participant);
+              return {
+                participant,
+                consentRecorded:
+                  current || row.consentRecorded === true ? flag(row.consentRecorded) : null,
+                preparedCli: current || row.preparedCli === true ? flag(row.preparedCli) : null,
+                realCliUsed: flag(row.realCliUsed),
+                selfStarted: flag(row.selfStarted),
+                startSeconds: number(row.startSeconds),
+                recognizedBlockage: flag(row.recognizedBlockage),
+                blockageSeconds: number(row.blockageSeconds),
+                successfulChanges:
+                  Number.isSafeInteger(row.successfulChanges) &&
+                  (current || row.successfulChanges > 0)
+                    ? number(row.successfulChanges)
+                    : null,
+                cost: number(row.cost),
+                waitSeconds: number(row.waitSeconds),
+                reworkMinutes: number(row.reworkMinutes),
+                notes: text(row.notes),
+              };
+            }),
+            duplicateExternalEffects: flag(input.duplicateExternalEffects),
+            duplicateEvidence: text(input.duplicateEvidence),
+            decision: {
+              solo: decision(decisionValues.solo),
+              team: decision(decisionValues.team),
+              platforms: Object.fromEntries(
+                Object.keys(platforms).map((platform) => [
+                  platform,
+                  decision(decisionValues.platforms?.[platform]),
+                ]),
+              ),
+              openIssues: Array.isArray(decisionValues.openIssues)
+                ? decisionValues.openIssues.map(text).filter(Boolean).slice(0, 100)
+                : [],
+            },
+          };
+        }
+        const combine = (states) =>
+          states.includes('fail') ? 'fail' : states.includes('incomplete') ? 'incomplete' : 'pass';
+        const checkFlag = (flag) =>
+          flag === true ? 'pass' : flag === false ? 'fail' : 'incomplete';
+        const checkResult = (row) =>
+          row.status === 'fail'
+            ? 'fail'
+            : row.status === 'pass' && row.evidence.trim()
+              ? 'pass'
+              : 'incomplete';
+        const timed = (answer, seconds, limit) =>
+          answer === false
+            ? 'fail'
+            : answer === true && seconds !== null
+              ? seconds <= limit
+                ? 'pass'
+                : 'fail'
+              : 'incomplete';
+        const sum = (rows, field) => {
+          if (rows.some((row) => row[field] === null)) return null;
+          const total = rows.reduce((value, row) => value + row[field], 0);
+          return Number.isFinite(total) ? total : null;
+        };
+        function evaluate(record) {
+          const rows = record.participantSessions;
+          const starts = rows.map((row) => timed(row.selfStarted, row.startSeconds, 300));
+          const started = starts.filter((result) => result === 'pass').length;
+          const blocked = rows.map((row) => timed(row.recognizedBlockage, row.blockageSeconds, 10));
+          const blockageCount = blocked.filter((result) => result === 'pass').length;
+          const cases = record.technicalCases.map(checkResult);
+          const success = sum(rows, 'successfulChanges');
+          const cost = record.release.currency ? sum(rows, 'cost') : null;
+          const wait = sum(rows, 'waitSeconds');
+          const rework = sum(rows, 'reworkMinutes');
+          const platform = Object.fromEntries(
+            record.platformResults.map((row) => [row.platform, checkResult(row)]),
+          );
+          const selected = record.platformResults.filter((row) => row.status !== 'not-run');
+          const platformReady = selected.length ? combine(selected.map(checkResult)) : 'incomplete';
+          const criteria = {
+            release:
+              record.release.status === 'fail'
+                ? 'fail'
+                : record.release.status === 'pass' &&
+                    ['version', 'revision', 'date', 'rollback', 'verification'].every((key) =>
+                      record.release[key].trim(),
+                    )
+                  ? 'pass'
+                  : 'incomplete',
+            platforms: platformReady,
+            cases: combine(cases),
+            consent: combine(rows.map((row) => checkFlag(row.consentRecorded))),
+            cli: combine([
+              ...rows.map((row) => checkFlag(row.preparedCli)),
+              rows.some((row) => row.realCliUsed === true)
+                ? 'pass'
+                : rows.every((row) => row.realCliUsed === false)
+                  ? 'fail'
+                  : 'incomplete',
+            ]),
+            starts:
+              starts.filter((result) => result === 'fail').length > 1
+                ? 'fail'
+                : starts.includes('incomplete')
+                  ? 'incomplete'
+                  : started >= 4
+                    ? 'pass'
+                    : 'fail',
+            blockage: combine(blocked),
+            duplicate:
+              record.duplicateExternalEffects === true
+                ? 'fail'
+                : record.duplicateExternalEffects === false && record.duplicateEvidence.trim()
+                  ? 'pass'
+                  : 'incomplete',
+            metrics:
+              success === 0
+                ? 'fail'
+                : [success, cost, wait, rework].includes(null)
+                  ? 'incomplete'
+                  : 'pass',
+          };
+          const overall = combine(Object.values(criteria));
+          const perChange = (value) => (value !== null && success > 0 ? value / success : null);
+          return {
+            criteria,
+            overall,
+            platform,
+            started,
+            blockageCount,
+            caseCount: cases.filter((result) => result === 'pass').length,
+            success,
+            cost,
+            wait,
+            rework,
+            costPerChange: perChange(cost),
+            waitPerChange: perChange(wait),
+            reworkPerChange: perChange(rework),
+          };
+        }
+        function forExport(record) {
+          const output = read(record);
+          const result = evaluate(output);
+          for (const scope of ['solo', 'team']) {
+            if (output.decision[scope] === 'approved' && result.overall !== 'pass')
+              output.decision[scope] = 'not-reviewed';
+          }
+          for (const platform of Object.keys(platforms)) {
+            if (
+              output.decision.platforms[platform] === 'approved' &&
+              (result.overall !== 'pass' || result.platform[platform] !== 'pass')
+            )
+              output.decision.platforms[platform] = 'not-reviewed';
+          }
+          return output;
+        }
+        return { cases, platforms, read, evaluate, forExport };
+      })();
+    </script>
+    <script>
+      'use strict';
+      const { cases, platforms, read, evaluate, forExport } = globalThis.pilot;
+      const $ = (id) => document.getElementById(id);
+      const labels = { incomplete: 'Unvollständig', pass: 'Bestanden', fail: 'Nicht bestanden' };
+      const checks = [
+        ['not-run', 'Nicht ausgeführt'],
+        ['pass', 'Bestanden'],
+        ['fail', 'Fehlgeschlagen'],
+        ['skipped', 'Übersprungen'],
+      ];
+      const yesNo = [
+        ['', 'Offen'],
+        ['true', 'Ja'],
+        ['false', 'Nein'],
+      ];
+      const decisions = [
+        ['not-reviewed', 'Offen'],
+        ['rejected', 'Abgelehnt'],
+        ['approved', 'Freigabe erteilt'],
+      ];
+      const format = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
+      let record = read({ schemaVersion: 1 });
+      let approvalControls = [];
+      let dirty = false;
+
+      function el(tag, value) {
+        const node = document.createElement(tag);
+        if (value !== undefined) node.textContent = value;
+        return node;
+      }
+      function changeEvidence() {
+        for (const { object, key, control } of approvalControls) {
+          if (object[key] === 'approved') {
+            object[key] = 'not-reviewed';
+            control.value = object[key];
+          }
+        }
+        dirty = true;
+        update();
+      }
+      function field(
+        object,
+        key,
+        title,
+        {
+          type = 'text',
+          options,
+          wide = false,
+          step = 'any',
+          integer = false,
+          transform,
+          onChange = changeEvidence,
+        } = {},
+      ) {
+        const label = el('label', title);
+        if (wide) label.className = 'wide';
+        const control = el(options ? 'select' : type === 'textarea' ? 'textarea' : 'input');
+        if (options) {
+          for (const [value, name] of options) {
+            const option = el('option', name);
+            option.value = value;
+            control.append(option);
+          }
+        } else if (type !== 'textarea') {
+          control.type = type;
+          if (type === 'number') {
+            control.min = '0';
+            control.step = step;
+          }
+        }
+        control.autocomplete = 'off';
+        if (type === 'text' || type === 'textarea') control.maxLength = 4000;
+        control.value = object[key] ?? '';
+        control.addEventListener('input', () => {
+          if (type === 'number') {
+            const value = control.valueAsNumber;
+            object[key] =
+              control.validity.valid &&
+              Number.isFinite(value) &&
+              (!integer || Number.isSafeInteger(value))
+                ? value
+                : null;
+          } else if (options === yesNo) {
+            object[key] = control.value === '' ? null : control.value === 'true';
+          } else {
+            object[key] = transform ? transform(control.value) : control.value;
+          }
+          onChange();
+        });
+        label.append(control);
+        return [label, control];
+      }
+      function group(title, fields, collapsed = false) {
+        const box = el(collapsed ? 'details' : 'div');
+        box.className = 'card';
+        box.append(el(collapsed ? 'summary' : 'h3', title));
+        const grid = el('div');
+        grid.className = 'grid';
+        grid.append(...fields);
+        box.append(grid);
+        return box;
+      }
+      function render() {
+        approvalControls = [];
+        const release = record.release;
+        $('release').replaceChildren(
+          field(release, 'version', 'Paketversion')[0],
+          field(release, 'revision', 'Revision')[0],
+          field(release, 'date', 'Prüfdatum', { type: 'date' })[0],
+          field(release, 'status', 'Technische Gesamtprüfung', { options: checks })[0],
+          field(release, 'currency', 'Währung der Kosten, z. B. EUR', {
+            transform: (value) => value.trim().toUpperCase(),
+          })[0],
+          field(release, 'rollback', 'Geprüfter Rückweg', { type: 'textarea', wide: true })[0],
+          field(
+            release,
+            'verification',
+            'Build, Typprüfung, Lint, Tests, Upgrade und übersprungene Prüfungen',
+            { type: 'textarea', wide: true },
+          )[0],
+          ...record.platformResults.map((row) =>
+            group(platforms[row.platform], [
+              field(row, 'status', 'Plattformtest', { options: checks })[0],
+              field(row, 'evidence', 'Beobachtung', { type: 'textarea', wide: true })[0],
+            ]),
+          ),
+        );
+        $('cases').replaceChildren(
+          ...record.technicalCases.map((row) =>
+            group(
+              cases[row.id],
+              [
+                field(row, 'status', 'Ergebnis', { options: checks })[0],
+                field(row, 'durationSeconds', 'Dauer in Sekunden', { type: 'number' })[0],
+                field(row, 'evidence', 'Beobachtung oder Testbeleg', {
+                  type: 'textarea',
+                  wide: true,
+                })[0],
+                field(row, 'issue', 'Fehler oder Grund für die Überspringung', {
+                  type: 'textarea',
+                  wide: true,
+                })[0],
+              ],
+              true,
+            ),
+          ),
+          group('Externe Wirkungen', [
+            field(record, 'duplicateExternalEffects', 'Doppelte externe Wirkung beobachtet?', {
+              options: yesNo,
+            })[0],
+            field(record, 'duplicateEvidence', 'Abgleich beim Empfänger oder im Zielsystem', {
+              type: 'textarea',
+              wide: true,
+            })[0],
+          ]),
+        );
+        $('sessions').replaceChildren(
+          ...record.participantSessions.map((row) =>
+            group(
+              row.participant,
+              [
+                field(row, 'consentRecorded', 'Einwilligung dokumentiert', { options: yesNo })[0],
+                field(row, 'preparedCli', 'CLI vorab eingerichtet', { options: yesNo })[0],
+                field(row, 'realCliUsed', 'Echte Agenten-CLI im Lauf verwendet', {
+                  options: yesNo,
+                })[0],
+                field(row, 'selfStarted', 'Ohne Hilfe gestartet', { options: yesNo })[0],
+                field(row, 'startSeconds', 'Zeit bis Start in Sekunden', { type: 'number' })[0],
+                field(row, 'recognizedBlockage', 'Blockade erkannt', { options: yesNo })[0],
+                field(row, 'blockageSeconds', 'Zeit bis Erkennung in Sekunden', {
+                  type: 'number',
+                })[0],
+                field(row, 'successfulChanges', 'Erfolgreiche Änderungen', {
+                  type: 'number',
+                  step: '1',
+                  integer: true,
+                })[0],
+                field(row, 'cost', 'Gesamtkosten der Sitzung', { type: 'number' })[0],
+                field(row, 'waitSeconds', 'Gesamte Wartezeit in Sekunden', { type: 'number' })[0],
+                field(row, 'reworkMinutes', 'Gesamte Nacharbeit in Minuten', { type: 'number' })[0],
+                field(row, 'notes', 'Anonyme Beobachtungen', { type: 'textarea', wide: true })[0],
+              ],
+              true,
+            ),
+          ),
+        );
+        function approval(object, key, title, platform) {
+          const [label, control] = field(object, key, title, {
+            options: decisions,
+            onChange: () => {
+              dirty = true;
+              update();
+            },
+          });
+          approvalControls.push({ object, key, control, platform });
+          return label;
+        }
+        const issues = { value: record.decision.openIssues.join('\n') };
+        $('decisions').replaceChildren(
+          approval(record.decision, 'solo', 'Solo'),
+          approval(record.decision, 'team', 'Team'),
+          ...Object.entries(platforms).map(([id, title]) =>
+            approval(record.decision.platforms, id, title, id),
+          ),
+          field(issues, 'value', 'Offene Punkte, einer je Zeile', {
+            type: 'textarea',
+            wide: true,
+            onChange: () => {
+              record.decision.openIssues = issues.value
+                .split('\n')
+                .map((line) => line.trim())
+                .filter(Boolean);
+              changeEvidence();
+            },
+          })[0],
+        );
+        update();
+      }
+      function update() {
+        const result = evaluate(read(record));
+        const criterionNames = {
+          release: 'Version, Prüfnachweise und Rückweg',
+          platforms: 'Dokumentierte Plattformtests',
+          cases: `Technische Prüffälle (${result.caseCount}/6)`,
+          consent: 'Einwilligung für alle fünf Sitzungen',
+          cli: 'Vorbereitete CLI für alle und mindestens ein echter Agentenlauf',
+          starts: `Selbstständige Starts in höchstens 5 Minuten (${result.started}/5, mindestens 4)`,
+          blockage: `Blockaden in höchstens 10 Sekunden erkannt (${result.blockageCount}/5)`,
+          duplicate: 'Keine doppelte externe Wirkung',
+          metrics: 'Erfolgreiche Änderungen und vollständige Aufwände',
+        };
+        $('overall').dataset.status = result.overall;
+        $('overall').textContent = labels[result.overall];
+        $('criteria').replaceChildren(
+          ...Object.entries(result.criteria).map(([key, status]) => {
+            const item = el('li');
+            const badge = el('span', labels[status]);
+            badge.className = 'badge';
+            badge.dataset.status = status;
+            item.append(el('span', criterionNames[key]), badge);
+            return item;
+          }),
+        );
+        const currency = /^[A-Z]{3}$/.test(record.release.currency)
+          ? ' ' + record.release.currency
+          : '';
+        const values = [
+          ['Erfolgreiche Änderungen', result.success, ''],
+          ['Kosten gesamt', result.cost, currency],
+          ['Kosten je Erfolg', result.costPerChange, currency],
+          ['Wartezeit je Erfolg', result.waitPerChange, ' s'],
+          ['Nacharbeit gesamt', result.rework, ' min'],
+          ['Nacharbeit je Erfolg', result.reworkPerChange, ' min'],
+        ];
+        $('metrics').replaceChildren(
+          ...values.map(([label, value, unit]) => {
+            const block = el('div');
+            block.append(
+              el('dt', label),
+              el('dd', value === null ? 'Unbekannt' : format.format(value) + unit),
+            );
+            return block;
+          }),
+        );
+        for (const { object, key, control, platform } of approvalControls) {
+          const allowed =
+            result.overall === 'pass' && (!platform || result.platform[platform] === 'pass');
+          control.querySelector('[value="approved"]').disabled = !allowed;
+          if (!allowed && object[key] === 'approved') {
+            object[key] = 'not-reviewed';
+            control.value = object[key];
+          }
+        }
+      }
+      $('import').addEventListener('change', async (event) => {
+        const input = event.currentTarget;
+        const file = input.files[0];
+        input.value = '';
+        if (!file) return;
+        try {
+          if (file.size > 1_000_000)
+            throw new Error('Die JSON-Datei darf höchstens 1 MB groß sein.');
+          const incoming = forExport(read(JSON.parse(await file.text())));
+          if (dirty && !window.confirm('Das aktuelle Protokoll durch die geladene Datei ersetzen?'))
+            return;
+          record = incoming;
+          dirty = false;
+          render();
+          $('feedback').textContent = 'Protokoll geladen.';
+        } catch (error) {
+          $('feedback').textContent =
+            error instanceof SyntaxError ? 'Die Datei enthält kein gültiges JSON.' : error.message;
+        }
+      });
+      $('export').addEventListener('click', () => {
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(forExport(record), null, 2) + '\n'], {
+            type: 'application/json',
+          }),
+        );
+        const link = el('a');
+        link.href = url;
+        link.download = 'pilot-evidence.json';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        dirty = false;
+        $('feedback').textContent = 'JSON-Protokoll wurde zum Download bereitgestellt.';
+      });
+      render();
+    </script>
+  </body>
+</html>
