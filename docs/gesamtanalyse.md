@@ -2,6 +2,8 @@
 
 Vergleich des Arbeitsbereichs im Branch `feature/runlane-workspace` mit der Erstanalyse zu `501af31`. Die Messwerte stammen aus einem lokalen Build mit Beispieldaten.
 
+Der [Umsetzungsplan](umsetzungsplan.md) ordnet die offenen Punkte in 16 Arbeitspakete mit Abhängigkeiten und Abnahmekriterien.
+
 ## 1. Wann kann ich Runlane vertrauen?
 
 Der größte Fortschritt ist sichtbar, wenn etwas schiefgeht. Ein verhinderter Start bleibt auffindbar. Für ein Team zählt als Nächstes, ob jede angezeigte Entscheidung zu einer belegbaren Aktion führt.
