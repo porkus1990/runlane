@@ -1,7 +1,7 @@
 /** Package all approved cases, including mismatches and missing pairs, as one offline HTML file. */
 import assert from 'node:assert/strict';
 import { stripVTControlCharacters } from 'node:util';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const [catalogueDir, output, ...reports] = process.argv.slice(2);
@@ -13,8 +13,12 @@ const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const template = readFileSync(new URL('./state-viewer.html', import.meta.url), 'utf8');
 const inventory = json(join(catalogueDir, 'states.json'));
 const captures = new Map();
+const modes = new Set();
 const keyOf = (row) => row.name + '-' + row.width;
 for (const folder of reports) {
+  const environment = join(folder, 'states-environment.json');
+  modes.add(existsSync(environment) ? (json(environment).mode ?? 'live') : 'live');
+  assert.equal(modes.size, 1, 'Keep practice and live API comparisons separate.');
   const report = json(join(folder, 'states-measurements.json'));
   for (const record of [...report.compared, ...report.open])
     captures.set(keyOf(record), { folder, record });
@@ -109,7 +113,13 @@ const rows = inventory.reference.map((entry) => {
   const { record, folder } = captures.get(key) ?? {};
   const status = record?.status ?? 'uncompared';
   const measured = status !== 'uncompared';
+  const referenceImage = png(catalogueDir, entry.file);
   if (measured) {
+    // A retest must compare against the very same reference shown in the gallery.
+    assert.ok(
+      referenceImage === png(folder, 'expected-' + key + '.png'),
+      'Reference mismatch for ' + key,
+    );
     assert.equal(record.height, entry.height);
     assert.equal(record.status, record.different ? 'different' : 'identical');
   }
@@ -120,7 +130,7 @@ const rows = inventory.reference.map((entry) => {
     status,
     different: record?.different,
     reason: stripVTControlCharacters(record?.reason ?? '').slice(0, 300),
-    ref: png(catalogueDir, entry.file),
+    ref: referenceImage,
     app: measured ? png(folder, 'real-' + key + '.png') : undefined,
     diff: measured ? png(folder, 'diff-' + key + '.png') : undefined,
     attempt: measured ? undefined : png(folder, 'attempt-' + key + '.png', true),
@@ -131,10 +141,17 @@ assert.ok(placeholder.test(template));
 const content = JSON.stringify(rows).replaceAll('<', '\\u003c');
 writeFileSync(
   output,
-  template.replace(
-    placeholder,
-    () => '<script type="application/json" id="evidence">' + content + '</script>',
-  ),
+  template
+    .replace(
+      'Solo und Team · Bildvergleich',
+      modes.has('practice')
+        ? 'Übungsbereich · Lokale Beispieldaten'
+        : 'Kontofunktionen · Lokale API-Testdaten',
+    )
+    .replace(
+      placeholder,
+      () => '<script type="application/json" id="evidence">' + content + '</script>',
+    ),
 );
 console.log(
   JSON.stringify({

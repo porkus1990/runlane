@@ -67,6 +67,10 @@ try {
     const workspace = await api('workspace');
     const list = await pages('workspace?view=compact&limit=1000', 'rows');
     const totals = await api('workspace?view=counts');
+    // No jobs or attention items in this fixture. A home visit must not grow
+    // with the number of quiet cards, even when the board spans many pages.
+    const overview = await api('workspace?view=overview');
+    assert.deepEqual(overview.data, { rows: [] });
     assert.equal(totals.data.count, workspace.data.cards.filter(attention).length);
     assert.deepEqual(
       board.data.cards.map((c) => c.id),
@@ -96,6 +100,7 @@ try {
         boardMs: compact.ms,
         workspaceMs: list.ms,
         counts: totals.bytes,
+        overview: overview.bytes,
       }),
     );
     if (n === 1000) assert.ok(current <= old / 2);

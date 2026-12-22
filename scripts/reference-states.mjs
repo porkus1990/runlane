@@ -108,7 +108,18 @@ try {
         scrollY: window.scrollY,
       }));
       const file = entry.name + '-' + width + '.png';
-      await page.screenshot({ path: resolve(out, file), caret: 'hide', animations: 'disabled' });
+      // Apply the same two-frame stability requirement as the app capture.
+      const frame = () => page.screenshot({ caret: 'hide', animations: 'disabled' });
+      let previous = await frame();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const current = await frame();
+        if (previous.equals(current)) {
+          writeFileSync(resolve(out, file), current);
+          break;
+        }
+        assert.ok(attempt < 4, 'Unstable HTML reference: ' + file);
+        previous = current;
+      }
       reference.push({ ...entry, width, height, file, dialog, scrollY });
     }
   }
