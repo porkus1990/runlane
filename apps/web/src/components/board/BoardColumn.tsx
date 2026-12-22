@@ -3,6 +3,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { Column } from '@werkbank/shared';
 import { useTranslation } from 'react-i18next';
 import type { BoardCard } from '../../board/types.ts';
+import { Glyph } from '../Glyph.tsx';
 import { Icon } from '../Icon.tsx';
 import { CardTile } from './CardTile.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
@@ -105,7 +106,7 @@ export function BoardColumn({
             <span className="hidden group-hover:inline">⠿</span>
           </button>
         )}
-        <h2 title={column.name} className="min-w-0 truncate text-[15px] font-semibold">
+        <h2 title={column.name} className="min-w-0 text-sm font-semibold">
           {column.name}
         </h2>
         <span className={`text-sm ${over ? 'font-semibold text-danger' : 'text-muted'}`}>
@@ -113,7 +114,7 @@ export function BoardColumn({
         </span>
         {column.trigger?.on_enter === 'start_run' && (
           <span role="img" aria-label={t('column.starts')} title={t('column.starts')}>
-            ⚡
+            <Glyph name="Zap" size={15} />
           </span>
         )}
         {canManage && (

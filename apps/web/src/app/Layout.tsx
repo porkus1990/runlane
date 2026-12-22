@@ -8,7 +8,7 @@ import { SearchButton } from '../components/home/Finder.tsx';
 import { NewTask } from '../components/home/NewTask.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
 import { SettingsShortcuts } from '../components/home/SettingsShortcuts.tsx';
-import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
+import { Glyph, initials, ProjectGlyph } from '../components/Glyph.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
@@ -188,15 +188,7 @@ export function Layout() {
             setAccount(true);
           }}
         >
-          <b>
-            {user?.name
-              .trim()
-              .split(/\s+/)
-              .slice(0, 2)
-              .map((s) => s[0])
-              .join('')
-              .toUpperCase()}
-          </b>
+          <b>{user && initials(user.name)}</b>
           <div>
             {user?.name}
             <em>{t('workspace:mine')}</em>

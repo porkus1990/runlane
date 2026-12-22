@@ -12,6 +12,7 @@ test.use({ storageState: signedIn });
 test('a plugin is enabled after confirming and shows its page in a sandbox', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/settings');
+  await page.locator('#settings-plugins summary').first().click();
 
   await page.getByLabel('Ort', { exact: true }).fill(template);
   // Built-in plugins have their own install buttons further up.

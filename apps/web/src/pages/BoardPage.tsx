@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useRouter, useLocation } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, Navigate, useLocation } from '@tanstack/react-router';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardQuery } from '../board/api.ts';
@@ -7,17 +7,15 @@ import { NO_FILTERS } from '../board/filters.ts';
 import { Board } from '../components/board/Board.tsx';
 import { IssueSync } from '../components/issues/IssueSync.tsx';
 import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
-import { CardPanel } from '../components/card/CardPanel.tsx';
+import { Glyph } from '../components/Glyph.tsx';
+import '../styles/project-board.css';
 import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { useAutomation, useLiveRuns } from '../runs/api.ts';
 
-/** Board of a project; with a card reference in the URL the card panel lies on top of it. */
-function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undefined }) {
+function ProjectBoard({ slug }: { slug: string }) {
   const { t } = useTranslation('board');
   const navigate = useNavigate();
-  const router = useRouter();
-  const fromWorkspace = useLocation({ select: (l) => l.state.fromWorkspace });
   const board = useQuery(boardQuery(slug));
   const [filters, setFilters] = useState(NO_FILTERS);
   const needle = filters.q.trim();
@@ -40,7 +38,12 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
   const paused = useAutomation(!!board.data && !board.data.permissions).data?.paused;
 
   const open = useCallback(
-    (ref: string) => void navigate({ to: `/projects/${slug}/${ref}` }),
+    (ref: string) =>
+      void navigate({
+        to: `/tasks/${slug}/${ref}`,
+        search: { edit: true },
+        state: { fromWorkspace: '/projects/' + slug },
+      }),
     [navigate, slug],
   );
   const labels = useMemo(
@@ -58,7 +61,7 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
   if (!board.data) return <p className="p-4 text-muted">{t('common:loading')}</p>;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 pt-3">
+    <div className="project-board flex min-h-0 flex-1 flex-col gap-3 pt-3">
       {paused && (
         <Link to="/settings" className="ml-auto shrink-0 text-sm text-warning underline">
           {t('paused')}
@@ -74,12 +77,15 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
         onChange={setFilters}
         project={
           <>
-            <Link to="/" className="hidden lg:block text-muted hover:underline">
-              {t('back')}
+            <Link
+              to="/board"
+              search={{ project: slug }}
+              className="project-back"
+              aria-label={t('workspace:toBoard')}
+              title={t('workspace:toBoard')}
+            >
+              <Glyph name="ArrowLeft" size={17} />
             </Link>
-            <span aria-hidden className="hidden lg:block text-muted">
-              /
-            </span>
             <h1
               className="min-w-0 truncate text-xl sm:text-2xl tracking-tight font-bold"
               title={board.data.project.name}
@@ -90,7 +96,8 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
         }
         options={
           <>
-            <Link to={'/projects/' + slug + '/planning'} className="btn">
+            <Link to={'/projects/' + slug + '/planning'} className="tool">
+              <Glyph name="ListChecks" size={16} />
               {t('planning:planTitle')}
             </Link>
             {!board.data.permissions && (
@@ -109,23 +116,21 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
           )}
         </div>
       </Board>
-      {cardRef && (
-        <CardPanel
-          key={cardRef}
-          cardRef={cardRef}
-          board={board.data}
-          onOpen={open}
-          onClose={() => {
-            if (fromWorkspace && router.history.canGoBack()) router.history.back();
-            else void navigate({ to: `/projects/${slug}` });
-          }}
-        />
-      )}
     </div>
   );
 }
 
 export default function BoardPage() {
   const { slug, card } = useParams({ strict: false }) as { slug: string; card?: string };
-  return <ProjectBoard key={slug} slug={slug} cardRef={card} />;
+  const from = useLocation({ select: (location) => location.state.fromWorkspace });
+  if (card)
+    return (
+      <Navigate
+        replace
+        to={`/tasks/${slug}/${card}`}
+        search={{ edit: true }}
+        state={{ fromWorkspace: from ?? '/projects/' + slug }}
+      />
+    );
+  return <ProjectBoard key={slug} slug={slug} />;
 }

@@ -15,11 +15,12 @@ test('settings groups preserve drafts and search can reach source accounts on mo
   await block.getByText('Zugang für eine Quelle oder einen Chat hinzufügen').click();
   await block.getByRole('combobox', { name: 'Dienst' }).selectOption('slack');
   await block.getByLabel('Kontobezeichnung').fill('Testteam');
-  await page.getByRole('button', { name: 'Konto und Team', exact: true }).click();
+  const category = page.getByRole('combobox', { name: 'Bereiche', exact: true });
+  await category.selectOption('people');
   await expect(block).toBeHidden();
   await expect(page.getByText(/Keine passenden Einstellungen/)).toBeVisible();
   await page.getByRole('button', { name: 'Filter löschen', exact: true }).click();
-  await page.getByRole('button', { name: 'Verbindungen und Plugins', exact: true }).click();
+  await category.selectOption('services');
   await expect(block.getByLabel('Kontobezeichnung')).toHaveValue('Testteam');
   await search.fill('Slack');
   await block.getByLabel('Zugangsschlüssel').fill('test-token-for-preview');
@@ -182,4 +183,26 @@ test('Discord is bound to the selected project and channel with replies off by d
   page.once('dialog', (dialog) => dialog.accept());
   await block.getByRole('button', { name: 'Chatzugang entfernen' }).click();
   await expect(block.getByLabel('Discord-Thread-ID')).toBeHidden();
+});
+
+test('settings use the workspace palette and load advanced forms only on demand', async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  page.on('request', (req) => calls.push(new URL(req.url()).pathname));
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.goto('/settings');
+  const account = page.locator('#settings-account section');
+  await expect(account).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('switch', { name: 'Automatik pausieren' })).toBeVisible();
+  expect(calls).not.toContain('/api/models');
+  await page.getByRole('button', { name: 'Agenten und Modelle', exact: true }).click();
+  await expect(account).toBeHidden();
+  await expect(page.locator('#settings-models > details')).toHaveAttribute('open', '');
+  await expect.poll(() => calls.includes('/api/models')).toBe(true);
+  await page.goto('/settings?google=denied');
+  await expect(page.getByText('Die Anmeldung wurde bei Google abgebrochen.')).toBeInViewport();
+  await page.goto('/settings#settings-runners');
+  await expect(page.locator('#settings-runners > details > summary')).toBeInViewport();
 });

@@ -14,6 +14,7 @@ test('ChatGPT uses runner login and OpenAI stores a separate API key', async ({ 
     route.fulfill({ json: { status, name: 'Eingebaut', wsl: true } }),
   );
   await page.goto('/settings');
+  await page.locator('#settings-connections summary').first().click();
   await expect(page.getByText('ChatGPT verbunden')).toBeVisible();
   const service = page.getByRole('combobox', { name: 'Dienst', exact: true });
   await page.getByLabel('Token', { exact: true }).fill('fake-github-value');
@@ -45,6 +46,7 @@ test('ChatGPT uses runner login and OpenAI stores a separate API key', async ({ 
 test('a connection is stored, shown masked and deleted', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/settings');
+  await page.locator('#settings-connections summary').first().click();
 
   // Assembled at runtime so that secret scanners do not flag the source.
   const token = 'github_pat_' + 'e2eFake'.repeat(5) + 'Z9z9';
@@ -61,6 +63,7 @@ test('a connection is stored, shown masked and deleted', async ({ page }) => {
   );
   expect(overflow).toBeLessThanOrEqual(0);
 
+  await page.locator('#settings-audit-log summary').first().click();
   await page.getByRole('button', { name: 'Letzte Einträge anzeigen' }).click();
   await expect(page.getByText('secret.created', { exact: true }).first()).toBeVisible();
 

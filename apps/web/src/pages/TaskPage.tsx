@@ -2,10 +2,20 @@ import { StartCost, costBlocksStart } from '../components/run/CostPreview.tsx';
 import { isPractice } from '../lib/practice.ts';
 import { useNotice } from '../app/notice.ts';
 import { executionProfileOf, isFinalStatus } from '@werkbank/shared';
-import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { TaskAgent } from '../components/card/TaskAgent.tsx';
+import { useDraft } from '../board/draft.ts';
+import '../styles/task.css';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.ts';
-import { Link, useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-router';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useParams,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import {
   boardQuery,
@@ -34,10 +44,52 @@ import { formatDateTime } from '../i18n/format.ts';
 import { isWorking } from '../runs/format.ts';
 import { useSave } from '../settings/automation.tsx';
 
+const TaskEditor = lazy(async () => ({
+  default: (await import('../components/card/TaskEditor.tsx')).TaskEditor,
+}));
+const MarkdownView = lazy(async () => ({
+  default: (await import('../components/MarkdownEditor.tsx')).MarkdownView,
+}));
+
+function TaskTitle({ title, cardRef }: { title: string; cardRef: string }) {
+  const { t } = useTranslation('card');
+  const update = useUpdateCard(cardRef);
+  const draft = useDraft(title, (value) => {
+    const next = value.trim();
+    if (next && next !== title) update.mutate({ title: next });
+  });
+  return (
+    <div className="editor task-title">
+      <textarea
+        aria-label={t('title')}
+        value={draft.value}
+        rows={1}
+        maxLength={300}
+        required
+        onChange={(event) => draft.set(event.target.value.replace(/[\r\n]+/g, ' '))}
+        onBlur={() => {
+          if (!draft.value.trim()) draft.reset();
+          else draft.commit();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      {update.error && <Recovery error={update.error} />}
+    </div>
+  );
+}
+
 function Task() {
   const { slug, ref } = useParams({ strict: false }) as { slug: string; ref: string };
   const router = useRouter();
-  const requestedReview = useSearch({ strict: false })['review'] === true;
+  const search = useSearch({ strict: false });
+  const requestedReview = search['review'] === true;
+  const editing = !isPractice && search['edit'] === true;
+  const source = useLocation({ select: (location) => location.state.fromWorkspace });
   const navigate = useNavigate();
   const { t } = useTranslation('workspace');
   const board = useQuery(boardQuery(slug));
@@ -49,8 +101,11 @@ function Task() {
   const [reviewDecision, setReviewDecision] = useState<'accept' | 'revise'>();
   const [keepReview, setKeepReview] = useState(false);
   const capacity = useQuery({ ...cardRunsQuery(ref), enabled: !!item?.blocked }).data?.capacity;
-  const back = () =>
-    router.history.canGoBack() ? router.history.back() : void navigate({ to: '/board' });
+  const back = () => {
+    if (source === '/projects/' + slug) void navigate({ to: source, replace: true });
+    else if (router.history.canGoBack()) router.history.back();
+    else void navigate({ to: '/board', search: { project: slug } });
+  };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) back();
@@ -62,12 +117,12 @@ function Task() {
   if (err) return <Recovery error={err} />;
   if (!board.data || !detail.data || !work.data) return <p>{t('common:loading')}</p>;
   const { card } = detail.data;
-  if (!item || card.project_id !== board.data.project.id)
+  if ((!item && !editing) || card.project_id !== board.data.project.id)
     return <p>{t('common:notFound.title')}</p>;
   const project = board.data.project;
   const projectProfile = executionProfileOf(project.defaults);
   const ready =
-    item.blocked &&
+    item?.blocked &&
     projectProfile !== 'isolated' &&
     projectProfile !== null &&
     !item.missingBody &&
@@ -75,8 +130,10 @@ function Task() {
     !item.missingRunner &&
     capacity &&
     capacity.status !== 'offline';
-  const edit = '/projects/' + slug + '/' + ref;
+  const task = '/tasks/' + slug + '/' + ref;
+  const canEdit = board.data.permissions?.edit !== false;
   const review =
+    item &&
     (attention(item) === 'review' || requestedReview || keepReview) &&
     card.pr?.state === 'open' &&
     /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(card.pr.url) &&
@@ -90,12 +147,28 @@ function Task() {
       <div className="taskmeta">
         <ProjectGlyph small index={projects.data?.findIndex((p) => p.id === project.id) ?? 0} />
         {project.name}
-        <em>
-          <Link to={edit} title={t('openCard')}>
-            {ref}
-          </Link>
-        </em>
-        {reviewDecision === 'revise' ? (
+        {editing && canEdit ? (
+          <h1 className="task-reference">{ref}</h1>
+        ) : (
+          <em>
+            {editing || isPractice ? (
+              ref
+            ) : (
+              <Link
+                to={task}
+                search={{ edit: true }}
+                state={{ fromWorkspace: source }}
+                replace
+                title={t('openCard')}
+              >
+                {ref}
+              </Link>
+            )}
+          </em>
+        )}
+        {!item ? (
+          <Badge text={t('card:archived')} color="gray" />
+        ) : reviewDecision === 'revise' ? (
           <Badge text={t('reworkRequested')} color="green" />
         ) : ready ? (
           <Badge text={t('startReady')} color="green" />
@@ -106,12 +179,42 @@ function Task() {
         ) : (
           <WorkBadge card={item} />
         )}
+        {!isPractice && item && (editing || !item.status || item.role === 'done') && (
+          <Link
+            className="btn task-mode"
+            to={task}
+            search={editing ? {} : { edit: true }}
+            state={{ fromWorkspace: source }}
+            replace
+          >
+            <Glyph name={editing ? 'Eye' : canEdit ? 'Pencil' : 'FileText'} size={15} />
+            {t(editing ? 'readTask' : canEdit ? 'editTask' : 'openCard')}
+          </Link>
+        )}
       </div>
-      <h1>{card.title}</h1>
+      {editing && canEdit ? (
+        <TaskTitle title={card.title} cardRef={card.ref} />
+      ) : (
+        <h1>{card.title}</h1>
+      )}
       {!!detail.data.external_pending?.length && (
         <ExternalReview detail={detail.data} owner={!board.data.permissions} />
       )}
-      {review ? (
+      {editing ? (
+        <Suspense fallback={<p role="status">{t('common:loading')}</p>}>
+          <TaskEditor
+            detail={detail.data}
+            board={board.data}
+            onOpen={(next) =>
+              void navigate({
+                to: '/tasks/' + slug + '/' + next,
+                search: { edit: true },
+                state: { fromWorkspace: source },
+              })
+            }
+          />
+        </Suspense>
+      ) : review ? (
         <ReviewPage
           key={ref}
           card={card}
@@ -119,7 +222,7 @@ function Task() {
           onDecision={setReviewDecision}
         />
       ) : (
-        <TaskBody key={ref} detail={detail.data} board={board.data} item={item} />
+        <TaskBody key={ref} detail={detail.data} board={board.data} item={item!} />
       )}
     </>
   );
@@ -200,7 +303,8 @@ function TaskBody({
   const { card } = detail;
   const navigate = useNavigate();
   const notify = useNotice();
-  const editor = '/projects/' + board.project.slug + '/' + card.ref;
+  const task = '/tasks/' + board.project.slug + '/' + card.ref;
+  const source = useLocation({ select: (location) => location.state.fromWorkspace });
   const canEdit = board.permissions?.edit !== false;
   const owner = !board.permissions;
   const [dialog, setDialog] = useState('');
@@ -214,7 +318,7 @@ function TaskBody({
     (profile === 'isolated' ? 'vm_unavailable' : profile === null ? 'unknown_profile' : null);
   const executor =
     cap?.executor ??
-    latest?.executor ??
+    (latest && !isFinalStatus(latest.status) ? latest.executor : undefined) ??
     card.agent_config.executor ??
     board.project.defaults.executor ??
     'claude-code';
@@ -244,6 +348,7 @@ function TaskBody({
   const automation = useSave();
   const update = useUpdateCard(card.ref);
   const config = useUpdateAgentConfig(card.ref);
+  const changingAgent = useIsMutating({ mutationKey: ['agent-config', card.ref] });
   const action = useRunAction();
   const { waiting, question } = useQuestion(detail);
   const optionEvent =
@@ -317,12 +422,42 @@ function TaskBody({
     <section>
       <div className="panel pad">
         <h2>
-          <Link to={editor} title={t('openCard')}>
-            {t('order')}
-          </Link>
+          {isPractice ? (
+            t('order')
+          ) : (
+            <Link
+              to={task}
+              search={{ edit: true }}
+              state={{ fromWorkspace: source }}
+              replace
+              title={t('openCard')}
+            >
+              {t('order')}
+            </Link>
+          )}
         </h2>
+        <div className="property">
+          <span>
+            <Glyph name="Bot" size={16} />
+            {t('agent')}
+          </span>
+          {!isPractice &&
+          canEdit &&
+          !card.archived &&
+          runs.data &&
+          (!latest || isFinalStatus(latest.status)) ? (
+            <TaskAgent
+              board={board}
+              card={card}
+              offline={cap?.status === 'offline'}
+              compact
+              disabled={action.isPending}
+            />
+          ) : (
+            <b>{agent}</b>
+          )}
+        </div>
         {[
-          [t('agent'), agent, 'Bot'],
           [t('card:kind'), t('board:kind.' + card.kind), 'CodeXml'],
           [t('card:priority'), t('board:priority.' + card.priority), 'ChartNoAxesColumn'],
           [
@@ -381,7 +516,7 @@ function TaskBody({
     !auto.error &&
     !runners.error &&
     !update.isPending &&
-    !config.isPending;
+    !changingAgent;
   if (item.blocked && canEdit)
     return (
       <div className="grid detail">
@@ -570,7 +705,15 @@ function TaskBody({
                 ? t('card:body')
                 : t('status')}
         </h2>
-        <p>{question?.body || latest?.result?.summary || card.body || t('emptyBody')}</p>
+        {!question?.body && !latest?.result?.summary && card.body && !isPractice ? (
+          <div className="editor task-description">
+            <Suspense fallback={<p>{card.body}</p>}>
+              <MarkdownView text={card.body} />
+            </Suspense>
+          </div>
+        ) : (
+          <p>{question?.body || latest?.result?.summary || card.body || t('emptyBody')}</p>
+        )}
         {waiting && canEdit ? (
           <>
             <div className="options">
@@ -665,7 +808,7 @@ function TaskBody({
             {t('activeRun')}
           </Link>
         ) : (
-          <Link to={editor} className="btn">
+          <Link to="/board" search={{ project: board.project.slug }} className="btn">
             <Glyph name="Columns3" size={16} />
             {t('toBoard')}
           </Link>

@@ -26,9 +26,9 @@ test('repair a model list in the executor field and switch providers', async ({ 
     }),
   );
   await page.goto('/projects/wahl/WAHL-1');
-  const panel = page.getByRole('dialog');
+  const panel = page.getByRole('main');
   await panel.getByText('Agent-Einstellungen').click();
-  const executor = panel.getByLabel('Ausführer', { exact: true });
+  const executor = panel.getByLabel('Agent', { exact: true });
   const model = panel.getByLabel('Modell', { exact: true });
   await expect(panel.getByText(/Hier wurde eine Modellliste/)).toBeVisible();
   await executor.selectOption('codex-cli');
@@ -47,12 +47,14 @@ test('repair a model list in the executor field and switch providers', async ({ 
 test('a rule is added, saved and reset', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/settings');
+  await page.locator('#settings-models summary').first().click();
 
   await page.getByRole('button', { name: 'Regel hinzufügen' }).click();
   await page.getByRole('group', { name: 'Regel 4' }).getByLabel('Label (leer: egal)').fill('eilig');
   await page.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Gespeichert\.$/ })).toBeVisible();
   await page.reload();
+  await page.locator('#settings-models summary').first().click();
   await expect(page.getByRole('group', { name: 'Regel 4' })).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,

@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Glyph } from '../components/Glyph.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { defineSection } from '../app/section.ts';
@@ -22,6 +24,7 @@ interface TeamData {
 }
 function Team() {
   const { t } = useTranslation('settings');
+  const [adding, setAdding] = useState(false);
   const team = useQuery({ queryKey: ['team'], queryFn: () => api<TeamData>('/team') });
   const projects = useQuery(projectsQuery);
   const change = useMutation({
@@ -35,6 +38,21 @@ function Team() {
   const failure = team.error ?? projects.error ?? change.error;
   return (
     <>
+      {team.data && (
+        <Button
+          className="settings-add"
+          variant={adding ? 'secondary' : 'primary'}
+          aria-expanded={adding}
+          disabled={change.isPending}
+          onClick={() => {
+            change.reset();
+            setAdding(!adding);
+          }}
+        >
+          <Glyph name={adding ? 'X' : 'Plus'} size={16} />
+          {t(adding ? 'team.cancel' : 'team.add')}
+        </Button>
+      )}
       <p className="text-sm text-muted">{t('team.intro')}</p>
       {team.data?.teamProfile && <p className="text-sm">{t('team.profile')}</p>}
       {team.data &&
@@ -56,15 +74,15 @@ function Team() {
               {t('team.missingReviewer', { name: p.name })}
             </p>
           ))}
-      {team.data && (
+      {team.data && adding && (
         <form
-          className="grid gap-3 sm:grid-cols-2"
+          className="settings-invite"
           onSubmit={(event) => {
             event.preventDefault();
             const form = event.currentTarget;
             change.mutate(
               { path: '', method: 'POST', body: Object.fromEntries(new FormData(form)) },
-              { onSuccess: () => form.reset() },
+              { onSuccess: () => setAdding(false) },
             );
           }}
         >

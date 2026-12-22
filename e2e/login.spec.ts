@@ -2,6 +2,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { owner, signedIn } from './support/owner.ts';
 
+async function expectOwnerProfile(page: Page) {
+  const account = page.locator('#settings-account');
+  await expect(account.getByText(owner.name, { exact: true })).toBeVisible();
+  await expect(account.getByText(owner.email, { exact: true })).toBeVisible();
+  await expect(account.getByText('Besitzer', { exact: true })).toBeVisible();
+  await expect(account.getByText('Diese Sitzung', { exact: true })).toBeVisible();
+}
+
 async function openSettings(page: Page, mobile = false) {
   if (mobile) await page.getByRole('button', { name: 'Hauptnavigation', exact: true }).click();
   const nav = mobile
@@ -26,7 +34,7 @@ test('login with wrong and right password, then log out', async ({ page }) => {
 
   const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Alle Einstellungen' }).click();
-  await expect(page.getByText(`Angemeldet als ${owner.name} (${owner.email}).`)).toBeVisible();
+  await expectOwnerProfile(page);
 
   await page
     .getByRole('button', { name: /Mein Arbeitsbereich|Testbesitzer/ })
@@ -77,7 +85,7 @@ test.describe('settings shortcuts in the signed-in workspace', () => {
       await openSettings(page, mobile);
       await settings.getByRole('button', { name: 'Alle Einstellungen' }).click();
       await expect(page).toHaveURL(/\/settings$/);
-      await expect(page.getByText(`Angemeldet als ${owner.name} (${owner.email}).`)).toBeVisible();
+      await expectOwnerProfile(page);
     });
   }
 });

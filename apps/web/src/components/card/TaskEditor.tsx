@@ -3,12 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { CARD_KINDS, CARD_PRIORITIES, type CardPriority, type CardUpdate } from '@werkbank/shared';
 import { useTranslation } from 'react-i18next';
 import { CardApprovals } from '../approvals/CardApprovals.tsx';
-import { cardQuery, useMoveCard, useUpdateAgentConfig, useUpdateCard } from '../../board/api.ts';
+import { useMoveCard, useUpdateAgentConfig, useUpdateCard } from '../../board/api.ts';
 import type { BoardData, CardDetail } from '../../board/types.ts';
 import { api, errorText } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { Button } from '../Button.tsx';
-import { Dialog } from '../Dialog.tsx';
+import { TaskAgent } from './TaskAgent.tsx';
+import { cardRunsQuery } from '../../runs/api.ts';
+import { isFinalStatus } from '@werkbank/shared';
 import { MarkdownEditor } from '../MarkdownEditor.tsx';
 import { PluginSlot } from '../plugins/PluginSlot.tsx';
 import { pluginsQuery, type PluginView } from '../plugins/types.ts';
@@ -34,54 +36,27 @@ import {
   toLocalInput,
 } from './values.ts';
 
-/** Side panel of a card (PLAN 11.3); it has its own URL. Every field saves on its own. */
-export function CardPanel({
-  cardRef,
+export function TaskEditor({
+  detail,
   board,
   onOpen,
-  onClose,
 }: {
-  cardRef: string;
+  detail: CardDetail;
   board: BoardData;
   onOpen: (ref: string) => void;
-  onClose: () => void;
 }) {
-  const { t } = useTranslation('card');
-  const detail = useQuery(cardQuery(cardRef));
-  const column = board.columns.find((c) => c.id === detail.data?.card.column_id);
+  const { t } = useTranslation('workspace');
   return (
-    <Dialog
-      side
-      expanded
-      heading={
-        column && (
-          <span className="truncate rounded-control bg-surface-2 px-2 py-1 text-sm font-medium">
-            {column.name}
-          </span>
-        )
-      }
-      footer={
-        detail.data &&
-        (board.permissions?.edit || board.permissions?.review || !board.permissions) && (
-          <CommentForm detail={detail.data} commentOnly={board.permissions?.edit === false} />
-        )
-      }
-      title={detail.data?.card.ref ?? cardRef.toUpperCase()}
-      onClose={onClose}
-    >
-      {detail.error && (
-        <p role="alert" className="text-danger">
-          {errorText(t, detail.error)}
-        </p>
+    <section className="editor task-editor" aria-label={t('order')}>
+      {board.permissions?.edit === false ? (
+        <ReadOnlyCard detail={detail} review={board.permissions.review} />
+      ) : (
+        <CardBody detail={detail} board={board} onOpen={onOpen} />
       )}
-      {detail.isPending && <p className="text-muted">{t('common:loading')}</p>}
-      {detail.data &&
-        (board.permissions?.edit === false ? (
-          <ReadOnlyCard detail={detail.data} review={board.permissions.review} />
-        ) : (
-          <CardBody detail={detail.data} board={board} onOpen={onOpen} />
-        ))}
-    </Dialog>
+      {(!board.permissions || board.permissions.edit || board.permissions.review) && (
+        <CommentForm detail={detail} commentOnly={board.permissions?.edit === false} />
+      )}
+    </section>
   );
 }
 
@@ -90,8 +65,10 @@ function ReadOnlyCard({ detail, review }: { detail: CardDetail; review: boolean 
   const { card } = detail;
   return (
     <>
-      <h2 className="text-xl font-semibold break-words">{card.title}</h2>
-      <MarkdownView text={card.body} />
+      <div className="ws-panel task-block">
+        <h2>{t('body')}</h2>
+        <MarkdownView text={card.body} />
+      </div>
       {card.acceptance && (
         <Section title={t('acceptance')} open>
           <MarkdownView text={card.acceptance} />
@@ -124,6 +101,8 @@ function CardBody({
   const me = useQuery(meQuery);
   const update = useUpdateCard(card.ref);
   const agent = useUpdateAgentConfig(card.ref);
+  const runs = useQuery(cardRunsQuery(card.ref));
+  const latest = runs.data?.runs.at(-1);
   const move = useMoveCard(board.project.slug);
   const plugins = useQuery({
     ...pluginsQuery,
@@ -151,16 +130,6 @@ function CardBody({
           {errorText(t, error)}
         </p>
       )}
-      <div className="[&_label]:sr-only">
-        <TextField
-          className="min-w-0 w-full truncate rounded-control text-xl sm:text-2xl tracking-tight font-bold min-h-11 hover:bg-bg focus:bg-bg"
-          label={t('title')}
-          value={card.title}
-          maxLength={300}
-          required
-          onSave={(value) => value.trim() && save({ title: value.trim() })}
-        />
-      </div>
       {(waiting || question) && (
         <section
           aria-label={t('comment.question')}
@@ -186,19 +155,28 @@ function CardBody({
       <CardApprovals cardRef={card.ref} />
       <div className="ws-editor">
         <section className="flex min-w-0 flex-col gap-4">
-          <CardRuns card={card} board={board} review={board.permissions?.review} />
-          <div id="ws-description">
+          <div className="ws-panel task-block" id="ws-description">
             <MarkdownEditor label={t('body')} value={card.body} onSave={(body) => save({ body })} />
+            <MarkdownEditor
+              label={t('acceptance')}
+              value={card.acceptance}
+              onSave={(acceptance) => save({ acceptance })}
+            />
           </div>
-          <MarkdownEditor
-            label={t('acceptance')}
-            value={card.acceptance}
-            onSave={(acceptance) => save({ acceptance })}
-          />
+          <div className="ws-panel task-block">
+            <CardRuns card={card} board={board} review={board.permissions?.review} />
+          </div>
         </section>
-        <section className="ws-panel p-4 self-start">
-          <h3 className="font-semibold mb-4">{t('workspace:details')}</h3>
+        <section className="ws-panel task-block self-start">
+          <h2>{t('workspace:order')}</h2>
           <div className="grid gap-3">
+            <TaskAgent
+              board={board}
+              card={card}
+              disabled={card.archived || !runs.data || (!!latest && !isFinalStatus(latest.status))}
+              offline={runs.data?.capacity?.status === 'offline'}
+            />
+
             <Select
               label={t('column')}
               value={card.column_id}
@@ -281,11 +259,13 @@ function CardBody({
       {card.kind === 'new_project' && (
         <NewProjectFields fields={card.fields} onSave={(fields) => save({ fields })} />
       )}
-      <div id="ws-settings">
+      <div className="ws-panel task-block">
         <Section title={t('agent.title')}>
           <AgentSettings
+            owner={!board.permissions}
             cardId={card.id}
             code={card.kind === 'code'}
+            inherited={board.project.defaults.executor}
             config={card.agent_config}
             onSave={(patch) => agent.mutate(patch)}
           />
@@ -311,7 +291,7 @@ function CardBody({
       {!board.permissions && (
         <PluginSlot slot="card-panel" kind={card.custom_kind} context={{ card_id: card.id }} />
       )}
-      <div>
+      <div className="ws-panel task-block">
         <Section title={t('comment.title', { count: detail.comments.length })} open>
           <Comments detail={detail} />
         </Section>
@@ -321,7 +301,7 @@ function CardBody({
       </div>
       <Button
         variant="secondary"
-        className="shrink-0 self-start"
+        className="shrink-0 justify-self-start"
         onClick={() => save({ archived: !card.archived })}
       >
         {card.archived ? t('restore') : t('archive')}

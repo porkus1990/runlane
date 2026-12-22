@@ -38,6 +38,7 @@
   "agent": {
     "title": "Agent-Einstellungen",
     "executor": "Ausführer",
+    "inherit": "Standard · {{name}}",
     "executorHint": "Hier wurde eine Modellliste gespeichert. Wähle einen Ausführer und danach das passende Modell.",
     "invalid": "Ausführer wählen",
     "other": "Auf keinem aktiven Runner gemeldet",

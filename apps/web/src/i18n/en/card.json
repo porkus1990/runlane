@@ -38,6 +38,7 @@
   "agent": {
     "title": "Agent settings",
     "executor": "Executor",
+    "inherit": "Default · {{name}}",
     "executorHint": "A model list was saved here. Select an executor, then choose the model.",
     "invalid": "Select executor",
     "other": "Unavailable on all active runners",

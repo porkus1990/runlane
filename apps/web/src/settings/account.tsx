@@ -1,3 +1,4 @@
+import { Glyph, initials } from '../components/Glyph.tsx';
 import { FlowReviews } from '../components/FlowReviews.tsx';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -23,26 +24,47 @@ function Account() {
   if (!me.data) return null;
   return (
     <>
-      <p>{t('account.signedInAs', { name: me.data.name, email: me.data.email })}</p>
-      {me.data.role === 'member' && <FlowReviews />}
-      <h3 className="font-medium">{t('team.sessions')}</h3>
-      {failure && <p role="alert">{errorText(t, failure)}</p>}
-      {sessions.data?.sessions.map((s) => (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm" key={s.id}>
-          <span>{t('team.until', { date: formatDateTime(s.expires_at) })}</span>
-          {s.current ? (
-            <span className="text-muted">{t('team.current')}</span>
-          ) : (
-            <Button
-              variant="secondary"
-              disabled={revoke.isPending}
-              onClick={() => revoke.mutate(s.id)}
-            >
-              {t('team.revoke')}
-            </Button>
-          )}
+      <div className="settings-person">
+        <span className="settings-avatar" aria-hidden="true">
+          {initials(me.data.name)}
+        </span>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <strong>{me.data.name}</strong>
+            <span className="settings-role">
+              {t(me.data.role === 'owner' ? 'account.owner' : 'account.member')}
+            </span>
+          </div>
+          <p className="text-muted">{me.data.email}</p>
         </div>
-      ))}
+      </div>
+      <div className="settings-sessions">
+        <h3 className="settings-title">
+          <Glyph name="Monitor" size={19} />
+          {t('team.sessions')}
+          {sessions.data && <span className="settings-count">{sessions.data.sessions.length}</span>}
+        </h3>
+        {failure && <p role="alert">{errorText(t, failure)}</p>}
+        {sessions.data?.sessions.map((s) => (
+          <div className="settings-session" key={s.id}>
+            {s.current ? (
+              <span className="ws-badge mint">{t('team.current')}</span>
+            ) : (
+              <Button
+                variant="secondary"
+                disabled={revoke.isPending}
+                onClick={() => revoke.mutate(s.id)}
+              >
+                {t('team.revoke')}
+              </Button>
+            )}
+            <time className="text-muted" dateTime={s.expires_at}>
+              {t('team.until', { date: formatDateTime(s.expires_at) })}
+            </time>
+          </div>
+        ))}
+      </div>
+      {me.data.role === 'member' && <FlowReviews />}
     </>
   );
 }

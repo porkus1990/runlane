@@ -52,7 +52,11 @@ function RunView({ id }: { id: string }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <Link to={`/projects/${slug}/${card.ref}`} className="self-start text-muted hover:underline">
+      <Link
+        to={`/tasks/${slug}/${card.ref}`}
+        search={{ edit: true }}
+        className="self-start text-muted hover:underline"
+      >
         {t('view.back', { ref: card.ref })}
       </Link>
       <div>

@@ -27,7 +27,7 @@ export function Review({ card }: { card: ApiCard }) {
   return (
     <Button
       variant="secondary"
-      data-autofocus={restore || undefined}
+      autoFocus={restore}
       onClick={() => {
         reviewOrigin = entry;
         void navigate({

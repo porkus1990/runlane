@@ -177,7 +177,7 @@ test.describe('alpha media (explicit capture)', () => {
             await expect(page.getByText('Höhenprofil verbessern', { exact: true })).toBeVisible();
           if (view.name === 'card' || view.name === 'review') {
             await expect(
-              page.getByRole('dialog').getByRole('textbox', { name: /^(Titel|Title)$/ }),
+              page.getByRole('main').getByRole('textbox', { name: /^(Titel|Title)$/ }),
             ).toHaveValue('Höhenprofil verbessern');
           }
           if (view.name === 'card') {

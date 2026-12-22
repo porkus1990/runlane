@@ -9,19 +9,32 @@ export function ExecutorSelect({
   value,
   model,
   onChange,
+  hideLabel = false,
+  disabled = false,
+  inherited,
+  owner = true,
 }: {
+  hideLabel?: boolean;
+  disabled?: boolean;
+  inherited?: string | undefined;
+  owner?: boolean;
   label: string;
   value: string;
   model: string | undefined;
   onChange: (executor: string, resetModel: boolean) => void;
 }) {
   const { t } = useTranslation('card');
-  const runners = useQuery(runnersQuery);
-  const models = useQuery(modelsQuery);
+  const runners = useQuery({ ...runnersQuery, enabled: owner });
+  const models = useQuery({ ...modelsQuery, enabled: owner });
   const available = new Set(
     runners.data?.filter((r) => r.status !== 'offline').flatMap((r) => r.capabilities.executors),
   );
-  const others = Object.keys(models.data?.executors ?? {}).filter((id) => !available.has(id));
+  const catalog = new Set([
+    ...Object.keys(models.data?.executors ?? {}),
+    'claude-code',
+    'codex-cli',
+  ]);
+  const others = [...catalog].filter((id) => !available.has(id));
   const invalid = value.includes(',');
   const option = (id: string) => (
     <option key={id} value={id}>
@@ -32,22 +45,36 @@ export function ExecutorSelect({
     <div className="flex min-w-0 flex-col gap-1">
       <Select
         label={label}
+        hideLabel={hideLabel}
+        disabled={disabled}
         value={value}
         onChange={(event) => {
           const next = event.target.value;
           const keep =
-            !model || model === 'auto' || models.data?.executors[next]?.models.includes(model);
+            !model ||
+            model === 'auto' ||
+            models.data?.executors[next || inherited || '']?.models.includes(model);
           onChange(next, !keep);
         }}
       >
-        <option value="">{t('agent.default')}</option>
+        <option value="">
+          {inherited
+            ? t('agent.inherit', {
+                name: t('agent.names.' + inherited, { defaultValue: inherited }),
+              })
+            : t('agent.default')}
+        </option>
         {value && !available.has(value) && !others.includes(value) && (
           <option disabled value={value}>
             {invalid ? t('agent.invalid') : value}
           </option>
         )}
         {[...available].map(option)}
-        {!!others.length && <optgroup label={t('agent.other')}>{others.map(option)}</optgroup>}
+        {owner && !!others.length ? (
+          <optgroup label={t('agent.other')}>{others.map(option)}</optgroup>
+        ) : (
+          others.map(option)
+        )}
       </Select>
       {invalid && (
         <p role="alert" className="text-sm text-warning">

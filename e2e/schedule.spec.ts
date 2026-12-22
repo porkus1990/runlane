@@ -15,7 +15,7 @@ test('schedule a card in words and confirm it', async ({ page }) => {
   });
 
   await page.goto('/projects/zeitplan/ZEITPLAN-1');
-  const panel = page.getByRole('dialog');
+  const panel = page.getByRole('main');
   await panel.getByText('Zeitplan', { exact: true }).click();
   await panel.getByLabel('Ausführen').selectOption('text');
   await panel.getByLabel('Wann soll die Karte laufen?').fill('jeden Montag um 8');
@@ -32,6 +32,7 @@ test('schedule a card in words and confirm it', async ({ page }) => {
 
 test('the catch-up setting is stored', async ({ page }) => {
   await page.goto('/settings');
+  await page.locator('#settings-schedule summary').first().click();
   const box = page.getByLabel('Verpasste Termine einmal nachholen');
   await expect(box).toBeChecked();
   await box.uncheck();
@@ -41,5 +42,6 @@ test('the catch-up setting is stored', async ({ page }) => {
       catch_up: false,
     });
   await page.reload();
+  await page.locator('#settings-schedule summary').first().click();
   await expect(box).not.toBeChecked();
 });

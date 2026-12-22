@@ -1,0 +1,193 @@
+.rl .taskmeta:has(.task-mode) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.rl .taskmeta .task-mode {
+  margin-left: auto;
+}
+.rl .taskmeta .task-reference {
+  font: inherit;
+  color: var(--muted);
+  letter-spacing: inherit;
+}
+.rl .task-title textarea {
+  field-sizing: content;
+  resize: vertical;
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  font-size: clamp(24px, 2.4vw, 36px);
+  font-weight: 665;
+  line-height: 1.2;
+  letter-spacing: -0.047em;
+  padding: 6px 10px;
+  min-height: 48px;
+  background: white;
+  border-color: var(--line);
+}
+
+.rl .task-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 24px;
+}
+.rl .task-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 22px;
+}
+.rl .task-block > h2 {
+  font-size: 19px;
+  line-height: 1.35;
+  font-weight: 635;
+  letter-spacing: -0.029em;
+}
+.rl .task-block > details:first-child {
+  border-top: 0;
+}
+.rl .task-block > details summary {
+  min-height: 38px;
+}
+.rl .task-block > details + details {
+  padding-top: 10px;
+}
+.rl .task-block .btn {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 575;
+  border-radius: 8px;
+  border: 1px solid #dedbd4;
+  padding: 8px 14px;
+}
+.rl .task-block .btn:hover {
+  background: var(--warm);
+}
+.rl .task-block .markdown {
+  padding-block: 4px;
+}
+.rl .task-block .rounded-control:has(> .markdown) {
+  border: none;
+  padding: 0;
+}
+.rl .task-block label.font-semibold {
+  font-size: 17px;
+  letter-spacing: -0.025em;
+}
+.rl .task-block button.text-accent {
+  font-size: 13px;
+}
+.rl .editor.task-description {
+  margin: 14px 0 20px;
+  font-size: 14px;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  color: #514d46;
+}
+.rl .editor .markdown {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.rl .editor .markdown pre,
+.rl .editor .markdown table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.rl .editor .markdown table {
+  display: block;
+}
+.rl .editor .markdown :is(h1, h2, h3) {
+  color: var(--ink);
+  margin-top: 10px;
+  font-size: 16px;
+}
+.rl .editor .markdown :first-child {
+  margin-top: 0;
+}
+.rl .property:has(.task-agent) {
+  min-height: 48px;
+  height: auto;
+  align-items: flex-start;
+}
+.rl .property:has(.task-agent) > span {
+  margin-top: 8px;
+}
+.rl .editor.task-agent {
+  min-width: 0;
+  font-size: 13px;
+}
+.rl .property .task-agent {
+  max-width: 72%;
+}
+.rl .task-agent p {
+  margin-top: 4px;
+  font-size: 12px;
+}
+.rl .property .task-agent p {
+  text-align: right;
+}
+.rl .property .task-agent select {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  font-size: 13px;
+  font-weight: 555;
+  padding: 5px;
+  color: var(--ink);
+  background: white;
+}
+@media (max-width: 740px) {
+  .rl .task-block {
+    padding: 16px;
+  }
+  .rl .task-title textarea {
+    font-size: 23px;
+  }
+  .rl #ws-description label + button {
+    max-width: 46%;
+    padding: 4px 0;
+    line-height: 1.25;
+    text-align: right;
+  }
+  .rl #ws-description label {
+    font-size: 15px;
+  }
+  .rl #ws-description > div > div:has(label) {
+    flex-wrap: wrap;
+  }
+  .rl #ws-description button.text-accent {
+    font-size: 12px;
+  }
+  .rl .task-editor .ws-editor {
+    display: flex;
+    flex-direction: column;
+  }
+  .rl .task-editor .ws-editor > section {
+    width: 100%;
+  }
+  .rl .task-editor .ws-editor > section:last-child {
+    order: -1;
+  }
+  .rl .property .task-agent select {
+    min-height: 44px;
+  }
+  .rl .taskmeta .task-mode {
+    min-height: 40px;
+    margin-left: 0;
+  }
+}
+
+/* Keep the agent choice above long imported descriptions on a phone. */
+@media (max-width: 740px) {
+  .rl .detail:has(> .panel .task-description) > section:has(.task-agent) {
+    display: contents;
+  }
+  .rl .detail:has(> .panel .task-description) > section > .panel:has(.task-agent) {
+    order: -1;
+  }
+}

@@ -67,7 +67,8 @@ docker compose logs werkbank
 1. Open the setup link from the local log and create the owner account. Keep the link private.
 2. Open [Runlane on the default port](http://localhost:4317) and select Demo from the initial project view to try sample data. A custom installation may use a different host port.
 3. For a real Code run, [connect a runner](docs/en/operations.md#separate-runner) with a signed-in Claude Code or Codex CLI. The Docker image contains no agent CLI. Link a repository and add a Git connection if you want pull requests.
-4. Add a Code card with a title, description and acceptance criteria. Move it into the run-triggering column. Open Runs on the card to follow the result.
+4. Add a Code card with a title, description and acceptance criteria. Open it and choose the project default, **Claude Code** or **Codex CLI (OpenAI)** under **Task details → Agent**. Both CLIs can be installed on the same runner. The card selection applies to the next run.
+5. Use **Edit** to configure the model, schedule and dependencies. Move the card into the run-triggering column and open **Runs** to follow the result. Queued and running jobs keep their original agent.
 
 `docker compose down` stops the instance while keeping its data volume. See [Operations](docs/en/operations.md) for backups and recovery.
 

@@ -5,18 +5,20 @@ import { FALLBACK_EXECUTOR, modelsQuery } from './api.ts';
 
 /** Empty means inherited (column, project, workspace), `auto` follows the rule table. */
 export function ModelSelect({
+  owner = true,
   label,
   executor,
   value,
   onChange,
 }: {
+  owner?: boolean;
   label: string;
   executor?: string | undefined;
   value: string;
   onChange: (next: string) => void;
 }) {
   const { t } = useTranslation('models');
-  const { data } = useQuery(modelsQuery);
+  const { data } = useQuery({ ...modelsQuery, enabled: owner });
   const list = data?.executors[executor || FALLBACK_EXECUTOR]?.models ?? [];
   // A stored name that is not in the list stays selectable.
   const options = value && value !== 'auto' && !list.includes(value) ? [value, ...list] : list;

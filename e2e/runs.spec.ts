@@ -89,7 +89,7 @@ test('drag a card to Umsetzung, watch the run and answer its question', async ({
   await expect(waiting).toContainText('Wartet auf Antwort');
 
   await waiting.click();
-  const runs = page.getByRole('dialog').getByRole('region', { name: 'Läufe' });
+  const runs = page.getByRole('main').getByRole('region', { name: 'Läufe' });
   await runs.getByRole('link', { name: /Lauf 1/ }).click();
   await expect(page).toHaveURL(/\/runs\//);
   await expect(page.getByRole('heading', { name: /Lauf 1: Begrüßung/ })).toBeVisible();
@@ -107,12 +107,18 @@ test('drag a card to Umsetzung, watch the run and answer its question', async ({
   await expect(page.getByRole('listitem').filter({ hasText: /^gruss\.txt$/ })).toBeVisible();
 
   await page.getByRole('link', { name: 'Zurück zu LAUF-1' }).click();
-  await expect(column(page, 'Review').getByRole('button', { name: /Begrüßung/ })).toBeVisible();
+  await expect(page.getByRole('main').getByLabel('Spalte')).toHaveValue(
+    await page
+      .getByRole('main')
+      .getByLabel('Spalte')
+      .locator('option', { hasText: 'Review' })
+      .evaluate((o: HTMLOptionElement) => o.value),
+  );
 });
 
 test('rework, answer through the comments and cancel', async ({ page }) => {
   await page.goto('/projects/lauf/LAUF-1');
-  const panel = page.getByRole('dialog');
+  const panel = page.getByRole('main');
   const runs = panel.getByRole('region', { name: 'Läufe' });
   await runs.getByRole('button', { name: 'Nachbessern' }).click();
   await runs.getByLabel('Was soll geändert werden?').fill('Bitte höflicher.');
@@ -151,6 +157,7 @@ test('pause the automation, change limits and create a runner token', async ({ p
   await page.reload();
   await expect(page.getByLabel('Tagesbudget (USD)')).toHaveValue('12.5');
 
+  await page.locator('#settings-runners summary').first().click();
   await expect(page.getByRole('listitem', { name: 'Eingebaut' })).toContainText('Online');
   await page.getByText('Manueller Zugang für ältere Runner').click();
   await page.getByLabel('Name des Runners').fill('Laptop');

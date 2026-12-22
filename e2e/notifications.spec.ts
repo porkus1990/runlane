@@ -6,6 +6,7 @@ test.use({ storageState: signedIn, viewport: { width: 360, height: 780 } });
 
 test('ntfy is configured, saved and the service worker is served', async ({ page }) => {
   await page.goto('/settings');
+  await page.locator('#settings-notifications summary').first().click();
   const section = page.locator('form', { has: page.getByText('Wobei benachrichtigen?') });
   await section.getByLabel('Über ntfy senden').check();
   await section.getByLabel('ntfy-Server').fill('http://localhost:1');

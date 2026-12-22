@@ -112,7 +112,8 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
         </h3>
         {link && (
           <Link
-            to={`/projects/${approval.project.slug}/${approval.card.ref}`}
+            to={`/tasks/${approval.project.slug}/${approval.card.ref}`}
+            search={{ edit: true }}
             className="text-sm text-accent underline"
           >
             {approval.card.ref} · {approval.card.title}

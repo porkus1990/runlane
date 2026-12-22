@@ -4,7 +4,6 @@ import { APPROVAL_LEVELS, type AgentConfig, type ApprovalLevel } from '@werkbank
 import { useTranslation } from 'react-i18next';
 import { LastRunModel } from '../models/LastRunModel.tsx';
 import { ModelSelect } from '../models/ModelSelect.tsx';
-import { ExecutorSelect } from '../models/ExecutorSelect.tsx';
 import { Select } from '../Select.tsx';
 import { TextField } from './TextField.tsx';
 import { toList } from './values.ts';
@@ -14,14 +13,18 @@ import { toList } from './values.ts';
  * changes after each other do not overwrite one another.
  */
 export function AgentSettings({
+  owner,
   cardId,
   code,
   config,
+  inherited,
   onSave,
 }: {
+  owner: boolean;
   cardId?: string;
   code?: boolean;
   config: AgentConfig;
+  inherited?: string | undefined;
   onSave: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation('card');
@@ -36,7 +39,7 @@ export function AgentSettings({
       ]),
     );
   const set = (patch: Record<string, unknown>) => onSave(cleared(patch));
-  const runners = useQuery({ ...runnersQuery, refetchInterval: 15000 });
+  const runners = useQuery({ ...runnersQuery, enabled: owner, refetchInterval: 15000 });
   const selector = config.runner_selector ?? {};
   const setRunner = (patch: Record<string, unknown>) => onSave({ runner_selector: cleared(patch) });
   const positive = (value: string) => (Number(value) > 0 ? Number(value) : undefined);
@@ -99,16 +102,11 @@ export function AgentSettings({
           )}
         </div>
       )}
-      <ExecutorSelect
-        label={t('agent.executor')}
-        value={config.executor ?? ''}
-        model={config.model}
-        onChange={(executor, reset) => set({ executor, ...(reset ? { model: null } : {}) })}
-      />
       <div className="flex min-w-0 flex-col gap-1.5">
         <ModelSelect
+          owner={owner}
           label={t('agent.model')}
-          executor={config.executor}
+          executor={config.executor ?? inherited}
           value={config.model ?? ''}
           onChange={(model) => set({ model })}
         />

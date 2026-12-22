@@ -38,9 +38,7 @@ test('DE/EN browser matrix across core alpha routes', async ({ page }) => {
           await expect(page.locator('body')).toBeVisible();
           if (route.endsWith(cardKey)) {
             await expect(
-              page
-                .getByRole('dialog', { name: cardKey })
-                .getByRole('textbox', { name: /^(Titel|Title)$/ }),
+              page.getByRole('main').getByRole('textbox', { name: /^(Titel|Title)$/ }),
             ).toHaveValue('Höhe formatieren');
           }
           if (route === '/system') {

@@ -1,5 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Glyph } from '../Glyph.tsx';
 import { Icon } from '../Icon.tsx';
 import { QuickActions } from './QuickActions.tsx';
 import { useQuery } from '@tanstack/react-query';
@@ -10,12 +11,12 @@ import type { BoardCard } from '../../board/types.ts';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
 
 const KIND_ICONS = {
-  code: <Icon name="code" />,
-  new_project: '✚',
-  action: '➤',
-  research: '🔍',
-  plugin_build: '🧩',
-  custom: '◆',
+  code: 'CodeXml',
+  new_project: 'CirclePlus',
+  action: 'Zap',
+  research: 'Search',
+  plugin_build: 'Blocks',
+  custom: 'Layers',
 } as const;
 
 const CHECK_STYLES = {
@@ -36,9 +37,9 @@ export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean 
     <>
       <span className="flex flex-wrap items-center gap-x-2 pr-6 text-xs text-muted">
         <span role="img" aria-label={t(`kind.${card.kind}`)} title={t(`kind.${card.kind}`)}>
-          {KIND_ICONS[card.kind]}
+          <Glyph name={KIND_ICONS[card.kind]} size={15} />
         </span>
-        <span className="font-mono">{card.ref}</span>
+        <span>{card.ref}</span>
         {card.priority !== 'mittel' && (
           <span className={card.priority === 'hoch' ? 'font-semibold text-danger' : ''}>
             {t(`priority.${card.priority}`)}
@@ -47,7 +48,7 @@ export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean 
         {card.assignee?.startsWith('agent:') && <span>{t('card.agent')}</span>}
         {card.schedule && (
           <span role="img" aria-label={t('card.scheduled')} title={t('card.scheduled')}>
-            ⏱
+            <Glyph name="Clock3" size={14} />
           </span>
         )}
         {blocked && <span className="text-warning">{t('card.blocked')}</span>}

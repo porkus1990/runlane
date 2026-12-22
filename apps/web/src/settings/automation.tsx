@@ -38,7 +38,7 @@ function Limits({ state }: { state: Automation }) {
     });
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 border-t border-border pt-3">
+    <form onSubmit={submit} className="settings-limits">
       <div className="grid gap-3 sm:grid-cols-3">
         <Field
           label={t('budget')}
@@ -69,7 +69,7 @@ function Limits({ state }: { state: Automation }) {
         />
       </div>
       {save.error && <p role="alert">{errorText(t, save.error)}</p>}
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <Button type="submit" disabled={save.isPending}>
           {t('save')}
         </Button>
@@ -89,22 +89,25 @@ function AutomationSettings() {
   const { paused, spent_today_usd, budget_warning, budget_exhausted } = state.data;
   return (
     <>
-      <label className="flex min-h-11 cursor-pointer items-center gap-3">
+      <label className="settings-pause">
+        <span>
+          <strong>{t('pause')}</strong>
+          <span id="settings-pause-help" className={paused ? 'text-warning' : 'text-muted'}>
+            {t(paused ? 'pausedNow' : 'pauseHint')}
+          </span>
+        </span>
         <input
           type="checkbox"
           role="switch"
-          className="size-5 accent-(--accent)"
+          aria-label={t('pause')}
+          aria-describedby="settings-pause-help"
           checked={paused}
           disabled={!owner || pause.isPending}
           onChange={(e) => pause.mutate({ paused: e.target.checked })}
         />
-        <span className="font-medium">{t('pause')}</span>
       </label>
-      <p className={`text-sm ${paused ? 'text-warning' : 'text-muted'}`}>
-        {t(paused ? 'pausedNow' : 'pauseHint')}
-      </p>
       {pause.error && <p role="alert">{errorText(t, pause.error)}</p>}
-      <p className="text-sm">
+      <p className="settings-spend">
         {t('spent', { amount: formatCost(spent_today_usd) })}
         {typeof state.data.reserved_today_usd === 'number' && state.data.reserved_today_usd > 0 && (
           <span className="block">

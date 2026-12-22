@@ -1710,9 +1710,10 @@ body:has(.rl) {
 }
 .rl main.editor,
 .rl dialog:not(.rl-modal),
-.rl div.editor {
+.rl div.editor,
+.rl section.editor {
   font:
-    1rem/1.5 Inter,
+    14px/1.5 Inter,
     Arial,
     sans-serif;
   letter-spacing: normal;
@@ -1741,7 +1742,47 @@ body:has(.rl) {
   }
 }
 .rl:has(main.editor) {
-  background: var(--bg);
+  background: var(--paper);
+}
+
+/* Shared full-page and inline editors inside the workspace. */
+.rl .editor,
+.rl dialog:not(.rl-modal) {
+  --bg: var(--paper);
+  --surface-2: var(--warm);
+  --text: var(--ink);
+  --border: var(--line);
+  --attention: #fff3dc;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+}
+.rl .editor :where(input:not([type='checkbox'], [type='radio']), select, textarea).rounded-control,
+.rl dialog:not(.rl-modal) :where(input, textarea, select).rounded-control {
+  min-width: 0;
+  max-width: 100%;
+  border-color: #dedbd4;
+  background: white;
+}
+.rl :is(.editor, dialog:not(.rl-modal)) button.bg-accent {
+  border: 1px solid #f0a332;
+  background: var(--gold);
+  color: #2e210d;
+  font-weight: 570;
+}
+.rl :is(.editor, dialog:not(.rl-modal)) button.bg-accent:hover:not(:disabled) {
+  background: #ffbf5d;
+  opacity: 1;
+}
+@media (min-width: 741px) {
+  .rl :is(.editor, dialog:not(.rl-modal)) .rounded-control.min-h-11 {
+    min-height: 39px;
+    font-size: 13px;
+  }
+}
+.rl main.editor > div > h1 {
+  font-size: clamp(26px, 2.4vw, 36px);
+  font-weight: 665;
+  letter-spacing: -0.047em;
 }
 
 .rl .pin-row {

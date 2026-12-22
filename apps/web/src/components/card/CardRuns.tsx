@@ -1,7 +1,7 @@
 import { Recovery } from '../Recovery.tsx';
 import { Review } from './Review.tsx';
 /** Runs of a card in the side panel: newest first, with the actions for the latest one. */
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +80,7 @@ export function CardRuns({
   const owner = useQuery(meQuery).data?.role === 'owner';
   const automation = useAutomation(owner);
   const start = useRunAction();
+  const changingAgent = useIsMutating({ mutationKey: ['agent-config', card.ref] });
   useLiveRuns();
 
   const runs = data.data?.runs.toReversed() ?? [];
@@ -164,6 +165,7 @@ export function CardRuns({
           variant="primary"
           className="self-start brand"
           disabled={
+            changingAgent > 0 ||
             start.isPending ||
             !!data.data.cost_error ||
             costBlocksStart(data.data.cost) ||

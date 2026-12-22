@@ -69,7 +69,8 @@ docker compose logs werkbank
 1. Öffne den Einrichtungslink aus dem lokalen Log und erstelle dein Besitzerkonto. Behandle den Link vertraulich.
 2. Öffne [Runlane](http://localhost:4317) und öffne die Demo aus der Projektübersicht. Für den ersten echten Lauf legst du ein Projekt an.
 3. Für einen Code-Lauf brauchst du einen [Runner mit angemeldeter Agent-CLI](docs/betrieb.md), ein Repository und für Pull Requests die passende Git-Verbindung. Das Standard-Image enthält keine Agent-CLI.
-4. Lege eine Code-Karte mit Titel und Beschreibung an. Schiebe sie nach **Umsetzung**. Unter **Läufe** siehst du den Fortschritt.
+4. Lege eine Code-Karte mit Titel und Beschreibung an. Öffne sie und wähle unter **Auftragsdetails → Agent** den Projektstandard, **Claude Code** oder **Codex CLI (OpenAI)**. Beide CLIs können auf demselben Runner eingerichtet sein. Für den nächsten Lauf zählt die Auswahl auf der Karte.
+5. Über **Bearbeiten** kannst du Modell, Zeitplan und Abhängigkeiten festlegen. Schiebe die Karte nach **Umsetzung**. Unter **Läufe** siehst du den Fortschritt. Bereits eingereihte und laufende Aufträge behalten ihren Agenten.
 
 Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalten. Hinweise zu Backups und zur Wiederherstellung stehen im [Betriebshandbuch](docs/betrieb.md).
 

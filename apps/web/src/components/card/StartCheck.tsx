@@ -72,7 +72,13 @@ export function StartCheck({
               t('home:desk.' + capacity.status),
             action: (
               <div className="flex flex-wrap gap-3">
-                <button onClick={() => reveal('ws-settings', 'details')}>{t('select')}</button>
+                <button
+                  onClick={() =>
+                    document.querySelector<HTMLSelectElement>('.task-agent select')?.focus()
+                  }
+                >
+                  {t('select')}
+                </button>
                 <Link to="/agents" hash="runners">
                   {t('setup')}
                 </Link>

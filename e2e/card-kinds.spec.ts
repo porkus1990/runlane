@@ -35,7 +35,7 @@ test('a plugin card kind can be chosen and left again', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Angebot mailen/ }).click();
 
-  const kind = page.getByRole('dialog').getByLabel('Typ', { exact: true });
+  const kind = page.getByRole('main').getByLabel('Typ', { exact: true });
   const saved = () => page.waitForResponse((r) => r.request().method() === 'PATCH' && r.ok());
   let response = saved();
   await kind.selectOption({ label: 'E-Mail' });

@@ -37,6 +37,7 @@ test('inspect the device, choose its project and approve without exposing a toke
   });
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/settings');
+  await page.locator('#settings-runners summary').first().click();
   await expect(page.getByRole('link', { name: 'Runner 1.2.3 herunterladen' })).toBeVisible();
   await expect(
     page.getByText('node werkbank-runner.mjs runner install', { exact: false }),

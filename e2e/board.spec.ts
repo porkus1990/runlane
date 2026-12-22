@@ -131,8 +131,8 @@ test('add, rename, reorder and delete columns including role and trigger', async
 test('card panel: own URL, fields, markdown, dependencies and comments', async ({ page }) => {
   await page.goto('/projects/buero');
   await page.getByRole('button', { name: /Angebot schreiben/ }).click();
-  await expect(page).toHaveURL(/\/projects\/buero\/BUERO-1$/);
-  const panel = page.getByRole('dialog');
+  await expect(page).toHaveURL(/\/tasks\/buero\/BUERO-1\?edit=true$/);
+  const panel = page.getByRole('main');
 
   await panel.getByLabel('Titel', { exact: true }).fill('Angebot an Kunde schreiben');
   await panel.getByLabel('Titel', { exact: true }).press('Enter');
@@ -187,7 +187,7 @@ test('card panel: own URL, fields, markdown, dependencies and comments', async (
 
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/\/projects\/buero$/);
-  await expect(panel).toBeHidden();
+  await expect(page.locator('.task-editor')).toBeHidden();
   await expect(cardIn(column(page, 'Umsetzung'), 'Wartet auf andere')).toBeVisible();
 });
 

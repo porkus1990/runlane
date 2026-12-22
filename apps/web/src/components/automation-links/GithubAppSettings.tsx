@@ -189,7 +189,7 @@ function IssueImport({
             <p role="status">
               <a
                 className="underline"
-                href={`/projects/${encodeURIComponent(project.slug)}/${encodeURIComponent(load.data.card.ref)}`}
+                href={`/tasks/${encodeURIComponent(project.slug)}/${encodeURIComponent(load.data.card.ref)}?edit=true`}
               >
                 {t('github.card', { ref: load.data.card.ref })}
               </a>

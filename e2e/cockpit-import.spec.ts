@@ -16,12 +16,14 @@ const board = {
 test('cockpit boards are previewed and imported once', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto('/settings');
+  await page.locator('#settings-plugins summary').first().click();
   const entry = page.getByRole('listitem').filter({ hasText: 'Personal Cockpit' });
   await entry.getByRole('button', { name: 'Installieren' }).click();
   await entry.getByRole('button', { name: 'Rechte prüfen' }).click();
   await page.getByLabel('Ich habe die Angaben geprüft').check();
   await entry.getByRole('button', { name: 'Aktivieren', exact: true }).click();
 
+  await page.locator('#settings-cockpit-import summary').first().click();
   const file = {
     name: 'vogelhaus.json',
     mimeType: 'application/json',

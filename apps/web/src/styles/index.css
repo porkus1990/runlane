@@ -1,7 +1,9 @@
 @import 'tailwindcss';
 
 /* Design tokens. Components use only these colour names (bg-surface, text-muted, …). */
-:root {
+/* Editors and dialogs inherit the same light palette as the workspace shell. */
+:root,
+.rl {
   --bg: #f6f5f2;
   --surface: #ffffff;
   --surface-2: #edebe6;

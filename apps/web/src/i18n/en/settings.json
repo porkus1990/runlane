@@ -3,7 +3,8 @@
   "title": "Settings",
   "account": {
     "title": "Account",
-    "signedInAs": "Signed in as {{name}} ({{email}})."
+    "owner": "Owner",
+    "member": "Member"
   },
   "team": {
     "profile": "Team profile enabled. New projects require independent approval. Runners need a project and expiry date.",
@@ -12,6 +13,8 @@
     "name": "Full name",
     "email": "Email",
     "password": "Individual password",
+    "cancel": "Cancel",
+    "add": "New member",
     "create": "Add member",
     "subject": "OIDC subject",
     "disable": "Disable",
@@ -30,6 +33,7 @@
     "confirm": "End all sessions for {{name}} and disable access?",
     "saved": "Access updated."
   },
+  "allCategories": "All categories",
   "category": "Categories",
   "search": "Search settings",
   "clear": "Clear filters",

@@ -93,11 +93,13 @@ export function useUpdateCard(ref: string) {
 export function useUpdateAgentConfig(ref: string) {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: ['agent-config', ref],
     scope: { id: `card:${ref}` },
     retry: (count, error) => count < 3 && error instanceof ApiRequestError && error.status === 0,
     mutationFn: (patch: Record<string, unknown>) =>
       api(`/cards/${ref}/agent-config`, { method: 'PATCH', body: patch }),
-    onSettled: () => refresh(client),
+    onSettled: () =>
+      Promise.all([refresh(client), client.invalidateQueries({ queryKey: ['runs', 'card', ref] })]),
   });
 }
 

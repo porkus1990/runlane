@@ -16,10 +16,15 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
   expect(added.ok()).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/settings');
+  const addMember = page.getByRole('button', { name: 'Mitglied hinzufügen' });
+  await expect(addMember).toHaveAttribute('aria-expanded', 'false');
+  await addMember.click();
   await page.getByLabel('Vollständiger Name').fill('Test Team');
   await page.locator('input[name=email]').first().fill('team@example.org');
   await page.getByLabel('Persönliches Passwort').fill('synthetic-team-password');
   await page.getByRole('button', { name: 'Mitglied anlegen' }).click();
+  await expect(addMember).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByLabel('Persönliches Passwort')).toBeHidden();
   const role = page.getByLabel('Test Team · Team Demo');
   await role.selectOption('viewer');
   await expect(role).toHaveValue('viewer');
@@ -44,7 +49,7 @@ test('grant project access and revoke a member on a phone', async ({ page, brows
     await view.getByRole('main').getByRole('link', { name: 'Board', exact: true }).click();
     await expect(view).toHaveURL(/projects\/team-demo/);
     await view.getByText('Nur zur Ansicht', { exact: true }).click();
-    const card = view.getByRole('dialog', { name: 'TEAM-DEMO-1' });
+    const card = view.getByRole('main');
     await expect(card.getByText('Öffentliche Probe')).toBeVisible();
     await expect(card.getByRole('textbox')).toHaveCount(0);
     await expect(view.getByRole('button', { name: 'Neue Karte' })).toHaveCount(0);

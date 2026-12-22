@@ -3,7 +3,8 @@
   "title": "Einstellungen",
   "account": {
     "title": "Konto",
-    "signedInAs": "Angemeldet als {{name}} ({{email}})."
+    "owner": "Besitzer",
+    "member": "Mitglied"
   },
   "team": {
     "profile": "Teamprofil aktiv. Neue Projekte verlangen eine unabhängige Freigabe. Runner brauchen ein Projekt und ein Ablaufdatum.",
@@ -12,6 +13,8 @@
     "name": "Vollständiger Name",
     "email": "E-Mail",
     "password": "Persönliches Passwort",
+    "cancel": "Abbrechen",
+    "add": "Mitglied hinzufügen",
     "create": "Mitglied anlegen",
     "subject": "OIDC-Subjekt",
     "disable": "Sperren",
@@ -30,6 +33,7 @@
     "confirm": "Alle Sitzungen von {{name}} beenden und Zugang sperren?",
     "saved": "Zugriff aktualisiert."
   },
+  "allCategories": "Alle Bereiche",
   "category": "Bereiche",
   "search": "Einstellungen durchsuchen",
   "clear": "Filter löschen",
