@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { signedIn } from './support/owner.ts';
 
 test.use({ locale: 'de-DE' });
 test('practice is interactive without a login, server data or external services', async ({
@@ -50,4 +51,26 @@ test('mobile search clicks reach the field and the selected task', async ({ page
     .click();
   await expect(page).toHaveURL(/\/practice\/tasks\/radatlas\/RAD-42/);
   await expect(page.getByRole('button', { name: 'Ergebnis abnehmen' })).toBeVisible();
+});
+
+test.describe('overview resource hints', () => {
+  test.use({ storageState: signedIn });
+  test('only the signed-in overview preloads API reads and the browser shares them', async ({
+    page,
+  }) => {
+    const requests: string[] = [];
+    page.on('request', (req) => requests.push(new URL(req.url()).pathname));
+    const home = await page.goto('/');
+    await expect(page.locator('.sectiontitle a[href="/board"]')).toBeVisible();
+    await expect(
+      page.locator('main .grid .panel .row, main .grid .panel .empty').first(),
+    ).toBeVisible();
+    for (const url of ['/api/auth/me', '/api/workspace', '/api/projects']) {
+      expect(home?.headers().link).toContain(url);
+      expect(requests.filter((path) => path === url)).toHaveLength(1);
+    }
+    const sample = await page.goto('/practice/');
+    expect(sample?.headers().link).toBeUndefined();
+    await expect(page.getByText('Leere Suche erklären', { exact: true })).toBeVisible();
+  });
 });

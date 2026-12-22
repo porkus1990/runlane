@@ -61,6 +61,11 @@ export function WorkBadge({ card }: { card: WorkCard }) {
   if (col === 'running') return <Badge color="blue" text={t('runs:status.' + card.status)} />;
   return <Badge color="gray" text={t(card.scheduled ? 'board:card.scheduled' : 'draft')} />;
 }
+// The artwork contains a thousand paths. Keep one React element so query
+// updates do not replace its innerHTML or rebuild the SVG tree.
+const landscapeArt = (
+  <div className="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: landscape }} />
+);
 export function Overview({
   projects,
   inbox = false,
@@ -181,7 +186,7 @@ export function Overview({
   return (
     <>
       <div className="hero">
-        <div className="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: landscape }} />
+        {landscapeArt}
         <div className="welcome">
           <div className="eyebrow">
             {formatDateTime(now, { weekday: 'long', day: 'numeric', month: 'long' })}

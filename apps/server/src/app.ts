@@ -7,6 +7,7 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { createRepositories, type DatabaseHandle } from '@werkbank/db';
 import { createRedactor } from '@werkbank/shared';
+import { SESSION_COOKIE } from './auth/session.ts';
 import { LiveAccess } from './auth/live.ts';
 import { guard } from './auth/guard.ts';
 import { ensureOwner } from './auth/owner.ts';
@@ -116,6 +117,24 @@ export async function buildApp({
     await app.register(fastifyStatic, {
       root: config.webDist,
       setHeaders(reply, file) {
+        // Start same-origin reads while the browser loads the first scripts.
+        // Each request is still authenticated by guard. Never introduce API
+        // traffic in practice, setup or login documents.
+        const request = reply.request;
+        if (
+          file.endsWith('index.html') &&
+          request.method === 'GET' &&
+          /^\/(?:inbox)?(?:\?|$)/.test(request.url) &&
+          request.cookies[SESSION_COOKIE]
+        ) {
+          reply.header('Cache-Control', 'private, no-cache');
+          reply.header(
+            'Link',
+            ['/api/auth/me', '/api/projects', '/api/workspace?view=overview']
+              .map((path) => '<' + path + '>; rel=preload; as=fetch; crossorigin')
+              .join(', '),
+          );
+        }
         // Only Vite's hashed output is safe to reuse without revalidation across deployments.
         if (/[\\/]assets[\\/][^\\/]+-[\w-]{8}\.(?:js|css)$/.test(file))
           reply.header('Cache-Control', 'public, max-age=31536000, immutable');

@@ -18,7 +18,9 @@ for (const [path, content] of Object.entries(files)) {
   (resources[language] ??= {})[area] = content;
 }
 
-export const englishReady = catalogProblems(resources.de, resources.en).length === 0;
+export const englishReady: boolean = import.meta.env.PROD
+  ? import.meta.env.CATALOGS_MATCH === true
+  : catalogProblems(resources.de, resources.en).length === 0;
 const language = englishReady ? initialLanguage() : 'de';
 function updateDocumentLanguage(value: string) {
   if (globalThis.document) document.documentElement.lang = normalizeLanguage(value) ?? 'de';
