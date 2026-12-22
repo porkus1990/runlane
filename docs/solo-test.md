@@ -50,6 +50,7 @@ Mindestens vier von fünf selbstständigen Starts bei vorbereiteter Agenten-CLI 
 Alle Messungen verwenden isolierte Testdaten und benötigen keine echten Anbieterzugänge. Für vergleichbare Laufzeiten die Messungen nacheinander auf einem unbelasteten Rechner starten. Das Browserprogramm benötigt einen aktuellen Web-Build.
 
 ```sh
+node scripts/check-pairing.mjs
 node scripts/measure-board.mjs
 node scripts/measure-workload.mjs --legacy
 node scripts/measure-workload.mjs
@@ -59,6 +60,7 @@ node scripts/rehearse-update.mjs "$SOLO_ARCHIVE"
 bash deploy/enterprise/check-runner-isolation.sh "$LOCAL_SERVER_IMAGE"
 ```
 
+- Die Kopplungsprobe lädt den gebauten Runner vom lokalen Testserver, führt den Installer in einem temporären Home-Verzeichnis aus und prüft Erneuerung sowie Widerruf. Kontoprüfung und Systemdienst sind in dieser Probe simuliert.
 - Der Größenvergleich liest dieselben 100, 1.000 und 10.000 Karten über beide API-Varianten. Er prüft die Sortierung, die Suche im Beschreibungstext, die Zähler sowie 520 Läufe. Für die kompakte Ansicht zählt er auch die Folgeseiten und die separate Zählerantwort.
 - Der Lasttest führt pro Variante 3.600 logische Operationen aus. 40 Prozent laden das Board, 40 Prozent den Arbeitsbereich, 20 Prozent ändern eine Karte. Die zusätzliche Zahl der HTTP-Aufrufe erfasst jede Folgeseite. Die Messung erfolgt über Fastify im selben Prozess und umfasst keinen externen Netzweg. Die drei Durchgänge je Konfiguration werden einzeln ausgegeben.
 - Die Browserprobe prüft 40 laufende und 60 während eines Verbindungsabbruchs verpasste Änderungen, einen Mitgliedschaftsentzug sowie 100 Aufrufe der Übersicht. Bei Bedarf die Teile mit `OVERVIEW_PHASE=live` und `OVERVIEW_PHASE=timing` trennen. Die Messung endet, wenn die befüllte Projektkachel, der Filter und der Board-Link bedienbar sind. Die Navigationen verwenden denselben Browserkontext.
