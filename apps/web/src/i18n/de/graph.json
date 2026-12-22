@@ -1,0 +1,59 @@
+{
+  "add": "Microsoft-Verbindung hinzufügen",
+  "retry": "Erneut versuchen",
+  "disabled": "Microsoft Graph ist in dieser Installation deaktiviert.",
+  "redirect": "Umleitungs-URI für die Entra-App",
+  "empty": "Noch keine Microsoft-Verbindung eingerichtet.",
+  "identity": "Benutzer {{user}} im Mandanten {{tenant}}",
+  "status": {
+    "ok": "Verbunden",
+    "unchecked": "Zustimmung ausstehend",
+    "error": "Erneute Zustimmung erforderlich"
+  },
+  "serviceLabel": "Microsoft-Dienst",
+  "service": {
+    "mail": "Outlook Mail",
+    "calendar": "Outlook-Kalender",
+    "drive": "OneDrive",
+    "sharepoint": "SharePoint"
+  },
+  "capability": {
+    "read": "Lesen",
+    "draft": "Entwürfe bearbeiten",
+    "write": "Schreiben"
+  },
+  "granted": "Erteilt",
+  "missing": "Ausstehend",
+  "renew": "Erneut freigeben · {{capability}}",
+  "grant": "Freigeben · {{capability}}",
+  "revoke": "Lokal trennen",
+  "confirmRevoke": "Die Microsoft-Freigaben für {{name}} in Runlane trennen?",
+  "name": "Name",
+  "tenant": "Microsoft-Mandanten-ID",
+  "client": "Anwendungs-ID der Entra-App",
+  "user": "Objekt-ID des Benutzers im Mandanten",
+  "site": "SharePoint-Website-ID",
+  "drive": "Dokumentbibliothek-ID",
+  "secret": "Geheimer Clientschlüssel",
+  "save": "Verbindung speichern",
+  "outcome": {
+    "ok": "Microsoft-Berechtigung erteilt.",
+    "scope": "Die ausgewählte Microsoft-Berechtigung fehlt.",
+    "identity": "Microsoft-Mandant oder Benutzer stimmt nicht überein.",
+    "expired": "Die Anfrage ist abgelaufen. Starte die Freigabe erneut.",
+    "rate_limited": "Microsoft begrenzt die Anfragen. Versuche es später erneut.",
+    "denied": "Microsoft-Zustimmung wurde nicht erteilt.",
+    "failed": "Microsoft-Verbindung fehlgeschlagen. Prüfe App und Zugangsdaten.",
+    "revoked": "Microsoft-Verbindung wurde lokal getrennt."
+  },
+  "errors": {
+    "disabled": "Microsoft Graph ist deaktiviert.",
+    "scope": "Die erforderliche Microsoft-Berechtigung fehlt.",
+    "identity": "Microsoft-Mandant oder Benutzer stimmt nicht überein.",
+    "unavailable": "Microsoft meldet einen Fehler. Bitte erneut versuchen.",
+    "rate_limited": "Microsoft begrenzt die Anfragen. Versuche es später erneut.",
+    "expired": "Microsoft-Zustimmung ist abgelaufen. Bitte erneut verbinden.",
+    "changed": "Microsoft-Verbindung wurde geändert. Bitte erneut laden.",
+    "offline": "Microsoft hat keinen Offlinezugriff erteilt."
+  }
+}

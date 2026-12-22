@@ -15,6 +15,7 @@
     "help": "Set up ChatGPT sign-in"
   },
   "types": {
+    "azure_devops": "Azure DevOps",
     "github": "GitHub",
     "anthropic": "Anthropic (API key)",
     "openai": "OpenAI (API key)",

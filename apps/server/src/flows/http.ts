@@ -26,6 +26,9 @@ export function revision(ctx: AppContext, id: string) {
   const row = ctx.repos.connections.get(id);
   if (!row?.secret_ref) throw notFound();
   const { last_check: _lastCheck, ...scope } = row.config;
+  // OAuth rotates refresh tokens. Only an explicit change to the Graph grant
+  // (including revocation) invalidates an approved file.
+  if (row.type === 'microsoft_graph') return digest([row.id, row.type, scope, row.scopes]);
   return digest([
     row.id,
     row.type,
@@ -61,7 +64,13 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
   let token: string | undefined;
   async function call(
     path: string,
-    opts: { body?: unknown; write?: boolean; docs?: boolean; text?: boolean } = {},
+    opts: {
+      body?: unknown;
+      write?: boolean;
+      docs?: boolean;
+      text?: boolean;
+      complete?: boolean;
+    } = {},
   ): Promise<unknown> {
     fresh();
     if (conn.type === 'sentry' && (opts.write || opts.docs || opts.body || opts.text))
@@ -73,7 +82,17 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
         ? await ctx.connections.googleAccessToken(id, access)
         : ctx.connections.getSecret(id, access);
     fresh();
-    if (selected && (opts.write || opts.docs || opts.body || opts.text)) throw denied();
+    const azure = conn.type === 'azure_devops';
+    const azureComment =
+      azure &&
+      conn.config['access'] === 'comments' &&
+      opts.write &&
+      !!opts.body &&
+      /^\/_apis\/wit\/workItems\/[1-9]\d{0,9}\/comments\?api-version=7\.1-preview\.4&format=markdown$/.test(
+        path,
+      );
+    if (selected && (opts.docs || opts.text || (!azureComment && (opts.write || opts.body))))
+      throw denied();
     const bound = selected ? selectedEndpoint(conn.type, conn.config, token) : undefined;
     const base = bound?.url ?? origins[conn.type]!;
     const auth =
@@ -101,7 +120,17 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
       );
       if (!response.ok || !response.body) {
         await response.body?.cancel();
-        if (conn.type === 'sentry') fresh();
+        if (conn.type === 'sentry' || azure) fresh();
+        if (azure && response.status === 401)
+          throw new AppError(401, 'flows.azure_auth', 'Azure DevOps hat das PAT abgelehnt.');
+        if (azure && response.status === 429) {
+          const value = response.headers.get('retry-after');
+          const retryAfter = value && /^\d{1,8}$/.test(value) ? Number(value) : undefined;
+          throw new AppError(429, 'flows.azure_rate', 'Azure DevOps begrenzt die Anfragen.', {
+            retryAfter,
+          });
+        }
+        if (azure && !opts.write && response.status === 404) throw notFound();
         if (conn.type === 'sentry' && response.status === 401)
           throw new AppError(401, 'flows.sentry_auth', 'Sentry hat das Lesetoken abgelehnt.');
         if (conn.type === 'sentry' && response.status === 404) throw notFound();
@@ -130,6 +159,10 @@ export function client(ctx: AppContext, id: string, actor: Actor) {
         if (opts.write && [400, 401, 403, 404, 405, 413, 415, 422, 429].includes(response.status))
           throw rejected();
         if (response.status === 401 || response.status === 403) throw denied();
+        throw unavailable();
+      }
+      if (opts.complete && response.headers.has('x-ms-continuationtoken')) {
+        await response.body.cancel();
         throw unavailable();
       }
       const reader = response.body.getReader();

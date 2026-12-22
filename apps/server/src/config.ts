@@ -10,6 +10,7 @@ const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
 const envSchema = z.object({
+  WERKBANK_GRAPH_ENABLED: optional(z.enum(['0', '1'])),
   WERKBANK_OIDC_ISSUER: optional(z.url({ protocol: /^https$/ })),
   WERKBANK_OIDC_CLIENT_ID: optional(z.string().min(1)),
   WERKBANK_OIDC_CLIENT_SECRET: optional(z.string().min(1)),
@@ -56,6 +57,7 @@ const envSchema = z.object({
 });
 
 export interface Config {
+  graphEnabled?: boolean;
   oidc?: {
     issuer: string;
     client: string;
@@ -145,7 +147,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   }
   const password = e.WERKBANK_OWNER_PASSWORD;
   const dataDir = resolve(ROOT, e.WERKBANK_DATA ?? 'data');
+  const publicUrl = (e.WERKBANK_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, '');
+  const publicOrigin = new URL(publicUrl);
   return {
+    graphEnabled:
+      e.WERKBANK_GRAPH_ENABLED === '1' &&
+      (publicOrigin.protocol === 'https:' ||
+        (publicOrigin.protocol === 'http:' && publicOrigin.hostname === 'localhost')) &&
+      publicOrigin.origin === publicUrl,
     oidc,
     team: e.WERKBANK_TEAM === '1',
     embeddedRunner: e.WERKBANK_EMBEDDED_RUNNER === '1',
@@ -158,7 +167,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     port,
     trustProxy: e.WERKBANK_TRUST_PROXY ?? false,
     host: e.WERKBANK_HOST ?? '127.0.0.1',
-    publicUrl: (e.WERKBANK_PUBLIC_URL ?? `http://localhost:${port}`).replace(/\/$/, ''),
+    publicUrl,
     dataDir,
     masterKey: e.WERKBANK_MASTER_KEY ?? null,
     backupEnabled: e.WERKBANK_BACKUP !== '0',

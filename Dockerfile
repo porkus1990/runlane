@@ -50,6 +50,10 @@ ENV WERKBANK_SINGLE_RUN=1 HOME=/work
 ENTRYPOINT ["/usr/bin/tini","--","node","/app/runner.mjs","runner","--data","/work/state","--max-parallel","1","--token-file","-"]
 
 FROM tools AS runtime
+# Isolated standard-library reader for approved SharePoint DOCX files.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+  && /usr/bin/python3 -I -S -B -c "import resource, zipfile, xml.etree.ElementTree" \
+  && rm -rf /var/lib/apt/lists/*
 # The server uses the same pinned standalone pnpm binary as the build for plugin downloads.
 COPY --from=base /usr/local/lib/node_modules/pnpm/pnpm /usr/local/bin/pnpm
 ENV WERKBANK_PLUGIN_INSTALLER=pnpm

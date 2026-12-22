@@ -14,6 +14,12 @@ Der Ausbau startet bei `76c5479d7796f2c2b1ff64adfb6862e56d3e4c27`. Die Änderung
 7. **Übergabe**. Bei der Abnahme lassen sich Kriterien, Tests, Prüfsummen und versionierte Ergebnisse für Nachfolger freigeben. Ein Widerruf stoppt die weitere Verwendung. Den Ausgangs-Commit gibt der Prüfer an. Für eine unabhängige Bestätigung am echten Repository fehlen noch Anbieterbelege.
 8. **Browserprüfung**. Der Bericht in einer GitHub-Prüfung kann ein frisches lokales Browserergebnis anzeigen. Die [Anleitung zur lokalen Vorschau](lokale-vorschau.md) erklärt den freigabepflichtigen Export, den isolierten Testbetrieb und die Grenzen der Docker-Probe.
 
+## Neue Quellen für Microsoft-Arbeitsbereiche
+
+Im regulären Arbeitsbereich bleiben die [Microsoft-Graph-Verbindungen](graph.md) bis zur Einrichtung deaktiviert. Microsofts Anmeldung an Runlane und die Zustimmung zum Datenzugriff sind getrennt. Unter **Einstellungen → Microsoft Graph** können Eigentümer eigene Zugänge für [Outlook Mail und Kalender](outlook.md), [OneDrive für Unternehmen und SharePoint](microsoft-files.md) einrichten. Eine ausgewählte Datei wird über die Quellenvorschau mit einer Karte verbunden. Eine Bestätigung des Mailversands durch Graph belegt nur die Annahme durch den Dienst.
+
+Die [Azure-DevOps-Integration](azure-devops.md) trennt Arbeitselemente, Repository, Pipeline und Kommentare. Die im Katalog aufgeführten Fähigkeiten werden durch die jeweils eingerichteten Berechtigungen eingeschränkt. Anbieterabnahmen stehen auch für diese Verbindungen aus.
+
 ## Plattformen und Freigabe A13
 
 | Ziel | Build und lokale Prüfung | Herausgeber und Rückweg | Entscheidung |

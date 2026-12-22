@@ -1,7 +1,7 @@
 import { claudeLogin } from '../connections/claude-login.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { connectionCreateSchema, jsonRecordSchema } from '@werkbank/shared';
+import { connectionCreateSchema, GRAPH_CONNECTION_TYPE, jsonRecordSchema } from '@werkbank/shared';
 import { actorOf } from '../auth/guard.ts';
 import { codexLogin } from '../connections/codex-login.ts';
 import { AppError, parse } from '../errors.ts';
@@ -26,7 +26,16 @@ const updateSchema = z.object({
 type ById = { Params: { id: string } };
 
 function assertGeneric(type: string) {
-  if (['github_app', 'automation_webhook', 'slack', 'teams', 'discord'].includes(type))
+  if (
+    [
+      GRAPH_CONNECTION_TYPE,
+      'github_app',
+      'automation_webhook',
+      'slack',
+      'teams',
+      'discord',
+    ].includes(type)
+  )
     throw new AppError(
       403,
       'connections.managed',
@@ -43,7 +52,16 @@ const connections: FastifyPluginAsync = async (app) => {
     );
   }
 
-  app.get('/api/connections', { config }, async () => ({ connections: service.list() }));
+  app.get('/api/connections', { config }, async (request) => ({
+    connections: service
+      .list()
+      .filter(
+        (connection) =>
+          connection.type !== GRAPH_CONNECTION_TYPE ||
+          (request.auth?.kind === 'session' &&
+            connection.config['owner_id'] === request.auth.user.id),
+      ),
+  }));
 
   app.get(
     '/api/connections/claude-login',

@@ -15,6 +15,7 @@ import {
   useInvalidateConnections,
 } from '../components/connections/ConnectionAccount.tsx';
 import { api, errorText } from '../lib/api.ts';
+import { AzureReview } from '../components/connections/AzureReview.tsx';
 import {
   emptySentryTarget,
   SentryTargetFields,
@@ -36,6 +37,8 @@ const post = <T,>(path: string, body: unknown) =>
 type Preview = {
   ref?: string;
   token: string;
+  word?: boolean;
+  fileChange?: boolean;
   knowledge: boolean;
   version: string;
   url: string;
@@ -118,7 +121,10 @@ function Source({ conn }: { conn: PublicConnection }) {
   const client = useQueryClient();
   const projects = useQuery(projectsQuery);
   const sentry = conn.type === 'sentry';
-  const [project, setProject] = useState(sentry ? String(conn.config['project'] ?? '') : '');
+  const azure = conn.type === 'azure_devops';
+  const [project, setProject] = useState(
+    sentry ? String(conn.config['project'] ?? '') : azure ? String(conn.config['scope'] ?? '') : '',
+  );
   const [key, setKey] = useState('');
   const [tab, setTab] = useState('');
   const input = { connection: conn.id, project, key, ...(tab && { tab }) };
@@ -162,10 +168,11 @@ function Source({ conn }: { conn: PublicConnection }) {
           preview.reset();
         }}
       >
-        {sentry ? (
+        {sentry || azure ? (
           <p>
-            {t('project')} {target?.name} · {String(conn.config['organization'])}/
-            {String(conn.config['sentryProject'])}
+            {t('project')} {target?.name} ·{' '}
+            {String(conn.config[sentry ? 'organization' : 'tenant'])}/
+            {String(conn.config[sentry ? 'sentryProject' : 'azureProject'])}
           </p>
         ) : (
           <Select
@@ -188,9 +195,9 @@ function Source({ conn }: { conn: PublicConnection }) {
           label={t('keys.' + conn.type)}
           required
           value={key}
-          maxLength={sentry ? 20 : 180}
-          inputMode={sentry ? 'numeric' : undefined}
-          pattern={sentry ? '[1-9][0-9]*' : undefined}
+          maxLength={azure ? 10 : sentry ? 20 : 180}
+          inputMode={sentry || azure ? 'numeric' : undefined}
+          pattern={sentry || azure ? '[1-9][0-9]*' : undefined}
           onChange={(e) => {
             setTab('');
             setKey(e.target.value);
@@ -198,7 +205,7 @@ function Source({ conn }: { conn: PublicConnection }) {
         />
       </fieldset>
       <div>
-        <Button variant="secondary" type="submit" disabled={busy || (sentry && !target)}>
+        <Button variant="secondary" type="submit" disabled={busy || ((sentry || azure) && !target)}>
           {t('preview')}
         </Button>
       </div>
@@ -225,6 +232,8 @@ function Source({ conn }: { conn: PublicConnection }) {
             </Select>
           )}
           <p>{t(sentry ? 'sentry.metadata' : item.knowledge ? 'private' : 'shared')}</p>
+          {item.fileChange && <p role="status">{t('fileChanged')}</p>}
+          {item.word && <p role="status">{t('fileSections')}</p>}
           {item.sentryChange && <p role="status">{t('sentry.' + item.sentryChange)}</p>}
           <div className="space-y-2 break-words rounded-control bg-surface-2 p-3">
             <strong>
@@ -452,7 +461,17 @@ function Add() {
   const [scope, setScope] = useState('');
   const [discordTarget, setDiscordTarget] = useState({ project: '', guild: '', channel: '' });
   const [sentryTarget, setSentryTarget] = useState(emptySentryTarget);
-  const projects = useQuery({ ...projectsQuery, enabled: type === 'discord' });
+  const azure = type === 'azure_devops';
+  const [azureTarget, setAzureTarget] = useState({
+    access: 'work_items',
+    tenant: '',
+    azureProject: '',
+    scope: '',
+    repository: '',
+    sample: '',
+  });
+  const azureRepo = ['repos', 'pipelines'].includes(azureTarget.access);
+  const projects = useQuery({ ...projectsQuery, enabled: type === 'discord' || azure });
   const emailRequired = ['jira', 'confluence', 'zendesk'].includes(type);
   const targetRequired = emailRequired || type === 'freshdesk' || type === 'hubspot';
   const bounded = boundedSources.includes(type);
@@ -468,7 +487,16 @@ function Add() {
               name,
               secret,
               config: {
-                ...(bounded && { scope }),
+                ...(bounded && !azure && { scope }),
+                ...(azure && {
+                  access: azureTarget.access,
+                  tenant: azureTarget.tenant,
+                  azureProject: azureTarget.azureProject,
+                  scope: azureTarget.scope,
+                  ...(azureRepo
+                    ? { repository: azureTarget.repository }
+                    : { sample: azureTarget.sample }),
+                }),
                 ...(emailRequired && { email }),
                 ...(targetRequired && { tenant }),
                 ...(type === 'sentry' && sentryTarget),
@@ -534,7 +562,7 @@ function Add() {
               onChange={(e) => setTenant(e.target.value)}
             />
           )}
-          {bounded && (
+          {bounded && !azure && (
             <Field
               required
               label={t('scope.' + type)}
@@ -542,6 +570,71 @@ function Add() {
               value={scope}
               onChange={(e) => setScope(e.target.value)}
             />
+          )}
+          {azure && (
+            <>
+              <Select
+                label={t('azure.access')}
+                value={azureTarget.access}
+                onChange={(e) => {
+                  setSecret('');
+                  setAzureTarget({ ...azureTarget, access: e.target.value });
+                }}
+              >
+                {['work_items', 'repos', 'pipelines', 'comments'].map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t('azure.' + mode)}
+                  </option>
+                ))}
+              </Select>
+              <Field
+                required
+                label={t('azure.organization')}
+                maxLength={51}
+                value={azureTarget.tenant}
+                onChange={(e) => setAzureTarget({ ...azureTarget, tenant: e.target.value })}
+              />
+              <Field
+                required
+                label={t('azure.project')}
+                maxLength={64}
+                value={azureTarget.azureProject}
+                onChange={(e) => setAzureTarget({ ...azureTarget, azureProject: e.target.value })}
+              />
+              <Select
+                required
+                label={t('project')}
+                value={azureTarget.scope}
+                onChange={(e) => setAzureTarget({ ...azureTarget, scope: e.target.value })}
+              >
+                <option value="">{t('choose')}</option>
+                {projects.data
+                  ?.filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </Select>
+              {projects.isLoading && <p role="status">{t('common:loading')}</p>}
+              {projects.error && <p role="alert">{errorText(t, projects.error)}</p>}
+              <Field
+                required
+                label={t(azureRepo ? 'azure.repository' : 'azure.sample')}
+                maxLength={azureRepo ? 36 : 10}
+                {...(!azureRepo && { inputMode: 'numeric' as const, pattern: '[1-9][0-9]{0,9}' })}
+                value={azureRepo ? azureTarget.repository : azureTarget.sample}
+                onChange={(e) =>
+                  setAzureTarget({
+                    ...azureTarget,
+                    [azureRepo ? 'repository' : 'sample']: e.target.value,
+                  })
+                }
+              />
+              <p className="text-sm text-muted sm:col-span-2">
+                {t('azure.permissions.' + azureTarget.access)}
+              </p>
+            </>
           )}
           {type === 'sentry' && (
             <SentryTargetFields
@@ -595,7 +688,7 @@ function Add() {
             <Button type="submit">{t('save')}</Button>
           </div>
           <p className="text-sm text-muted sm:col-span-2">
-            {bounded && t('readOnly') + ' '}
+            {bounded && !azure && t('readOnly') + ' '}
             {t('access.' + type)}
           </p>
         </fieldset>
@@ -714,6 +807,9 @@ function Flows() {
     list.data?.connections.filter(
       (c) =>
         providers.includes(c.type) ||
+        (c.type === 'microsoft_graph' &&
+          ((c.config['service'] === 'drive' && c.scopes.includes('Files.Read')) ||
+            (c.config['service'] === 'sharepoint' && c.scopes.includes('Sites.Selected')))) ||
         (c.type === 'google' &&
           c.scopes.includes('https://www.googleapis.com/auth/drive.readonly')),
     ) ?? [];
@@ -742,13 +838,36 @@ function Flows() {
       )}
       {conn && (
         <div className="grid gap-4" key={conn.id}>
-          {boundedSources.includes(conn.type) && (
+          {boundedSources.includes(conn.type) && conn.type !== 'azure_devops' && (
             <p className="text-sm">
               {t('readOnly')} · {t('scope.' + conn.type)} {String(conn.config['scope'] ?? '')}
             </p>
           )}
+          {conn.type === 'microsoft_graph' && (
+            <p className="text-sm break-all">
+              {t('fileHint')}{' '}
+              {conn.config['service'] === 'sharepoint' &&
+                [String(conn.config['site_id']), String(conn.config['drive_id'])].join(' · ')}
+            </p>
+          )}
           {conn.type === 'stripe' && <StripeHook id={conn.id} />}
-          {!channels.includes(conn.type) && <Source conn={conn} />}
+          {conn.type === 'azure_devops' ? (
+            <>
+              <p>
+                {String(conn.config['tenant'])} / {String(conn.config['azureProject'])}
+                {' · '}
+                {t('azure.' + String(conn.config['access']))}
+              </p>
+              {conn.config['access'] === 'work_items' && (
+                <>
+                  <Source key={JSON.stringify(conn.config)} conn={conn} />
+                  <AzureReview connection={conn} connections={choices} />
+                </>
+              )}
+            </>
+          ) : (
+            !channels.includes(conn.type) && <Source conn={conn} />
+          )}
           {[...channels, 'jira', 'linear'].includes(conn.type) && (
             <details open={channels.includes(conn.type)}>
               <summary className="cursor-pointer py-2 font-medium">{t('outgoing')}</summary>

@@ -1,5 +1,7 @@
 {
   "names": {
+    "azure_devops": "Azure DevOps",
+    "microsoft_graph": "OneDrive / SharePoint",
     "google": "Google Drive · OAuth",
     "googledrive": "Google Drive · Token",
     "notion": "Notion",
@@ -72,6 +74,8 @@
   "disconnectConfirm": "Remove this chat account from Runlane?",
   "driveScope": "Use this account only for Drive and Docs. Google grants read access to all files. Runlane fetches selected IDs only. Use a separate connection for Gmail and Calendar. Revoke at Google as well.",
   "keys": {
+    "azure_devops": "Work Item ID",
+    "microsoft_graph": "Drive ID:Item ID",
     "google": "Drive file ID or Docs ID",
     "googledrive": "Drive file ID or Docs ID",
     "notion": "Notion page ID",
@@ -89,6 +93,7 @@
     "stripe": "Invoice ID (in_…)"
   },
   "access": {
+    "azure_devops": "Separate Azure DevOps connections limit access by project and capability.",
     "google": "Read access to approved versions only.",
     "googledrive": "Short-lived drive.readonly OAuth token. Connect a Google account for refresh. Supports text, CSV, Markdown and the first Docs tab.",
     "notion": "Integration with read access to the selected page. Top-level text only.",
@@ -108,7 +113,16 @@
     "stripe": "Restricted test key (rk_test_…) with account and invoice read access only. No payment actions.",
     "discord": "Use a Discord bot token. Grant View Channel and Read Message History for the approved channel. Grant Send Messages in Threads separately to allow replies. Add the bot to selected private threads."
   },
+  "fileHint": "Select one file using driveId:itemId. Text, Markdown and CSV up to 80 kB. SharePoint also supports limited text extraction from DOCX up to 2 MB.",
+  "fileChanged": "The name, location or version has changed. Check the excerpt before confirming again.",
+  "fileSections": "Only main body text and tables are included. Links, fields, embedded objects, headers and footers stay blocked.",
   "errors": {
+    "azure_target": "Check the Azure DevOps target and access type.",
+    "azure_auth": "Azure DevOps rejected the access token. Reconnect with a valid PAT.",
+    "azure_rate": "Azure DevOps is limiting requests. Wait before trying again.",
+    "azure_blocked": "The Work Item must be linked to the pull request, the build must pass, and required policies must be approved.",
+    "file_format": "Unsupported file type or size.",
+    "file_reader": "Restricted DOCX reader unavailable or invalid content.",
     "invalid": "Check identifier, destination and content. The project needs a backlog column without automatic start.",
     "stale": "Account, card or source changed or is locked. Refresh the source and check the preview again.",
     "denied": "Access denied. Check provider permissions and project role.",
@@ -126,6 +140,47 @@
     "discord_length": "The message and card link exceed Discord’s length limit.",
     "discord_rate": "Discord is limiting requests. Wait before trying again.",
     "discord_auth": "The Discord bot token was rejected. Reconnect this account with a valid token."
+  },
+  "azure": {
+    "access": "Azure DevOps access",
+    "organization": "Azure DevOps organization",
+    "project": "Azure DevOps project name",
+    "repository": "Azure DevOps repository ID (UUID)",
+    "sample": "Existing Work Item ID for the connection check",
+    "work_items": "Work Items read connection",
+    "repos": "Repositories read connection",
+    "pipelines": "Pipelines read connection",
+    "comments": "Work Item comment connection",
+    "permissions": {
+      "work_items": "Use a separate PAT with Work Items (Read), vso.work.",
+      "repos": "Use a separate PAT with Code (Read), vso.code.",
+      "pipelines": "Use a separate PAT with Build (Read), vso.build.",
+      "comments": "Use a separate PAT with Work Items (Read & write), vso.work_write. Sending requires a new preview and confirmation."
+    },
+    "link": "Save pull request and build on the card",
+    "showSaved": "Show saved verification",
+    "savedCommit": "Verified commit saved on the card · {{commit}}",
+    "noSaved": "This card has no saved Azure DevOps verification.",
+    "review": "Check the Azure DevOps pull request and build",
+    "pullRequest": "Pull request ID",
+    "build": "Build ID",
+    "checking": "Checking Azure DevOps…",
+    "check": "Check pull request, build and branch policies",
+    "status": {
+      "passed": "Build passed.",
+      "failed": "Build failed or did not succeed.",
+      "pending": "Build is pending."
+    },
+    "branch": "Branch {{branch}} → {{target}}",
+    "commit": "Commit {{commit}}",
+    "policyBlocked": "Required policies still block completion ({{policies}}).",
+    "policyPassed": "Required policies passed.",
+    "openPR": "Open pull request",
+    "setupCode": "Add a Code read connection for this organization and project to check a pull request.",
+    "setupBuild": "Add a Build read connection for the selected repository.",
+    "setupComment": "Add a Work Item comment connection to send the result after confirmation.",
+    "resultText": "Runlane result · Verified pull request, build and branch policies.",
+    "send": "Send result to the Work Item"
   },
   "actions": "Configure actions",
   "uncertain": "Delivery needs verification",

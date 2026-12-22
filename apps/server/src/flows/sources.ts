@@ -1,3 +1,4 @@
+import { graphFile } from './graph-files.ts';
 import { selectedSource } from './selected.ts';
 import { selectedTypes } from '../connections/selected.ts';
 import { z } from 'zod';
@@ -51,6 +52,7 @@ export type Source = {
   title: string;
   body: string;
   url: string;
+  graphFile?: { drive: string; item: string; site?: string; location: string; word: boolean };
   privateText?: boolean;
   tabs?: { id: string; title: string }[];
   selectedTab?: string;
@@ -187,17 +189,31 @@ export async function source(
   tab?: string,
   project?: string,
 ) {
-  const c = client(ctx, connection, actor);
   try {
-    const selected = selectedTypes.includes(c.conn.type);
-    if (selected && tab) throw invalid();
-    if (c.conn.type === 'sentry' && tab) throw invalid();
-    const item: Source = selected
-      ? await selectedSource(c, key)
-      : c.conn.type === 'sentry'
-        ? await readSentry(c, key, project)
-        : await read(c, key, tab);
-    c.fresh();
+    const remote = ctx.connections.get(connection);
+    const graph = remote.type === 'microsoft_graph';
+    if (graph && tab) throw invalid();
+    const load = async () => {
+      if (graph) return graphFile(ctx, connection, actor, key);
+      const c = client(ctx, connection, actor);
+      const selected = selectedTypes.includes(c.conn.type);
+      if (selected && tab) throw invalid();
+      if (c.conn.type === 'sentry' && tab) throw invalid();
+      const item: Source = selected
+        ? await selectedSource(c, key)
+        : c.conn.type === 'sentry'
+          ? await readSentry(c, key, project)
+          : await read(c, key, tab);
+      c.fresh();
+      return {
+        item,
+        stamp: c.stamp,
+        tenant:
+          item.sentry?.scope ??
+          (selected ? digest([c.tenant, c.conn.config['scope']]) : (c.tenant ?? '')),
+      };
+    };
+    const { item, stamp, tenant } = await load();
     const clean = (s: string) =>
       ctx.redactor
         .redact(s)
@@ -215,11 +231,9 @@ export async function source(
       body: clean(item.body).trim(),
       title: clean(item.title).replace(/\s+/g, ' ').slice(0, 250),
       version: clean(item.version),
-      provider: c.conn.type,
-      stamp: c.stamp,
-      tenant:
-        item.sentry?.scope ??
-        (selected ? digest([c.tenant, c.conn.config['scope']]) : (c.tenant ?? '')),
+      provider: remote.type,
+      stamp,
+      tenant,
     };
   } catch (error) {
     if (error instanceof AppError) throw error;

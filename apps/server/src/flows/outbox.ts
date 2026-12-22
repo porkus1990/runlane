@@ -15,6 +15,8 @@ import {
   postDiscord,
 } from './discord.ts';
 import { client, digest, invalid, stale } from './http.ts';
+import { azureBlocked, azureCommentPath, azureReviewInput, inspectAzure } from './azure.ts';
+import { azureNumber } from '../connections/azure.ts';
 import { linkFor } from './links.ts';
 import { source } from './sources.ts';
 
@@ -213,12 +215,14 @@ export const message = z.strictObject({
   channel: z.string().max(180).optional(),
   team: z.string().max(64).optional(),
   thread: z.string().max(64).optional(),
+  azure: azureReviewInput.optional(),
 });
 export type Message = z.infer<typeof message>;
 export async function compose(ctx: AppContext, actor: Actor, input: Message) {
   const { card, project } = findCard(ctx, input.card);
   const c = client(ctx, input.connection, actor);
   const { type, name } = c.conn;
+  if (input.azure && type !== 'azure_devops') throw invalid();
   const ref = cardRef(project, card);
   const target = [name, type];
   const link = linkFor(ctx, card.id);
@@ -226,7 +230,22 @@ export async function compose(ctx: AppContext, actor: Actor, input: Message) {
   const runlaneUrl = ctx.config.publicUrl + '/tasks/' + project.slug + '/' + ref;
   let destinationProof: Awaited<ReturnType<typeof inspectDiscord>> | undefined;
   let ticket = '';
-  if (type === 'jira' || type === 'linear') {
+  let azure: Awaited<ReturnType<typeof inspectAzure>> | undefined;
+  if (type === 'azure_devops') {
+    if (
+      !input.azure ||
+      input.channel !== undefined ||
+      input.thread !== undefined ||
+      input.team !== undefined
+    )
+      throw invalid();
+    azure = await inspectAzure(ctx, actor, card.id, input.azure, c);
+    const { evidence } = azure;
+    if (!evidence.ready) throw azureBlocked();
+    ticket = String(evidence.workItem);
+    target.push(ticket);
+    lines.push(runlaneUrl, evidence.pullRequestUrl, evidence.commit);
+  } else if (type === 'jira' || type === 'linear') {
     if (input.channel !== undefined || input.thread !== undefined || input.team !== undefined)
       throw invalid();
     if (!link || link.connection !== input.connection || link.stamp !== c.stamp) throw stale();
@@ -318,6 +337,7 @@ export async function compose(ctx: AppContext, actor: Actor, input: Message) {
     entry,
     previous?.id,
     ...(destinationProof ? [destinationProof] : []),
+    ...(azure ? [azure.evidence, azure.stamp] : []),
   ]);
   const state = entry?.value;
   return {
@@ -328,6 +348,7 @@ export async function compose(ctx: AppContext, actor: Actor, input: Message) {
     },
     async deliver(approvedBy: Actor) {
       c.fresh();
+      azure?.fresh();
       if (
         digest(ctx.repos.cards.get(card.id)) !== digest(card) ||
         digest(ctx.repos.projects.get(project.id)) !== digest(project) ||
@@ -387,6 +408,14 @@ export async function compose(ctx: AppContext, actor: Actor, input: Message) {
         let receipt: string | undefined;
         let discord: { messageId: string; runlaneUrl: string } | undefined;
         switch (type) {
+          case 'azure_devops': {
+            const response = z
+              .object({ id: azureNumber, workItemId: azureNumber })
+              .parse(await c.call(azureCommentPath(ticket), { write: true, body: { text } }));
+            if (response.workItemId !== Number(ticket)) throw stale();
+            receipt = String(response.id);
+            break;
+          }
           case 'linear':
             receipt = z
               .object({
@@ -482,7 +511,13 @@ export async function compose(ctx: AppContext, actor: Actor, input: Message) {
       } catch (error) {
         if (
           error instanceof AppError &&
-          ['flows.rejected', 'flows.discord_auth', 'flows.discord_rate'].includes(error.code)
+          [
+            'flows.rejected',
+            'flows.discord_auth',
+            'flows.discord_rate',
+            'flows.azure_auth',
+            'flows.azure_rate',
+          ].includes(error.code)
         ) {
           settle(
             ctx,

@@ -8,6 +8,7 @@ import { storedSentryTarget } from './sentry.ts';
 import type { DatabaseHandle, Repositories } from '@werkbank/db';
 import { parseBaseUrl } from '@werkbank/providers';
 import type { Actor, Connection, PublicConnection, Redactor } from '@werkbank/shared';
+import { GRAPH_CONNECTION_TYPE } from '@werkbank/shared';
 import { AppError, notFound } from '../errors.ts';
 import { maskSecret } from '../vault/mask.ts';
 import type { Vault } from '../vault/vault.ts';
@@ -24,6 +25,7 @@ import {
   type GoogleSecret,
 } from './google.ts';
 import type { CheckResult } from './types.ts';
+import { graphService } from './graph-service.ts';
 
 export interface SecretAccess {
   /** Who needs the secret: `user:<id>`, `agent:<run id>` or `system`. */
@@ -39,7 +41,7 @@ export interface ConnectionInput {
   secret?: string | undefined;
 }
 
-export interface ConnectionService {
+export interface ConnectionService extends ReturnType<typeof graphService> {
   list(type?: string): PublicConnection[];
   get(id: string): PublicConnection;
   create(input: ConnectionInput, actor: Actor): PublicConnection;
@@ -66,6 +68,7 @@ export interface ConnectionServiceOptions {
   vault: Vault;
   redactor: Redactor;
   fetcher: typeof fetch;
+  graphEnabled?: boolean;
 }
 
 const REPOSITORY = /^(?!\.)[A-Za-z0-9_.-]+\/(?!\.\.?$)[A-Za-z0-9_.-]+$/;
@@ -120,6 +123,7 @@ function cleanConfig(type: string, input: Record<string, unknown>): Record<strin
 }
 
 function assertStorable(type: string, secret: string | undefined): void {
+  if (type === GRAPH_CONNECTION_TYPE) throw notFound();
   if (type === 'stripe' && secret !== undefined) stripeSecret(secret);
   // DECISIONS.md D-08: claude.ai subscription tokens are never stored.
   if (type === 'claude-oauth' || /^sk-ant-o(at|rt)/.test(secret ?? '')) {
@@ -137,6 +141,7 @@ export function createConnectionService({
   vault,
   redactor,
   fetcher,
+  graphEnabled,
 }: ConnectionServiceOptions): ConnectionService {
   const audit = (
     actor: Actor,
@@ -204,9 +209,15 @@ export function createConnectionService({
     if (
       secret_ref &&
       !selectedTypes.includes(connection.type) &&
-      !['google', 'github_app', 'automation_webhook', 'slack', 'teams', 'discord'].includes(
-        connection.type,
-      )
+      ![
+        GRAPH_CONNECTION_TYPE,
+        'google',
+        'github_app',
+        'automation_webhook',
+        'slack',
+        'teams',
+        'discord',
+      ].includes(connection.type)
     ) {
       try {
         hint = maskSecret(vault.reveal(secret_ref));
@@ -219,6 +230,7 @@ export function createConnectionService({
 
   const secretOf = (id: string, { actor, purpose }: SecretAccess): string => {
     const connection = find(id);
+    if (connection.type === GRAPH_CONNECTION_TYPE) throw notFound();
     if (!connection.secret_ref) {
       throw new AppError(409, 'connections.no_secret', 'Für diese Verbindung fehlt das Geheimnis.');
     }
@@ -228,6 +240,7 @@ export function createConnectionService({
   };
 
   return {
+    ...graphService({ db, repos, vault, redactor, fetcher, graphEnabled: graphEnabled === true }),
     list: (type) =>
       (type ? repos.connections.listByType(type) : repos.connections.list()).map(toPublic),
     get: (id) => toPublic(find(id)),
@@ -328,6 +341,7 @@ export function createConnectionService({
 
     delete(id, actor) {
       const current = find(id);
+      if (current.type === GRAPH_CONNECTION_TYPE) throw notFound();
       db.transaction(() => {
         repos.connections.delete(id);
         if (current.secret_ref) {
@@ -485,6 +499,17 @@ export function createConnectionService({
           if (secret_ref) googleSecret(vault.reveal(secret_ref));
         } catch {
           // counted above
+        }
+      }
+      for (const { secret_ref } of repos.connections.listByType(GRAPH_CONNECTION_TYPE)) {
+        try {
+          if (!secret_ref) continue;
+          const value = JSON.parse(vault.reveal(secret_ref)) as Record<string, unknown>;
+          for (const field of ['client_secret', 'refresh_token']) {
+            if (typeof value[field] === 'string') redactor.addSecret(value[field]);
+          }
+        } catch {
+          // Decryption failures are counted above.
         }
       }
       return { failed };

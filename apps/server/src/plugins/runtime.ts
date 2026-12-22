@@ -8,6 +8,7 @@ import type { GatewayConfig, Upstream } from '@werkbank/mcp-gateway';
 import { tokenMarker } from '@werkbank/mcp-gateway/token';
 import { PLACEHOLDER } from '@werkbank/plugin-sdk';
 import type { ApprovalLevel, PluginManifest, PublicConnection } from '@werkbank/shared';
+import { GRAPH_CONNECTION_TYPE } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { includesDocuments } from '../connections/google.ts';
 import { workspaceTypes } from '../connections/workspace.ts';
@@ -57,6 +58,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       if (
         [
           ...workspaceTypes,
+          GRAPH_CONNECTION_TYPE,
           'github_app',
           'automation_webhook',
           'slack',

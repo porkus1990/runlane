@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { invalid, unavailable, denied, type Client } from './http.ts';
 import type { Source } from './sources.ts';
+import { azureSource } from './azure.ts';
 
 // Scope is part of the credential, never supplied by a card or an agent.
 const nonempty = z.string().trim().min(1);
@@ -20,7 +21,9 @@ const plain = (s: string) =>
     .replace(/\b\S+@\S+\.\S+/g, '[…]')
     .replace(/https?:\/\/\S+/gi, '[…]')
     .replace(/\+?\d[\d ()-]{7,}\d/g, '[…]');
-export async function selectedSource({ conn, call, tenant }: Client, key: string): Promise<Source> {
+export async function selectedSource(client: Client, key: string): Promise<Source> {
+  const { conn, call, tenant } = client;
+  if (conn.type === 'azure_devops') return azureSource(client, key);
   const scope = String(conn.config['scope'] ?? '');
   if (!keyPattern.test(scope)) throw invalid();
   const ticket = (title: string, body: string, version: string, url: string): Source => ({

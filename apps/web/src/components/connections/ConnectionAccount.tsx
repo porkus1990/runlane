@@ -37,7 +37,13 @@ const accountProfiles = [
   ...workspaceProviderTypes,
 ];
 
-export function ConnectionAccess({ type }: { type: string }) {
+export function ConnectionAccess({
+  type,
+  allowsAzureComment,
+}: {
+  type: string;
+  allowsAzureComment?: boolean;
+}) {
   const { t } = useTranslation('connections');
   if (!accountProfiles.includes(type)) return null;
   return (
@@ -51,7 +57,9 @@ export function ConnectionAccess({ type }: { type: string }) {
       <div>
         <dt className="inline font-medium">{t('access.write')} · </dt>
         <dd className="inline">
-          {t(`access.writes.${type}`, { defaultValue: t('access.noWrite') })}
+          {allowsAzureComment
+            ? t('flows:azure.permissions.comments')
+            : t(`access.writes.${type}`, { defaultValue: t('access.noWrite') })}
         </dd>
       </div>
     </dl>
@@ -67,6 +75,7 @@ export function ConnectionDetails({ connection }: { connection: PublicConnection
     workspaceProviderTypes.some((type) => type === connection.type);
   const target = [
     config['tenant'],
+    ...(connection.type === 'azure_devops' ? [config['azureProject']] : []),
     config['scope'],
     config['email'],
     config['base_url'],
@@ -77,7 +86,10 @@ export function ConnectionDetails({ connection }: { connection: PublicConnection
   return (
     <div className="flex min-w-0 flex-col gap-2 text-sm">
       {target && <p className="wrap-anywhere">{t('access.target', { target })}</p>}
-      <ConnectionAccess type={connection.type} />
+      <ConnectionAccess
+        type={connection.type}
+        allowsAzureComment={connection.type === 'azure_devops' && config['access'] === 'comments'}
+      />
       {connection.scopes.length > 0 && (
         <p className="wrap-anywhere">
           {t('access.scopes', { scopes: connection.scopes.join(', ') })}

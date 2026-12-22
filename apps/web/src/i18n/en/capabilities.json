@@ -1,4 +1,6 @@
 {
+  "graphShow": "Connections, Outlook and file sources",
+  "graphTitle": "Microsoft Graph",
   "title": "Connectors and evidence",
   "show": "View coverage and verification",
   "notice": "Functions listed here describe the code. Rights depend on account and target. A successful account probe alone cannot verify write access.",

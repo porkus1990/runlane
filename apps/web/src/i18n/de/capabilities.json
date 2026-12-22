@@ -1,4 +1,6 @@
 {
+  "graphShow": "Zugänge, Outlook und Dateiquellen",
+  "graphTitle": "Microsoft Graph",
   "title": "Konnektoren und Nachweise",
   "show": "Umfang und Prüfstand anzeigen",
   "notice": "Die Liste beschreibt Funktionen im Code. Rechte hängen vom jeweiligen Konto und Ziel ab. Eine erfolgreiche Kontoprüfung allein bestätigt kein Schreibrecht.",

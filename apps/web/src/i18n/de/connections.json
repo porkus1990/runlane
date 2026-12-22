@@ -15,6 +15,7 @@
     "help": "Anmeldung mit ChatGPT einrichten"
   },
   "types": {
+    "azure_devops": "Azure DevOps",
     "github": "GitHub",
     "anthropic": "Anthropic (API-Schlüssel)",
     "openai": "OpenAI (API-Schlüssel)",

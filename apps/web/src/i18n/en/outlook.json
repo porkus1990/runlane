@@ -1,0 +1,10 @@
+{
+  "errors": {
+    "window": "Too many events. Choose a shorter time range.",
+    "unknown": "The provider outcome is unknown. Further writes are blocked.",
+    "single": "The event is not an editable single event.",
+    "auth": "Microsoft sign-in expired.",
+    "scope": "The required permission is missing or has been removed.",
+    "rate": "Microsoft is throttling requests. Try again later."
+  }
+}

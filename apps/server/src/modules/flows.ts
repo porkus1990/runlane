@@ -14,6 +14,7 @@ import {
 } from '../flows/discord.ts';
 import { client, denied, stale } from '../flows/http.ts';
 import { inspect } from '../flows/links.ts';
+import { azureReviewInput, inspectAzure, savedAzure } from '../flows/azure.ts';
 import {
   message,
   compose,
@@ -124,6 +125,33 @@ const flows: FastifyPluginAsync = async (app) => {
     const current = await inspect(ctx, actorOf(request), input);
     alive(session(request));
     return current.apply(token, replace);
+  });
+  const azureCard = z.string().trim().min(1).max(128);
+  app.post('/api/flows/azure/saved', owner, async (request) => {
+    alive(session(request));
+    const { card } = parse(z.strictObject({ card: azureCard }), request.body);
+    return { evidence: savedAzure(ctx, card) };
+  });
+  app.post('/api/flows/azure/link', owner, async (request) => {
+    const id = session(request);
+    alive(id);
+    const { card, token, ...input } = parse(
+      azureReviewInput.extend({ card: azureCard, token: hash }),
+      request.body,
+    );
+    const result = await inspectAzure(ctx, actorOf(request), card, input);
+    recheckAccess(ctx, request);
+    alive(id);
+    return result.save(token);
+  });
+  app.post('/api/flows/azure/check', owner, async (request) => {
+    const id = session(request);
+    alive(id);
+    const { card, ...input } = parse(azureReviewInput.extend({ card: azureCard }), request.body);
+    const result = await inspectAzure(ctx, actorOf(request), card, input);
+    recheckAccess(ctx, request);
+    alive(id);
+    return { ...result.evidence, token: result.token };
   });
   type Review = {
     owner: string;

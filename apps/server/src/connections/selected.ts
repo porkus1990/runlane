@@ -1,12 +1,17 @@
 import { BOUNDED_SOURCES } from '@werkbank/shared';
 import { AppError } from '../errors.ts';
+import { azureConfig, azureEndpoint } from './azure.ts';
 
 // Only providers with a fixed API host and a bounded selected-object read.
 export const selectedTypes = BOUNDED_SOURCES;
 function invalid(): never {
   throw new AppError(400, 'common.validation', 'Ziel und Zugang prüfen.');
 }
-export function selectedConfig(type: string, input: Record<string, unknown>) {
+export function selectedConfig(
+  type: string,
+  input: Record<string, unknown>,
+): Record<string, string> {
+  if (type === 'azure_devops') return azureConfig(input);
   const scope = String(input['scope'] ?? '').trim();
   if (!/^[a-zA-Z0-9_-]{1,120}$/.test(scope)) invalid();
   if (type === 'stripe' && !/^acct_[a-zA-Z0-9]{1,80}$/.test(scope)) invalid();
@@ -36,6 +41,7 @@ export function selectedEndpoint(
   headers: Record<string, string>;
   valid: (data: Record<string, unknown>) => boolean;
 } {
+  if (type === 'azure_devops') return azureEndpoint(input, secret);
   const { scope, tenant, email } = selectedConfig(type, input);
   const bearer = { Authorization: 'Bearer ' + secret };
   const basic = (value: string) => ({

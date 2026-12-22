@@ -10,7 +10,54 @@ export const BUILTIN_CONNECTION_TYPES = [
   'google',
   'openai',
   'gemini',
+  'microsoft_graph',
 ] as const;
+
+export const GRAPH_CONNECTION_TYPE = 'microsoft_graph';
+export const GRAPH_SERVICES = ['mail', 'calendar', 'drive', 'sharepoint'] as const;
+export type GraphService = (typeof GRAPH_SERVICES)[number];
+export const GRAPH_CAPABILITIES = ['read', 'draft', 'write'] as const;
+export type GraphCapability = (typeof GRAPH_CAPABILITIES)[number];
+export const GRAPH_SCOPES: Readonly<
+  Record<GraphService, Partial<Record<GraphCapability, string>>>
+> = {
+  mail: { read: 'Mail.Read', draft: 'Mail.ReadWrite', write: 'Mail.Send' },
+  calendar: { read: 'Calendars.Read', write: 'Calendars.ReadWrite' },
+  drive: { read: 'Files.Read' },
+  sharepoint: { read: 'Sites.Selected' },
+};
+
+const graphGuid = z.uuid().transform((value) => value.toLowerCase());
+const graphTarget = {
+  tenant_id: graphGuid,
+  client_id: graphGuid,
+  user_id: graphGuid,
+};
+export const graphTargetSchema = z.discriminatedUnion('service', [
+  z.strictObject({ ...graphTarget, service: z.enum(['mail', 'calendar', 'drive']) }),
+  z.strictObject({
+    ...graphTarget,
+    service: z.literal('sharepoint'),
+    site_id: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .refine((value) => {
+        const [host, site, web, extra] = value.split(',');
+        return (
+          extra === undefined &&
+          /^[a-z0-9-]+\.sharepoint\.com$/.test(host ?? '') &&
+          z.uuid().safeParse(site).success &&
+          z.uuid().safeParse(web).success
+        );
+      }),
+    drive_id: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9_!-]{1,150}$/),
+  }),
+]);
+export type GraphTarget = z.output<typeof graphTargetSchema>;
 
 export const CONNECTION_STATUSES = ['unchecked', 'ok', 'error'] as const;
 

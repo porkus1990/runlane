@@ -1,0 +1,59 @@
+{
+  "add": "Add Microsoft connection",
+  "retry": "Retry",
+  "disabled": "Microsoft Graph is disabled on this installation.",
+  "redirect": "Redirect URI for the Entra app",
+  "empty": "No Microsoft connections yet.",
+  "identity": "User {{user}} in tenant {{tenant}}",
+  "status": {
+    "ok": "Connected",
+    "unchecked": "Consent pending",
+    "error": "Consent required again"
+  },
+  "serviceLabel": "Microsoft service",
+  "service": {
+    "mail": "Outlook Mail",
+    "calendar": "Outlook Calendar",
+    "drive": "OneDrive",
+    "sharepoint": "SharePoint"
+  },
+  "capability": {
+    "read": "Read",
+    "draft": "Edit drafts",
+    "write": "Write"
+  },
+  "granted": "Granted",
+  "missing": "Pending",
+  "renew": "Renew consent · {{capability}}",
+  "grant": "Grant · {{capability}}",
+  "revoke": "Disconnect locally",
+  "confirmRevoke": "Disconnect Microsoft permissions for {{name}} in Runlane?",
+  "name": "Name",
+  "tenant": "Microsoft tenant ID",
+  "client": "Entra application ID",
+  "user": "User object ID in the tenant",
+  "site": "SharePoint site ID",
+  "drive": "Document library ID",
+  "secret": "Client secret",
+  "save": "Save connection",
+  "outcome": {
+    "ok": "Microsoft permission granted.",
+    "scope": "The selected Microsoft permission is missing.",
+    "identity": "The Microsoft tenant or user does not match.",
+    "expired": "The request expired. Start the consent flow again.",
+    "rate_limited": "Microsoft is limiting requests. Try again later.",
+    "denied": "Microsoft consent was declined.",
+    "failed": "Microsoft connection failed. Check the app and credentials.",
+    "revoked": "Microsoft connection was disconnected locally."
+  },
+  "errors": {
+    "disabled": "Microsoft Graph is disabled.",
+    "scope": "The required Microsoft permission is missing.",
+    "identity": "The Microsoft tenant or user does not match.",
+    "unavailable": "Microsoft returned an error. Please try again.",
+    "rate_limited": "Microsoft is limiting requests. Try again later.",
+    "expired": "Microsoft consent has expired. Reconnect Microsoft.",
+    "changed": "The Microsoft connection changed. Reload and try again.",
+    "offline": "Microsoft did not grant offline access."
+  }
+}

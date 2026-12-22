@@ -43,7 +43,18 @@ function Catalog() {
               const matches =
                 accounts.data?.connections.filter(
                   (a) =>
-                    a.type === c.connection ||
+                    (a.type === c.connection &&
+                      (a.type !== 'microsoft_graph' ||
+                        c.build === 'K18' ||
+                        a.config['service'] ===
+                          (
+                            {
+                              K19: 'mail',
+                              K20: 'calendar',
+                              K21: 'drive',
+                              K22: 'sharepoint',
+                            } as Record<string, string>
+                          )[c.build])) ||
                     (['K12', 'K13'].includes(c.build) && a.type === 'googledrive'),
                 ) ?? [];
               return (

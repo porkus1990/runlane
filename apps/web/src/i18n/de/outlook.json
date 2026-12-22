@@ -1,0 +1,10 @@
+{
+  "errors": {
+    "window": "Zu viele Termine für die Vorschau. Zeitraum verkürzen.",
+    "unknown": "Anbieterwirkung unklar. Weitere Schreibzugriffe sind gesperrt.",
+    "single": "Der Termin ist kein bearbeitbarer Einzeltermin.",
+    "auth": "Microsoft-Anmeldung abgelaufen.",
+    "scope": "Die benötigte Berechtigung fehlt oder wurde entzogen.",
+    "rate": "Microsoft begrenzt Anfragen. Später erneut versuchen."
+  }
+}

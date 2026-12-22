@@ -87,7 +87,14 @@ export async function buildApp({
     redactor,
     fetcher,
     lookup,
-    connections: createConnectionService({ db, repos, vault, redactor, fetcher }),
+    connections: createConnectionService({
+      db,
+      repos,
+      vault,
+      redactor,
+      fetcher,
+      graphEnabled: config.graphEnabled === true,
+    }),
     setupToken: null,
   };
   app.decorate('ctx', ctx);

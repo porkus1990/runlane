@@ -1,5 +1,7 @@
 {
   "names": {
+    "azure_devops": "Azure DevOps",
+    "microsoft_graph": "OneDrive / SharePoint",
     "google": "Google Drive · OAuth",
     "googledrive": "Google Drive · Token",
     "notion": "Notion",
@@ -72,6 +74,8 @@
   "disconnectConfirm": "Diesen Chatzugang aus Runlane entfernen?",
   "driveScope": "Diesen Zugang nur für Drive und Docs verwenden. Google gewährt Lesezugriff auf alle Dateien. Runlane liest nur ausgewählte IDs. Nutze für Gmail und Kalender einen separaten Zugang. Widerruf auch bei Google vornehmen.",
   "keys": {
+    "azure_devops": "Work Item ID",
+    "microsoft_graph": "Bibliotheks-ID:Datei-ID",
     "google": "Drive-Datei-ID oder Docs-ID",
     "googledrive": "Drive-Datei-ID oder Docs-ID",
     "notion": "Notion-Seiten-ID",
@@ -89,6 +93,7 @@
     "stripe": "Rechnungs-ID (in_…)"
   },
   "access": {
+    "azure_devops": "Separate Azure-DevOps-Verbindungen begrenzen den Zugriff auf Projekt und Fähigkeit.",
     "google": "Nur bestätigte Versionen mit Lesezugriff.",
     "googledrive": "Kurzlebiges OAuth-Token für drive.readonly. Für die Erneuerung ein Google-Konto verbinden. Text, CSV, Markdown und der erste Docs-Tab werden unterstützt.",
     "notion": "Integration mit Lesezugriff auf die ausgewählte Seite. Nur Text der obersten Ebene.",
@@ -108,7 +113,16 @@
     "stripe": "Nur eingeschränkter Testschlüssel (rk_test_…) zum Lesen des Kontos und der Rechnung. Keine Zahlungsaktionen.",
     "discord": "Verwende ein Discord-Bot-Token. Erlaube dem Bot, den freigegebenen Kanal und seinen Nachrichtenverlauf zu sehen. Erteile das Recht zum Senden in Threads separat. Füge den Bot den ausgewählten privaten Threads hinzu."
   },
+  "fileHint": "Einzelne Datei über driveId:itemId auswählen. Text, Markdown und CSV bis 80 kB. In SharePoint zusätzlich DOCX bis 2 MB mit eingeschränktem Textauszug.",
+  "fileChanged": "Name, Ort oder Version der Quelle hat sich geändert. Prüfe den Auszug vor der erneuten Freigabe.",
+  "fileSections": "Nur Text und Tabellen im Hauptteil. Verknüpfungen, Felder, eingebettete Objekte, Kopf- und Fußzeilen bleiben gesperrt.",
   "errors": {
+    "azure_target": "Azure-DevOps-Ziel und Zugriffsart prüfen.",
+    "azure_auth": "Azure DevOps hat das Zugriffstoken abgelehnt. Mit gültigem PAT erneut verbinden.",
+    "azure_rate": "Azure DevOps begrenzt Anfragen. Vor dem nächsten Versuch warten.",
+    "azure_blocked": "Das Work Item muss mit dem Pull Request verknüpft sein, der Build erfolgreich und die erforderlichen Richtlinien erfüllt sein.",
+    "file_format": "Dateityp oder Dateigröße wird nicht unterstützt.",
+    "file_reader": "Eingeschränkter DOCX-Leser nicht verfügbar oder ungültiger Inhalt.",
     "invalid": "Prüfe Kennung, Ziel und Inhalt. Das Projekt braucht eine Spalte für Ideen ohne automatischen Start.",
     "stale": "Zugang, Karte oder Quelle hat sich geändert oder ist gesperrt. Aktualisiere die Quelle und prüfe die Vorschau erneut.",
     "denied": "Kein Zugriff. Prüfe die Freigabe beim Dienst und die Projektrolle.",
@@ -126,6 +140,47 @@
     "discord_length": "Nachricht und Kartenlink überschreiten die Discord-Längengrenze.",
     "discord_rate": "Discord begrenzt die Anfragen. Warte vor dem nächsten Versuch.",
     "discord_auth": "Discord hat das Bot-Token abgelehnt. Verbinde das Konto mit einem gültigen Token erneut."
+  },
+  "azure": {
+    "access": "Azure-DevOps-Zugriff",
+    "organization": "Azure-DevOps-Organisation",
+    "project": "Azure-DevOps-Projektname",
+    "repository": "Azure-DevOps-Repository-ID (UUID)",
+    "sample": "Bestehende Work-Item-ID für die Zugriffsprüfung",
+    "work_items": "Leseverbindung für Work Items",
+    "repos": "Leseverbindung für Repositories",
+    "pipelines": "Leseverbindung für Pipelines",
+    "comments": "Verbindung für Work-Item-Kommentare",
+    "permissions": {
+      "work_items": "Ein separates PAT mit Work Items (Lesen), vso.work, verwenden.",
+      "repos": "Ein separates PAT mit Code (Lesen), vso.code, verwenden.",
+      "pipelines": "Ein separates PAT mit Build (Lesen), vso.build, verwenden.",
+      "comments": "Ein separates PAT mit Work Items (Lesen und Schreiben), vso.work_write, verwenden. Der Versand erfordert eine neue Vorschau und Bestätigung."
+    },
+    "link": "Pull Request und Build an der Karte speichern",
+    "showSaved": "Gespeicherte Prüfung anzeigen",
+    "savedCommit": "Bestätigter Commit an der Karte gespeichert · {{commit}}",
+    "noSaved": "Für diese Karte ist keine Azure-DevOps-Prüfung gespeichert.",
+    "review": "Azure-DevOps-Pull-Request und Build prüfen",
+    "pullRequest": "Pull-Request-ID",
+    "build": "Build-ID",
+    "checking": "Azure DevOps wird geprüft…",
+    "check": "Pull Request, Build und Branchrichtlinien prüfen",
+    "status": {
+      "passed": "Build bestanden.",
+      "failed": "Build ohne erfolgreiches Ergebnis beendet.",
+      "pending": "Build läuft oder steht noch aus."
+    },
+    "branch": "Branch {{branch}} → {{target}}",
+    "commit": "Commit {{commit}}",
+    "policyBlocked": "Erforderliche Richtlinien blockieren den Abschluss ({{policies}}).",
+    "policyPassed": "Erforderliche Richtlinien sind erfüllt.",
+    "openPR": "Pull Request öffnen",
+    "setupCode": "Für die Prüfung eine Code-Leseverbindung für diese Organisation und dieses Projekt hinzufügen.",
+    "setupBuild": "Eine Build-Leseverbindung für das gewählte Repository hinzufügen.",
+    "setupComment": "Für den Versand nach Bestätigung eine Verbindung für Work-Item-Kommentare hinzufügen.",
+    "resultText": "Runlane-Ergebnis · Pull Request, Build und Branchrichtlinien geprüft.",
+    "send": "Ergebnis an das Work Item senden"
   },
   "actions": "Aktionen einrichten",
   "uncertain": "Ungeklärter Versand",

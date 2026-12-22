@@ -16,7 +16,13 @@ test('each connector has its own acceptance, local checks exist, reads cannot gr
   }
   for (const source of BOUNDED_SOURCES) {
     const item = pairs.find((c) => c.connection === source);
-    expect(item?.access, source).toEqual(source === 'stripe' ? ['payment', 'event'] : ['read']);
+    const access =
+      source === 'stripe'
+        ? ['payment', 'event']
+        : source === 'azure_devops'
+          ? ['read', 'comment']
+          : ['read'];
+    expect(item?.access, source).toEqual(access);
   }
   expect(CONNECTOR_CATALOG.some((c) => c.build === 'E03' && c.proof === 'E09')).toBe(true);
 });

@@ -18,6 +18,15 @@ const linkSchema = z.object({
   remote: z.string(),
   knowledge: z.boolean(),
   sentry: sentrySnapshot.optional(),
+  graphFile: z
+    .object({
+      drive: z.string(),
+      item: z.string(),
+      site: z.string().optional(),
+      location: z.string(),
+      word: z.boolean(),
+    })
+    .optional(),
 });
 const localHash = ({ title, body }: { title: string; body: string }) => digest([title, body]);
 export const linkFor = (ctx: AppContext, id: string) =>
@@ -30,6 +39,9 @@ export async function inspect(
 ) {
   const project = findProject(ctx, input.project);
   if (project.archived) throw stale();
+  const connection = ctx.connections.get(input.connection);
+  if (connection.type === 'azure_devops' && connection.config['scope'] !== project.id)
+    throw denied();
   const item = await source(ctx, input.connection, actor, input.key, input.tab, project.id);
   const scope = item.provider === 'google' ? 'googledrive' : item.provider;
   const identity = digest([project.id, scope, item.tenant, item.id]);
@@ -106,6 +118,14 @@ export async function inspect(
     excerpt: item.privateText ? item.body.slice(0, 3200) : undefined,
     knowledge: !!item.privateText,
     sentryChange: change,
+    ...(item.graphFile && {
+      word: item.graphFile.word,
+      fileChange:
+        prev?.graphFile &&
+        (prev.version !== item.version ||
+          prev.graphFile.location !== item.graphFile.location ||
+          prev.remote !== remote),
+    }),
     conflict,
     token,
     ref: current && cardRef(project, current),
@@ -156,6 +176,7 @@ export async function inspect(
             local: localHash(card),
             remote,
             knowledge: !!item.privateText,
+            ...(item.graphFile && { graphFile: item.graphFile }),
             ...(item.sentry && { sentry: { ...item.sentry, change } }),
           });
           ctx.repos.auditLog.create({
@@ -192,7 +213,28 @@ export async function readLinked(ctx: AppContext, run: Run, actor: Actor) {
       throw denied();
   }
   active();
-  const item = await source(ctx, link.connection, actor, link.item, link.tab);
+  let reader = actor;
+  if (link.graphFile) {
+    // Only the active, card-bound MCP call can use the owner's explicit file grant.
+    // The item, account and revision are taken from the confirmed link, never tool input.
+    if (actor !== 'agent:' + run.id) throw denied();
+    const account = ctx.connections.get(link.connection);
+    const owner = String(account.config['owner_id']);
+    if (
+      account.type !== 'microsoft_graph' ||
+      ctx.repos.users.get(owner)?.role !== 'owner' ||
+      ctx.repos.access.identity(owner)?.disabled
+    )
+      throw denied();
+    reader = 'user:' + owner;
+    ctx.repos.auditLog.create({
+      action: 'flow.file_requested',
+      actor,
+      target: run.card_id,
+      details: { connection: link.connection },
+    });
+  }
+  const item = await source(ctx, link.connection, reader, link.item, link.tab);
   active();
   if (!item.privateText || digest(item) !== link.remote) throw stale();
   return { title: item.title, version: item.version, text: item.body };
