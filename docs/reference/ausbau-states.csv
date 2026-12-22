@@ -1,0 +1,135 @@
+﻿Zustand;Ansicht;Breite in CSS-Pixeln;Status;Abweichende Pixel;Bereich;Nächste Prüfung;Vorlage im ZIP;App im ZIP;Differenz im ZIP
+home-1440;Startseite;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/home-1440.png;app/home-1440.png;diff/home-1440.png
+inbox-1440;Posteingang;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/inbox-1440.png;app/inbox-1440.png;diff/inbox-1440.png
+board-1440;Board;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/board-1440.png;app/board-1440.png;diff/board-1440.png
+agents-1440;Agenten;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/agents-1440.png;app/agents-1440.png;diff/agents-1440.png
+apps-1440;Integrationen;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/apps-1440.png;app/apps-1440.png;diff/apps-1440.png
+fix-1440;Blockierter Auftrag;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/fix-1440.png;app/fix-1440.png;diff/fix-1440.png
+question-1440;Rückfrage;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/question-1440.png;app/question-1440.png;diff/question-1440.png
+review-1440;Ergebnis prüfen;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/review-1440.png;app/review-1440.png;diff/review-1440.png
+job0-1440;Lauf 1;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/job0-1440.png;app/job0-1440.png;diff/job0-1440.png
+job1-1440;Lauf 2;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/job1-1440.png;app/job1-1440.png;diff/job1-1440.png
+d1-1440;Auftrag 1;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d1-1440.png;app/d1-1440.png;diff/d1-1440.png
+d2-1440;Auftrag 2;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d2-1440.png;app/d2-1440.png;diff/d2-1440.png
+d3-1440;Auftrag 3;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d3-1440.png;app/d3-1440.png;diff/d3-1440.png
+d4-1440;Auftrag 4;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d4-1440.png;app/d4-1440.png;diff/d4-1440.png
+settings-1440;Einstellungen;1440;Abweichung;2826080;Einstellungen;Echte Einstellungen und Prototyphilfe getrennt abnehmen.;ref/settings-1440.png;app/settings-1440.png;diff/settings-1440.png
+search-1440;Suche;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/search-1440.png;app/search-1440.png;diff/search-1440.png
+new-1440;Neuer Auftrag;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/new-1440.png;app/new-1440.png;diff/new-1440.png
+collapse-1440;Seitenleiste eingeklappt;1440;Abweichung;117;Darstellung;Position, Schrift und Rasterung im Differenzbild prüfen.;ref/collapse-1440.png;app/collapse-1440.png;diff/collapse-1440.png
+search-filtered-1440;Suchergebnisse;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/search-filtered-1440.png;app/search-filtered-1440.png;diff/search-filtered-1440.png
+draft-created-1440;Entwurf gespeichert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/draft-created-1440.png;app/draft-created-1440.png;diff/draft-created-1440.png
+paused-1440;Automatik pausiert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/paused-1440.png;app/paused-1440.png;diff/paused-1440.png
+resumed-1440;Automatik fortgesetzt;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/resumed-1440.png;app/resumed-1440.png;diff/resumed-1440.png
+edit-0-1440;Beschreibung bearbeiten;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/edit-0-1440.png;app/edit-0-1440.png;diff/edit-0-1440.png
+ready-1-1440;Beschreibung hinterlegt;1440;Abweichung;22;Darstellung;Position, Schrift und Rasterung im Differenzbild prüfen.;ref/ready-1-1440.png;app/ready-1-1440.png;diff/ready-1-1440.png
+edit-1-1440;Repository bearbeiten;1440;Abweichung;2090;GitHub;Echte Repository-Auswahl mit der simulierten Verbindung vergleichen.;ref/edit-1-1440.png;app/edit-1-1440.png;diff/edit-1-1440.png
+ready-2-1440;Repository hinterlegt;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/ready-2-1440.png;app/ready-2-1440.png;diff/ready-2-1440.png
+edit-2-1440;Runner bearbeiten;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/edit-2-1440.png;app/edit-2-1440.png;diff/edit-2-1440.png
+ready-3-1440;Runner hinterlegt;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/ready-3-1440.png;app/ready-3-1440.png;diff/ready-3-1440.png
+started-1440;Gestartet;1440;Abweichung;16994;Rückmeldung;Text und Darstellung nach Warteschlangeneintrag oder gespeicherter Antwort abgleichen.;ref/started-1440.png;app/started-1440.png;diff/started-1440.png
+start-paused-1440;Start bei Pause;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/start-paused-1440.png;app/start-paused-1440.png;diff/start-paused-1440.png
+yes-1440;Antwort Ja;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/yes-1440.png;app/yes-1440.png;diff/yes-1440.png
+yes-sent-1440;Ja gesendet;1440;Abweichung;16808;Rückmeldung;Text und Darstellung nach Warteschlangeneintrag oder gespeicherter Antwort abgleichen.;ref/yes-sent-1440.png;app/yes-sent-1440.png;diff/yes-sent-1440.png
+no-1440;Antwort Nein;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/no-1440.png;app/no-1440.png;diff/no-1440.png
+no-sent-1440;Nein gesendet;1440;Abweichung;16808;Rückmeldung;Text und Darstellung nach Warteschlangeneintrag oder gespeicherter Antwort abgleichen.;ref/no-sent-1440.png;app/no-sent-1440.png;diff/no-sent-1440.png
+answer-empty-1440;Antwort fehlt;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/answer-empty-1440.png;app/answer-empty-1440.png;diff/answer-empty-1440.png
+before-1440;Vorher;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/before-1440.png;app/before-1440.png;diff/before-1440.png
+diff-1440;Änderungen;1440;Abweichung;78277;Dateivergleich;Echten Patch, Zeilenumbrüche und Abstände mit der Musterausgabe vergleichen.;ref/diff-1440.png;app/diff-1440.png;diff/diff-1440.png
+accept-1440;Abnahme;1440;Abweichung;10941;Ergebnisprüfung;Freigabe, Rückmeldung und echte Bestätigungszustände abgleichen.;ref/accept-1440.png;app/accept-1440.png;diff/accept-1440.png
+accept-confirmed-1440;Abnahme bestätigt;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/accept-confirmed-1440.png;app/accept-confirmed-1440.png;diff/accept-confirmed-1440.png
+revise-1440;Nachbesserung;1440;Abweichung;8368;Ergebnisprüfung;Freigabe, Rückmeldung und echte Bestätigungszustände abgleichen.;ref/revise-1440.png;app/revise-1440.png;diff/revise-1440.png
+revise-confirmed-1440;Nachbesserung bestätigt;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/revise-confirmed-1440.png;app/revise-confirmed-1440.png;diff/revise-confirmed-1440.png
+project-0-1440;Projekt Fahrplan;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/project-0-1440.png;app/project-0-1440.png;diff/project-0-1440.png
+project-1-1440;Projekt Radatlas;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/project-1-1440.png;app/project-1-1440.png;diff/project-1-1440.png
+project-2-1440;Projekt Studio;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/project-2-1440.png;app/project-2-1440.png;diff/project-2-1440.png
+filter-0-1440;Filter 1;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-0-1440.png;app/filter-0-1440.png;diff/filter-0-1440.png
+filter-1-1440;Filter 2;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-1-1440.png;app/filter-1-1440.png;diff/filter-1-1440.png
+filter-2-1440;Filter 3;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-2-1440.png;app/filter-2-1440.png;diff/filter-2-1440.png
+filter-3-1440;Filter 4;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-3-1440.png;app/filter-3-1440.png;diff/filter-3-1440.png
+filter-4-1440;Filter 5;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-4-1440.png;app/filter-4-1440.png;diff/filter-4-1440.png
+service-github-1440;GitHub · Verbindung;1440;Abweichung;497321;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-github-1440.png;app/service-github-1440.png;diff/service-github-1440.png
+toggle-github-1440;GitHub · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-github-1440.png;app/toggle-github-1440.png;diff/toggle-github-1440.png
+service-gmail-1440;Gmail · Verbindung;1440;Abweichung;1097494;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-gmail-1440.png;app/service-gmail-1440.png;diff/service-gmail-1440.png
+toggle-gmail-1440;Gmail · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-gmail-1440.png;app/toggle-gmail-1440.png;diff/toggle-gmail-1440.png
+service-googlecalendar-1440;Google Kalender · Verbindung;1440;Abweichung;1098793;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-googlecalendar-1440.png;app/service-googlecalendar-1440.png;diff/service-googlecalendar-1440.png
+toggle-googlecalendar-1440;Google Kalender · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-googlecalendar-1440.png;app/toggle-googlecalendar-1440.png;diff/toggle-googlecalendar-1440.png
+service-linear-1440;Linear · Verbindung;1440;Abweichung;623651;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-linear-1440.png;app/service-linear-1440.png;diff/service-linear-1440.png
+toggle-linear-1440;Linear · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-linear-1440.png;app/toggle-linear-1440.png;diff/toggle-linear-1440.png
+service-sentry-1440;Sentry · Verbindung;1440;Abweichung;590373;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-sentry-1440.png;app/service-sentry-1440.png;diff/service-sentry-1440.png
+toggle-sentry-1440;Sentry · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-sentry-1440.png;app/toggle-sentry-1440.png;diff/toggle-sentry-1440.png
+service-n8n-1440;n8n · Verbindung;1440;Abweichung;775725;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-n8n-1440.png;app/service-n8n-1440.png;diff/service-n8n-1440.png
+toggle-n8n-1440;n8n · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-n8n-1440.png;app/toggle-n8n-1440.png;diff/toggle-n8n-1440.png
+service-googledrive-1440;Google Drive · Verbindung;1440;Abweichung;593358;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-googledrive-1440.png;app/service-googledrive-1440.png;diff/service-googledrive-1440.png
+toggle-googledrive-1440;Google Drive · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-googledrive-1440.png;app/toggle-googledrive-1440.png;diff/toggle-googledrive-1440.png
+service-notion-1440;Notion · Verbindung;1440;Abweichung;590638;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-notion-1440.png;app/service-notion-1440.png;diff/service-notion-1440.png
+toggle-notion-1440;Notion · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-notion-1440.png;app/toggle-notion-1440.png;diff/toggle-notion-1440.png
+service-jira-1440;Jira · Verbindung;1440;Abweichung;922951;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-jira-1440.png;app/service-jira-1440.png;diff/service-jira-1440.png
+toggle-jira-1440;Jira · geändert;1440;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-jira-1440.png;app/toggle-jira-1440.png;diff/toggle-jira-1440.png
+home-390;Startseite;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/home-390.png;app/home-390.png;diff/home-390.png
+inbox-390;Posteingang;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/inbox-390.png;app/inbox-390.png;diff/inbox-390.png
+board-390;Board;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/board-390.png;app/board-390.png;diff/board-390.png
+agents-390;Agenten;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/agents-390.png;app/agents-390.png;diff/agents-390.png
+apps-390;Integrationen;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/apps-390.png;app/apps-390.png;diff/apps-390.png
+fix-390;Blockierter Auftrag;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/fix-390.png;app/fix-390.png;diff/fix-390.png
+question-390;Rückfrage;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/question-390.png;app/question-390.png;diff/question-390.png
+review-390;Ergebnis prüfen;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/review-390.png;app/review-390.png;diff/review-390.png
+job0-390;Lauf 1;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/job0-390.png;app/job0-390.png;diff/job0-390.png
+job1-390;Lauf 2;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/job1-390.png;app/job1-390.png;diff/job1-390.png
+d1-390;Auftrag 1;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d1-390.png;app/d1-390.png;diff/d1-390.png
+d2-390;Auftrag 2;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d2-390.png;app/d2-390.png;diff/d2-390.png
+d3-390;Auftrag 3;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d3-390.png;app/d3-390.png;diff/d3-390.png
+d4-390;Auftrag 4;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/d4-390.png;app/d4-390.png;diff/d4-390.png
+menu-390;Mobiles Menü;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/menu-390.png;app/menu-390.png;diff/menu-390.png
+settings-390;Einstellungen;390;Abweichung;629670;Einstellungen;Echte Einstellungen und Prototyphilfe getrennt abnehmen.;ref/settings-390.png;app/settings-390.png;diff/settings-390.png
+search-390;Suche;390;Abweichung;24260;Darstellung;Position, Schrift und Rasterung im Differenzbild prüfen.;ref/search-390.png;app/search-390.png;diff/search-390.png
+new-390;Neuer Auftrag;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/new-390.png;app/new-390.png;diff/new-390.png
+search-filtered-390;Suchergebnisse;390;Abweichung;24809;Darstellung;Position, Schrift und Rasterung im Differenzbild prüfen.;ref/search-filtered-390.png;app/search-filtered-390.png;diff/search-filtered-390.png
+draft-created-390;Entwurf gespeichert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/draft-created-390.png;app/draft-created-390.png;diff/draft-created-390.png
+paused-390;Automatik pausiert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/paused-390.png;app/paused-390.png;diff/paused-390.png
+resumed-390;Automatik fortgesetzt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/resumed-390.png;app/resumed-390.png;diff/resumed-390.png
+edit-0-390;Beschreibung bearbeiten;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/edit-0-390.png;app/edit-0-390.png;diff/edit-0-390.png
+ready-1-390;Beschreibung hinterlegt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/ready-1-390.png;app/ready-1-390.png;diff/ready-1-390.png
+edit-1-390;Repository bearbeiten;390;Abweichung;2101;GitHub;Echte Repository-Auswahl mit der simulierten Verbindung vergleichen.;ref/edit-1-390.png;app/edit-1-390.png;diff/edit-1-390.png
+ready-2-390;Repository hinterlegt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/ready-2-390.png;app/ready-2-390.png;diff/ready-2-390.png
+edit-2-390;Runner bearbeiten;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/edit-2-390.png;app/edit-2-390.png;diff/edit-2-390.png
+ready-3-390;Runner hinterlegt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/ready-3-390.png;app/ready-3-390.png;diff/ready-3-390.png
+started-390;Gestartet;390;Abweichung;16460;Rückmeldung;Text und Darstellung nach Warteschlangeneintrag oder gespeicherter Antwort abgleichen.;ref/started-390.png;app/started-390.png;diff/started-390.png
+start-paused-390;Start bei Pause;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/start-paused-390.png;app/start-paused-390.png;diff/start-paused-390.png
+yes-390;Antwort Ja;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/yes-390.png;app/yes-390.png;diff/yes-390.png
+yes-sent-390;Ja gesendet;390;Abweichung;29234;Rückmeldung;Text und Darstellung nach Warteschlangeneintrag oder gespeicherter Antwort abgleichen.;ref/yes-sent-390.png;app/yes-sent-390.png;diff/yes-sent-390.png
+no-390;Antwort Nein;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/no-390.png;app/no-390.png;diff/no-390.png
+no-sent-390;Nein gesendet;390;Abweichung;29234;Rückmeldung;Text und Darstellung nach Warteschlangeneintrag oder gespeicherter Antwort abgleichen.;ref/no-sent-390.png;app/no-sent-390.png;diff/no-sent-390.png
+answer-empty-390;Antwort fehlt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/answer-empty-390.png;app/answer-empty-390.png;diff/answer-empty-390.png
+before-390;Vorher;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/before-390.png;app/before-390.png;diff/before-390.png
+diff-390;Änderungen;390;Abweichung;27360;Dateivergleich;Echten Patch, Zeilenumbrüche und Abstände mit der Musterausgabe vergleichen.;ref/diff-390.png;app/diff-390.png;diff/diff-390.png
+accept-390;Abnahme;390;Abweichung;11383;Ergebnisprüfung;Freigabe, Rückmeldung und echte Bestätigungszustände abgleichen.;ref/accept-390.png;app/accept-390.png;diff/accept-390.png
+accept-confirmed-390;Abnahme bestätigt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/accept-confirmed-390.png;app/accept-confirmed-390.png;diff/accept-confirmed-390.png
+revise-390;Nachbesserung;390;Abweichung;8325;Ergebnisprüfung;Freigabe, Rückmeldung und echte Bestätigungszustände abgleichen.;ref/revise-390.png;app/revise-390.png;diff/revise-390.png
+revise-confirmed-390;Nachbesserung bestätigt;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/revise-confirmed-390.png;app/revise-confirmed-390.png;diff/revise-confirmed-390.png
+project-0-390;Projekt Fahrplan;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/project-0-390.png;app/project-0-390.png;diff/project-0-390.png
+project-1-390;Projekt Radatlas;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/project-1-390.png;app/project-1-390.png;diff/project-1-390.png
+project-2-390;Projekt Studio;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/project-2-390.png;app/project-2-390.png;diff/project-2-390.png
+filter-0-390;Filter 1;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-0-390.png;app/filter-0-390.png;diff/filter-0-390.png
+filter-1-390;Filter 2;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-1-390.png;app/filter-1-390.png;diff/filter-1-390.png
+filter-2-390;Filter 3;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-2-390.png;app/filter-2-390.png;diff/filter-2-390.png
+filter-3-390;Filter 4;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-3-390.png;app/filter-3-390.png;diff/filter-3-390.png
+filter-4-390;Filter 5;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/filter-4-390.png;app/filter-4-390.png;diff/filter-4-390.png
+service-github-390;GitHub · Verbindung;390;Abweichung;411180;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-github-390.png;app/service-github-390.png;diff/service-github-390.png
+toggle-github-390;GitHub · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-github-390.png;app/toggle-github-390.png;diff/toggle-github-390.png
+service-gmail-390;Gmail · Verbindung;390;Abweichung;615969;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-gmail-390.png;app/service-gmail-390.png;diff/service-gmail-390.png
+toggle-gmail-390;Gmail · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-gmail-390.png;app/toggle-gmail-390.png;diff/toggle-gmail-390.png
+service-googlecalendar-390;Google Kalender · Verbindung;390;Abweichung;616931;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-googlecalendar-390.png;app/service-googlecalendar-390.png;diff/service-googlecalendar-390.png
+toggle-googlecalendar-390;Google Kalender · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-googlecalendar-390.png;app/toggle-googlecalendar-390.png;diff/toggle-googlecalendar-390.png
+service-linear-390;Linear · Verbindung;390;Abweichung;416943;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-linear-390.png;app/service-linear-390.png;diff/service-linear-390.png
+toggle-linear-390;Linear · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-linear-390.png;app/toggle-linear-390.png;diff/toggle-linear-390.png
+service-sentry-390;Sentry · Verbindung;390;Abweichung;416478;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-sentry-390.png;app/service-sentry-390.png;diff/service-sentry-390.png
+toggle-sentry-390;Sentry · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-sentry-390.png;app/toggle-sentry-390.png;diff/toggle-sentry-390.png
+service-n8n-390;n8n · Verbindung;390;Abweichung;513587;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-n8n-390.png;app/service-n8n-390.png;diff/service-n8n-390.png
+toggle-n8n-390;n8n · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-n8n-390.png;app/toggle-n8n-390.png;diff/toggle-n8n-390.png
+service-googledrive-390;Google Drive · Verbindung;390;Abweichung;435055;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-googledrive-390.png;app/service-googledrive-390.png;diff/service-googledrive-390.png
+toggle-googledrive-390;Google Drive · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-googledrive-390.png;app/toggle-googledrive-390.png;diff/toggle-googledrive-390.png
+service-notion-390;Notion · Verbindung;390;Abweichung;417070;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-notion-390.png;app/service-notion-390.png;diff/service-notion-390.png
+toggle-notion-390;Notion · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-notion-390.png;app/toggle-notion-390.png;diff/toggle-notion-390.png
+service-jira-390;Jira · Verbindung;390;Abweichung;619998;Konten und Rechte;Anmeldedaten, Berechtigungsprüfung und Widerruf in einem freigegebenen Dialogentwurf abbilden.;ref/service-jira-390.png;app/service-jira-390.png;diff/service-jira-390.png
+toggle-jira-390;Jira · geändert;390;Pixelgleich;0;Pixelgleich;Bei Änderungen erneut prüfen.;ref/toggle-jira-390.png;app/toggle-jira-390.png;diff/toggle-jira-390.png
