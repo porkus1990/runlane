@@ -1,3 +1,4 @@
+import { isPractice } from '../../lib/practice.ts';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -94,7 +95,7 @@ export function TaskRepository({
           <p>{t('oneRepository')}</p>
           {add.error && <Recovery error={add.error} />}
           <button type="submit" className="btn primary" disabled={!repo || add.isPending}>
-            {t('project:link')}
+            {t(isPractice ? 'demo:practice.simulate' : 'project:link')}
           </button>
         </form>
       )}

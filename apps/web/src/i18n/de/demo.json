@@ -30,5 +30,19 @@
     "FINISH": "Prüfung anzeigen",
     "MERGE": "Simulierten Merge abschließen"
   },
-  "unit": { "m": "Meter (m)", "ft": "Fuß (ft)" }
+  "unit": {
+    "m": "Meter (m)",
+    "ft": "Fuß (ft)"
+  },
+  "practice": {
+    "enter": "Arbeitsbereich mit Beispieldaten öffnen",
+    "exit": "Demo verlassen",
+    "local": "Lokaler Prototyp mit Beispieldaten. Alle Änderungen verfallen beim Neuladen.",
+    "simulate": "Verbindung simulieren",
+    "disconnect": "Demo-Verbindung trennen",
+    "noCredentials": "Im Prototyp wird kein externer Dienst aufgerufen. Es werden keine Zugangsdaten benötigt.",
+    "limits": "Agenten und Limits",
+    "started": "Simulierter Lauf gestartet",
+    "replied": "Antwort gespeichert · Demo"
+  }
 }

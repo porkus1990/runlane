@@ -85,7 +85,7 @@ export function Dialog({
       {workspace ? (
         <div>
           <div className="between">
-            <h2 id={titleId} className={titleIcon ? 'dialog-title' : undefined}>
+            <h2 id={titleId}>
               {titleIcon}
               {title}
             </h2>

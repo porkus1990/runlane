@@ -9,12 +9,15 @@ import type { ApiCard } from '../../board/types.ts';
 import { Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { workspaceQuery } from '../../board/workspace.ts';
+import { isPractice } from '../../lib/practice.ts';
+let practicePins: string[] = [];
 function Finder({ close }: { close: () => void }) {
   const { t } = useTranslation('home');
   const me = useQuery(meQuery);
   const key = 'werkbank.favorites.' + me.data?.id;
   const [pins, setPins] = useState<string[]>(() => {
     try {
+      if (isPractice) return practicePins;
       return (localStorage.getItem(key) ?? '').split(',').filter(Boolean);
     } catch {
       return [];
@@ -96,7 +99,8 @@ function Finder({ close }: { close: () => void }) {
                   : [p.id, ...pins];
                 setPins(next);
                 try {
-                  localStorage.setItem(key, next.join(','));
+                  if (isPractice) practicePins = next;
+                  else localStorage.setItem(key, next.join(','));
                 } catch {
                   /* private mode */
                 }

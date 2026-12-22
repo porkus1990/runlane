@@ -12,6 +12,7 @@ const out = resolve(process.argv[2] ?? 'test-results/reference');
 mkdirSync(out, { recursive: true });
 const args = [
   '--disable-gpu-rasterization',
+  '--disable-gpu',
   '--disable-partial-raster',
   '--run-all-compositor-stages-before-draw',
 ];

@@ -30,5 +30,19 @@
     "FINISH": "Show checks",
     "MERGE": "Complete simulated merge"
   },
-  "unit": { "m": "Metres (m)", "ft": "Feet (ft)" }
+  "unit": {
+    "m": "Metres (m)",
+    "ft": "Feet (ft)"
+  },
+  "practice": {
+    "enter": "Open sample workspace",
+    "exit": "Exit demo",
+    "local": "Local prototype with sample data. Reloading discards all changes.",
+    "simulate": "Simulate connection",
+    "disconnect": "Disconnect demo account",
+    "noCredentials": "This prototype does not contact external services. No credentials are required.",
+    "limits": "Agents and limits",
+    "started": "Simulated run started",
+    "replied": "Reply saved · Demo"
+  }
 }

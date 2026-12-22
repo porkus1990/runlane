@@ -1,0 +1,9 @@
+{
+  "route": "Around the mountain lake",
+  "description": "32.4 km   ·   2 hr 15 min   ·   630 m elevation gain",
+  "withUnit": "Elevation profile in meters",
+  "withoutUnit": "Elevation profile without units",
+  "accept": "This demo closes the card. The pull request stays open.",
+  "acceptWithNote": "{{note}} This demo closes the card. The pull request stays open.",
+  "revise": "Simulate rework"
+}

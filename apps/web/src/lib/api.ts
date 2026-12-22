@@ -1,6 +1,6 @@
 /** JSON client for the REST API. */
+import { isPractice } from './practice.ts';
 import type { TFunction } from 'i18next';
-import { apiErrorSchema } from '@werkbank/shared/api';
 
 export class ApiRequestError extends Error {
   status: number;
@@ -20,6 +20,13 @@ export async function api<T>(
   path: string,
   { method = 'GET', body, signal }: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
+  if (isPractice) {
+    const { request } = await import('../demo/workspace.ts');
+    signal?.throwIfAborted();
+    const result = request(path, method, body);
+    if (result === undefined) throw new ApiRequestError(422, 'common.validation');
+    return structuredClone(result) as T;
+  }
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -36,10 +43,14 @@ export async function api<T>(
   if (response.status === 204) return undefined as T;
   const data: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const parsed = apiErrorSchema.safeParse(data);
+    // Load validation only for error bodies. A missing chunk (e.g. after a
+    // deployment) must not hide a 401 or turn it into a successful request.
+    const parsed = await import('@werkbank/shared/api')
+      .then(({ apiErrorSchema }) => apiErrorSchema.safeParse(data))
+      .catch(() => undefined);
     throw new ApiRequestError(
       response.status,
-      parsed.success ? parsed.data.error.code : 'common.unknown',
+      parsed?.success ? parsed.data.error.code : 'common.unknown',
     );
   }
   return data as T;

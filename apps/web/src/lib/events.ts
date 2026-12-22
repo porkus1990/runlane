@@ -1,4 +1,5 @@
 /** One shared SSE connection; components subscribe to the event types they care about. */
+import { isPractice } from './practice.ts';
 import { useEffect, useRef } from 'react';
 import type { ServerEvent } from '@werkbank/shared';
 import { queryClient } from './query.ts';
@@ -9,6 +10,7 @@ const handlers = new Set<Handler>();
 let source: EventSource | null = null;
 
 function subscribe(handler: Handler): () => void {
+  if (isPractice) return () => {};
   handlers.add(handler);
   if (!source) {
     const stream = new EventSource('/api/events');

@@ -12,7 +12,8 @@ import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
 import { projectsQuery } from '../board/api.ts';
-import { countQuery } from '../board/workspace.ts';
+import { isPractice } from '../lib/practice.ts';
+import { countQuery, overviewQuery } from '../board/workspace.ts';
 import { useLiveBoard } from '../board/live.ts';
 import { navEntries } from './pages.ts';
 
@@ -29,14 +30,27 @@ const symbols: Record<string, string> = {
 };
 export function Layout() {
   const { t } = useTranslation();
+  useEffect(() => {
+    if (isPractice) document.title = 'Runlane · ' + t('demo:simulation');
+  }, [t]);
   const user = useQuery(meQuery).data;
   const owner = user?.role === 'owner';
   const projectList = useQuery(projectsQuery);
   const projects = projectList.data ?? [];
-  const count = useQuery({
-    ...countQuery,
+  const locationInfo = useLocation();
+  const path = locationInfo.pathname;
+  const summary = useQuery({
+    ...overviewQuery,
+    enabled: path === '/',
+    select: (data) => data.count,
     refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
-  }).data?.count;
+  });
+  const counts = useQuery({
+    ...countQuery,
+    enabled: path !== '/',
+    refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
+  });
+  const count = path === '/' ? summary.data : counts.data?.count;
   const navigate = useNavigate();
   useLiveBoard();
   const logout = useMutation({
@@ -44,8 +58,6 @@ export function Layout() {
     onSuccess: () => location.assign('/login'),
   });
   const wide = useMatches({ select: (matches) => matches.some((m) => m.staticData.wide) });
-  const locationInfo = useLocation();
-  const path = locationInfo.pathname;
   const detail = path.startsWith('/tasks/');
   const source = detail ? (locationInfo.state.fromWorkspace ?? '/') : path;
   const selected = String(locationInfo.search['project'] ?? '');
@@ -58,6 +70,7 @@ export function Layout() {
     const timeout = setTimeout(() => setNotice(''), 2800);
     return () => clearTimeout(timeout);
   }, [notice]);
+  const [practiceSettings, setPracticeSettings] = useState(false);
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
   const [compact, setCompact] = useState(false);
@@ -72,6 +85,7 @@ export function Layout() {
   const close = () => {
     setMenu(false);
     setAccount(false);
+    setPracticeSettings(false);
   };
   const brand = (cls = '') => (
     <Link className={cls} to="/">
@@ -144,22 +158,37 @@ export function Layout() {
           title={t('workspace:resetDemo')}
           onClick={() => {
             close();
-            if (path === '/demo') location.reload();
+            if (isPractice) location.assign('/practice/');
+            else if (path === '/demo') location.reload();
             else void navigate({ to: '/demo' });
           }}
         >
           <Glyph name="RotateCcw" size={16} />
           <span>{t('workspace:resetDemo')}</span>
         </button>
-        <Link
-          to="/settings"
-          className={'nav ' + (path === '/settings' ? 'on' : '')}
-          onClick={close}
-          title={t('settings:nav')}
-        >
-          <Glyph name="Settings" />
-          <span>{t('settings:nav')}</span>
-        </Link>
+        {isPractice ? (
+          <button
+            className="nav"
+            title={t('settings:nav')}
+            onClick={() => {
+              close();
+              setPracticeSettings(true);
+            }}
+          >
+            <Glyph name="Settings" />
+            <span>{t('settings:nav')}</span>
+          </button>
+        ) : (
+          <Link
+            to="/settings"
+            className={'nav ' + (path === '/settings' ? 'on' : '')}
+            onClick={close}
+            title={t('settings:nav')}
+          >
+            <Glyph name="Settings" />
+            <span>{t('settings:nav')}</span>
+          </Link>
+        )}
         <div className="sep" />
         <button
           className="account"
@@ -266,8 +295,49 @@ export function Layout() {
           {nav(true)}
         </Dialog>
       )}
-      {account && (
+      {practiceSettings && (
+        <Dialog title={t('settings:nav')} onClose={close} workspace>
+          <p>{t('demo:practice.local')}</p>
+          <button
+            className="btn"
+            onClick={() => {
+              close();
+              void navigate({ to: '/integrations' });
+            }}
+          >
+            <Glyph name="Blocks" size={16} />
+            {t('workspace:integrations')}
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              close();
+              void navigate({ to: '/agents' });
+            }}
+          >
+            <Glyph name="Cpu" size={16} />
+            {t('demo:practice.limits')}
+          </button>
+          <button className="btn" onClick={() => location.assign('/practice/')}>
+            <Glyph name="RotateCcw" size={16} />
+            {t('workspace:resetDemo')}
+          </button>
+        </Dialog>
+      )}
+      {account && isPractice && (
+        <Dialog title={t('demo:simulation')} onClose={close} workspace>
+          <p>{t('demo:practice.local')}</p>
+          <a className="btn primary" href="/">
+            {t('demo:practice.exit')}
+          </a>
+        </Dialog>
+      )}
+      {account && !isPractice && (
         <Dialog title={t('workspace:mine')} onClose={close} workspace>
+          <a className="nav" href="/practice/">
+            <Glyph name="Play" />
+            {t('demo:practice.enter')}
+          </a>
           {pages
             .filter((p) => p.order >= 20)
             .map((p) => (

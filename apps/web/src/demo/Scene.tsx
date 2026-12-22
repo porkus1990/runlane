@@ -33,6 +33,12 @@ export function Scene() {
           {t('back')}
         </Link>
       </div>
+      <a
+        href="/practice/"
+        className="self-start rounded-control bg-accent px-4 py-2 font-semibold text-white"
+      >
+        {t('practice.enter')}
+      </a>
       <ol aria-label={t('steps')} className="flex flex-wrap gap-2 text-sm">
         {(['ready', 'running', 'waiting', 'resumed', 'review', 'done'] as const).map((step) => (
           <li

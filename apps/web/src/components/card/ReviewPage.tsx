@@ -5,10 +5,12 @@ import { isFinalStatus } from '@werkbank/shared';
 import type { ApiCard } from '../../board/types.ts';
 import { api } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
+import { isPractice } from '../../lib/practice.ts';
 import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
 import { AgentIcon, Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Recovery } from '../Recovery.tsx';
+import { PracticeReviewPreview } from './PracticeReviewPreview.tsx';
 import { ReviewImage } from './ReviewImage.tsx';
 import { ScreenshotCompare } from './ScreenshotCompare.tsx';
 import type { Changes } from './Review.tsx';
@@ -20,6 +22,7 @@ type Report = Changes & {
   previewSize?: { width: number; height: number };
   screenshots?: Partial<Record<Side, string>>;
   title?: string;
+  practice?: { preview?: 'elevation'; acceptanceNote?: string; reworkSuggestion?: string };
 };
 export function ReviewPage({
   card,
@@ -74,6 +77,7 @@ export function ReviewPage({
   const data = read.data;
   if (read.error || history.error) return <Recovery error={read.error ?? history.error} />;
   if (!data || !history.data) return <p>{t('common:loading')}</p>;
+  const practice = isPractice ? data.practice : undefined;
   const isReviewed = (run: NonNullable<typeof latest>) =>
     run.status === 'succeeded' &&
     run.result?.revision === data.sha &&
@@ -89,6 +93,8 @@ export function ReviewPage({
   const pending = send.isPending || accept.isPending || revise.isPending;
   const canChange = owner && (!latest || isFinalStatus(latest.status));
   const image = mode === 'diff' || mode === failed ? null : data.screenshots?.[mode];
+  const practicePreview = mode !== 'diff' && practice?.preview === 'elevation';
+  const showImage = !!image?.startsWith('data:image/png;base64,');
   const executor = reviewedRun?.executor ?? latest?.executor ?? card.agent_config.executor;
   const agent =
     executor === 'codex-cli'
@@ -115,7 +121,7 @@ export function ReviewPage({
     ...(result?.open_points ?? []).map((label) => ({ label, ok: false })),
   ];
   return (
-    <div className="grid detail">
+    <div className="grid detail pull-review">
       <section>
         <div className="panel pad">
           <div className="between">
@@ -134,7 +140,7 @@ export function ReviewPage({
             </div>
           </div>
           <p>{result?.summary || data.title || card.body}</p>
-          {image && image.startsWith('data:image/png;base64,') ? (
+          {showImage || practicePreview ? (
             <div className="preview">
               <div className="browser">
                 <i />
@@ -142,15 +148,21 @@ export function ReviewPage({
                 <i />
                 {(data.previewPath ?? new URL(data.url).pathname.slice(1)).replaceAll('/', ' / ')}
               </div>
-              <ReviewImage
-                key={mode}
-                size={data.previewSize}
-                src={image}
-                alt={t(mode)}
-                onError={() => {
-                  if (mode !== 'diff') setFailed(mode);
-                }}
-              />
+              {practicePreview ? (
+                <PracticeReviewPreview after={mode === 'after'} />
+              ) : (
+                image && (
+                  <ReviewImage
+                    key={mode}
+                    size={data.previewSize}
+                    src={image}
+                    alt={t(mode)}
+                    onError={() => {
+                      if (mode !== 'diff') setFailed(mode);
+                    }}
+                  />
+                )
+              )}
             </div>
           ) : (
             <>
@@ -168,7 +180,6 @@ export function ReviewPage({
                       .map((line, i) => (
                         <pre
                           key={i}
-                          style={{ overflowWrap: 'anywhere' }}
                           className={
                             mode === 'diff'
                               ? line.startsWith('+')
@@ -189,9 +200,13 @@ export function ReviewPage({
           )}
           <div className="meta">
             <Glyph name="GitPullRequest" size={16} />
-            <a href={data.url} target="_blank" rel="noreferrer">
-              {'PR #' + card.pr?.number}
-            </a>
+            {isPractice ? (
+              'PR #' + card.pr?.number
+            ) : (
+              <a href={data.url} target="_blank" rel="noreferrer">
+                {'PR #' + card.pr?.number}
+              </a>
+            )}
             <span>·</span>
             {t('card:review.files', { count: data.files.length })}
             <span>·</span>
@@ -199,7 +214,7 @@ export function ReviewPage({
             <b className="red">{'−' + data.files.reduce((sum, f) => sum + f.deletions, 0)}</b>
           </div>
         </div>
-        {mode === 'diff' && (
+        {mode === 'diff' && !isPractice && (
           <div className="pad">
             <div className="editor">
               <ScreenshotCompare />
@@ -276,7 +291,11 @@ export function ReviewPage({
                     className="btn"
                     disabled={pending || !latest}
                     onClick={() => {
-                      if (!feedback) setFeedback(result?.open_points?.join('\n') ?? '');
+                      if (!feedback) {
+                        setFeedback(
+                          practice?.reworkSuggestion ?? result?.open_points?.join('\n') ?? '',
+                        );
+                      }
                       setDialog('revise');
                     }}
                   >
@@ -293,10 +312,16 @@ export function ReviewPage({
       {dialog === 'accept' && (
         <Dialog workspace title={t('accept') + '?'} onClose={() => setDialog('')}>
           <p>
-            {result?.open_points?.length
-              ? t('reviewOpenPoints', { points: result.open_points.join(' · ') }) + '. '
-              : ''}
-            {t('confirm')}
+            {isPractice
+              ? practice?.acceptanceNote
+                ? t('review-practice:acceptWithNote', { note: practice.acceptanceNote })
+                : t('review-practice:accept')
+              : [
+                  result?.open_points?.length
+                    ? t('reviewOpenPoints', { points: result.open_points.join(' · ') }) + '. '
+                    : '',
+                  t('confirm'),
+                ].join('')}
           </p>
           {accept.error && <Recovery error={accept.error} />}
           <button
@@ -341,7 +366,7 @@ export function ReviewPage({
               );
             }}
           >
-            {t('revise')}
+            {isPractice ? t('review-practice:revise') : t('revise')}
           </button>
         </Dialog>
       )}

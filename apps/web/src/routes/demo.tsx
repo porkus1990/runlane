@@ -1,7 +1,7 @@
 import { defineRoute } from '../app/route.ts';
-import { Scene } from '../demo/Scene.tsx';
+import { lazyRouteComponent } from '@tanstack/react-router';
 
 export default defineRoute({
   path: '/demo',
-  component: Scene,
+  component: lazyRouteComponent(() => import('../demo/Scene.tsx'), 'Scene'),
 });

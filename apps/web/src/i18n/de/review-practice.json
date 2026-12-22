@@ -1,0 +1,9 @@
+{
+  "route": "Rund um den Bergsee",
+  "description": "32,4 km   ·   2 Std. 15 Min.   ·   630 m Anstieg",
+  "withUnit": "Höhenprofil mit Einheit Meter",
+  "withoutUnit": "Höhenprofil ohne Einheit",
+  "accept": "Die Karte wird in dieser Demo abgeschlossen. Der Pull Request bleibt offen.",
+  "acceptWithNote": "{{note}} Die Karte wird in dieser Demo abgeschlossen. Der Pull Request bleibt offen.",
+  "revise": "Nachbesserung simulieren"
+}

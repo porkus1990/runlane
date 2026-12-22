@@ -974,11 +974,6 @@ body:has(.rl) {
     background: #201c154d;
     backdrop-filter: blur(3px);
   }
-  .dialog-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .connector-form > .flex {
     align-items: stretch;
     gap: 0;
@@ -1239,7 +1234,7 @@ body:has(.rl) {
     .tools {
       gap: 16px;
     }
-    .tools span,
+    .tools > :is(button, a) span,
     kbd {
       display: none;
     }
@@ -1251,12 +1246,12 @@ body:has(.rl) {
       width: 1px;
       height: 1px;
     }
-    .tools .primary {
+    .tools > .primary {
       padding: 7px;
       min-height: 35px;
     }
-    .tools .primary svg,
-    .tools .search svg {
+    .tools > .primary svg,
+    .tools > .search svg {
       width: 19px;
       height: 19px;
     }
@@ -1473,18 +1468,19 @@ body:has(.rl) {
       font-size: 12px;
       padding: 7px;
     }
-    .tools .primary,
-    .tools .search,
+    .tools > .primary,
+    .tools > .search,
     header > .mob:first-child {
       position: relative;
     }
-    .tools :is(button, a):after,
+    /* Enlarge the toolbar controls without extending hit areas inside Finder. */
+    .tools > :is(button, a)::after,
     header > .mob:first-child:after {
       content: '';
       position: absolute;
       inset: -5px;
     }
-    .tools .search:after,
+    .tools > .search::after,
     header > .mob:first-child:after {
       inset: -11px;
     }
@@ -1770,4 +1766,9 @@ body:has(.rl) {
 .rl main:not(.editor) textarea::placeholder {
   color: #757575;
   opacity: 1;
+}
+
+.rl .pull-review .diff pre {
+  font: inherit;
+  overflow-wrap: anywhere;
 }

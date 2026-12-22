@@ -11,6 +11,10 @@ import { execFileSync } from 'node:child_process';
 const reference = process.argv[2] ?? 'docs/reference/Runlane.html';
 assert(reference, 'Pass the approved Runlane.html as the first argument.');
 const dir = resolve(process.argv[3] ?? 'test-results/visual');
+// Practice runs the shipped local workspace from a clean document for each case.
+// Live mode continues to exercise account forms and the API contract with local fixtures.
+const practice = process.argv.includes('--practice');
+const base = practice ? '/practice' : '';
 const appBuild = resolve(process.env.VISUAL_DIST ?? 'apps/web/dist');
 fs.mkdirSync(dir, { recursive: true });
 const browserPath = process.env.CHROMIUM_PATH;
@@ -18,6 +22,7 @@ const browserPath = process.env.CHROMIUM_PATH;
 // rounding of SVG edges when the app replaces a loading indicator with content.
 const args = [
   '--disable-gpu-rasterization',
+  '--disable-gpu',
   '--disable-partial-raster',
   '--run-all-compositor-stages-before-draw',
 ];
@@ -539,6 +544,10 @@ try {
   await page.route('**/*', (r) => {
     const request = r.request();
     const url = new URL(request.url());
+    if (practice && (url.origin !== 'http://runlane.test' || url.pathname.startsWith('/api/'))) {
+      errors.push('Practice must not use a network service: ' + url.pathname);
+      return r.abort();
+    }
     if (url.origin !== 'http://runlane.test') return r.abort();
     const p = url.pathname;
     if (p === '/api/events') return r.fulfill({ status: 204 });
@@ -576,6 +585,7 @@ try {
     resolve(dir, 'states-environment.json'),
     JSON.stringify(
       {
+        mode: practice ? 'practice' : 'live',
         browser: b.version(),
         referenceBrowser: catalogue.browser,
         referenceArgs: catalogue.args ?? null,
@@ -665,10 +675,10 @@ try {
     paused: 'Neue Läufe pausiert',
     resumed: 'Neue Läufe zugelassen',
     'start-paused': 'Neue Läufe pausiert',
-    started: 'Start angefordert',
+    started: practice ? 'Simulierter Lauf gestartet' : 'Start angefordert',
     'answer-empty': 'Bitte eine Antwort eingeben.',
-    'yes-sent': 'Antwort gespeichert',
-    'no-sent': 'Antwort gespeichert',
+    'yes-sent': practice ? 'Antwort gespeichert · Demo' : 'Antwort gespeichert',
+    'no-sent': practice ? 'Antwort gespeichert · Demo' : 'Antwort gespeichert',
     'draft-created': 'Entwurf im Board gespeichert',
   };
   const writeReport = () =>
@@ -695,7 +705,7 @@ try {
     try {
       fixture = reset(view);
       await page.setViewportSize({ width, height });
-      if (view === 'review') {
+      if (!practice && view === 'review') {
         const viewport = `${width}x${height}`;
         if (!previewByViewport.has(viewport)) {
           await ref.setViewportSize({ width, height });
@@ -713,7 +723,7 @@ try {
         shot = after.image;
         beforeShot = before.image;
       }
-      await page.goto('http://runlane.test' + paths[view]);
+      await page.goto('http://runlane.test' + base + paths[view]);
       await page.addStyleTag({ content: '* {transition:none!important}' });
       await page.waitForFunction(
         () =>
@@ -764,6 +774,9 @@ try {
         }
       };
       const assertMutation = (method, path) => {
+        // Offline actions have no HTTP mutation. Visible postconditions are checked
+        // below, with the local state transitions covered in workspace.test.ts.
+        if (practice) return;
         assert(
           fixture.mutations.some((m) => m.method === method && m.path === path),
           `Missing valid ${method} ${path}`,
@@ -776,10 +789,12 @@ try {
           await click(page.locator('button.search'));
           await wait(dialog.locator('input#q'));
         } else if (action === 'query') {
-          const response = page.waitForResponse(
-            (response) => new URL(response.url()).searchParams.get('q') === 'Rad',
-            { timeout: 5000 },
-          );
+          const response = practice
+            ? null
+            : page.waitForResponse(
+                (response) => new URL(response.url()).searchParams.get('q') === 'Rad',
+                { timeout: 5000 },
+              );
           await dialog.locator('input#q').fill('Rad');
           await response;
           await wait(dialog.getByRole('link', { name: /RAD-42/ }));
@@ -789,11 +804,17 @@ try {
         } else if (action === 'settings') {
           if (width <= 1000) await click(page.locator('header button.mob'));
           const nav = width <= 1000 ? dialog : page.locator('aside');
-          await click(nav.getByRole('link', { name: 'Einstellungen', exact: true }));
-          await wait(main.getByRole('heading', { name: 'Einstellungen', exact: true }));
-          await wait(main.getByRole('button', { name: 'Mitglied anlegen', exact: true }));
-          await wait(main.getByRole('listitem', { name: 'studio-linux', exact: true }));
-          await wait(main.getByText('Gmail', { exact: true }).first());
+          if (practice) {
+            await click(nav.getByRole('button', { name: 'Einstellungen', exact: true }));
+            await wait(dialog.getByRole('heading', { name: 'Einstellungen' }));
+            await wait(dialog.getByRole('button', { name: 'Agenten und Limits' }));
+          } else {
+            await click(nav.getByRole('link', { name: 'Einstellungen', exact: true }));
+            await wait(main.getByRole('heading', { name: 'Einstellungen', exact: true }));
+            await wait(main.getByRole('button', { name: 'Mitglied anlegen', exact: true }));
+            await wait(main.getByRole('listitem', { name: 'studio-linux', exact: true }));
+            await wait(main.getByText('Gmail', { exact: true }).first());
+          }
         } else if (action === 'title') {
           await dialog.getByRole('textbox', { name: 'Titel' }).fill('Abfahrten speichern');
         } else if (/^step[0-2]$/.test(action)) {
@@ -807,10 +828,14 @@ try {
         } else if (action === 'pause') {
           if (view === 'fix') {
             await click(
-              page.locator(width <= 1000 ? '.dock a[href="/agents"]' : 'aside a[href="/agents"]'),
+              page.locator((width <= 1000 ? '.dock' : 'aside') + ' a[href="' + base + '/agents"]'),
             );
           }
-          const toggle = fixture.automation.paused ? 'Neue Läufe zulassen' : 'Neue Läufe pausieren';
+          const toggle = (
+            practice ? await button('Neue Läufe zulassen').isVisible() : fixture.automation.paused
+          )
+            ? 'Neue Läufe zulassen'
+            : 'Neue Läufe pausieren';
           await click(button(toggle));
           await wait(
             button(
@@ -819,7 +844,8 @@ try {
           );
           await wait(
             page.locator('#toast.show').filter({
-              hasText: fixture.automation.paused ? 'Neue Läufe pausiert' : 'Neue Läufe zugelassen',
+              hasText:
+                toggle === 'Neue Läufe pausieren' ? 'Neue Läufe pausiert' : 'Neue Läufe zugelassen',
             }),
           );
           assertMutation('PATCH', 'automation');
@@ -897,7 +923,11 @@ try {
             await dialog
               .getByRole('combobox', { name: 'GitHub', exact: true })
               .selectOption('github:fahrplan/fahrplan-web');
-            await click(dialog.getByRole('button', { name: 'Repository verknüpfen' }));
+            await click(
+              dialog.getByRole('button', {
+                name: practice ? 'Verbindung simulieren' : 'Repository verknüpfen',
+              }),
+            );
             await wait(main.getByRole('heading', { name: 'fahrplan-web', exact: true }));
             assertMutation('POST', 'projects/0/repos');
           } else if (previousAction === 'step2') {
@@ -915,12 +945,27 @@ try {
             await dialog
               .getByRole('textbox', { name: 'Auftrag an Claude Code' })
               .fill('Prüfe das Höhenprofil bei 390 Pixel Breite und hänge einen Screenshot an.');
-            await click(dialog.getByRole('button', { name: 'Nachbesserung anfordern' }));
+            await click(
+              dialog.getByRole('button', {
+                name: practice ? 'Nachbesserung simulieren' : 'Nachbesserung anfordern',
+              }),
+            );
             await dialog.waitFor({ state: 'hidden', timeout: 5000 });
             assertMutation('POST', 'runs/review/rework');
           } else if (/^app\d+$/.test(previousAction)) {
             const index = Number(previousAction.slice(3));
-            if (index === 0) {
+            if (practice) {
+              await click(
+                dialog.getByRole('button', {
+                  name: index < 3 ? 'Demo-Verbindung trennen' : 'Verbindung simulieren',
+                }),
+              );
+              await wait(
+                product(index).getByRole('button', {
+                  name: index < 3 ? /Verbinden$/ : /Verwalten$/,
+                }),
+              );
+            } else if (index === 0) {
               await confirmRemoval(
                 dialog.getByRole('button', { name: 'Löschen', exact: true }).first(),
               );
@@ -948,7 +993,8 @@ try {
               assertMutation('POST', 'connections');
               assertMutation('POST', `connections/connection-${type}/check`);
             }
-            await click(dialog.getByRole('button', { name: 'Schließen', exact: true }));
+            if (!practice)
+              await click(dialog.getByRole('button', { name: 'Schließen', exact: true }));
           } else {
             throw new Error(`No verified production flow for ${previousAction}, submit`);
           }
