@@ -23,9 +23,12 @@ export const USAGE = `Verwendung: werkbank runner --server <url> [--token <token
   --version
 
 werkbank runner install --server <url> [--data …] [--max-parallel …] [--resource …]
-                        [--label …] [--no-start]
+                        [--label …] [--no-start] [--re-pair | --manual-token]
                           richtet den Runner als systemd-Benutzerdienst ein (Linux, WSL).
-                          Das Token kommt aus WERKBANK_RUNNER_TOKEN oder wird abgefragt.
+                          Kopplung über einen kurzen Gerätecode. --re-pair erneuert den Zugang.
+                          --manual-token fragt ein bestehendes Token verdeckt ab.
+
+werkbank runner unpair   widerruft den Zugang und stoppt den Dienst.
 
 WERKBANK_SINGLE_RUN=1   nach dem ersten bestätigten Auftrag beenden
 WERKBANK_PROJECTS_ROOT  Ordner, dessen Repositories importiert werden können`;

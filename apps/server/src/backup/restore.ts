@@ -28,6 +28,8 @@ export interface RestoreOptions {
   /** `WERKBANK_MASTER_KEY`; if set, no key file is restored. */
   envKey: string | null;
   requireKey?: boolean;
+  /** Read an external key only for a throwaway verification restore. */
+  verificationKeyFile?: string;
   now?: Date;
 }
 
@@ -44,6 +46,7 @@ export function restoreBackup({
   dataDir,
   envKey,
   requireKey = false,
+  verificationKeyFile,
   now = new Date(),
 }: RestoreOptions): RestoreResult {
   readManifest(source);
@@ -72,7 +75,7 @@ export function restoreBackup({
       chmodSync(join(staging, KEY_FILE), 0o600);
     }
 
-    const keyFile = join(keyRestored ? staging : dataDir, KEY_FILE);
+    const keyFile = verificationKeyFile ?? join(keyRestored ? staging : dataDir, KEY_FILE);
     const { keyStatus, secretCount } = checkDatabase(
       join(staging, DATABASE_FILE),
       source,
@@ -95,10 +98,23 @@ export function restoreBackup({
       previous = base;
       for (let i = 2; existsSync(previous); i++) previous = `${base}-${i}`;
       mkdirSync(previous, { mode: 0o700 });
-      for (const entry of replaced) renameSync(join(dataDir, entry), join(previous, entry));
     }
-    for (const entry of readdirSync(staging)) {
-      renameSync(join(staging, entry), join(dataDir, entry));
+    const moved: string[] = [];
+    const installed: string[] = [];
+    try {
+      for (const entry of replaced) {
+        renameSync(join(dataDir, entry), join(previous!, entry));
+        moved.push(entry);
+      }
+      for (const entry of readdirSync(staging)) {
+        renameSync(join(staging, entry), join(dataDir, entry));
+        installed.push(entry);
+      }
+    } catch (error) {
+      for (const entry of installed.reverse())
+        renameSync(join(dataDir, entry), join(staging, entry));
+      for (const entry of moved.reverse()) renameSync(join(previous!, entry), join(dataDir, entry));
+      throw error;
     }
     return { keyStatus, secretCount, keyRestored, previous };
   } finally {

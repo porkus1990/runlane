@@ -118,6 +118,8 @@ try {
     if (p.startsWith('projects/'))
       return {
         project: spaces.find((x) => x.slug === p.split('/')[1]),
+        cards: [],
+        columns: [],
         repos: p.includes('fahrplan') ? [] : [{ name: p.split('/')[1] + '-web' }],
       };
     if (p.endsWith('/review'))
@@ -185,7 +187,7 @@ try {
     if (p === '/api/events') return r.fulfill({ status: 204 });
     if (p.startsWith('/api/')) return r.fulfill({ json: get(p.slice(5)) });
     const f =
-      resolve('apps/web/dist') +
+      resolve(process.env.VISUAL_DIST ?? 'apps/web/dist') +
       (p.startsWith('/assets/') || p.startsWith('/design/') || p === '/icon.svg'
         ? p
         : '/index.html');

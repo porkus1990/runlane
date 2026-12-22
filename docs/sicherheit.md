@@ -102,8 +102,10 @@ Außerdem:
 Wer Code-Läufe zulässt und Geheimnisse wirklich schützen will, trennt Server und Agents auf Betriebssystem-Ebene:
 
 1. **Anderer Benutzer:** Der Server läuft als eigener Benutzer (Daten-Ordner nur für ihn, `chmod 700`) mit
-   `WERKBANK_EMBEDDED_RUNNER=0`. Ein Remote-Runner (`werkbank runner install`) läuft unter einem zweiten Benutzer
-   ohne `sudo` und ohne Gruppe `docker`.
+   `WERKBANK_EMBEDDED_RUNNER=0`. Die Geräteinstallation setzt ein getrenntes Linux-Konto ohne `sudo` und ohne weitere Gruppen voraus. Das
+   [Einrichtungsskript](betrieb.md#linux--getrenntes-konto-einrichten) prüft den Zugriff auf Serverdaten, weitere
+   private Verzeichnisse und Docker. Der Dienst prüft die Trennung erneut vor jedem Start. Lokale Git-Quellen
+   liegen für dieses Konto unter `$HOME/projects`.
 2. **Container:** Server im Container (ebenfalls `WERKBANK_EMBEDDED_RUNNER=0`), Runner in einem eigenen Container oder
    auf einem anderen Rechner. Kein gemeinsames Volume, kein Docker-Socket im Runner. Wer auf dem Host `docker` darf,
    kommt an die Daten des Server-Containers.

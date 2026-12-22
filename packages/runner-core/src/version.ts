@@ -4,6 +4,7 @@
  * the runner changes (D-144).
  */
 import manifest from '../package.json' with { type: 'json' };
+export { RUNNER_PROTOCOL_VERSION } from '@werkbank/shared';
 
 export const RUNNER_VERSION: string = manifest.version;
 

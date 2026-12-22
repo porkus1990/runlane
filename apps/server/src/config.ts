@@ -16,7 +16,11 @@ const envSchema = z.object({
   WERKBANK_OIDC_OWNER_SUB: optional(z.string().min(1)),
   WERKBANK_OIDC_REQUIRED: optional(z.enum(['0', '1'])),
   WERKBANK_OIDC_MFA_ACR: optional(z.string().min(1)),
+  WERKBANK_TEAM: optional(z.enum(['0', '1'])),
   WERKBANK_EMBEDDED_RUNNER: optional(z.enum(['0', '1'])),
+  WERKBANK_RUNNER_PAIRING: optional(z.enum(['0', '1'])),
+  WERKBANK_RUNNER_DIST: optional(z.string()),
+  WERKBANK_RUNNER_SETUP: optional(z.string()),
   WERKBANK_SESSION_HOURS: optional(z.coerce.number().int().min(1).max(720)),
   WERKBANK_METRICS_TOKEN: optional(z.string().min(32)),
   WERKBANK_AUDIT_RETENTION_DAYS: optional(z.coerce.number().int().min(1).max(3650)),
@@ -58,7 +62,11 @@ export interface Config {
     required: boolean;
     acr?: string;
   };
+  team: boolean;
   embeddedRunner: boolean;
+  runnerPairing: boolean;
+  runnerDist: string;
+  runnerSetup: string;
   sessionHours: number;
   metricsToken?: string;
   auditRetentionDays?: number;
@@ -85,6 +93,14 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new Error(`Ungültige Konfiguration:\n${z.prettifyError(parsed.error)}`);
   }
   const e = parsed.data;
+  if (
+    e.WERKBANK_TEAM === '1' &&
+    (e.WERKBANK_EMBEDDED_RUNNER === '1' ||
+      !e.WERKBANK_PUBLIC_URL?.startsWith('https://') ||
+      new URL(e.WERKBANK_PUBLIC_URL).origin !== e.WERKBANK_PUBLIC_URL.replace(/\/$/, ''))
+  ) {
+    throw new Error('Das Teamprofil erfordert eine HTTPS-Adresse und getrennte Runner.');
+  }
   const port = e.WERKBANK_PORT ?? DEFAULT_PORT;
   const email = e.WERKBANK_OWNER_EMAIL;
   let oidc: Config['oidc'];
@@ -116,7 +132,11 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   const dataDir = resolve(ROOT, e.WERKBANK_DATA ?? 'data');
   return {
     oidc,
+    team: e.WERKBANK_TEAM === '1',
     embeddedRunner: e.WERKBANK_EMBEDDED_RUNNER === '1',
+    runnerPairing: e.WERKBANK_RUNNER_PAIRING !== '0',
+    runnerDist: resolve(ROOT, e.WERKBANK_RUNNER_DIST ?? 'apps/runner/dist/werkbank-runner.mjs'),
+    runnerSetup: resolve(ROOT, e.WERKBANK_RUNNER_SETUP ?? 'deploy/enterprise/runner-account.sh'),
     sessionHours: e.WERKBANK_SESSION_HOURS ?? 12,
     metricsToken: e.WERKBANK_METRICS_TOKEN,
     auditRetentionDays: e.WERKBANK_AUDIT_RETENTION_DAYS,

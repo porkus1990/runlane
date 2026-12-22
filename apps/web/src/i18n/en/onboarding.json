@@ -19,8 +19,9 @@
   },
   "runner": {
     "title": "Runner",
-    "text": "Choose Claude Code or Codex on the runner host. If Docker has no agent CLI, connect a separate runner.",
-    "help": "Set up a runner"
+    "text": "Pair a runner with the selected project. Install Claude Code or Codex on that machine for agent runs.",
+    "help": "Set up a runner",
+    "chooseProject": "Create a project first"
   },
   "project": {
     "title": "First project",
@@ -36,7 +37,11 @@
     "submit": "Create project",
     "retry": "Retry linking the repository",
     "localPath": "Repository path on the runner",
-    "localHint": "Use an absolute path as seen by the runner."
+    "localHint": "Use an absolute path as seen by the runner.",
+    "link": "Link repository",
+    "listRepositories": "List GitHub repositories",
+    "availableRepositories": "Available repositories",
+    "chooseRepository": "Choose a repository or enter its name below"
   },
   "choice": {
     "title": "How would you like to start?",
@@ -49,8 +54,45 @@
     "noProject": "No projects available",
     "repoLinked": "Repository linked",
     "repoMissing": "No repository is linked. Add one in the project settings.",
-    "localAccess": "The path is saved. The runner checks it during the first run.",
-    "githubChecked": "GitHub connection verified. Confirm access to this repository during the first run.",
-    "githubUnchecked": "Check the GitHub connection in Settings."
+    "localAccess": "The path has been saved. The runner checks it during a real run.",
+    "githubChecked": "The provider connection was checked. The selected repository is checked during a real run.",
+    "githubUnchecked": "Check the repository provider connection in Settings.",
+    "server": "Runlane server",
+    "serverReady": "Reachable",
+    "serverUnknown": "Connection unverified. Check that the server is running.",
+    "runnerMissing": "No runner paired with this project.",
+    "selectedRunner": "Runner to check",
+    "git": "Git on the runner",
+    "gitUnknown": "Connect the runner to check Git.",
+    "gitReady": "Git is available.",
+    "gitMissing": "Git is missing. Install Git on the runner machine and restart the runner.",
+    "agent": "Agent sign-in",
+    "agentMissing": "Install Codex or Claude Code on the runner and restart it.",
+    "agentUnknown": "Connect the runner to check agent sign-in.",
+    "auth": {
+      "ready": "Signed in",
+      "missing": "Sign in to this CLI on the runner as the account that runs it, then restart the runner.",
+      "unknown": "Check sign-in on the runner as the account that runs it."
+    },
+    "fixRunner": "Connect or restart your runner",
+    "example": {
+      "title": "Local Git example",
+      "hint": "The runner uses a temporary repository to test local Git operations. It makes no model calls and performs no pushes.",
+      "start": "Run local example",
+      "again": "Run local example again",
+      "resume": "Resume local example check",
+      "running": "Running local example…",
+      "checked": "Last checked on {{time}}.",
+      "ok": "Local Git example passed.",
+      "offline": "The runner disconnected. Restart or reconnect it, then try again.",
+      "git": "Install Git on the runner and restart it.",
+      "failed": "The Git example failed. Check that the runner can write to its work directory and try again.",
+      "upgrade": "Install the current runner package to run the local example."
+    },
+    "real": {
+      "title": "Agent run",
+      "hint": "Use a code card with a linked repository and a signed-in agent. A real run may use model credits.",
+      "open": "Open project board"
+    }
   }
 }

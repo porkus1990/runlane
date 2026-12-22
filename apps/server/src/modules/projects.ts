@@ -4,7 +4,8 @@ import type { FastifyPluginAsync } from 'fastify';
 import { createRepositories, sortKeyBetween } from '@werkbank/db';
 import { DEFAULT_COLUMNS, projectCreateSchema, type Project } from '@werkbank/shared';
 import { actorOf, assertOwnerChange } from '../auth/guard.ts';
-import { apiCards, findProject, sortFor } from '../board/common.ts';
+import { z } from 'zod';
+import { cardRef, apiCards, findProject, sortFor } from '../board/common.ts';
 import {
   positionSchema,
   projectListQuerySchema,
@@ -65,6 +66,9 @@ const projects: FastifyPluginAsync = async (app) => {
 
   app.post('/api/projects', async (request, reply) => {
     const input = parse(projectCreateSchema, request.body);
+    if (ctx.config.team && input.defaults?.independent_approval === undefined) {
+      input.defaults = { ...input.defaults, independent_approval: true };
+    }
     assertOwnerChange(request, guarded({}), guarded(input.defaults));
     if (repos.projects.findBySlug(input.slug)) throw slugTaken();
     const project = ctx.db.transaction((tx) => {
@@ -95,6 +99,27 @@ const projects: FastifyPluginAsync = async (app) => {
   /** Everything the board page needs in one request. */
   app.get<Id>('/api/projects/:id/board', async (request) => {
     const project = findProject(ctx, request.params.id);
+    const { view, offset } = parse(
+      z.object({
+        view: z.literal('compact').optional(),
+        offset: z.coerce.number().int().min(0).max(1e8).default(0),
+      }),
+      request.query,
+    );
+    if (view === 'compact') {
+      const rows = repos.cards.board(project.id, offset, 501);
+      return {
+        ...permissions(ctx, request.auth, project.id),
+        ...details(project),
+        cards: rows.slice(0, 500).map((row) => ({
+          ...row,
+          project_id: project.id,
+          ref: cardRef(project, row),
+          schedule: !!row.schedule,
+        })),
+        next: rows.length > 500 ? offset + 500 : null,
+      };
+    }
     const cards = repos.cards.search({ project_id: project.id, archived: false });
     return {
       ...permissions(ctx, request.auth, project.id),

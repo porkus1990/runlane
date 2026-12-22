@@ -42,3 +42,42 @@ export function isDatabaseInUse(file: string): boolean {
     client.close();
   }
 }
+
+/** Read-only inventory for cold moves. A new release may not migrate the source as a side effect. */
+export function moveInventory(file: string) {
+  const db = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    if (
+      db.pragma('integrity_check', { simple: true }) !== 'ok' ||
+      (db.pragma('foreign_key_check') as unknown[]).length
+    )
+      throw new Error('Datenbank oder Verknüpfungen beschädigt.');
+    const counts = Object.fromEntries(
+      ['users', 'projects', 'project_repos', 'cards', 'runs', 'approvals', 'jobs', 'secrets'].map(
+        (table) => [
+          table,
+          db
+            .prepare('SELECT count(*) FROM ' + table)
+            .pluck()
+            .get() as number,
+        ],
+      ),
+    );
+    const active = db
+      .prepare(
+        "SELECT count(*) FROM runs WHERE status in ('preparing','running','claimed','needs_input','awaiting_approval')",
+      )
+      .pluck()
+      .get() as number;
+    const queued = db
+      .prepare("SELECT count(*) FROM runs WHERE status='queued'")
+      .pluck()
+      .get() as number;
+    const paused =
+      db.prepare("SELECT value FROM settings WHERE key='automation_paused'").pluck().get() ===
+      'true';
+    return { counts, active, queued, paused };
+  } finally {
+    db.close();
+  }
+}

@@ -16,6 +16,7 @@ interface Member {
 }
 interface TeamData {
   members: Member[];
+  teamProfile?: boolean;
   oidc: boolean;
   required: boolean;
 }
@@ -35,6 +36,26 @@ function Team() {
   return (
     <>
       <p className="text-sm text-muted">{t('team.intro')}</p>
+      {team.data?.teamProfile && <p className="text-sm">{t('team.profile')}</p>}
+      {team.data &&
+        projects.data
+          ?.filter(
+            (p) =>
+              !p.archived &&
+              p.defaults.independent_approval &&
+              !team.data.members.some(
+                (m) =>
+                  !m.disabled &&
+                  m.projects.some(
+                    (r) => r.project_id === p.id && (r.role === 'reviewer' || r.role === 'lead'),
+                  ),
+              ),
+          )
+          .map((p) => (
+            <p key={p.id} role="alert" className="text-sm text-warning">
+              {t('team.missingReviewer', { name: p.name })}
+            </p>
+          ))}
       {team.data && (
         <form
           className="grid gap-3 sm:grid-cols-2"

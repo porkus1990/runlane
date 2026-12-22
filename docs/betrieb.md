@@ -1,6 +1,6 @@
 # Betrieb
 
-[English](en/operations.md) · [Fehlerhilfe](fehlerhilfe.md)
+[English](en/operations.md) · [Fehlerhilfe](fehlerhilfe.md) · [Solo-Paket](solo-install.md) · [Umzug, Teamprofil und Updates](team-upgrade.md)
 
 Ein Container enthält Server, Weboberfläche und eingebauten Runner. Er läuft als Benutzer `node` (nicht root); alle Daten
 liegen im Volume unter `/data`. Voraussetzung: Docker mit Compose (v2.20 oder neuer).
@@ -142,47 +142,45 @@ Läuft Tailscale selbst als Container, ist `localhost` dort nicht der Rechner; d
 
 ## Runner auf einem anderen Rechner
 
-Ein Runner verbindet sich von sich aus mit dem Server und führt dort die Läufe aus, wo `git` und `claude` angemeldet
-sind. Er braucht Node ab 22.18 und ein API-Token mit dem Recht „runner“; je Runner ein eigenes Token.
+Ein Runner braucht Node ab 22.18. Die passende Datei `werkbank-runner.mjs` und das Linux-Einrichtungsskript
+stehen unter **Einstellungen → Runner** zum Download bereit. Die Datei läuft ohne Checkout oder `node_modules`.
+Beim Arbeiten im Quellcode erzeugt `pnpm --filter @werkbank/runner build` dieselbe Datei unter `apps/runner/dist`.
 
-### Programm bauen
+### Linux · getrenntes Konto einrichten
 
-```bash
-pnpm install
-pnpm --filter @werkbank/runner build     # apps/runner/dist/werkbank-runner.mjs
-```
+1. Lasse den eingebauten Runner deaktiviert. Schütze den Datenordner des Servers und weitere private Speicherorte
+   über ihre Eigentümer und Berechtigungen. Datenbanken, Schlüssel und Backups gehören in private Verzeichnisse.
+2. Führe das heruntergeladene Skript als Administrator aus. Übergebe als ersten Pfad den Datenordner des Servers
+   und danach weitere private Verzeichnisse, etwa Ablagen für Sicherungen oder fremde Projekte. Auf einem separaten
+   Worker-Host gib die dort vorhandenen, zu schützenden Verzeichnisse an (beispielsweise `/root`).
 
-Die eine Datei läuft ohne Repository und ohne `node_modules`. Auf den Zielrechner kopieren.
+   ```bash
+   sudo bash runner-account.sh /var/lib/runlane-server /var/backups/runlane
+   sudo install -o runlane-runner -g runlane-runner -m 644 werkbank-runner.mjs /var/lib/runlane-runner/
+   sudo -iu runlane-runner
+   export XDG_RUNTIME_DIR=/run/user/$(id -u)
+   cd "$HOME"
+   node werkbank-runner.mjs runner install --server https://werkbank.example.org
+   ```
 
-### Linux und WSL
+3. Bestätige den angezeigten Gerätecode unter **Einstellungen → Runner** für das gewünschte Projekt. Der Code
+   ist fünf Minuten gültig. Für einen Server auf demselben Rechner ist auch `http://localhost:4317` möglich.
+4. Lege nur freigegebene lokale Git-Repositories in `$HOME/projects` ab. `git` und die Agent-CLI müssen dem
+   Runner-Konto zur Verfügung stehen. Melde Claude Code oder Codex CLI unter diesem Konto an, wenn du echte
+   Agentenläufe startest. Der lokale Test prüft Git ohne Anmeldung beim Modellanbieter.
 
-```bash
-node werkbank-runner.mjs runner install --server https://werkbank.example.org
-```
+Der Zugang ist 30 Tage gültig. `runner install --re-pair --server …` koppelt neu und widerruft den vorigen Zugang.
+`node werkbank-runner.mjs runner unpair` widerruft den Zugang und stoppt den Dienst. In der Web-App kannst du den
+Zugang jederzeit widerrufen. Startet der Dienst nach der Kopplung nicht, führe `runner install` erneut aus.
 
-Das Token wird abgefragt (oder kommt aus `WERKBANK_RUNNER_TOKEN`), nie als Argument. Weitere Optionen wie bei
-`runner`: `--data`, `--max-parallel`, `--resource flutter-build=1`, `--label`. `--no-start` schreibt nur die Dateien.
+Die Installation speichert den Zugang mit Dateirechten `0600` unter `~/.config/werkbank-runner/credential`.
+Das Programm liegt unter `~/.local/share/werkbank-runner/werkbank-runner.mjs`. Prüfe den Dienst und sein Protokoll
+mit `systemctl --user status werkbank-runner` und `journalctl --user -u werkbank-runner -f`. Der Dienst übernimmt
+`PATH` und Node-Pfad bei der Installation. Eigene Variablen kannst du unter `~/.config/werkbank-runner/env` eintragen.
+`--data` wählt einen Arbeitsordner im Home des Runner-Kontos und `--no-start` lässt den Dienst zunächst ausgeschaltet.
 
-| Datei | Inhalt |
-|---|---|
-| `~/.local/share/werkbank-runner/werkbank-runner.mjs` | Kopie des Programms |
-| `~/.config/werkbank-runner/token` | Token, Rechte 600 |
-| `~/.config/werkbank-runner/env` | optional, eigene Variablen (`NAME=wert`), selbst anlegen |
-| `~/.config/systemd/user/werkbank-runner.service` | Dienst |
-
-Der Dienst übernimmt den `PATH` der Installation und den Pfad zu `node`. Nach einem Wechsel der Node-Version oder neuen
-Werkzeugen `install` erneut aufrufen. Variablen aus der Shell (z. B. `ANTHROPIC_API_KEY`) erbt er nicht.
-
-```bash
-systemctl --user status werkbank-runner
-journalctl --user -u werkbank-runner -f
-loginctl enable-linger                      # läuft auch ohne Anmeldung
-```
-
-Unter WSL muss systemd eingeschaltet sein (`/etc/wsl.conf`: `[boot]` und `systemd=true`, danach `wsl --shutdown`).
-Der Runner läuft nur, solange die WSL-Distribution läuft.
-
-Entfernen: `systemctl --user disable --now werkbank-runner`, dann die Dateien aus der Tabelle löschen.
+Für einen bestehenden Runner-Zugang nutze `runner install --manual-token --server …`. Das Terminal fragt das Token
+verdeckt ab. Diese Variante setzt eine bereits eingerichtete Isolation voraus.
 
 ### Windows
 
@@ -213,57 +211,15 @@ weiter. Dann neu bauen und `install` erneut aufrufen (Token bleibt erhalten).
 
 ## Server und Agents trennen
 
-Empfohlen, sobald Code-Läufe auf demselben Rechner wie der Server laufen und im Tresor etwas Schützenswertes liegt
-(warum: [sicherheit.md](sicherheit.md)). Der Server bleibt im Container, der Runner läuft unter einem eigenen Benutzer.
-Das gilt für Linux mit Docker Engine (nicht rootless) und systemd. **So noch nicht auf einem echten Rechner
-durchgespielt**; deshalb am Ende die Prüfung ausführen.
+Das [getrennte Linux-Konto](#linux--getrenntes-konto-einrichten) eignet sich für Server und Agenten auf einem Rechner.
+Für höhere Anforderungen setze einen separaten Worker-Host oder einen Container mit einem eigenen Netzwerk ein.
+Der Worker erhält weder Server-Volumes noch einen Docker-Socket. Das Skript `deploy/enterprise/worker.sh` startet
+je Container einen Auftrag. Es liest den kurzlebigen, projektgebundenen Zugang von der Standardeingabe.
 
-1. Eingebauten Runner abschalten: `WERKBANK_EMBEDDED_RUNNER=0` in die `.env` neben der Compose-Datei, dann
-   `docker compose up -d`. Die `.env` mit `chmod 600 .env` schützen.
-2. Benutzer für die Agents anlegen, **ohne** `sudo` und ohne Gruppe `docker`, und das eigene Home-Verzeichnis für andere
-   sperren. Dort liegen sonst Checkout, `.env` und herauskopierte Schlüssel oder Sicherungen offen.
-
-   ```bash
-   sudo useradd --create-home --shell /bin/bash werkbank-agent
-   sudo loginctl enable-linger werkbank-agent
-   chmod 700 "$HOME"
-   ```
-
-3. Unter Einstellungen → „Runner“ ein Token erzeugen, das Programm bauen (siehe oben) und übergeben:
-
-   ```bash
-   pnpm --filter @werkbank/runner build
-   sudo install -o werkbank-agent -g werkbank-agent -m 644 apps/runner/dist/werkbank-runner.mjs /home/werkbank-agent/
-   ```
-
-4. Als neuer Benutzer installieren. `node` (ab 22.18), `git` und `claude` müssen für ihn erreichbar sein (eine
-   Installation in deinem Home, z. B. über nvm, ist es nicht), und `claude` muss unter diesem Benutzer angemeldet sein.
-
-   ```bash
-   sudo -iu werkbank-agent
-   export XDG_RUNTIME_DIR=/run/user/$(id -u)   # für systemctl --user
-   node werkbank-runner.mjs runner install --server http://localhost:4317
-   ```
-
-5. Prüfen. Alle drei Befehle müssen scheitern:
-
-   ```bash
-   sudo -u werkbank-agent cat /var/lib/docker/volumes/werkbank_data/_data/master.key
-   sudo -u werkbank-agent docker ps
-   sudo -u werkbank-agent sudo -n true
-   ```
-
-   Den ersten Pfad vorher als du selbst mit `sudo ls` bestätigen (bei Schlüssel aus `WERKBANK_MASTER_KEY` gibt es die
-   Datei nicht; dann `werkbank.db` prüfen).
-
-**WSL:** Ein zweiter Linux-Benutzer genügt dort vermutlich nicht. Über die Windows-Interop kann er Windows-Programme
-starten, darunter `wsl.exe -u root`. Dann in `/etc/wsl.conf` `[interop]` `enabled=false` setzen (gilt für die ganze
-Distribution) oder Server und Runner auf getrennte Rechner legen. Nicht geprüft.
-
-Nachteil: Der Runner sieht deine lokalen Ordner nicht mehr. `WERKBANK_PROJECTS_ROOT` und
-`~/.config/werkbank/hooks.json` gelten für den neuen Benutzer und brauchen Ordner, die er lesen bzw. beschreiben darf.
-
-Was die Trennung **nicht** schützt, steht in [sicherheit.md](sicherheit.md#abhilfe-server-und-agents-trennen).
+Prüfe vom Runner-Konto aus, dass Datenbank, Schlüssel und fremde Arbeitsordner unlesbar sind und `docker ps` sowie
+`sudo -n true` scheitern. Bei vorhandenen Agenten-Zugängen muss dieser Nachweis auf dem jeweiligen Rechner erfolgen.
+WSL benötigt systemd, deaktivierte Windows-Interop und abgehängte Windows-Laufwerke für den getrennten Dienst.
+Die Betriebssystemgrenzen sind in den [Sicherheitshinweisen](sicherheit.md#abhilfe-server-und-agents-trennen) erläutert.
 
 ## Grenzen
 

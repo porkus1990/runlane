@@ -12,6 +12,25 @@ import type {
 
 export type ApiCard = Card & { ref: string };
 
+export type BoardCard = Pick<
+  ApiCard,
+  | 'id'
+  | 'project_id'
+  | 'column_id'
+  | 'number'
+  | 'title'
+  | 'kind'
+  | 'priority'
+  | 'labels'
+  | 'assignee'
+  | 'depends_on'
+  | 'ref'
+> & {
+  body?: string;
+  schedule: boolean | ApiCard['schedule'];
+  pr: Pick<NonNullable<ApiCard['pr']>, 'number' | 'checks'> | null;
+};
+
 export type ProjectSummary = Project & { card_counts: Partial<Record<ColumnRole, number>> };
 
 export interface BoardData {
@@ -19,7 +38,7 @@ export interface BoardData {
   project: Project;
   columns: Column[];
   repos: ProjectRepo[];
-  cards: ApiCard[];
+  cards: BoardCard[];
 }
 
 export interface CardLink {

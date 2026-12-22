@@ -44,16 +44,17 @@ for (const [device, size] of [
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await shot(page, `welcome-connection-${device}`);
     await page.getByRole('link', { name: /^(Weiter|Überspringen)$/ }).click();
-    await expect(page.getByRole('heading', { name: 'Runner', exact: true }).first()).toBeVisible();
-    expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await shot(page, `welcome-runner-${device}`);
-    await page.getByRole('link', { name: /^(Weiter|Überspringen)$/ }).click();
     await expect(page.getByRole('heading', { name: 'Erstes Projekt' })).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await shot(page, `welcome-project-${device}`);
 
-    await page.getByLabel('Name').fill(`Start ${device}`);
+    await page.getByLabel('Name', { exact: true }).fill(`Start ${device}`);
     await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+    await expect(page).toHaveURL(new RegExp(`/welcome/runner\\?project=start-${device}$`));
+    await expect(page.getByRole('heading', { name: 'Runner', exact: true }).first()).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await shot(page, `welcome-runner-${device}`);
+    await page.getByRole('link', { name: 'Weiter', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/welcome/verify\\?project=start-${device}$`));
   });
 }

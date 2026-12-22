@@ -1,0 +1,8 @@
+# docker compose -f docker-compose.vps.yml -f docker-compose.team.yml up -d
+services:
+  werkbank:
+    environment:
+      WERKBANK_TEAM: '1'
+      WERKBANK_EMBEDDED_RUNNER: '0'
+      WERKBANK_RUNNER_PAIRING: '1'
+      WERKBANK_SESSION_HOURS: ${WERKBANK_SESSION_HOURS:-8}

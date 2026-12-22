@@ -24,7 +24,13 @@
     "gitlab": "GitLab",
     "gitea_webhook": "Gitea-Webhook",
     "gitlab_webhook": "GitLab-Webhook",
-    "google": "Google"
+    "google": "Google",
+    "linear": "Linear",
+    "sentry": "Sentry",
+    "n8n": "n8n",
+    "googledrive": "Google Drive",
+    "notion": "Notion",
+    "jira": "Jira"
   },
   "status": {
     "unchecked": "Ungeprüft",
@@ -108,5 +114,45 @@
     "invalid_base_url": "Die Server-Adresse muss mit https:// beginnen (http:// nur für localhost) und darf weder Zugangsdaten noch „?“ oder „#“ enthalten.",
     "base_url_needs_secret": "Für eine neue Server-Adresse muss auch das Token neu eingegeben werden.",
     "changed": "Zugang wurde geändert. Prüfe ihn erneut."
+  },
+  "access": {
+    "read": "Leseaktionen",
+    "write": "Schreibaktionen",
+    "noWrite": "Für diese Verbindung nicht verfügbar",
+    "target": "Konfiguriertes Ziel · {{target}}",
+    "scopes": "Gemeldete Berechtigungen · {{scopes}}",
+    "checked": "Zuletzt geprüft am {{time}}",
+    "unchecked": "Noch keine abgeschlossene Prüfung.",
+    "accountLabel": "Kontobezeichnung",
+    "email": "E-Mail-Adresse des Kontos",
+    "reads": {
+      "github": "Repository und Berechtigungen prüfen",
+      "gitlab": "Repository und Berechtigungen prüfen",
+      "gitea": "Repository und Berechtigungen prüfen",
+      "anthropic": "Modellliste prüfen",
+      "openai": "Modellliste prüfen",
+      "google": "E-Mails und Kalender mit aktivierten Plugins und erteilten Berechtigungen lesen",
+      "linear": "Benutzerprofil prüfen",
+      "sentry": "Organisationen prüfen",
+      "n8n": "Workflow-Liste prüfen",
+      "googledrive": "Kontokennung prüfen",
+      "notion": "Bot-Profil prüfen",
+      "jira": "Benutzerprofil prüfen"
+    },
+    "writes": {
+      "github": "Branches pushen, Pull Requests und Issues mit den erforderlichen Rechten bearbeiten",
+      "gitlab": "Branches pushen, Merge Requests und Issues mit den erforderlichen Rechten bearbeiten",
+      "gitea": "Branches pushen, Pull Requests und Issues mit den erforderlichen Rechten bearbeiten",
+      "google": "E-Mails senden und Termine erstellen mit aktivierten Plugins und erteilten Berechtigungen. Die Freigabe zeigt Ziel und Inhalt vor dem Versand."
+    },
+    "readVerified": "Der Lesezugriff für die Kontoprüfung wurde bestätigt."
+  },
+  "repair": {
+    "invalid_token": "Erstelle beim Anbieter einen neuen Zugang, ersetze ihn hier und prüfe erneut.",
+    "forbidden": "Prüfe beim Anbieter das freigegebene Konto und die Berechtigungen. Prüfe den Zugang anschließend erneut.",
+    "unreachable": "Prüfe die Anbieteradresse und die Netzverbindung des Servers.",
+    "missing_permissions": "Erteile die benötigten Berechtigungen und prüfe erneut.",
+    "repository_not_found": "Prüfe den Namen des Repositorys und erteile Zugriff darauf.",
+    "unexpected": "Prüfe Anbieteradresse und Konto. Versuche es anschließend erneut."
   }
 }

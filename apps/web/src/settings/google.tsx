@@ -5,6 +5,7 @@ import type { PublicConnection } from '@werkbank/shared';
 import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
+import { ConnectionDetails } from '../components/connections/ConnectionAccount.tsx';
 import { api, errorText } from '../lib/api.ts';
 
 const queryKey = ['connections'];
@@ -29,9 +30,14 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
     mutationFn: () => api(`/connections/${connection.id}/check`, { method: 'POST' }),
     onSettled: invalidate,
   });
+  const remove = useMutation({
+    mutationFn: () => api(`/connections/${connection.id}`, { method: 'DELETE' }),
+    onSuccess: invalidate,
+  });
+  const busy = check.isPending || remove.isPending || connect.isPending;
   const connected = connection.scopes.length > 0;
   const missing = setup.scopes.filter((scope) => !connection.scopes.includes(scope));
-  const error = connect.error ?? check.error;
+  const error = connect.error ?? check.error ?? remove.error;
 
   return (
     <li
@@ -44,17 +50,28 @@ function Account({ connection, setup }: { connection: PublicConnection; setup: S
           {t(connection.status === 'error' ? 'state.error' : connected ? 'state.ok' : 'state.open')}
         </span>
       </div>
+      <ConnectionDetails connection={connection} />
       {connected && missing.length > 0 && <p className="text-sm">{t('state.missing')}</p>}
       {error && <p role="alert">{errorText(t, error)}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <Button disabled={busy} onClick={() => connect.mutate()}>
           {t(connected ? 'actions.reconnect' : 'actions.connect')}
         </Button>
         {connected && (
-          <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>
+          <Button variant="secondary" disabled={busy} onClick={() => check.mutate()}>
             {t('actions.check')}
           </Button>
         )}
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            if (confirm(t('connections:actions.confirmDelete', { name: connection.name })))
+              remove.mutate();
+          }}
+        >
+          {t('connections:actions.delete')}
+        </Button>
       </div>
     </li>
   );

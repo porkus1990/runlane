@@ -30,7 +30,7 @@ export function cardRepository(db: Db) {
   return {
     ...base,
     /** Narrow projection. Never read every prompt, log or card body just to render the inbox. */
-    workspace(projectIds: string[]) {
+    workspace(projectIds: string[], page?: { offset: number; limit: number }) {
       return db
         .select({
           id: cards.id,
@@ -64,6 +64,35 @@ export function cardRepository(db: Db) {
         .innerJoin(columns, eq(cards.column_id, columns.id))
         .where(and(eq(cards.archived, false), inArray(cards.project_id, projectIds)))
         .orderBy(desc(cards.updated_at), desc(cards.id))
+        .limit(page?.limit ?? -1)
+        .offset(page?.offset ?? 0)
+        .all();
+    },
+    board(project: string, offset: number, limit: number) {
+      return db
+        .select({
+          id: cards.id,
+          column_id: cards.column_id,
+          number: cards.number,
+          title: cards.title,
+          kind: cards.kind,
+          priority: cards.priority,
+          labels: cards.labels,
+          assignee: cards.assignee,
+          depends_on: cards.depends_on,
+          schedule: sql<number>`${cards.schedule} is not null`,
+          pr: sql<{
+            number: number;
+            checks: string;
+          } | null>`case when ${cards.pr} is not null then json_object('number',json_extract(${cards.pr},'$.number'),'checks',json_extract(${cards.pr},'$.checks')) end`.mapWith(
+            (v: string) => JSON.parse(v),
+          ),
+        })
+        .from(cards)
+        .where(and(eq(cards.project_id, project), eq(cards.archived, false)))
+        .orderBy(asc(cards.sort), asc(cards.id))
+        .limit(limit)
+        .offset(offset)
         .all();
     },
     /** Assigns the next card number of the project; without `sort` the card goes to the column end. */

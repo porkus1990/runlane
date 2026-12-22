@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { commitFile, createSandbox, git, testCard, testProject, testRepo } from './testing/git.ts';
@@ -23,6 +23,22 @@ const input = (patch: Partial<PrepareInput> = {}): PrepareInput => ({
 });
 
 describe('worktrees', () => {
+  test('managed runner accepts only local repositories and remotes under its configured root', async () => {
+    const root = join(box.root, 'projects');
+    const managed = new Worktrees(join(box.root, 'data'), root);
+    mkdirSync(root);
+    const link = join(root, 'outside');
+    symlinkSync(box.remote, link, 'dir');
+    await expect(managed.prepare(input({ repo: testRepo(link) }))).rejects.toThrow(
+      'freigegebenen Projektordner',
+    );
+    const clone = join(root, 'cloned');
+    git(root, 'clone', '--quiet', box.remote, clone);
+    await expect(managed.prepare(input({ repo: testRepo(clone) }))).rejects.toThrow(
+      'freigegebenen Projektordner',
+    );
+  });
+
   test('creates a worktree on a new branch from the default branch', async () => {
     const ws = await trees.prepare(input());
     expect(ws.branch).toBe('werkbank/demo-1-ueber-den-fehler-groesse-pruefen');

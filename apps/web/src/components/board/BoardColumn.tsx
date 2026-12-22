@@ -2,7 +2,7 @@ import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-
 import { CSS } from '@dnd-kit/utilities';
 import type { Column } from '@werkbank/shared';
 import { useTranslation } from 'react-i18next';
-import type { ApiCard } from '../../board/types.ts';
+import type { BoardCard } from '../../board/types.ts';
 import { Icon } from '../Icon.tsx';
 import { CardTile } from './CardTile.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
@@ -29,10 +29,10 @@ export function BoardColumn({
   slug: string;
   column: Column;
   /** Cards to show (after filtering). */
-  cards: ApiCard[];
+  cards: BoardCard[];
   /** All active cards of the column, for the counter and the WIP limit. */
   total: number;
-  isBlocked: (card: ApiCard) => boolean;
+  isBlocked: (card: BoardCard) => boolean;
   adding: boolean;
   onAdd: (columnId: string | null) => void;
   onSettings: (columnId: string) => void;

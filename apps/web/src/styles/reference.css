@@ -958,6 +958,10 @@ body:has(.rl) {
   .shrink .flex {
     margin-top: 30px;
   }
+  .shrink .task-run {
+    justify-content: flex-start;
+    width: fit-content;
+  }
   dialog.rl-modal {
     border: none;
     box-shadow: 0 20px 80px #23190926;
@@ -1722,8 +1726,14 @@ body:has(.rl) {
   opacity: 1;
 }
 .rl #results a.nav {
-  line-height: 41px;
+  line-height: 39px;
 }
 .rl dialog.rl-modal .editor {
   color: inherit;
+}
+/* Match the native placeholder tone used by the workspace reference. */
+.rl dialog.rl-modal input::placeholder,
+.rl dialog.rl-modal textarea::placeholder {
+  color: #757575;
+  opacity: 1;
 }

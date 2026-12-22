@@ -18,6 +18,8 @@ const TICK_MS = 10_000;
 const HEARTBEAT_MS = 25_000;
 
 const listSchema = z.object({
+  view: z.enum(['board', 'active']).optional(),
+  offset: z.coerce.number().int().min(0).max(1e8).default(0),
   q: z.string().trim().max(200).optional(),
   card_id: idSchema.optional(),
   project_id: idSchema.optional(),
@@ -70,9 +72,36 @@ const runs: FastifyPluginAsync = async (app) => {
   });
 
   app.get('/api/runs', async (request) => {
-    const { card_id, project_id, status, limit, q } = parse(listSchema, request.query);
-    const cards = new Map(ctx.repos.cards.search({}).map((card) => [card.id, card]));
+    const { card_id, project_id, status, limit, q, view, offset } = parse(
+      listSchema,
+      request.query,
+    );
+    if (view === 'board') {
+      if (!project_id || !visible(ctx, request.auth, project_id)) return { runs: [], next: null };
+      const rows = ctx.repos.runs.latestByProject(project_id, offset, 501);
+      return { runs: rows.slice(0, 500), next: rows.length > 500 ? offset + 500 : null };
+    }
     const slugs = new Map(ctx.repos.projects.list().map((p) => [p.id, p]));
+    if (!q) {
+      const ids = [...slugs.keys()].filter(
+        (id) => (!project_id || project_id === id) && visible(ctx, request.auth, id),
+      );
+      const rows = ctx.repos.runs.page(ids, {
+        statuses: status,
+        cardId: card_id,
+        limit: limit + 1,
+        offset,
+      });
+      return {
+        runs: rows.slice(0, limit).map(({ run, card }) => ({
+          ...runSummary(run),
+          ...(run.status === 'running' ? { activity: ctx.repos.runEvents.activity(run.id) } : {}),
+          card: { id: card.id, ref: cardRef(slugs.get(card.project_id)!, card), title: card.title },
+        })),
+        ...(view === 'active' ? { next: rows.length > limit ? offset + limit : null } : {}),
+      };
+    }
+    const cards = new Map(ctx.repos.cards.search({}).map((card) => [card.id, card]));
     const matches = q ? ctx.repos.runEvents.matchingMessages(q) : null;
     const found = ctx.repos.runs
       .list()

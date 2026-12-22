@@ -1,5 +1,5 @@
 /** Positions on the board, shared by drag and drop and the optimistic update. */
-import type { ApiCard } from './types.ts';
+import type { BoardCard } from './types.ts';
 
 export interface MoveTarget {
   column_id: string;
@@ -14,7 +14,11 @@ export function neighbours(ids: readonly string[], id: string) {
 }
 
 /** The server's rule: after `after_id`, else before `before_id`, else at the end. */
-export function applyMove(cards: ApiCard[], cardId: string, target: MoveTarget): ApiCard[] {
+export function applyMove<T extends BoardCard>(
+  cards: T[],
+  cardId: string,
+  target: MoveTarget,
+): T[] {
   const card = cards.find((c) => c.id === cardId);
   if (!card) return cards;
   const rest = cards.filter((c) => c.id !== cardId);

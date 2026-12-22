@@ -2,7 +2,13 @@ import { useEffect, useState } from 'react';
 import type { RunSummary } from '../../runs/api.ts';
 import { formatDuration } from '../../runs/format.ts';
 import { isFinalStatus } from '@werkbank/shared';
-export function Elapsed({ run, clock }: { run: RunSummary; clock?: boolean }) {
+export function Elapsed({
+  run,
+  clock,
+}: {
+  run: Pick<RunSummary, 'status' | 'started_at' | 'finished_at'>;
+  clock?: boolean;
+}) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     if (isFinalStatus(run.status)) return;

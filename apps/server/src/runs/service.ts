@@ -188,7 +188,9 @@ export class RunService implements Dispatcher {
     if (this.openRun(card.id)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
-    ensureReconciled(ctx, card.id);
+    const parentId = options.parent?.id;
+    const stopping = parentId && runnerHub(ctx).hasAssignedRun(parentId) ? parentId : undefined;
+    ensureReconciled(ctx, card.id, stopping);
     const earlier = ctx.repos.runs.listByCard(card.id);
     const zone = ctx.repos.settings.getValue('timezone');
     const today = dayKey(new Date(), zone);
@@ -282,6 +284,7 @@ export class RunService implements Dispatcher {
     const run = this.get(runId);
     if (run.status !== 'running')
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist nicht aktiv.');
+    this.#trackRunnerStop(run);
     this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
     const stopped = this.#end(run, 'cancelled', 'interrupted', false);
     runnerHub(this.#ctx).cancel(run.id);
@@ -294,6 +297,7 @@ export class RunService implements Dispatcher {
     if (isFinalStatus(run.status)) {
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist schon beendet.');
     }
+    this.#trackRunnerStop(run);
     this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
     const cancelled = this.#end(run, 'cancelled', 'cancelled');
     runnerHub(this.#ctx).cancel(run.id);
@@ -449,6 +453,7 @@ export class RunService implements Dispatcher {
       if (!this.#matches(runner, queued, card, project)) continue;
       // The cancelled status is visible before the runner has released its worktree.
       if (ctx.repos.runs.listByCard(card.id).some((run) => hub.hasAssignedRun(run.id))) continue;
+      if (unresolved(ctx.repos.cardEvents.listByCard(card.id)).length) continue;
       const running = active.filter(
         (run) => ctx.repos.cards.get(run.card_id)!.project_id === project.id,
       );
@@ -633,6 +638,20 @@ export class RunService implements Dispatcher {
     }
     const session_ref = message.session_ref ?? run.session_ref;
     if (isFinalStatus(run.status)) {
+      if (message.exit_reason !== 'stop_unconfirmed' && message.exit_reason !== 'run_not_found') {
+        const { cardEvents } = this.#ctx.repos;
+        const stop = unresolved(cardEvents.listByCard(run.card_id)).find(
+          (event) => event.payload.run_id === run.id && event.payload.awaiting_receipt === true,
+        );
+        if (stop) {
+          cardEvents.create({
+            card_id: run.card_id,
+            actor: 'system',
+            type: 'external_confirmed',
+            payload: { run_id: run.id, operation_id: stop.id },
+          });
+        }
+      }
       // Cancelled or given up on the server: keep what the runner still knows, above all the cost.
       this.#publish(
         this.#ctx.repos.runs.update(run.id, {
@@ -645,6 +664,9 @@ export class RunService implements Dispatcher {
       return;
     }
     const updated = this.#ctx.repos.runs.update(run.id, { usage, result, session_ref })!;
+    if (message.exit_reason === 'stop_unconfirmed' && run.executor !== 'fake') {
+      this.#recordRunnerEffects(updated);
+    }
     if (unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length) {
       this.#fail(updated, 'external_unknown');
       this.#checkBudget();
@@ -1184,12 +1206,48 @@ export class RunService implements Dispatcher {
     this.#end(run, 'failed', reason);
   }
 
-  /** `runner_lost` (PLAN 5.6): fails the run and queues it again, once. */
+  /** Preserve a pending stop across server restarts and runner disconnects. */
+  #trackRunnerStop(run: Run): void {
+    if (run.executor !== 'fake' && run.runner_id && !this.#parked(run)) {
+      this.#recordRunnerEffects(run, true);
+    }
+  }
+
+  #recordRunnerEffects(run: Run, awaitingReceipt = false): void {
+    this.#ctx.repos.cardEvents.create({
+      card_id: run.card_id,
+      actor: 'system',
+      type: 'external_started',
+      payload: {
+        run_id: run.id,
+        tool: 'runner.shell-or-git',
+        fingerprint: 'runner-loss/' + run.id,
+        ...(awaitingReceipt && { awaiting_receipt: true }),
+      },
+    });
+  }
+
+  /** `runner_lost` (PLAN 5.6): retry only when the previous outcome is safe to replay. */
   #lose(run: Run): void {
     if (isFinalStatus(run.status)) return;
     const parent = run.parent_run_id ? this.#ctx.repos.runs.get(run.parent_run_id) : undefined;
     const history = this.#ctx.repos.cardEvents.listByCard(run.card_id);
-    const pending = unresolved(history).length > 0;
+    // Git pushes, setup scripts and shell actions do not pass through the plugin gateway.
+    // On a missing final receipt we cannot prove that the external operation did not happen.
+    // Only the built-in synthetic executor is known to have no provider side effects.
+    const uncertain = run.executor !== 'fake';
+    if (
+      uncertain &&
+      !history.some(
+        (event) =>
+          event.type === 'external_started' &&
+          event.payload.run_id === run.id &&
+          event.payload.tool === 'runner.shell-or-git',
+      )
+    ) {
+      this.#recordRunnerEffects(run);
+    }
+    const pending = uncertain || unresolved(history).length > 0;
     const external = history.some(
       (e) => e.type === 'external_started' && e.payload.run_id === run.id,
     );
@@ -1296,11 +1354,12 @@ export class RunService implements Dispatcher {
   }
 
   #matches(runner: Runner, run: Pick<Run, 'executor'>, card: Card, project: Project): boolean {
-    if (runner.kind === 'remote' && runner.token_id) {
-      const token = this.#ctx.repos.apiTokens.get(runner.token_id);
+    if (runner.kind === 'remote') {
+      const token = runner.token_id && this.#ctx.repos.apiTokens.get(runner.token_id);
       if (
         !token ||
         !token.scopes.includes('runner') ||
+        (this.#ctx.config.team && (!token.project_id || !token.expires_at)) ||
         (token.expires_at && Date.parse(token.expires_at) <= Date.now()) ||
         (token.project_id && token.project_id !== project.id)
       )

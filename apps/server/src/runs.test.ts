@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createFakeExecutor, type FakeScript, type RunnerAgent } from '@werkbank/runner-core';
 import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
 import type { Card, Column, Run } from '@werkbank/shared';
+import { hashToken, randomToken } from './auth/tokens.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { reserveExternal } from './runs/external.ts';
 import { runnerHub } from './runners/hub.ts';
@@ -407,14 +408,77 @@ describe('limits', () => {
 });
 
 describe('lost runners', () => {
-  const fakeHost = () =>
-    app.ctx.repos.runners.create({
+  const fakeHost = (executors = ['fake']) => {
+    const { apiTokens, projects, runners } = app.ctx.repos;
+    const token = apiTokens.create({
+      name: 'Test Linux',
+      project_id: projects.findBySlug('demo')!.id,
+      hash: hashToken(randomToken()),
+      scopes: ['runner'],
+      expires_at: null,
+    });
+    return runners.create({
       name: 'weg',
       kind: 'remote',
-      token_id: null,
-      capabilities: { executors: ['fake'], os: 'linux', tools: [], labels: [] },
+      token_id: token.id,
+      capabilities: { executors, os: 'linux', tools: [], labels: [] },
       limits: { max_parallel: 1, resources: {} },
     });
+  };
+
+  test('a revoked runner cannot claim work and is excluded from capacity', async () => {
+    const service = runService(app.ctx);
+    const host = fakeHost();
+    const c = await card({});
+    const run = service.enqueue(c.id, { actor: 'system' });
+    app.ctx.repos.apiTokens.delete(host.token_id!);
+    const revoked = app.ctx.repos.runners.get(host.id)!;
+    expect(revoked.token_id).toBeNull();
+    expect(await service.claim(host)).toBeNull();
+    expect(await service.claim(revoked)).toBeNull();
+    const row = (await api('GET', '/api/workspace')).cards.find((item: Card) => item.id === c.id);
+    expect(row.queueReason).toBe('offline');
+    expect(service.get(run.id).status).toBe('queued');
+  });
+
+  test('an interrupted executor needs a stop receipt before retrying', async () => {
+    const service = runService(app.ctx);
+    const host = fakeHost(['claude-code']);
+    const c = await card({}, { agent_config: { executor: 'claude-code' } });
+    const run = service.enqueue(c.id, { actor: 'system' });
+    expect(await service.claim(host)).not.toBeNull();
+    await service.event(host.id, {
+      type: 'event',
+      run_id: run.id,
+      seq: 1,
+      event: { type: 'status', payload: { status: 'running' } },
+    });
+    service.interrupt(run.id, 'system');
+    await service.runnerLost(host.id);
+    expect(() => service.retry(run.id, 'system')).toThrow();
+    await service.finished(host.id, {
+      type: 'finished',
+      run_id: run.id,
+      status: 'cancelled',
+      exit_reason: 'run_not_found',
+      result: null,
+      usage: null,
+      session_ref: null,
+    });
+    expect(() => service.retry(run.id, 'system')).toThrow();
+    await service.finished(host.id, {
+      type: 'finished',
+      run_id: run.id,
+      status: 'cancelled',
+      exit_reason: 'cancelled',
+      result: null,
+      usage: null,
+      session_ref: 'test-session',
+    });
+    const followup = service.rework(run.id, 'Weiter', 'system');
+    expect(followup.session_ref).toBe('test-session');
+    expect(await service.claim(host)).toMatchObject({ run: { id: followup.id } });
+  });
 
   test('the workspace explains blocked claims and clears the reason at handoff', async () => {
     const service = runService(app.ctx);

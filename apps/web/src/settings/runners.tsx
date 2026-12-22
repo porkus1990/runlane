@@ -1,4 +1,4 @@
-/** Runners (PLAN 11.7): list, new token and the command that connects one. */
+/** Runner inventory, device pairing and manual access for older clients. */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
 import { formatTime } from '../components/card/actor.ts';
 import { Field } from '../components/Field.tsx';
+import { Select } from '../components/Select.tsx';
 import { projectsQuery } from '../board/api.ts';
 import { meQuery } from '../lib/auth.ts';
 import { api, errorText } from '../lib/api.ts';
@@ -21,28 +22,214 @@ const tokensQuery = {
 
 const STATUS_STYLES = { online: 'text-success', busy: 'text-accent', offline: 'text-muted' };
 
-/** The runner is one file, built in the repository (docs/betrieb.md). */
-const BUILD_COMMAND = 'pnpm --filter @werkbank/runner build';
-const installCommand = (token: string) =>
-  `WERKBANK_RUNNER_TOKEN=${token} node werkbank-runner.mjs runner install --server ${location.origin}`;
+const GLOBAL = 'all-projects';
+const MANUAL_EXPIRY_DAYS = 30;
+const installCommand = (manual = false) =>
+  `node werkbank-runner.mjs runner install --server '${location.origin}'${manual ? ' --manual-token' : ''}`;
 
 function Copy({ text, label }: { text: string; label: string }) {
   const { t } = useTranslation('runners');
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex min-w-0 flex-col gap-1">
       <p className="text-sm font-medium">{label}</p>
       <code className="rounded-control bg-surface-2 p-2 text-xs break-all select-all">{text}</code>
-      {/* The clipboard only exists over https and on localhost; otherwise select the text. */}
       {navigator.clipboard && (
         <Button
           variant="secondary"
           className="self-start"
-          onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true))}
+          onClick={() =>
+            void navigator.clipboard.writeText(text).then(
+              () => setStatus('copied'),
+              () => setStatus('failed'),
+            )
+          }
         >
-          {t(copied ? 'copied' : 'copy', { label })}
+          {t('copy', { label })}
         </Button>
       )}
+      {status !== 'idle' && (
+        <p role="status" className="text-sm">
+          {t(status === 'copied' ? 'copied' : 'copyFailed')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AccessProject({
+  value,
+  onChange,
+  global = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  global?: boolean;
+}) {
+  const { t } = useTranslation('runners');
+  const projects = useQuery(projectsQuery);
+  const team = useQuery({
+    queryKey: ['team'],
+    queryFn: () => api<{ teamProfile?: boolean }>('/team'),
+    enabled: global,
+  });
+  return (
+    <>
+      <Select
+        label={t('project')}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required
+      >
+        <option value="" disabled>
+          {t('chooseProject')}
+        </option>
+        {projects.data?.map((project) => (
+          <option key={project.id} value={project.id}>
+            {project.name}
+          </option>
+        ))}
+        {global && team.data && !team.data.teamProfile && (
+          <option value={GLOBAL}>{t('globalAccess')}</option>
+        )}
+      </Select>
+      {projects.error && <p role="alert">{errorText(t, projects.error)}</p>}
+    </>
+  );
+}
+
+interface PairingRequest {
+  name: string;
+  version: string;
+  expires_at: string;
+}
+
+function PairDevice({ projectId }: { projectId?: string }) {
+  const { t } = useTranslation('runners');
+  const client = useQueryClient();
+  const projects = useQuery(projectsQuery);
+  const bundle = useQuery({
+    queryKey: ['runner-package'],
+    queryFn: () =>
+      api<{ available: boolean; version: string; url: string | null; setup_url?: string | null }>(
+        '/runners/package',
+      ),
+  });
+  const [code, setCode] = useState('');
+  const [project, setProject] = useState('');
+  const [outcome, setOutcome] = useState<'approve' | 'reject'>();
+  const selectedProject =
+    project || projectId || (projects.data?.length === 1 ? (projects.data[0]?.id ?? '') : '');
+  const projectName = projects.data?.find((item) => item.id === selectedProject)?.name;
+  const inspect = useMutation({
+    mutationFn: (entered: string) =>
+      api<PairingRequest>('/runners/pairing/inspect', {
+        method: 'POST',
+        body: { code: entered },
+      }),
+  });
+  const decide = useMutation({
+    mutationFn: (action: 'approve' | 'reject') =>
+      api(`/runners/pairing/${action}`, {
+        method: 'POST',
+        body:
+          action === 'approve'
+            ? { code: code.trim(), project_id: selectedProject }
+            : { code: code.trim() },
+      }),
+    onSuccess: (_, action) => {
+      setOutcome(action);
+      setCode('');
+      inspect.reset();
+      void client.invalidateQueries({ queryKey: tokensQuery.queryKey });
+    },
+  });
+  const error = bundle.error ?? inspect.error ?? decide.error;
+  return (
+    <div className="flex flex-col gap-3 border-t border-border pt-3">
+      <h3 className="font-medium">{t('pair.title')}</h3>
+      {bundle.data?.available && bundle.data.url ? (
+        <a className="self-start text-accent underline" href={bundle.data.url} download>
+          {t('pair.download', { version: bundle.data.version })}
+        </a>
+      ) : bundle.isSuccess ? (
+        <p className="text-sm text-muted">{t('pair.packageUnavailable')}</p>
+      ) : bundle.isPending ? (
+        <p role="status">{t('common:loading')}</p>
+      ) : null}
+      {bundle.data?.setup_url && (
+        <a className="self-start text-accent underline" href={bundle.data.setup_url} download>
+          {t('pair.downloadAccount')}
+        </a>
+      )}
+      <Copy label={t('add.command')} text={installCommand()} />
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (inspect.isPending || decide.isPending || inspect.data) return;
+          decide.reset();
+          setOutcome(undefined);
+          inspect.mutate(code.trim());
+        }}
+      >
+        <Field
+          label={t('pair.code')}
+          hint={t('pair.codeHint')}
+          required
+          maxLength={32}
+          autoComplete="off"
+          spellCheck={false}
+          autoCapitalize="characters"
+          value={code}
+          disabled={inspect.isPending || decide.isPending}
+          onChange={(event) => {
+            inspect.reset();
+            decide.reset();
+            setOutcome(undefined);
+            setCode(event.target.value.toUpperCase());
+          }}
+        />
+        {!inspect.data && (
+          <Button
+            type="submit"
+            variant="secondary"
+            className="self-start"
+            disabled={!code.trim() || inspect.isPending}
+          >
+            {t('pair.inspect')}
+          </Button>
+        )}
+      </form>
+      {inspect.data && (
+        <section
+          aria-label={t('pair.details')}
+          className="flex flex-col gap-3 rounded-control border border-border p-3"
+        >
+          <div role="status" className="wrap-anywhere">
+            <p>{t('pair.device', { name: inspect.data.name, version: inspect.data.version })}</p>
+            <p>{t('pair.deadline', { time: formatTime(inspect.data.expires_at) })}</p>
+          </div>
+          <AccessProject value={selectedProject} onChange={setProject} />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={!projectName || decide.isPending}
+              onClick={() => decide.mutate('approve')}
+            >
+              {projectName ? t('pair.approveProject', { name: projectName }) : t('pair.approve')}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={decide.isPending}
+              onClick={() => decide.mutate('reject')}
+            >
+              {t('pair.reject')}
+            </Button>
+          </div>
+        </section>
+      )}
+      {outcome && <p role="status">{t(`pair.${outcome}Done`)}</p>}
+      {error && <p role="alert">{errorText(t, error)}</p>}
     </div>
   );
 }
@@ -87,107 +274,146 @@ function Item({ runner }: { runner: Runner }) {
   );
 }
 
-function Tokens() {
+function Tokens({ projectId }: { projectId?: string }) {
   const { t } = useTranslation('runners');
   const client = useQueryClient();
   const invalidate = () => client.invalidateQueries({ queryKey: tokensQuery.queryKey });
   const tokens = useQuery(tokensQuery);
   const projects = useQuery(projectsQuery);
   const [project, setProject] = useState('');
+  const [allowGlobal, setAllowGlobal] = useState(false);
   const [name, setName] = useState('');
+  const selectedProject =
+    project || projectId || (projects.data?.length === 1 ? (projects.data[0]?.id ?? '') : '');
   const create = useMutation({
     mutationFn: () =>
       api<{ secret: string }>('/api-tokens', {
         method: 'POST',
-        body: { name, project_id: project || null, scopes: ['runner'] },
+        body: {
+          name,
+          project_id: selectedProject === GLOBAL ? null : selectedProject,
+          ...(selectedProject === GLOBAL ? { allow_global: true } : {}),
+          scopes: ['runner'],
+          expires_at: new Date(Date.now() + MANUAL_EXPIRY_DAYS * 86_400_000).toISOString(),
+        },
       }),
     onSuccess: () => {
       setName('');
+      setAllowGlobal(false);
       return invalidate();
     },
   });
   const revoke = useMutation({
     mutationFn: (id: string) => api(`/api-tokens/${id}`, { method: 'DELETE' }),
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      create.reset();
+      await Promise.all([invalidate(), client.invalidateQueries({ queryKey: ['runners'] })]);
+    },
   });
+  const blocked = !selectedProject || (selectedProject === GLOBAL && !allowGlobal);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    create.mutate();
+    if (!blocked && !create.isPending) create.mutate();
   };
   const error = tokens.error ?? create.error ?? revoke.error;
   const own = tokens.data?.filter((token) => token.scopes.includes('runner')) ?? [];
 
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3">
-      <h3 className="font-medium">{t('add.title')}</h3>
-      <p className="text-sm text-muted">{t('add.hint')}</p>
-      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <Field
-          label={t('add.name')}
-          required
-          maxLength={100}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <label className="flex min-w-0 flex-col gap-1.5 text-sm">
-          {t('project')}
-          <select
-            className="min-h-11 rounded-control border border-border bg-bg px-2"
-            value={project}
-            onChange={(e) => setProject(e.target.value)}
-          >
-            <option value="">{t('globalAccess')}</option>
-            {projects.data?.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button type="submit" disabled={create.isPending}>
-          {t('add.create')}
-        </Button>
-      </form>
-      {create.data && (
-        <div className="flex flex-col gap-3 rounded-control border border-warning p-3">
-          <p className="text-sm">{t('add.once')}</p>
-          <Copy label={t('add.build')} text={BUILD_COMMAND} />
-          <Copy label={t('add.command')} text={installCommand(create.data.secret)} />
-          <Copy label={t('add.token')} text={create.data.secret} />
+      <details
+        onToggle={(event) => {
+          if (!event.currentTarget.open) create.reset();
+        }}
+      >
+        <summary className="min-h-11 cursor-pointer py-2 font-medium">{t('add.title')}</summary>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted">{t('add.hint', { days: MANUAL_EXPIRY_DAYS })}</p>
+          <form onSubmit={submit} className="flex flex-col gap-2">
+            <Field
+              label={t('add.name')}
+              required
+              maxLength={100}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <AccessProject
+              global
+              value={selectedProject}
+              onChange={(value) => {
+                setAllowGlobal(false);
+                setProject(value);
+              }}
+            />
+            {selectedProject === GLOBAL && (
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  required
+                  checked={allowGlobal}
+                  onChange={(e) => setAllowGlobal(e.target.checked)}
+                />
+                {t('allowGlobal')}
+              </label>
+            )}
+            <Button type="submit" className="self-start" disabled={create.isPending || blocked}>
+              {t('add.create')}
+            </Button>
+          </form>
+          {create.data && (
+            <div className="flex flex-col gap-3 rounded-control border border-warning p-3">
+              <p role="status" className="text-sm">
+                {t('add.once')}
+              </p>
+              <Copy label={t('add.command')} text={installCommand(true)} />
+              <Copy label={t('add.token')} text={create.data.secret} />
+              <Button variant="ghost" className="self-start" onClick={() => create.reset()}>
+                {t('add.hide')}
+              </Button>
+            </div>
+          )}
         </div>
-      )}
+      </details>
       {error && <p role="alert">{errorText(t, error)}</p>}
       {own.length > 0 && (
-        <ul className="flex flex-col">
-          {own.map((token) => (
-            <li key={token.id} className="flex flex-wrap items-center gap-x-3">
-              <span className="break-all">
-                {token.name} ·{' '}
-                {token.project_id
-                  ? (projects.data?.find((p) => p.id === token.project_id)?.name ??
-                    token.project_id)
-                  : t('globalAccess')}
-              </span>
-              <span className="text-sm text-muted">{formatTime(token.created_at)}</span>
-              <Button
-                variant="ghost"
-                className="ml-auto"
-                disabled={revoke.isPending}
-                onClick={() => {
-                  if (confirm(t('confirmRevoke', { name: token.name }))) revoke.mutate(token.id);
-                }}
-              >
-                {t('revoke', { name: token.name })}
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <h3 className="font-medium">{t('accessTitle')}</h3>
+          <ul className="flex flex-col gap-1">
+            {own.map((token) => (
+              <li key={token.id} className="flex flex-wrap items-center gap-x-3">
+                <span className="break-all">
+                  {token.name} ·{' '}
+                  {token.project_id
+                    ? (projects.data?.find((p) => p.id === token.project_id)?.name ??
+                      token.project_id)
+                    : t('globalAccess')}
+                </span>
+                <span className="text-sm text-muted">
+                  {token.expires_at
+                    ? t(Date.parse(token.expires_at) <= Date.now() ? 'expired' : 'expires', {
+                        time: formatTime(token.expires_at),
+                      })
+                    : t('noExpiry')}
+                </span>
+                <Button
+                  variant="ghost"
+                  className="ml-auto"
+                  disabled={revoke.isPending}
+                  onClick={() => {
+                    if (confirm(t('confirmRevoke', { name: token.name }))) revoke.mutate(token.id);
+                  }}
+                >
+                  {t('revoke', { name: token.name })}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </div>
   );
 }
 
-function Runners() {
+export function Runners({ projectId }: { projectId?: string } = {}) {
   const { t } = useTranslation('runners');
   const client = useQueryClient();
   const runners = useQuery(runnersQuery);
@@ -202,7 +428,12 @@ function Runners() {
           <Item key={runner.id} runner={runner} />
         ))}
       </ul>
-      {owner && <Tokens />}
+      {owner && (
+        <>
+          <PairDevice projectId={projectId} />
+          <Tokens projectId={projectId} />
+        </>
+      )}
     </>
   );
 }

@@ -16,7 +16,7 @@ import {
 import { type BoardData, type CardDetail } from '../board/types.ts';
 import { attention, workspaceQuery, type WorkCard } from '../board/workspace.ts';
 import { AgentIcon, Glyph, ProjectGlyph } from '../components/Glyph.tsx';
-import { WorkBadge } from '../components/home/Overview.tsx';
+import { Badge, WorkBadge } from '../components/home/Overview.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { Repositories } from '../components/project/ProjectSettings.tsx';
 import { useQuestion } from '../components/card/Comments.tsx';
@@ -31,6 +31,7 @@ import {
 } from '../runs/api.ts';
 import { formatDateTime } from '../i18n/format.ts';
 import { isWorking } from '../runs/format.ts';
+import { useSave } from '../settings/automation.tsx';
 
 function Task() {
   const { slug, ref } = useParams({ strict: false }) as { slug: string; ref: string };
@@ -44,6 +45,7 @@ function Task() {
   const work = useQuery(workspaceQuery);
   useLiveRuns();
   const item = detail.data && work.data?.byId.get(detail.data.card.id);
+  const capacity = useQuery({ ...cardRunsQuery(ref), enabled: !!item?.blocked }).data?.capacity;
   const back = () =>
     router.history.canGoBack() ? router.history.back() : void navigate({ to: '/board' });
   useEffect(() => {
@@ -60,6 +62,13 @@ function Task() {
   if (!item || card.project_id !== board.data.project.id)
     return <p>{t('common:notFound.title')}</p>;
   const project = board.data.project;
+  const ready =
+    item.blocked &&
+    !item.missingBody &&
+    !item.missingRepo &&
+    !item.missingRunner &&
+    capacity &&
+    capacity.status !== 'offline';
   const edit = '/projects/' + slug + '/' + ref;
   const review =
     (attention(item) === 'review' || requestedReview) &&
@@ -80,7 +89,13 @@ function Task() {
             {ref}
           </Link>
         </em>
-        <WorkBadge card={item} />
+        {ready ? (
+          <Badge text={t('startReady')} color="green" />
+        ) : item.status === 'running' ? (
+          <Badge text={t('runs:status.running')} color="green" />
+        ) : (
+          <WorkBadge card={item} />
+        )}
       </div>
       <h1>{card.title}</h1>
       {!!detail.data.external_pending?.length && (
@@ -178,6 +193,7 @@ function TaskBody({
   const [selection, setSelection] = useState('');
   const repo = board.repos.find((r) => r.primary) ?? board.repos[0];
   const auto = useAutomation(owner);
+  const automation = useSave();
   const update = useUpdateCard(card.ref);
   const config = useUpdateAgentConfig(card.ref);
   const action = useRunAction();
@@ -204,7 +220,9 @@ function TaskBody({
             hint: t('repoHint'),
             action: t('connect'),
             done: repo?.name,
-            value: repo?.provider + ' · ' + repo?.default_branch,
+            value: repo
+              ? t('project:providers.' + repo.provider) + ' · ' + repo.default_branch
+              : '',
           },
         ]
       : []),
@@ -228,7 +246,7 @@ function TaskBody({
   const progress = t('progress', { n, total: steps.length });
   const blocked = detail.events.findLast((e) => e.type === 'start_blocked');
   const time = (v: string) => formatDateTime(v, { hour: '2-digit', minute: '2-digit' });
-  const error = runs.error ?? action.error ?? runners.error ?? auto.error;
+  const error = runs.error ?? action.error ?? runners.error ?? auto.error ?? automation.error;
   const busy = cap?.status === 'busy' || auto.data?.budget_exhausted;
   const info = (
     <section>
@@ -263,7 +281,8 @@ function TaskBody({
           </>
         ) : (
           <p>
-            {card.ref} · {latest ? t('runs:status.' + latest.status) : t('draft')}
+            {card.ref} ·{' '}
+            {waiting ? t('question') : latest ? t('runs:status.' + latest.status) : t('draft')}
           </p>
         )}
         <p>{time(card.created_at) + ' · ' + t('created')}</p>
@@ -354,10 +373,17 @@ function TaskBody({
             </div>
           </div>
           {error && <Recovery error={error} />}
-          {auto.data?.paused && (
-            <Link to="/agents" className="btn">
+          {auto.data?.paused && owner && (
+            <button
+              className="btn"
+              disabled={automation.isPending}
+              onClick={() =>
+                automation.mutate({ paused: false }, { onSuccess: () => notify(t('resumed')) })
+              }
+            >
+              <Glyph name="Play" size={16} />
               {t('resume')}
-            </Link>
+            </button>
           )}
           {dialog === 'body' && (
             <Dialog workspace title={t('addBody')} onClose={close}>
@@ -389,7 +415,7 @@ function TaskBody({
           )}
           {dialog === 'repo' && (
             <Dialog title={t('project:link')} onClose={close}>
-              <Repositories project={board.project} repos={board.repos} />
+              <Repositories project={board.project} repos={board.repos} onLinked={close} />
             </Dialog>
           )}
           {dialog === 'runner' && (
@@ -470,8 +496,12 @@ function TaskBody({
             </label>
             <button
               className="btn primary"
-              disabled={!text.trim() || action.isPending}
-              onClick={() =>
+              disabled={action.isPending}
+              onClick={() => {
+                if (!text.trim()) {
+                  notify(t('answerRequired'));
+                  return;
+                }
                 action.mutate(
                   { type: 'input', id: waiting.id, text: text.trim() },
                   {
@@ -480,15 +510,15 @@ function TaskBody({
                       void navigate({ to: '/' });
                     },
                   },
-                )
-              }
+                );
+              }}
             >
               <Glyph name="Send" size={16} />
               {t('send')}
             </button>
           </>
         ) : running ? (
-          <Link className="flex" to={'/runs/' + latest.id}>
+          <Link className="flex task-run" to={'/runs/' + latest.id}>
             <AgentIcon executor={latest.executor} />
             <span className="live" />
             {t('activeRun')}

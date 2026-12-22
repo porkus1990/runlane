@@ -41,7 +41,7 @@ function Finder({ close }: { close: () => void }) {
     <Dialog workspace title={t('workspace:search')} onClose={close}>
       <input
         id="q"
-        type="search"
+        role="searchbox"
         data-autofocus
         aria-label={t('desk.search')}
         placeholder={t('workspace:searchHint')}

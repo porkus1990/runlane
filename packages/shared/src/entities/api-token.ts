@@ -21,6 +21,7 @@ export type PublicApiToken = z.infer<typeof publicApiTokenSchema>;
 
 export const apiTokenCreateSchema = z.object({
   project_id: idSchema.nullable().default(null),
+  allow_global: z.boolean().optional(),
   name: z.string().min(1).max(100),
   scopes: z.array(apiScopeSchema).min(1),
   expires_at: timestampSchema.nullable().default(null),

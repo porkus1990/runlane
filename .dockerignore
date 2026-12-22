@@ -18,7 +18,10 @@ e2e
 *.md
 docker-compose*.yml
 Dockerfile
-deploy
+deploy/*
+!deploy/enterprise
+deploy/enterprise/*
+!deploy/enterprise/runner-account.sh
 **/*.db
 **/*.db-wal
 **/*.db-shm

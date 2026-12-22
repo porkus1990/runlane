@@ -31,9 +31,14 @@ function System() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 wrap-anywhere text-2xl font-semibold">{t('title')}</h1>
-        <Button disabled={snapshot.isFetching} onClick={() => void snapshot.refetch()}>
-          {t('refresh')}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/welcome/verify" className="text-accent underline">
+            {t('onboarding:open')}
+          </Link>
+          <Button disabled={snapshot.isFetching} onClick={() => void snapshot.refetch()}>
+            {t('refresh')}
+          </Button>
+        </div>
       </div>
       {error && (
         <p role="alert" className="text-danger">

@@ -19,22 +19,56 @@
     "offline": "Offline"
   },
   "add": {
-    "title": "Connect another machine",
-    "hint": "Each runner needs its own token. Build the runner in the Runlane directory (apps/runner/dist/werkbank-runner.mjs), then copy it to the other machine and install it there (Linux or WSL with Node 22.18 or later).",
+    "title": "Manual access for older runners",
+    "hint": "Use this fallback if device pairing is unavailable. The access expires in {{days}} days. Older installers prompt for the token without --manual-token.",
     "name": "Runner name",
     "create": "Generate token",
-    "once": "This token is shown only once.",
+    "once": "The token is shown once. Paste it only at the hidden terminal prompt.",
     "build": "Build command",
     "command": "Install command",
-    "token": "Token"
+    "token": "Token",
+    "hide": "Hide token"
   },
   "copy": "Copy {{label}}",
   "copied": "Copied",
   "revoke": "Revoke token “{{name}}”",
   "confirmRevoke": "Revoke token “{{name}}”? The runner will be disconnected.",
   "errors": {
-    "token_required": "Runners need an API token with the “runner” permission."
+    "token_required": "Runners need an API token with the “runner” permission.",
+    "pairing_expired": "The device code is invalid, expired or already used. Request a new code in the terminal.",
+    "pairing_version": "Download the runner for this server version and restart installation.",
+    "pairing_unavailable": "Device pairing is currently unavailable.",
+    "pairing_approved": "This device has already been approved. Check the terminal.",
+    "global_confirmation": "Confirm access to all projects before creating the token.",
+    "pairing_https": "Use HTTPS or localhost for device pairing.",
+    "team_scope": "Team runners need a project and an expiry date.",
+    "example_scope": "Select a valid runner for this project.",
+    "example_busy": "Too many example runs. Try again in a minute."
   },
   "project": "Project access",
-  "globalAccess": "All projects"
+  "globalAccess": "All projects",
+  "pair": {
+    "title": "Pair a runner",
+    "download": "Download runner {{version}}",
+    "packageUnavailable": "The runner package is unavailable on this server. Ask the operator to provide the runner for this server version.",
+    "code": "Device code",
+    "codeHint": "Run the install command on the runner host and enter the code shown in its terminal.",
+    "inspect": "Check device code",
+    "details": "Device to confirm",
+    "device": "Device {{name}} · Runner {{version}}",
+    "deadline": "Code expires at {{time}}",
+    "approve": "Pair device",
+    "approveProject": "Pair with {{name}}",
+    "reject": "Cancel pairing",
+    "approveDone": "Device approved. The runner will finish connecting in the terminal.",
+    "rejectDone": "Pairing canceled. To retry, start the installer again.",
+    "downloadAccount": "Download Linux runner account setup"
+  },
+  "chooseProject": "Choose a project",
+  "allowGlobal": "I authorize this runner to access all projects.",
+  "copyFailed": "Select the text to copy it.",
+  "accessTitle": "Runner access",
+  "expires": "Expires at {{time}}",
+  "expired": "Expired at {{time}}",
+  "noExpiry": "No expiration"
 }

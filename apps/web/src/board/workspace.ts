@@ -1,29 +1,43 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { ColumnRole, RunStatus } from '@werkbank/shared';
+import { attention, unpackWork, type WorkCard, type WorkRow } from '@werkbank/shared/workspace';
 import { api } from '../lib/api.ts';
 import { isWorking } from '../runs/format.ts';
+export { attention, type WorkCard };
 
-export interface WorkCard {
-  id: string;
-  project_id: string;
-  title: string;
-  ref: string;
-  status: RunStatus | null;
-  role: ColumnRole;
-  pending: boolean;
-  queueReason?: 'offline' | 'busy' | 'budget' | 'paused';
-  scheduled: boolean;
-  blocked: boolean;
-  accepted?: boolean;
-  hint?: string | null;
-  missingRunner?: boolean;
-  missingBody: boolean;
-  missingRepo: boolean;
-}
+export const countQuery = queryOptions({
+  queryKey: ['projects', 'counts'],
+  queryFn: async ({ signal }) => {
+    const data = await api<{ count: number; queued: boolean } | { cards: WorkCard[] }>(
+      '/workspace?view=counts',
+      { signal },
+    );
+    return 'cards' in data
+      ? {
+          count: data.cards.filter(attention).length,
+          queued: data.cards.some((c) => c.status === 'queued'),
+        }
+      : data;
+  },
+});
 export const workspaceQuery = queryOptions({
   queryKey: ['projects', 'workspace'],
-  queryFn: async () => {
-    const { cards } = await api<{ cards: WorkCard[] }>('/workspace');
+  queryFn: async ({ signal }) => {
+    const cards: WorkCard[] = [];
+    const seen = new Set<string>();
+    let offset: number | null = 0;
+    do {
+      const row: { rows: WorkRow[]; next: number | null } | { cards: WorkCard[] } = await api(
+        '/workspace?view=compact&offset=' + offset,
+        { signal },
+      );
+      const page = 'cards' in row ? row.cards : row.rows.map(unpackWork);
+      for (const card of page) {
+        if (seen.has(card.id)) throw new Error('Workspace changed during pagination');
+        seen.add(card.id);
+        cards.push(card);
+      }
+      offset = 'next' in row ? row.next : null;
+    } while (offset !== null);
     const byProject = new Map<string, WorkCard[]>();
     for (const c of cards) {
       const list = byProject.get(c.project_id);
@@ -33,21 +47,6 @@ export const workspaceQuery = queryOptions({
     return { cards, byId: new Map(cards.map((c) => [c.id, c])), byProject };
   },
 });
-
-export function attention(
-  c: WorkCard,
-): 'unstarted' | 'question' | 'approval' | 'failed' | 'review' | 'waiting' | 'blocked' | null {
-  if (c.status === 'queued' && c.queueReason) return 'waiting';
-  if (c.pending) return null;
-  if (c.blocked) return 'unstarted';
-  if (c.status === 'needs_input') return 'question';
-  if (c.status === 'awaiting_approval') return 'approval';
-  if (c.status && (isWorking(c.status) || c.status === 'queued')) return null;
-  if (c.role === 'done') return null;
-  if (c.status === 'failed' || c.status === 'timed_out') return 'failed';
-  if (c.role === 'review' || c.role === 'waiting' || c.role === 'blocked') return c.role;
-  return null;
-}
 
 export function lane(c: WorkCard) {
   if (attention(c)) return 'attention';

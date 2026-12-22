@@ -9,6 +9,7 @@
   "perCard": "Runs per card per day",
   "save": "Save limits",
   "saved": "Saved.",
+  "unknownCost": "Cost data is missing for {{amount}} runs. The total is provisional.",
   "spent": "Spent today: {{amount}}",
   "warning": "At least 80% of the daily budget has been used.",
   "exhausted": "The daily budget has been used up. New runs wait until tomorrow."

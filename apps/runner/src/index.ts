@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 /** `werkbank runner`: a remote runner that connects out to the server (PLAN 3). */
+import { homedir } from 'node:os';
+import { dirname, resolve } from 'node:path';
 import {
   connectWebSocket,
   createExecutors,
@@ -8,10 +10,48 @@ import {
   websocketUrl,
 } from '@werkbank/runner-core';
 import { parseCli, USAGE } from './cli.ts';
+import { assertPrivatePath, runnerAccount } from './account.ts';
+import { readCredential } from './credentials.ts';
+import { secureOrigin } from './pairing.ts';
 
+const args = process.argv.slice(2);
+const isolated = args.indexOf('--isolated');
+if (isolated >= 0) args.splice(isolated, 1);
+const managed = args.indexOf('--credential-file');
+let approvedProjects: string | undefined;
 let options;
 try {
-  options = parseCli(process.argv.slice(2), process.env);
+  if (managed >= 0) {
+    const account = runnerAccount(homedir());
+    const path = resolve(args[managed + 1] ?? '');
+    assertPrivatePath(account.home, dirname(path));
+    args.splice(managed, 2);
+    const credential = readCredential(path);
+    if (!credential || Date.parse(credential.expires_at) <= Date.now()) {
+      throw new Error(
+        'Runner-Zugang ist abgelaufen. Erneuere die Kopplung mit „runner install --re-pair“.',
+      );
+    }
+    options = parseCli(args, { ...process.env, WERKBANK_RUNNER_TOKEN: credential.token });
+    if (
+      !options ||
+      options.token !== credential.token ||
+      secureOrigin(options.server) !== credential.server
+    ) {
+      throw new Error('Zugang und Serveradresse passen nicht zusammen.');
+    }
+    assertPrivatePath(account.home, options.dataDir);
+    approvedProjects = account.projects;
+  } else {
+    options = parseCli(args, process.env);
+    if (options?.token.startsWith('wbp_'))
+      throw new Error('Gekoppelte Zugänge benötigen den getrennten Runner-Dienst.');
+    if (options && isolated >= 0) {
+      const account = runnerAccount(homedir());
+      assertPrivatePath(account.home, options.dataDir);
+      approvedProjects = account.projects;
+    }
+  }
   if (options) websocketUrl(options.server);
 } catch (error) {
   console.error(`${(error as Error).message}\n\n${USAGE}`);
@@ -38,6 +78,7 @@ const runner = new RunnerAgent({
     dataDir: dataDir,
   }),
   dataDir,
+  ...(approvedProjects ? { projectsRoot: approvedProjects, localRepoRoot: approvedProjects } : {}),
   limits: { max_parallel: options.maxParallel, resources: options.resources },
   labels: options.labels,
   display: options.display,

@@ -1,17 +1,19 @@
 /** `werkbank serve`: HTTP server and the embedded runner. */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { lockServer } from '@werkbank/db/server-lock';
 import { openDatabase } from '@werkbank/db';
 import { buildApp } from './app.ts';
+import { rehearseTransfer } from './backup/transfer.ts';
 import { backupCommand } from './backup/cli.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { loadConfig, ROOT } from './config.ts';
 import { secretsCommand } from './vault/cli.ts';
 
 const command = process.argv[2] ?? 'serve';
-if (!['serve', 'secrets', 'backup', 'restore'].includes(command)) {
+if (!['serve', 'secrets', 'backup', 'restore', 'transfer-check'].includes(command)) {
   console.error(
-    `Unbekannter Befehl „${command}“. Verfügbar: serve, secrets rotate, backup, restore`,
+    `Unbekannter Befehl „${command}“. Verfügbar: serve, secrets rotate, backup, restore, transfer-check`,
   );
   process.exit(1);
 }
@@ -30,6 +32,17 @@ if (command === 'backup' || command === 'restore') {
 process.on('SIGUSR1', () => {});
 
 const config = loadConfig(process.env);
+if (command === 'transfer-check') {
+  console.log(
+    JSON.stringify(
+      await rehearseTransfer(config.dataDir, config.backupDir, config.masterKey),
+      null,
+      2,
+    ),
+  );
+  process.exit(0);
+}
+const unlock = lockServer(config.dataDir);
 const db = openDatabase(join(config.dataDir, 'werkbank.db'));
 const app = await buildApp({ config, db });
 
@@ -44,12 +57,22 @@ const shutdown = async () => {
   await embedded?.stop();
   await app.close();
   db.$client.close();
+  unlock();
   process.exit(0);
 };
+if (process.send && process.env.WERKBANK_SOLO_LAUNCHER === '1')
+  process.once('disconnect', () => void shutdown());
+if (process.send && process.env.WERKBANK_SOLO_LAUNCHER === '1')
+  process.on('message', (message: unknown) => {
+    if (message && typeof message === 'object' && 'type' in message && message.type === 'solo-stop')
+      void shutdown();
+  });
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
 await app.listen({ port: config.port, host: config.host });
+if (process.send && process.env.WERKBANK_SOLO_LAUNCHER === '1')
+  process.send({ type: 'solo-ready', setupToken: app.ctx.setupToken });
 // Printed regardless of the log level; Playwright waits for this line.
 console.log(`Runlane läuft auf Port ${config.port}`);
 if (!existsSync(join(config.webDist, 'index.html'))) {

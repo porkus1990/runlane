@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PublicConnection } from '@werkbank/shared';
@@ -7,15 +7,12 @@ import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { runnersQuery } from '../runs/api.ts';
-
-/** Local shim for the server's check result (docs/handoff/1.3.md). */
-interface LastCheck {
-  code: string;
-  repository?: string;
-  status?: number;
-  missing: { permission: string; needed: string; granted: string }[];
-  warnings?: string[];
-}
+import {
+  ConnectionAccount,
+  connectionsKey,
+  useInvalidateConnections,
+  workspaceProviderTypes,
+} from '../components/connections/ConnectionAccount.tsx';
 
 const TYPES = ['github', 'gitea', 'gitlab', 'anthropic', 'openai'] as const;
 export type Type = (typeof TYPES)[number];
@@ -28,145 +25,9 @@ const SECRET_TEXT: Record<Type, [label: string, hint: string]> = {
   openai: ['form.secretAnthropic', 'form.secretOpenaiHint'],
 };
 
-const queryKey = ['connections'];
-
-function useInvalidate() {
-  const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey });
-}
-
-function CheckReport({ check }: { check: LastCheck }) {
-  const { t } = useTranslation('connections');
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      <p>{t(`check.${check.code}`, { repository: check.repository, status: check.status })}</p>
-      {check.missing.length > 0 && (
-        <ul className="list-disc pl-5">
-          {check.missing.map((m) => (
-            <li key={m.permission}>
-              {t('check.missing', {
-                permission: t(`permissions.${m.permission}`),
-                needed: t(`check.access.${m.needed}`),
-                granted: t(`check.access.${m.granted}`),
-              })}
-            </li>
-          ))}
-        </ul>
-      )}
-      {check.repository && check.code !== 'repository_not_found' && (
-        <p className="text-muted">{t('check.repository', { repository: check.repository })}</p>
-      )}
-      {check.warnings?.map((warning) => (
-        <p key={warning} className="text-muted">
-          {t(`check.warnings.${warning}`)}
-        </p>
-      ))}
-    </div>
-  );
-}
-
-function Item({ connection }: { connection: PublicConnection }) {
-  const { t } = useTranslation('connections');
-  const invalidate = useInvalidate();
-  const [replacing, setReplacing] = useState(false);
-  const [secret, setSecret] = useState('');
-  const path = `/connections/${connection.id}`;
-  const check = useMutation({
-    mutationFn: () => api(`${path}/check`, { method: 'POST' }),
-    onSettled: invalidate,
-  });
-  const replace = useMutation({
-    mutationFn: () => api(path, { method: 'PATCH', body: { secret } }),
-    onSuccess: () => {
-      setReplacing(false);
-      setSecret('');
-      return invalidate();
-    },
-  });
-  const remove = useMutation({
-    mutationFn: () => api(path, { method: 'DELETE' }),
-    onSuccess: invalidate,
-  });
-  const lastCheck = connection.config['last_check'] as LastCheck | undefined;
-  const checkable = (TYPES as readonly string[]).includes(connection.type);
-  const error = check.error ?? replace.error ?? remove.error;
-
-  return (
-    <li
-      aria-label={connection.name}
-      className="flex flex-col gap-2 rounded-control border border-border p-3"
-    >
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-medium">{connection.name}</span>
-        <span className="text-sm text-muted">
-          {t(`types.${connection.type}`, { defaultValue: connection.type })}
-        </span>
-        <code className="text-sm break-all">{connection.secret_hint}</code>
-        {typeof connection.config['base_url'] === 'string' && (
-          <span className="text-sm break-all text-muted">{connection.config['base_url']}</span>
-        )}
-        <span className="ml-auto text-sm">{t(`status.${connection.status}`)}</span>
-      </div>
-      {connection.type === 'openai' && (
-        <p className="text-sm text-muted">
-          {t(connection.config['use_for_runs'] === 'all' ? 'form.apiRuns' : 'form.checkOnly')}
-        </p>
-      )}
-      {lastCheck &&
-        (connection.type === 'openai' && lastCheck.code === 'ok' ? (
-          <p className="text-sm">{t('check.models')}</p>
-        ) : (
-          <CheckReport check={lastCheck} />
-        ))}
-      {error && <p role="alert">{errorText(t, error)}</p>}
-      {replacing && (
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            replace.mutate();
-          }}
-        >
-          <Field
-            label={t('form.newSecret')}
-            type="password"
-            autoComplete="off"
-            required
-            minLength={8}
-            value={secret}
-            onChange={(e) => setSecret(e.target.value)}
-          />
-          <Button type="submit" disabled={replace.isPending}>
-            {t('form.save')}
-          </Button>
-        </form>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {checkable && (
-          <Button variant="secondary" disabled={check.isPending} onClick={() => check.mutate()}>
-            {t(check.isPending ? 'actions.checking' : 'actions.check')}
-          </Button>
-        )}
-        <Button variant="ghost" onClick={() => setReplacing(!replacing)}>
-          {t(replacing ? 'actions.cancel' : 'actions.replace')}
-        </Button>
-        <Button
-          variant="ghost"
-          disabled={remove.isPending}
-          onClick={() => {
-            if (confirm(t('actions.confirmDelete', { name: connection.name }))) remove.mutate();
-          }}
-        >
-          {t('actions.delete')}
-        </Button>
-      </div>
-    </li>
-  );
-}
-
 function AddForm({ type }: { type: Type }) {
   const { t } = useTranslation('connections');
-  const invalidate = useInvalidate();
+  const invalidate = useInvalidateConnections();
   const [apiRuns, setApiRuns] = useState(false);
   const [name, setName] = useState('');
   const [secret, setSecret] = useState('');
@@ -275,7 +136,7 @@ function AddForm({ type }: { type: Type }) {
 }
 
 /** Kept by the notification settings (AP 3.5), which have their own section. */
-const INTERNAL = ['webpush', 'ntfy', 'smtp'];
+const INTERNAL = ['webpush', 'ntfy', 'smtp', 'google'];
 
 interface LoginInfo {
   status: 'chatgpt' | 'apiKey' | 'signedOut' | 'unknown' | 'unavailable';
@@ -348,7 +209,7 @@ export function Connections({ initial = 'github' }: { initial?: Type } = {}) {
     (r) => r.kind !== 'embedded' && r.capabilities.executors.includes('codex-cli'),
   );
   const list = useQuery({
-    queryKey,
+    queryKey: connectionsKey,
     queryFn: () => api<{ connections: PublicConnection[] }>('/connections'),
   });
   const shown = list.data?.connections.filter((c) => !INTERNAL.includes(c.type));
@@ -374,7 +235,13 @@ export function Connections({ initial = 'github' }: { initial?: Type } = {}) {
       {shown?.length === 0 && type !== 'chatgpt' && <p>{t('empty')}</p>}
       <ul className="flex flex-col gap-2">
         {shown?.map((connection) => (
-          <Item key={connection.id} connection={connection} />
+          <ConnectionAccount
+            key={connection.id}
+            connection={connection}
+            checkable={[...TYPES, ...workspaceProviderTypes].some(
+              (type) => type === connection.type,
+            )}
+          />
         ))}
       </ul>
       <label className="flex flex-col gap-1.5 border-t border-border pt-3 text-sm font-medium">

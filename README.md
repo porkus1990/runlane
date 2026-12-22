@@ -13,11 +13,17 @@ Runlane ist ein selbst gehostetes Kanban-Board für KI-Agenten. Du beschreibst e
 
 [Arbeitsbereich, Startcheck und Abnahme](docs/workspace.md) · [Produktseite und Demo-Rundgang](site/alpha/index.html)
 
+[Solo installieren](docs/solo-install.md) · [Umzug, Teamprofil und Updates](docs/team-upgrade.md) · [Offline-Betrieb und Pilotnachweise](docs/solo-test.md)
+
 Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `WERKBANK_*` und den Compose-Dienst `werkbank`.
 
 ## Lokal starten
 
-Du brauchst Docker mit Compose ab 2.20. Führe im Projektordner diese Befehle aus.
+Das [Solo-Paket](docs/solo-install.md) startet mit `./runlane start` und öffnet die Web-App auf dem eigenen Rechner. Natives Windows verwendet `runlane.cmd start`. Derzeit ist Linux die erste Testplattform. Der lokale Git-Prüflauf im Einrichtungsassistenten verwendet einen projektgebundenen Runner und keine kostenpflichtige Agenten-CLI.
+
+### Docker Compose
+
+Für diese Variante brauchst du Docker mit Compose ab 2.20. Führe im Projektordner diese Befehle aus.
 
 ```sh
 docker compose up -d --build

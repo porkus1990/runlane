@@ -10,7 +10,7 @@ import type {
 } from '@werkbank/shared';
 import { api, ApiRequestError } from '../lib/api.ts';
 import { applyMove, type MoveTarget } from './move.ts';
-import type { ApiCard, BoardData, CardDetail, ProjectSummary } from './types.ts';
+import type { ApiCard, BoardCard, BoardData, CardDetail, ProjectSummary } from './types.ts';
 
 export const projectsQuery = queryOptions({
   queryKey: ['projects'],
@@ -26,7 +26,21 @@ export const waitingQuery = queryOptions({
 export const boardQuery = (slug: string) =>
   queryOptions({
     queryKey: ['board', slug],
-    queryFn: () => api<BoardData>(`/projects/${encodeURIComponent(slug)}/board`),
+    queryFn: async ({ signal }) => {
+      const path = '/projects/' + encodeURIComponent(slug) + '/board?view=compact&offset=';
+      type Page = BoardData & { next?: number | null };
+      const first = await api<Page>(path + 0, { signal });
+      const cards = [...first.cards];
+      let next = first.next;
+      while (next != null) {
+        const more: Page = await api(path + next, { signal });
+        cards.push(...more.cards);
+        next = more.next;
+      }
+      if (new Set(cards.map((c) => c.id)).size !== cards.length)
+        throw new Error('Board changed during pagination');
+      return { ...first, cards };
+    },
   });
 
 export const cardQuery = (ref: string) =>
@@ -44,14 +58,14 @@ export function useCreateProject() {
 }
 
 /** Puts a changed card into every cache that shows it, so the UI does not wait for a refetch. */
-function patchCaches(client: QueryClient, ref: string, change: (card: ApiCard) => ApiCard) {
+function patchCaches(client: QueryClient, ref: string, patch: CardUpdate) {
   client.setQueriesData<BoardData>({ queryKey: ['board'] }, (board) =>
     board
-      ? { ...board, cards: board.cards.map((c) => (c.ref === ref ? change(c) : c)) }
+      ? { ...board, cards: board.cards.map((c) => (c.ref === ref ? { ...c, ...patch } : c)) }
       : undefined,
   );
   client.setQueryData<CardDetail>(cardQuery(ref).queryKey, (detail) =>
-    detail ? { ...detail, card: change(detail.card) } : undefined,
+    detail ? { ...detail, card: { ...detail.card, ...patch } } : undefined,
   );
 }
 
@@ -68,7 +82,7 @@ export function useUpdateCard(ref: string) {
     // A short gap in the network (phone) must not cost the typed text.
     retry: (count, error) => count < 3 && error instanceof ApiRequestError && error.status === 0,
     mutationFn: (patch: CardUpdate) => api(`/cards/${ref}`, { method: 'PATCH', body: patch }),
-    onMutate: (patch) => patchCaches(client, ref, (card) => ({ ...card, ...patch }) as ApiCard),
+    onMutate: (patch) => patchCaches(client, ref, patch),
     onSettled: () => refresh(client),
   });
 }
@@ -89,7 +103,7 @@ export function useMoveCard(slug: string) {
   const client = useQueryClient();
   return useMutation({
     scope: { id: `board:${slug}` },
-    mutationFn: ({ card, target }: { card: ApiCard; target: MoveTarget }) =>
+    mutationFn: ({ card, target }: { card: BoardCard; target: MoveTarget }) =>
       api(`/cards/${card.ref}/move`, { method: 'POST', body: target }),
     // Not async: the card has to be at its new place in the same frame in which the drag ends.
     onMutate: ({ card, target }) => {

@@ -4,25 +4,20 @@ Ein Runner führt die Läufe aus. Der **eingebaute** läuft im Server. Ein **ent
 
 ## Einen Rechner anbinden
 
-1. Unter [Einstellungen](/settings) → „Runner“ einen Namen eingeben und „Token erzeugen“. Das Token wird nur einmal angezeigt; je Runner ein eigenes.
-2. Im Repository der Runlane das Programm bauen: `pnpm --filter @werkbank/runner build`. Die Datei `apps/runner/dist/werkbank-runner.mjs` auf den Zielrechner kopieren.
-3. Dort installieren (Linux oder WSL):
+1. Lade unter [Einstellungen](/settings) im Abschnitt „Runner“ das Paket zur Serverversion und bei Bedarf die Einrichtung des Linux-Runner-Kontos herunter.
+2. Richte auf dem Zielrechner das getrennte Dienstkonto ein. Auf demselben Rechner wie der Server rufst du `sudo bash runner-account.sh /pfad/zu/serverdaten` mit dem tatsächlichen Server-Datenverzeichnis auf. Ergänze separate Schlüssel-, Sicherungs- und private Projektordner. Installiere Git und die Agenten-CLI für das Runner-Konto.
+3. Kopiere das Runner-Paket auf den Zielrechner und starte die Installation im Terminal des Runner-Kontos (Linux oder WSL mit systemd):
 
 ```bash
 node werkbank-runner.mjs runner install --server https://werkbank.example.org
-```
-
-Das Token wird abgefragt oder kommt aus `WERKBANK_RUNNER_TOKEN`. Es liegt danach in `~/.config/werkbank-runner/token` (nur für dich lesbar), der Dienst heißt `werkbank-runner`:
-
-```bash
 systemctl --user status werkbank-runner
-journalctl --user -u werkbank-runner -f
-loginctl enable-linger
 ```
 
-Der Dienst merkt sich `PATH` und `node` der Installation. Nach einem Wechsel der Node-Version oder neuen Werkzeugen `install` erneut ausführen. Unter WSL muss systemd aktiv sein.
+Gib den Gerätecode aus dem Terminal in den Runner-Einstellungen ein. Prüfe Gerät und Projekt und bestätige die Kopplung vor Ablauf der fünf Minuten. Der Installer speichert den Zugang im geschützten Verzeichnis `~/.config/werkbank-runner/credential` des Runner-Kontos. Für erneutes Koppeln verwende `runner install --re-pair`. Zum Trennen verwende `runner unpair` oder widerrufe den Zugang in den Runner-Einstellungen.
 
-Optionen: `--max-parallel` (Standard 2), `--resource name=n`, `--label name`, `--data ordner` (Standard `~/.werkbank-runner`).
+Für den manuellen Zugang zeigt der Browser das Token einmalig an. Verwende `runner install --manual-token` und füge es ausschließlich in die verdeckte Eingabe im Terminal ein. Ältere Installer fragen das Token ohne diesen Schalter ab.
+
+Der Dienst merkt sich `PATH` und `node` der Installation. Nach einem Wechsel der Node-Version oder neuen Werkzeugen `install` erneut ausführen. Optionen sind `--max-parallel`, `--resource name=n`, `--label name` und `--data ordner` (Standard `~/.werkbank-runner`).
 
 ## Windows ohne WSL
 
@@ -44,7 +39,7 @@ Ohne das Paket läuft der Lauf ohne Terminal und sagt das im Protokoll. Unter Wi
 
 ## Veraltet
 
-Ist ein Runner älter als der Server, steht das in der Runner-Liste. Neu bauen und `install` wiederholen; das Token bleibt.
+Ist ein Runner älter als der Server, steht das in der Runner-Liste. Lade die passende Version herunter und wiederhole `install`.
 
 ## Lokale Ordner und neue Projekte
 

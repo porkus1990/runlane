@@ -10,7 +10,7 @@ import { IssueSync } from '../components/issues/IssueSync.tsx';
 import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
 import { CardPanel } from '../components/card/CardPanel.tsx';
 import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
-import { errorText } from '../lib/api.ts';
+import { api, errorText } from '../lib/api.ts';
 import { useAutomation, useLiveRuns } from '../runs/api.ts';
 
 /** Board of a project; with a card reference in the URL the card panel lies on top of it. */
@@ -21,6 +21,22 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
   const fromWorkspace = useLocation({ select: (l) => l.state.fromWorkspace });
   const board = useQuery(boardQuery(slug));
   const [filters, setFilters] = useState(NO_FILTERS);
+  const needle = filters.q.trim();
+  const search = useQuery({
+    queryKey: ['board-search', slug, needle],
+    enabled: !!needle,
+    queryFn: async ({ signal }) => {
+      const result = await api<{ ids: string[] } | { cards: { id: string }[] }>(
+        '/projects/' + encodeURIComponent(slug) + '/cards?view=ids&q=' + encodeURIComponent(needle),
+        { signal },
+      );
+      return new Set('ids' in result ? result.ids : result.cards.map((c) => c.id));
+    },
+  });
+  const activeFilters = useMemo(
+    () => ({ ...filters, matchedIds: search.data }),
+    [filters, search.data],
+  );
   useLiveRuns();
   const paused = useAutomation(!!board.data && !board.data.permissions).data?.paused;
 
@@ -49,10 +65,11 @@ function ProjectBoard({ slug, cardRef }: { slug: string; cardRef: string | undef
           {t('paused')}
         </Link>
       )}
+      {search.error && <p role="alert">{errorText(t, search.error)}</p>}
       <Board
         slug={slug}
         board={board.data}
-        filters={filters}
+        filters={activeFilters}
         onOpen={open}
         labels={labels}
         onChange={setFilters}

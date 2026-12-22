@@ -7,7 +7,7 @@ import { runGuard } from '@werkbank/runner-core/executors/claude-code-guard';
 import { runLaunch } from '@werkbank/runner-core/executors/claude-code-launch';
 import { runReport } from '@werkbank/runner-core/executors/claude-code-report';
 import { RUNNER_VERSION } from '@werkbank/runner-core/version';
-import { runInstall } from './install.ts';
+import { runInstall, runUnpair } from './install.ts';
 import { takeTokenFile } from './token-file.ts';
 
 const args = process.argv.slice(2);
@@ -24,6 +24,9 @@ if (args[0] === 'guard-hook') {
   try {
     if (args[0] === 'runner' && args[1] === 'install') {
       await runInstall(args.slice(2));
+    } else if (args[0] === 'runner' && args[1] === 'unpair') {
+      if (args.length !== 2) throw new Error('Verwendung: werkbank runner unpair');
+      await runUnpair();
     } else {
       // No debugger on SIGUSR1: an agent of the same user could read the runner's secrets with it.
       process.on('SIGUSR1', () => {});

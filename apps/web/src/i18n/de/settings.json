@@ -6,6 +6,8 @@
     "signedInAs": "Angemeldet als {{name}} ({{email}})."
   },
   "team": {
+    "profile": "Teamprofil aktiv. Neue Projekte verlangen eine unabhängige Freigabe. Runner brauchen ein Projekt und ein Ablaufdatum.",
+    "missingReviewer": "{{name}} braucht eine zweite Person mit der Rolle Prüfung oder Leitung. Sonst kann der Besitzer eigene externe Aktionen nicht freigeben.",
     "title": "Team und Projektzugriff",
     "name": "Vollständiger Name",
     "email": "E-Mail",

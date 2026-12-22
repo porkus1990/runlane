@@ -18,17 +18,19 @@ export class ApiRequestError extends Error {
 
 export async function api<T>(
   path: string,
-  { method = 'GET', body }: { method?: string; body?: unknown } = {},
+  { method = 'GET', body, signal }: { method?: string; body?: unknown; signal?: AbortSignal } = {},
 ): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
       method,
+      signal,
       ...(body === undefined
         ? {}
         : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
     });
   } catch {
+    signal?.throwIfAborted();
     throw new ApiRequestError(0, 'common.network');
   }
   if (response.status === 204) return undefined as T;

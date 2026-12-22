@@ -1,4 +1,5 @@
 /** Queries and actions of runs (docs/api/runs.md). Changes of others arrive via SSE. */
+import { useEffect, useRef } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Run, Runner } from '@werkbank/shared';
 import { api } from '../lib/api.ts';
@@ -15,6 +16,7 @@ export interface Automation {
   paused: boolean;
   daily_budget_usd: number | null;
   spent_today_usd: number;
+  unknown_cost_runs?: number;
   budget_warning: boolean;
   budget_exhausted: boolean;
   max_parallel: number;
@@ -42,11 +44,21 @@ export const runQuery = (id: string) =>
 export const projectRunsQuery = (projectId: string) =>
   queryOptions({
     queryKey: ['runs', 'project', projectId],
-    queryFn: async () => {
-      const { runs } = await api<{ runs: RunSummary[] }>(`/runs?project_id=${projectId}&limit=500`);
-      const latest: Record<string, RunSummary> = {};
-      // Newest first: the first run of a card wins.
-      for (const run of runs) latest[run.card_id] ??= run;
+    queryFn: async ({ signal }) => {
+      type BoardRun = Pick<
+        RunSummary,
+        'id' | 'card_id' | 'status' | 'executor' | 'model' | 'started_at' | 'finished_at'
+      >;
+      const latest: Record<string, BoardRun> = {};
+      let offset: number | null = 0;
+      do {
+        const page: { runs: BoardRun[]; next?: number | null } = await api(
+          '/runs?project_id=' + projectId + '&view=board&limit=500&offset=' + offset,
+          { signal },
+        );
+        for (const run of page.runs) latest[run.card_id] ??= run;
+        offset = page.next ?? null;
+      } while (offset !== null);
       return latest;
     },
   });
@@ -64,9 +76,20 @@ export const automationQuery = queryOptions({
 /** Reloads run lists when any run changed. */
 export function useLiveRuns(): void {
   const client = useQueryClient();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      timer.current = undefined;
+    },
+    [],
+  );
   useServerEvent('run', () => {
-    void client.invalidateQueries({ queryKey: ['runs'] });
-    void client.invalidateQueries({ queryKey: ['automation'] });
+    timer.current ??= setTimeout(() => {
+      timer.current = undefined;
+      void client.invalidateQueries({ queryKey: ['runs'] });
+      void client.invalidateQueries({ queryKey: ['automation'] });
+    }, 75);
   });
 }
 

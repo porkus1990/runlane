@@ -12,7 +12,8 @@
 import { existsSync, utimesSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHostedProvider, githubCloneUrl, isBelow } from '@werkbank/providers';
 import type { Card, Project, ProjectRepo } from '@werkbank/shared';
 import { agentEnv } from './env.ts';
@@ -70,12 +71,33 @@ function component(value: string): string {
 
 export class Worktrees {
   #dataDir: string;
+  #localRoot: string | undefined;
   #locks = new Map<string, Promise<unknown>>();
   /** Worktrees of runs that are active right now. */
   #inUse = new Set<string>();
 
-  constructor(dataDir: string) {
+  constructor(dataDir: string, localRoot?: string) {
     this.#dataDir = resolve(dataDir);
+    this.#localRoot = localRoot;
+  }
+
+  async #allowedLocal(path: string) {
+    if (!this.#localRoot) return path;
+    const root = await realpath(this.#localRoot);
+    const target = await realpath(path);
+    const offset = relative(root, target);
+    if (
+      root !== this.#localRoot ||
+      !offset ||
+      offset === '..' ||
+      offset.startsWith('..' + sep) ||
+      isAbsolute(offset)
+    ) {
+      throw new Error(
+        'Das lokale Repository muss im freigegebenen Projektordner des Runners liegen.',
+      );
+    }
+    return target;
   }
 
   mirrorPath(repo: ProjectRepo): string {
@@ -247,12 +269,23 @@ export class Worktrees {
     let url: string;
     if (localPath) {
       if (!existsSync(localPath)) throw new Error(`Lokaler Pfad ${localPath} fehlt.`);
-      const found = await exec('git', ['-C', localPath, 'remote', 'get-url', 'origin'], {
+      const directory = await this.#allowedLocal(localPath);
+      if (this.#localRoot && existsSync(join(directory, '.git'))) {
+        const git = join(directory, '.git');
+        if (!(await stat(git)).isDirectory() || (await realpath(git)) !== git) {
+          throw new Error('Verknüpfte Git-Verzeichnisse sind für diesen Runner nicht freigegeben.');
+        }
+      }
+      const found = await exec('git', ['-C', directory, 'remote', 'get-url', 'origin'], {
         env: gitEnv(),
       });
-      url = found.code === 0 ? found.stdout.trim() : await realpath(localPath);
+      url = found.code === 0 ? found.stdout.trim() : await realpath(directory);
       // A relative remote is relative to the folder it was configured in.
-      if (url.startsWith('./') || url.startsWith('../')) url = resolve(localPath, url);
+      if (url.startsWith('./') || url.startsWith('../')) url = resolve(directory, url);
+      if (this.#localRoot && /^file:/i.test(url))
+        url = await this.#allowedLocal(fileURLToPath(url));
+      if (this.#localRoot && !/^[^/]+:/.test(url))
+        url = await this.#allowedLocal(resolve(directory, url));
     } else if (repo.provider === 'github') {
       url = githubCloneUrl({ owner: component(repo.owner), name: component(repo.name) });
     } else if ((repo.provider === 'gitea' || repo.provider === 'gitlab') && baseUrl) {

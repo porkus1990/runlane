@@ -16,7 +16,8 @@ import {
   type RunnerAgent,
 } from '@werkbank/runner-core';
 import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
-import type { Card, Column, Run, RunEventData, Runner } from '@werkbank/shared';
+import type { Card, Column, Run, RunEventData } from '@werkbank/shared';
+import { hashToken, randomToken } from '../auth/tokens.ts';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { runService } from '../runs/service.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
@@ -257,12 +258,22 @@ describe('plugin secrets and the agent', () => {
   test('the assignment of a remote runner carries no secret', async () => {
     await runner.stop();
     const card = await start();
-    const [registered] = app.ctx.repos.runners.list();
-    const assignment = await runService(app.ctx).claim({
-      ...(registered as Runner),
-      kind: 'remote',
-      capabilities: { ...registered!.capabilities, executors: ['fake'], labels: [] },
+    const { apiTokens, runners } = app.ctx.repos;
+    const token = apiTokens.create({
+      name: 'Test Linux',
+      project_id: card.project_id,
+      hash: hashToken(randomToken()),
+      scopes: ['runner'],
+      expires_at: null,
     });
+    const remote = runners.create({
+      name: 'Remote test runner',
+      kind: 'remote',
+      token_id: token.id,
+      capabilities: { executors: ['fake'], os: 'linux', tools: [], labels: [] },
+      limits: { max_parallel: 1, resources: {} },
+    });
+    const assignment = await runService(app.ctx).claim(remote);
     expect(assignment?.card.id).toBe(card.id);
     expect(JSON.stringify(assignment)).not.toContain(SECRET);
   });

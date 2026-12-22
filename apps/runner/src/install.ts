@@ -8,17 +8,27 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { websocketUrl } from '@werkbank/runner-core/transport';
 import { parseCli } from './cli.ts';
+import { assertPrivatePath, below, runnerAccount } from './account.ts';
+import { readCredential, readPending, writePrivate } from './credentials.ts';
+import {
+  cancelPending,
+  pairRunner,
+  removeCredential,
+  secureOrigin,
+  type Credential,
+} from './pairing.ts';
 
 export const UNIT_NAME = 'werkbank-runner.service';
 
@@ -33,6 +43,9 @@ export interface InstallDeps {
   askToken: () => Promise<string | null>;
   systemctl: (args: string[]) => void;
   log: (line: string) => void;
+  checkAccount?: typeof runnerAccount;
+  fetcher?: typeof fetch;
+  pollInterval?: number;
 }
 
 /** One quoted word of `ExecStart=` or `Environment=`; `%` starts a specifier. */
@@ -44,7 +57,12 @@ function quote(value: string): string {
 /** `ExecStart=` additionally expands `$`. */
 const word = (value: string) => quote(value).replace(/\$/g, () => '$$');
 
-export function renderUnit(options: { command: string[]; path: string; envFile: string }): string {
+export function renderUnit(options: {
+  command: string[];
+  path: string;
+  envFile: string;
+  managed?: boolean;
+}): string {
   return `# Von „werkbank runner install“ erzeugt; wird beim nächsten Aufruf überschrieben.
 [Unit]
 Description=Runlane Runner
@@ -58,7 +76,7 @@ ExecStart=${options.command.map(word).join(' ')}
 Environment=${quote(`PATH=${options.path}`)}
 # Optional, eigene Variablen (z. B. CLAUDE_CONFIG_DIR, WERKBANK_GIT_TOKEN).
 EnvironmentFile=-${options.envFile.replace(/%/g, '%%')}
-Restart=on-failure
+${options.managed ? 'NoNewPrivileges=true\nUMask=0077\nLimitCORE=0\n' : ''}Restart=on-failure
 RestartSec=30
 # Nur der Runner bekommt SIGTERM und bricht seine Läufe selbst ab.
 KillMode=mixed
@@ -67,15 +85,6 @@ TimeoutStopSec=60
 [Install]
 WantedBy=default.target
 `;
-}
-
-/** Writes a file that only the owner can read, replacing an existing one atomically. */
-function writePrivate(path: string, content: string): void {
-  const temp = `${path}.tmp`;
-  rmSync(temp, { force: true });
-  writeFileSync(temp, content, { mode: 0o600, flag: 'wx' });
-  chmodSync(temp, 0o600);
-  renameSync(temp, path);
 }
 
 function askHidden(): Promise<string | null> {
@@ -120,14 +129,22 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     );
   }
   const start = !argv.includes('--no-start');
+  const rePair = argv.includes('--re-pair');
+  const manual = argv.includes('--manual-token') || !!env.WERKBANK_RUNNER_TOKEN;
+  if (rePair && manual) throw new Error('--re-pair und --manual-token schließen sich aus.');
   // Same options and checks as `runner` itself; the token is handled separately below.
-  const options = parseCli(['runner', ...argv.filter((a) => a !== '--no-start')], {
-    WERKBANK_SERVER: env.WERKBANK_SERVER,
-    WERKBANK_RUNNER_DATA: env.WERKBANK_RUNNER_DATA ?? join(home, '.werkbank-runner'),
-    WERKBANK_RUNNER_TOKEN: 'unused',
-  });
+  const options = parseCli(
+    ['runner', ...argv.filter((a) => !['--no-start', '--re-pair', '--manual-token'].includes(a))],
+    {
+      WERKBANK_SERVER: env.WERKBANK_SERVER,
+      WERKBANK_RUNNER_DATA: env.WERKBANK_RUNNER_DATA ?? join(home, '.werkbank-runner'),
+      WERKBANK_RUNNER_TOKEN: 'unused',
+    },
+  );
   if (!options) {
-    log('Verwendung: werkbank runner install --server <url> [--no-start] (siehe --help)');
+    log(
+      'Verwendung: werkbank runner install --server <url> [--no-start] [--re-pair | --manual-token]',
+    );
     return;
   }
   websocketUrl(options.server);
@@ -139,19 +156,54 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   const config = xdg('XDG_CONFIG_HOME', '.config');
   const configDir = join(config, 'werkbank-runner');
   const tokenFile = join(configDir, 'token');
+  const credentialFile = join(configDir, 'credential');
+  const pendingFile = join(configDir, 'pairing-pending');
+  const previousFile = join(configDir, 'credential-previous');
+  const serverFile = join(configDir, 'server');
   const unitDir = join(config, 'systemd', 'user');
   const unitFile = join(unitDir, UNIT_NAME);
 
+  const managed = !manual && (rePair || existsSync(credentialFile) || !existsSync(tokenFile));
+  const server = secureOrigin(options.server);
+  const account = (deps.checkAccount ?? runnerAccount)(home);
+  if (
+    options.dataDir === account.projects ||
+    below(account.projects, options.dataDir) ||
+    below(options.dataDir, account.projects)
+  )
+    throw new Error('Arbeitsverzeichnis und freigegebene Projekte brauchen getrennte Ordner.');
+  assertPrivatePath(account.home, options.dataDir, { mayBeAbsent: true });
+  mkdirSync(options.dataDir, { mode: 0o700, recursive: true });
+  assertPrivatePath(account.home, configDir, { mayBeAbsent: true });
+  mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  assertPrivatePath(account.home, unitDir, { mayBeAbsent: true });
   let token = env.WERKBANK_RUNNER_TOKEN?.trim();
-  if (!token && !existsSync(tokenFile)) token = (await deps.askToken())?.trim();
-  if (!token && !existsSync(tokenFile)) {
-    throw new Error('Kein Token: WERKBANK_RUNNER_TOKEN setzen oder im Terminal eingeben.');
+  let credential: Credential | null = null;
+  if (managed) {
+    credential = readCredential(credentialFile);
+    if (credential && !rePair && credential.server !== server) {
+      throw new Error('Dieser Zugang gehört zu einem anderen Server. Verwende --re-pair.');
+    }
+  } else {
+    if (existsSync(credentialFile))
+      throw new Error('Melde den gekoppelten Runner zuerst mit „runner unpair“ ab.');
+    const existingServer = existsSync(serverFile) && readFileSync(serverFile, 'utf8').trim();
+    if (existingServer && existingServer !== server && !token && !manual) {
+      throw new Error(
+        'Dieser Zugang gehört zu einem anderen Server. Verwende --manual-token für einen neuen Zugang.',
+      );
+    }
+    if (!token && (manual || !existsSync(tokenFile))) token = (await deps.askToken())?.trim();
+    if (!token && (manual || !existsSync(tokenFile))) {
+      throw new Error('Kein Token: Gib ein Runner-Token im Terminal ein.');
+    }
+    if (token && /\s/.test(token)) throw new Error('Das Token darf keine Leerzeichen enthalten.');
   }
-  if (token && /\s/.test(token)) throw new Error('Das Token darf keine Leerzeichen enthalten.');
 
   let program = resolve(deps.program);
   if (program.endsWith('.mjs')) {
     const target = join(xdg('XDG_DATA_HOME', '.local/share'), 'werkbank-runner');
+    assertPrivatePath(home, target, { mayBeAbsent: true });
     mkdirSync(target, { recursive: true });
     const copy = join(target, 'werkbank-runner.mjs');
     if (copy !== program) {
@@ -161,23 +213,78 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     program = copy;
   }
 
-  const command = [deps.node, program, 'runner', '--server', options.server];
-  command.push('--token-file', tokenFile, '--data', options.dataDir);
+  const command = [deps.node, program, 'runner', '--server', server];
+  command.push(
+    ...(managed
+      ? ['--credential-file', credentialFile]
+      : ['--token-file', tokenFile, '--isolated']),
+  );
+  command.push('--data', options.dataDir);
   command.push('--max-parallel', String(options.maxParallel));
   for (const [name, count] of Object.entries(options.resources)) {
     command.push('--resource', `${name}=${count}`);
   }
   for (const label of options.labels) command.push('--label', label);
   const path = [...new Set((env.PATH ?? '').split(delimiter).filter((p) => isAbsolute(p)))];
-  const unit = renderUnit({ command, path: path.join(delimiter), envFile: join(configDir, 'env') });
+  const unit = renderUnit({
+    command,
+    path: path.join(delimiter),
+    envFile: join(configDir, 'env'),
+    managed: true,
+  });
 
-  mkdirSync(configDir, { recursive: true, mode: 0o700 });
   chmodSync(configDir, 0o700);
-  if (token) writePrivate(tokenFile, `${token}\n`);
-  else chmodSync(tokenFile, 0o600);
   mkdirSync(unitDir, { recursive: true });
   writeFileSync(unitFile, unit);
-  log(`Token:  ${tokenFile} (nur für dich lesbar)`);
+  if (managed) {
+    const stale = readPending(pendingFile);
+    if (stale) {
+      if (credential?.token !== stale.token) await cancelPending(stale, deps.fetcher);
+      rmSync(pendingFile);
+    }
+    const previous = readCredential(previousFile);
+    if (previous) {
+      if (previous.token !== credential?.token) await removeCredential(previous, deps.fetcher);
+      rmSync(previousFile);
+    }
+    if (!credential || rePair || Date.parse(credential.expires_at) <= Date.now()) {
+      const interrupt = new AbortController();
+      const stop = () => interrupt.abort();
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      try {
+        const next = await pairRunner({
+          server,
+          name: hostname().slice(0, 100),
+          log,
+          fetcher: deps.fetcher,
+          pollInterval: deps.pollInterval,
+          signal: interrupt.signal,
+          savePending: (pending) => writePrivate(pendingFile, JSON.stringify(pending)),
+          clearPending: () => rmSync(pendingFile, { force: true }),
+        });
+        if (credential) writePrivate(previousFile, JSON.stringify(credential));
+        writePrivate(credentialFile, JSON.stringify(next));
+        rmSync(pendingFile);
+        if (credential) {
+          await removeCredential(credential, deps.fetcher);
+          rmSync(previousFile);
+        }
+        credential = next;
+      } finally {
+        process.removeListener('SIGINT', stop);
+        process.removeListener('SIGTERM', stop);
+      }
+    }
+    log(
+      `Zugang gültig bis ${credential.expires_at}. Erneuern: runner install --re-pair --server ${server}`,
+    );
+  } else {
+    if (token) writePrivate(tokenFile, `${token}\n`);
+    else chmodSync(tokenFile, 0o600);
+    writePrivate(serverFile, `${server}\n`);
+    log(`Token:  ${tokenFile} (nur für dich lesbar)`);
+  }
   log(`Dienst: ${unitFile}`);
 
   if (!start) {
@@ -197,4 +304,42 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   }
   log(`Läuft. Protokoll: journalctl --user -u ${UNIT_NAME} -f`);
   log('Damit der Dienst ohne Anmeldung läuft: loginctl enable-linger');
+}
+
+export async function runUnpair(deps = defaultDeps()): Promise<void> {
+  const config = deps.env.XDG_CONFIG_HOME;
+  const dir = join(
+    config && isAbsolute(config) ? config : join(deps.home, '.config'),
+    'werkbank-runner',
+  );
+  const credentialFile = join(dir, 'credential');
+  const pendingFile = join(dir, 'pairing-pending');
+  const previousFile = join(dir, 'credential-previous');
+  const credential = readCredential(credentialFile);
+  const pending = readPending(pendingFile);
+  const previous = readCredential(previousFile);
+  const tokenFile = join(dir, 'token');
+  const serverFile = join(dir, 'server');
+  const manual = existsSync(tokenFile) && existsSync(serverFile);
+  if (credential) await removeCredential(credential, deps.fetcher);
+  if (pending) await cancelPending(pending, deps.fetcher);
+  if (previous) await removeCredential(previous, deps.fetcher);
+  if (manual) {
+    await removeCredential(
+      {
+        server: readFileSync(serverFile, 'utf8').trim(),
+        token: readFileSync(tokenFile, 'utf8').trim(),
+      },
+      deps.fetcher,
+    );
+  }
+  for (const file of [
+    credentialFile,
+    pendingFile,
+    previousFile,
+    ...(manual ? [tokenFile, serverFile] : []),
+  ])
+    rmSync(file, { force: true });
+  deps.systemctl(['disable', '--now', UNIT_NAME]);
+  deps.log('Runner-Zugang widerrufen und Dienst angehalten.');
 }

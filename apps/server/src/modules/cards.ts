@@ -61,7 +61,10 @@ const cards: FastifyPluginAsync = async (app) => {
 
   app.get<Id>('/api/projects/:id/cards', async (request) => {
     const query = parse(cardListQuerySchema, request.query);
-    return { cards: list(query, findProject(ctx, request.params.id).id) };
+    const cards = list(query, findProject(ctx, request.params.id).id);
+    return (request.query as { view?: string }).view === 'ids'
+      ? { ids: cards.map((c) => c.id) }
+      : { cards };
   });
 
   app.post<Id>('/api/projects/:id/cards', async (request, reply) => {

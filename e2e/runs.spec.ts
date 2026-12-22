@@ -152,9 +152,19 @@ test('pause the automation, change limits and create a runner token', async ({ p
   await expect(page.getByLabel('Tagesbudget (USD)')).toHaveValue('12.5');
 
   await expect(page.getByRole('listitem', { name: 'Eingebaut' })).toContainText('Online');
+  await page.getByText('Manueller Zugang für ältere Runner').click();
   await page.getByLabel('Name des Runners').fill('Laptop');
+  const scope = page.getByRole('combobox', { name: 'Projektzugriff' });
+  await scope.selectOption({ label: 'Alle Projekte' });
+  await expect(page.getByRole('button', { name: 'Token erzeugen' })).toBeDisabled();
+  const project = await scope.locator('option:not(:disabled)').first().getAttribute('value');
+  expect(project).toBeTruthy();
+  await scope.selectOption(project!);
   await page.getByRole('button', { name: 'Token erzeugen' }).click();
-  await expect(page.getByText(/WERKBANK_RUNNER_TOKEN=wb_/)).toBeVisible();
+  await expect(page.getByText(/runner install.*--manual-token/)).toBeVisible();
+  await expect(page.getByText(/WERKBANK_RUNNER_TOKEN=/)).toHaveCount(0);
+  await expect(page.getByText('Token wird einmalig angezeigt', { exact: false })).toBeVisible();
+  expect(page.url()).not.toContain('wb_');
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );

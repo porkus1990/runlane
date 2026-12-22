@@ -35,7 +35,7 @@ RUN export DEBIAN_FRONTEND=noninteractive && apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates git openssh-client tini \
   && rm -rf /var/lib/apt/lists/* \
   && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
-  && mkdir /data && chown node:node /data
+  && mkdir -m 0700 /data && chown node:node /data
 WORKDIR /app
 
 # Ephemeral workers have no server code, server credentials or shared worktrees.
@@ -54,6 +54,7 @@ RUN pnpm --version && ! command -v npm
 # Keep the application root-owned and preserve executable bits.
 COPY --from=prod --chmod=u=rwX,go=rX /app ./
 COPY --from=build --chmod=u=rwX,go=rX /app/apps/web/dist ./apps/web/dist
+COPY --from=build --chmod=u=rwX,go=rX /app/apps/runner/dist/werkbank-runner.mjs ./apps/runner/dist/werkbank-runner.mjs
 ENV NODE_ENV=production \
   WERKBANK_REVISION=${WERKBANK_REVISION} \
   WERKBANK_HOST=0.0.0.0 \

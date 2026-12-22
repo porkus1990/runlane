@@ -2,7 +2,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { apiTokenCreateSchema, publicApiTokenSchema } from '@werkbank/shared';
 import { actorOf } from '../auth/guard.ts';
 import { hashToken, randomToken } from '../auth/tokens.ts';
-import { notFound, parse } from '../errors.ts';
+import { AppError, notFound, parse } from '../errors.ts';
 
 // Tokens can only be managed from a logged-in browser, never with another token.
 const config = { ownerOnly: true };
@@ -15,8 +15,26 @@ const apiTokens: FastifyPluginAsync = async (app) => {
   }));
 
   app.post('/api/api-tokens', { config }, async (request, reply) => {
-    const input = parse(apiTokenCreateSchema, request.body);
+    const { allow_global, ...input } = parse(apiTokenCreateSchema, request.body);
+    if (
+      app.ctx.config.team &&
+      input.scopes.includes('runner') &&
+      (!input.project_id || !input.expires_at || Date.parse(input.expires_at) <= Date.now())
+    ) {
+      throw new AppError(
+        400,
+        'runners.team_scope',
+        'Team-Runner brauchen Projekt und Ablaufdatum.',
+      );
+    }
     if (input.project_id && !repos.projects.get(input.project_id)) throw notFound();
+    if (input.scopes.includes('runner') && input.project_id === null && allow_global !== true) {
+      throw new AppError(
+        400,
+        'runners.global_confirmation',
+        'Globalen Runner-Zugriff ausdrücklich bestätigen.',
+      );
+    }
     // The clear text is returned exactly once.
     const secret = randomToken('wb_');
     const token = repos.apiTokens.create({ ...input, hash: hashToken(secret) });
@@ -25,7 +43,10 @@ const apiTokens: FastifyPluginAsync = async (app) => {
       action: 'api_token.created',
       target: token.id,
     });
-    return reply.status(201).send({ token: publicApiTokenSchema.parse(token), secret });
+    return reply
+      .header('Cache-Control', 'no-store')
+      .status(201)
+      .send({ token: publicApiTokenSchema.parse(token), secret });
   });
 
   app.delete<{ Params: { id: string } }>(

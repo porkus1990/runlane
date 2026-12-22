@@ -45,8 +45,13 @@ docker exec "$container" node --input-type=module -e '
   assert.match(await page.text(),/<!doctype html>/i);
   const {VERSION,REVISION}=await import("./apps/server/src/version.ts");
   assert.deepEqual([VERSION,REVISION],process.argv.slice(1));
+  const {execFileSync}=await import("node:child_process");
+  const {RUNNER_VERSION}=await import("./packages/runner-core/src/version.ts");
+  const runner="apps/runner/dist/werkbank-runner.mjs";
+  assert.equal(execFileSync(process.execPath,[runner,"--version"],{encoding:"utf8"}).trim(),RUNNER_VERSION);
 ' "$version" "$revision"
-(cd apps/runner; node build.ts "$output/werkbank-runner.mjs")
+docker cp "$container:/app/apps/runner/dist/werkbank-runner.mjs" "$output/werkbank-runner.mjs"
+docker cp "$container:/app/deploy/enterprise/runner-account.sh" "$output/runner-account.sh"
 (cd "$context"; node "$output/werkbank-runner.mjs" runner --help >/dev/null)
 docker image save --output "$output/werkbank-image.tar" "$image"
 platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")

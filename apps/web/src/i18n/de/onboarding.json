@@ -19,8 +19,9 @@
   },
   "runner": {
     "title": "Runner",
-    "text": "Wähle Claude Code oder Codex auf dem Rechner des Runners. Für Docker ohne Agent-CLI kannst du einen getrennten Runner verbinden.",
-    "help": "Runner einrichten"
+    "text": "Kopple einen Runner mit dem ausgewählten Projekt. Installiere für Agentenläufe Claude Code oder Codex auf diesem Rechner.",
+    "help": "Runner einrichten",
+    "chooseProject": "Zuerst ein Projekt anlegen"
   },
   "project": {
     "title": "Erstes Projekt",
@@ -36,7 +37,11 @@
     "submit": "Projekt anlegen",
     "retry": "Repository erneut verknüpfen",
     "localPath": "Repository-Pfad auf dem Runner",
-    "localHint": "Verwende einen absoluten Pfad aus Sicht des Runners."
+    "localHint": "Verwende einen absoluten Pfad aus Sicht des Runners.",
+    "link": "Repository verknüpfen",
+    "listRepositories": "GitHub-Repositories abrufen",
+    "availableRepositories": "Verfügbare Repositories",
+    "chooseRepository": "Repository auswählen oder Namen unten eingeben"
   },
   "choice": {
     "title": "Wie möchtest du starten?",
@@ -49,8 +54,45 @@
     "noProject": "Kein Projekt vorhanden",
     "repoLinked": "Repository verknüpft",
     "repoMissing": "Repository fehlt. Du kannst es in den Projekteinstellungen verknüpfen.",
-    "localAccess": "Der Pfad wurde gespeichert. Der Runner prüft ihn beim ersten Lauf.",
-    "githubChecked": "GitHub-Verbindung geprüft. Zugriff auf dieses Repository beim ersten Lauf bestätigen.",
-    "githubUnchecked": "GitHub-Verbindung in den Einstellungen prüfen."
+    "localAccess": "Der Pfad wurde gespeichert. Der Runner prüft ihn bei einem echten Lauf.",
+    "githubChecked": "Die Verbindung zum Anbieter wurde geprüft. Das ausgewählte Repository wird bei einem echten Lauf geprüft.",
+    "githubUnchecked": "Prüfe die Verbindung zum Anbieter in den Einstellungen.",
+    "server": "Runlane-Server",
+    "serverReady": "Erreichbar",
+    "serverUnknown": "Verbindung ungeprüft. Prüfe, ob der Server läuft.",
+    "runnerMissing": "Für dieses Projekt ist kein Runner gekoppelt.",
+    "selectedRunner": "Runner für die Prüfung",
+    "git": "Git auf dem Runner",
+    "gitUnknown": "Verbinde den Runner, um Git zu prüfen.",
+    "gitReady": "Git ist verfügbar.",
+    "gitMissing": "Git fehlt. Installiere Git auf dem Runner-Rechner und starte den Runner neu.",
+    "agent": "Agent-Anmeldung",
+    "agentMissing": "Installiere Codex oder Claude Code auf dem Runner und starte ihn neu.",
+    "agentUnknown": "Verbinde den Runner, um die Agent-Anmeldung zu prüfen.",
+    "auth": {
+      "ready": "Angemeldet",
+      "missing": "Melde dich in dieser CLI mit dem Runner-Konto an und starte den Runner neu.",
+      "unknown": "Prüfe die CLI-Anmeldung auf dem Runner mit dem Runner-Konto."
+    },
+    "fixRunner": "Runner verbinden oder neu starten",
+    "example": {
+      "title": "Lokales Git-Beispiel",
+      "hint": "Der Runner prüft lokale Git-Operationen in einem temporären Repository. Es gibt keine Modellaufrufe und keinen Push.",
+      "start": "Lokales Beispiel starten",
+      "again": "Lokales Beispiel erneut starten",
+      "resume": "Prüfung des lokalen Beispiels fortsetzen",
+      "running": "Lokales Beispiel läuft…",
+      "checked": "Zuletzt geprüft am {{time}}.",
+      "ok": "Lokales Git-Beispiel erfolgreich.",
+      "offline": "Die Verbindung zum Runner wurde unterbrochen. Starte ihn neu oder verbinde ihn erneut.",
+      "git": "Installiere Git auf dem Runner und starte ihn neu.",
+      "failed": "Das Git-Beispiel ist fehlgeschlagen. Prüfe die Schreibrechte des Runners im Arbeitsverzeichnis und versuche es erneut.",
+      "upgrade": "Installiere das aktuelle Runner-Paket für das lokale Beispiel."
+    },
+    "real": {
+      "title": "Agentenlauf",
+      "hint": "Verwende eine Code-Karte mit verknüpftem Repository und angemeldetem Agenten. Ein echter Lauf kann Modellguthaben verbrauchen.",
+      "open": "Projektboard öffnen"
+    }
   }
 }

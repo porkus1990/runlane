@@ -6,6 +6,7 @@ import { createFakeExecutor } from '@werkbank/runner-core';
 import { createSandbox } from '@werkbank/runner-core/testing/git';
 import { expect, test } from 'vitest';
 import { buildApp } from '../app.ts';
+import { hashToken, randomToken } from '../auth/tokens.ts';
 import { loadConfig } from '../config.ts';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { reserveExternal, unresolved } from '../runs/external.ts';
@@ -46,7 +47,7 @@ test('a cold restore retains pending effects and can resume work from a separate
     expect(r.statusCode, r.body).toBeLessThan(300);
     return r.json();
   };
-  const { columns } = await post('projects', { slug: 'demo', name: 'Demo' });
+  const { project, columns } = await post('projects', { slug: 'demo', name: 'Demo' });
   await post('projects/demo/repos', { provider: 'local', name: 'demo', local_path: box.remote });
   const createCard = async (title: string) =>
     (
@@ -63,10 +64,17 @@ test('a cold restore retains pending effects and can resume work from a separate
     { type: 'github', name: 'Test', config: {}, secret },
     'system',
   );
+  const token = src.ctx.repos.apiTokens.create({
+    name: 'Test Linux',
+    project_id: project.id,
+    hash: hashToken(randomToken()),
+    scopes: ['runner'],
+    expires_at: null,
+  });
   const host = src.ctx.repos.runners.create({
     name: 'one',
     kind: 'remote',
-    token_id: null,
+    token_id: token.id,
     capabilities: { executors: ['fake'], os: 'linux', tools: [], labels: [] },
     limits: { max_parallel: 1, resources: {} },
   });
@@ -137,4 +145,4 @@ test('a cold restore retains pending effects and can resume work from a separate
   } finally {
     await agent.stop();
   }
-});
+}, 45_000);

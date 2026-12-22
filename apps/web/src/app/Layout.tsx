@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Notice } from './notice.ts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useMatches, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Language } from '../components/Language.tsx';
@@ -11,9 +11,8 @@ import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
-import { useServerEvent } from '../lib/events.ts';
 import { projectsQuery } from '../board/api.ts';
-import { attention, workspaceQuery } from '../board/workspace.ts';
+import { countQuery } from '../board/workspace.ts';
 import { useLiveBoard } from '../board/live.ts';
 import { navEntries } from './pages.ts';
 
@@ -35,18 +34,11 @@ export function Layout() {
   const projectList = useQuery(projectsQuery);
   const projects = projectList.data ?? [];
   const count = useQuery({
-    ...workspaceQuery,
-    refetchInterval: (query) =>
-      query.state.data?.cards.some((c) => c.status === 'queued') ? 15000 : false,
-  }).data?.cards.filter(attention).length;
-  const client = useQueryClient();
+    ...countQuery,
+    refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
+  }).data?.count;
   const navigate = useNavigate();
   useLiveBoard();
-  useServerEvent(
-    'runner',
-    () => void client.invalidateQueries({ queryKey: workspaceQuery.queryKey }),
-  );
-  useServerEvent('run', () => void client.invalidateQueries({ queryKey: workspaceQuery.queryKey }));
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
     onSuccess: () => location.assign('/login'),

@@ -1,0 +1,84 @@
+import type { ColumnRole } from './entities/column.ts';
+import type { RunStatus } from './entities/run.ts';
+
+export interface WorkCard {
+  id: string;
+  project_id: string;
+  title: string;
+  ref: string;
+  status: RunStatus | null;
+  role: ColumnRole;
+  pending: boolean;
+  queueReason?: 'offline' | 'busy' | 'budget' | 'paused';
+  scheduled: boolean;
+  blocked: boolean;
+  accepted?: boolean;
+  hint?: string | null;
+  missingRunner?: boolean;
+  missingBody: boolean;
+  missingRepo: boolean;
+}
+export function attention(
+  c: WorkCard,
+): 'unstarted' | 'question' | 'approval' | 'failed' | 'review' | 'waiting' | 'blocked' | null {
+  if (c.status === 'queued' && c.queueReason) return 'waiting';
+  if (c.pending) return null;
+  if (c.blocked) return 'unstarted';
+  if (c.status === 'needs_input') return 'question';
+  if (c.status === 'awaiting_approval') return 'approval';
+  if (c.status && ['claimed', 'preparing', 'running', 'queued'].includes(c.status)) return null;
+  if (c.role === 'done') return null;
+  if (c.status === 'failed' || c.status === 'timed_out') return 'failed';
+  if (c.role === 'review' || c.role === 'waiting' || c.role === 'blocked') return c.role;
+  return null;
+}
+
+// Keep uncommon flags named. Positional fields are the same in every row.
+export type WorkRow = [
+  id: string,
+  project: string,
+  ref: string,
+  title: string,
+  role: ColumnRole,
+  status: RunStatus | null,
+  flags: Partial<Omit<WorkCard, 'id' | 'project_id' | 'ref' | 'title' | 'role' | 'status'>>,
+];
+
+export function packWork({
+  id,
+  project_id,
+  ref,
+  title,
+  role,
+  status,
+  ...flags
+}: WorkCard): WorkRow {
+  return [
+    id,
+    project_id,
+    ref,
+    title,
+    role,
+    status,
+    Object.fromEntries(Object.entries(flags).filter(([, v]) => v !== null && v !== false)),
+  ];
+}
+export function unpackWork([id, project_id, ref, title, role, status, flags]: WorkRow): WorkCard {
+  return {
+    id,
+    project_id,
+    ref,
+    title,
+    role,
+    status,
+    pending: false,
+    scheduled: false,
+    blocked: false,
+    accepted: false,
+    hint: null,
+    missingRunner: false,
+    missingRepo: false,
+    missingBody: false,
+    ...flags,
+  };
+}

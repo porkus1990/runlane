@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ApiCard } from '../../board/types.ts';
+import type { BoardCard } from '../../board/types.ts';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
 
 const KIND_ICONS = {
@@ -26,7 +26,7 @@ const CHECK_STYLES = {
 } as const;
 
 /** The content of a card; also used as the copy that follows the pointer while dragging. */
-export function CardFace({ card, blocked }: { card: ApiCard; blocked: boolean }) {
+export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean }) {
   const { t } = useTranslation('board');
   const stopped = useQuery({
     ...workspaceQuery,
@@ -87,7 +87,7 @@ export const CardTile = memo(function CardTile({
   blocked,
   onOpen,
 }: {
-  card: ApiCard;
+  card: BoardCard;
   blocked: boolean;
   canEdit: boolean;
   onOpen: (ref: string) => void;

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@werkbank/shared';
 import { boardQuery, useMoveCard } from '../../board/api.ts';
-import type { ApiCard } from '../../board/types.ts';
+import type { BoardCard } from '../../board/types.ts';
 import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
 import { Dialog } from '../Dialog.tsx';
 import { Button } from '../Button.tsx';
@@ -14,7 +14,7 @@ export function QuickActions({
   close,
   open,
 }: {
-  card: ApiCard;
+  card: BoardCard;
   close: () => void;
   open: () => void;
 }) {

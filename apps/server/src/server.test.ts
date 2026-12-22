@@ -111,7 +111,7 @@ describe('API tokens', () => {
       method: 'POST',
       url: '/api/api-tokens',
       cookies: await loginOwner(app),
-      payload: { name: 't', scopes },
+      payload: { name: 't', scopes, allow_global: scopes.includes('runner') },
     });
     expect(response.statusCode).toBe(201);
     const { secret, token } = response.json();

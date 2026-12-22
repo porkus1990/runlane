@@ -129,6 +129,7 @@ test('only the logged-in owner from the own page connects', async () => {
   const { secret: token } = await api('POST', '/api/api-tokens', {
     name: 'alles',
     scopes: ['api:read', 'api:write', 'runner'],
+    allow_global: true,
   });
   const refused = async (headers: Record<string, string>) => connect(runId, headers).status;
 

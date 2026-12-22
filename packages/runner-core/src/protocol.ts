@@ -77,6 +77,11 @@ export const wireToServerSchema = z.union([
   runnerToServerSchema,
   workspaceMessageSchema,
   scanResultMessageSchema,
+  z.object({
+    type: z.literal('example_result'),
+    request_id: z.uuid(),
+    reason: z.enum(['ok', 'git', 'failed']),
+  }),
   terminalOutputMessageSchema,
   terminalStateMessageSchema,
 ]);
@@ -86,6 +91,7 @@ export const wireToRunnerSchema = z.union([
   ackMessageSchema,
   terminalControlMessageSchema,
   scanMessageSchema,
+  z.object({ type: z.literal('example'), request_id: z.uuid() }),
 ]);
 export type WireToRunner = z.infer<typeof wireToRunnerSchema>;
 

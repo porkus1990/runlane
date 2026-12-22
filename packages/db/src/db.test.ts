@@ -46,6 +46,7 @@ describe('migrations', () => {
         'project_repos',
         'projects',
         'run_events',
+        'runner_pairings',
         'runners',
         'runs',
         'secrets',

@@ -19,5 +19,6 @@ export async function ensureOwner(ctx: AppContext, log: FastifyBaseLogger): Prom
   }
   ctx.setupToken = setupToken ?? randomToken();
   // In the URL fragment, so the token never reaches a request log.
+  if (process.send && process.env.WERKBANK_SOLO_LAUNCHER === '1') return;
   log.warn(`Ersteinrichtung: ${publicUrl}/setup#token=${ctx.setupToken}`);
 }

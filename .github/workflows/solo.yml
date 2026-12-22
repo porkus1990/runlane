@@ -1,0 +1,27 @@
+name: Solo package checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  solo:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @werkbank/web build
+      - run: pnpm --filter @werkbank/runner build
+      - run: node --test deploy/solo/verify.test.mjs deploy/enterprise/check-alerts.test.mjs
+      - run: node deploy/solo/package.mjs test-results/packaged
+      - shell: bash
+        run: node deploy/solo/smoke.mjs test-results/packaged/*.tar.gz

@@ -16,10 +16,20 @@ import { Elapsed } from '../run/Elapsed.tsx';
 export type Entry = RunSummary & { card: CardRef; activity?: 'tests' | 'editing' };
 export const active = {
   queryKey: ['runs', 'active'],
-  queryFn: () =>
-    api<{ runs: Entry[] }>(
-      '/runs?limit=500&status=queued&status=running&status=claimed&status=preparing&status=needs_input&status=awaiting_approval',
-    ).then((r) => r.runs),
+  queryFn: async ({ signal }: { signal: AbortSignal }) => {
+    const runs: Entry[] = [];
+    let offset: number | null = 0;
+    do {
+      const data: { runs: Entry[]; next?: number | null } = await api(
+        '/runs?limit=500&status=queued&status=running&status=claimed&status=preparing&status=needs_input&status=awaiting_approval&view=active&offset=' +
+          offset,
+        { signal },
+      );
+      runs.push(...data.runs);
+      offset = data.next ?? null;
+    } while (offset !== null);
+    return runs;
+  },
 };
 const signals = {
   unstarted: ['red', 'CircleAlert', 'solve'],
@@ -205,7 +215,7 @@ export function Overview({
     </>
   );
 }
-export function Jobs() {
+export function Jobs({ showPause = true }: { showPause?: boolean }) {
   const { t } = useTranslation('workspace');
   const runs = useQuery(active);
   const workspace = useQuery(workspaceQuery);
@@ -215,7 +225,7 @@ export function Jobs() {
   const limit = data?.daily_budget_usd;
   return (
     <div className="panel">
-      {data?.paused && <p className="empty">{t('runs:paused')}</p>}
+      {showPause && data?.paused && <p className="empty">{t('runs:paused')}</p>}
       {!work.length && (
         <p className="empty">
           {runs.error
@@ -242,6 +252,9 @@ export function Jobs() {
               {limit != null && <em>{'/ ' + formatNumber(limit) + ' $'}</em>}
             </strong>
           </div>
+          {!!data.unknown_cost_runs && (
+            <small>{t('automation:unknownCost', { amount: data.unknown_cost_runs })}</small>
+          )}
           {limit != null && limit > 0 && (
             <div className="bar">
               <i

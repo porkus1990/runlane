@@ -1,14 +1,10 @@
-/**
- * Setup assistant for the first start (AP 6.5): owner, connection, runner, first project. The owner
- * is created on `/setup` before it; every other step can be skipped. It can be reopened any time.
- */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import type { Project, PublicConnection } from '@werkbank/shared';
-import { useState, type ComponentType, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-router';
+import type { Project, ProjectRepo, PublicConnection } from '@werkbank/shared';
+import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineRoute } from '../app/route.ts';
-import { boardQuery, projectsQuery } from '../board/api.ts';
+import { projectsQuery } from '../board/api.ts';
 import { slugify } from '../board/slug.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';
@@ -17,11 +13,13 @@ import { Select } from '../components/Select.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
 import connectionsSection from '../settings/connections.tsx';
-import runnersSection from '../settings/runners.tsx';
+import { Runners } from '../settings/runners.tsx';
+import type { Candidate } from '../components/import/types.ts';
+import { readProgress, writeProgress } from '../components/onboarding/progress.ts';
 
 import { Verify } from '../components/onboarding/Verify.tsx';
 
-const STEPS = ['owner', 'choice', 'connection', 'runner', 'project', 'verify'] as const;
+const STEPS = ['owner', 'choice', 'connection', 'project', 'runner', 'verify'] as const;
 type Mode = 'local' | 'github';
 const modeKey = (id: string) => 'werkbank.onboarding.mode.' + id;
 function readMode(id: string): Mode {
@@ -31,7 +29,6 @@ function readMode(id: string): Mode {
     return 'github';
   }
 }
-type Step = (typeof STEPS)[number];
 
 /** Own query keys: the settings sections cache the same endpoints in their own shape. */
 function useConnections() {
@@ -77,16 +74,20 @@ function Connection() {
   );
 }
 
-function Runner() {
+function Runner({ project }: { project?: Project }) {
   const { t } = useTranslation('onboarding');
-  const Section = runnersSection.component;
   return (
     <>
       <p className="text-muted">{t('runner.text')}</p>
       <Link to="/help/runner" className="text-accent underline">
         {t('runner.help')}
       </Link>
-      <Section />
+      {!project && (
+        <Link to="/welcome/project" className="text-accent underline">
+          {t('runner.chooseProject')}
+        </Link>
+      )}
+      <Runners projectId={project?.id} />
     </>
   );
 }
@@ -100,7 +101,15 @@ interface NewProject {
   mode: Mode;
 }
 
-function FirstProject({ mode }: { mode: Mode }) {
+function FirstProject({
+  mode,
+  existing,
+  accountId,
+}: {
+  mode: Mode;
+  existing?: Project;
+  accountId: string;
+}) {
   const { t } = useTranslation('onboarding');
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -112,9 +121,26 @@ function FirstProject({ mode }: { mode: Mode }) {
   const [repository, setRepository] = useState('');
   const [branch, setBranch] = useState('main');
   /** Set once the project exists, so that a rejected repository can be corrected and sent again. */
-  const [created, setCreated] = useState<Project | null>(null);
+  const [newProject, setCreated] = useState<Project>();
+  const created = newProject ?? existing;
+  const inFlight = useRef(false);
   const slug = ownSlug ?? slugify(name);
   const connection = connections.find((c) => c.id === connectionId) ?? connections[0];
+  const listed = useQuery({
+    queryKey: ['import-repos', connection?.id ?? ''],
+    queryFn: () =>
+      api<{ repos: Candidate[] }>(
+        `/import/repos?connection_id=${encodeURIComponent(connection?.id ?? '')}`,
+      ),
+    enabled: false,
+  });
+  const linked = useQuery({ ...projectReposQuery(created?.id ?? ''), enabled: !!created });
+  const selectRepo = (value: string) => {
+    const found = listed.data?.repos.find(({ repo }) => repo.key === value)?.repo;
+    if (!found || found.provider !== 'github') return;
+    setRepository(`${found.owner}/${found.name}`);
+    setBranch(found.default_branch);
+  };
 
   const create = useMutation({
     mutationFn: async (input: NewProject) => {
@@ -126,7 +152,9 @@ function FirstProject({ mode }: { mode: Mode }) {
         });
         project = answer.project;
         setCreated(project);
-        await client.invalidateQueries({ queryKey: projectsQuery.queryKey });
+        if (accountId) writeProgress(`project.${accountId}`, project.slug);
+        void navigate({ to: '/welcome/project', search: { project: project.slug }, replace: true });
+        void client.invalidateQueries({ queryKey: projectsQuery.queryKey });
       }
       if (input.mode === 'local' && input.repository) {
         await api(`/projects/${project.id}/repos`, {
@@ -154,12 +182,20 @@ function FirstProject({ mode }: { mode: Mode }) {
       }
       return project;
     },
-    onSuccess: (project) =>
-      void navigate({ to: '/welcome/verify', search: { project: project.slug } }),
+    onSuccess: (project) => {
+      if (accountId) writeProgress(`project.${accountId}`, project.slug);
+      void client.invalidateQueries({ queryKey: projectReposQuery(project.id).queryKey });
+      void navigate({ to: '/welcome/runner', search: { project: project.slug } });
+    },
+    onSettled: () => {
+      inFlight.current = false;
+    },
   });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (inFlight.current) return;
+    inFlight.current = true;
     create.mutate({
       mode,
       name: name.trim(),
@@ -173,10 +209,15 @@ function FirstProject({ mode }: { mode: Mode }) {
   return (
     <>
       <p className="text-muted">{t('project.text')}</p>
+      {linked.data?.length ? (
+        <p>{t('verify.repoLinked')}</p>
+      ) : linked.error ? (
+        <p role="alert">{errorText(t, linked.error)}</p>
+      ) : null}
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Field
           label={t('project.name')}
-          value={name}
+          value={created?.name ?? name}
           onChange={(e) => setName(e.target.value)}
           disabled={!!created}
           maxLength={100}
@@ -185,14 +226,14 @@ function FirstProject({ mode }: { mode: Mode }) {
         <Field
           label={t('project.slug')}
           hint={t('project.slugHint')}
-          value={slug}
+          value={created?.slug ?? slug}
           onChange={(e) => setOwnSlug(e.target.value.toLowerCase())}
           disabled={!!created}
           pattern="[a-z][a-z0-9\-]*"
           maxLength={40}
           required
         />
-        {mode === 'local' ? (
+        {linked.data?.length ? null : mode === 'local' ? (
           <Field
             label={t('project.localPath')}
             hint={t('project.localHint')}
@@ -204,7 +245,11 @@ function FirstProject({ mode }: { mode: Mode }) {
             <Select
               label={t('project.connection')}
               value={connection.id}
-              onChange={(e) => setConnectionId(e.target.value)}
+              onChange={(e) => {
+                setConnectionId(e.target.value);
+                setRepository('');
+                setBranch('main');
+              }}
             >
               {connections.map((each) => (
                 <option key={each.id} value={each.id}>
@@ -212,6 +257,43 @@ function FirstProject({ mode }: { mode: Mode }) {
                 </option>
               ))}
             </Select>
+            {connection.type === 'github' && (
+              <>
+                <Button
+                  variant="secondary"
+                  className="self-start"
+                  disabled={listed.isFetching}
+                  onClick={() => void listed.refetch()}
+                >
+                  {t(listed.isFetching ? 'common:loading' : 'project.listRepositories')}
+                </Button>
+                {listed.error && <p role="alert">{errorText(t, listed.error)}</p>}
+                {listed.data && (
+                  <Select
+                    label={t('project.availableRepositories')}
+                    value={
+                      listed.data.repos.find(
+                        ({ repo }) =>
+                          repo.provider === 'github' && `${repo.owner}/${repo.name}` === repository,
+                      )?.repo.key ?? ''
+                    }
+                    onChange={(event) => selectRepo(event.target.value)}
+                  >
+                    <option value="">{t('project.chooseRepository')}</option>
+                    {listed.data.repos
+                      .filter(({ archived }) => !archived)
+                      .map(
+                        ({ repo }) =>
+                          repo.provider === 'github' && (
+                            <option key={repo.key} value={repo.key}>
+                              {repo.owner}/{repo.name}
+                            </option>
+                          ),
+                      )}
+                  </Select>
+                )}
+              </>
+            )}
             <Field
               label={t('project.repository')}
               hint={t('project.repositoryHint')}
@@ -219,69 +301,70 @@ function FirstProject({ mode }: { mode: Mode }) {
               onChange={(e) => setRepository(e.target.value)}
               pattern="[A-Za-z0-9._\-]+(/[A-Za-z0-9._\-]+)+"
             />
-            <Field
-              label={t('project.branch')}
-              value={branch}
-              onChange={(e) => setBranch(e.target.value)}
-            />
           </>
         ) : (
           <p className="text-muted">{t('project.noConnection')}</p>
+        )}
+        {!linked.data?.length && (mode === 'local' || connection) && (
+          <Field
+            label={t('project.branch')}
+            value={branch}
+            onChange={(e) => setBranch(e.target.value)}
+          />
         )}
         {create.error && (
           <p role="alert" className="text-danger">
             {errorText(t, create.error)}
           </p>
         )}
-        <Button type="submit" className="self-start" disabled={create.isPending}>
-          {t(created ? 'project.retry' : 'project.submit')}
+        <Button
+          type="submit"
+          className="self-start"
+          disabled={create.isPending || (!!created && linked.isPending)}
+        >
+          {t(!created ? 'project.submit' : linked.data?.length ? 'next' : 'project.link')}
         </Button>
       </form>
     </>
   );
 }
 
-const CONTENT: Partial<Record<Step, ComponentType>> = {
-  owner: Owner,
-  connection: Connection,
-  runner: Runner,
-};
+const projectReposQuery = (id: string) => ({
+  queryKey: ['setup-project-repos', id],
+  queryFn: () =>
+    api<{ repos: ProjectRepo[] }>(`/projects/${encodeURIComponent(id)}/repos`).then(
+      (result) => result.repos,
+    ),
+});
 
-function Verification({ mode }: { mode: Mode }) {
+function Verification({
+  project,
+  accountId,
+  owner,
+}: {
+  project?: Project;
+  accountId: string;
+  owner: boolean;
+}) {
   const { t } = useTranslation('onboarding');
-  const projects = useQuery(projectsQuery);
-  const requested = new URLSearchParams(location.search).get('project');
-  const [selected, setSelected] = useState('');
-  const slug =
-    selected ||
-    projects.data?.find((p) => p.slug === requested)?.slug ||
-    projects.data?.[0]?.slug ||
-    '';
-  const board = useQuery({ ...boardQuery(slug), enabled: !!slug });
+  const repos = useQuery({ ...projectReposQuery(project?.id ?? ''), enabled: !!project });
   const connections = useConnections();
-  const repo = board.data?.repos.find((r) => r.provider === mode);
+  const repo = repos.data?.find((item) => item.primary) ?? repos.data?.[0];
   const checked = connections.data?.some(
-    (c) => c.type === 'github' && c.id === repo?.connection_id && c.status === 'ok',
+    (item) => item.id === repo?.connection_id && item.status === 'ok',
   );
   return (
     <>
-      <Select
-        label={t('verify.project')}
-        value={slug}
-        onChange={(e) => setSelected(e.target.value)}
-      >
-        {!slug && <option value="">{t('verify.noProject')}</option>}
-        {projects.data?.map((p) => (
-          <option value={p.slug} key={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </Select>
-      <p>{t(repo ? 'verify.repoLinked' : 'verify.repoMissing')}</p>
+      {repos.error && <p role="alert">{errorText(t, repos.error)}</p>}
+      {project && repos.isPending ? (
+        <p role="status">{t('common:loading')}</p>
+      ) : (
+        <p>{t(repo ? 'verify.repoLinked' : 'verify.repoMissing')}</p>
+      )}
       {repo && (
         <p className="text-sm text-muted">
           {t(
-            mode === 'local'
+            repo.provider === 'local'
               ? 'verify.localAccess'
               : checked
                 ? 'verify.githubChecked'
@@ -289,10 +372,22 @@ function Verification({ mode }: { mode: Mode }) {
           )}
         </p>
       )}
-      {(projects.error || board.error || connections.error) && (
-        <p role="alert">{errorText(t, projects.error ?? board.error ?? connections.error)}</p>
+      {project && !repo && repos.isSuccess && (
+        <Link
+          to="/welcome/project"
+          search={{ project: project.slug }}
+          className="text-accent underline"
+        >
+          {t('project.link')}
+        </Link>
       )}
-      <Verify />
+      <Verify
+        key={project?.id ?? ''}
+        projectSlug={project?.slug ?? ''}
+        projectId={project?.id ?? ''}
+        userId={owner ? accountId : ''}
+        repoLinked={!!repo}
+      />
     </>
   );
 }
@@ -303,16 +398,28 @@ function Welcome() {
   const navigate = useNavigate();
   const me = useQuery(meQuery);
   const [selectedMode, setMode] = useState<Mode | null>(null);
-  const mode = selectedMode ?? readMode(me.data?.id ?? '');
+  const accountId = me.data?.id ?? '';
+  const mode = selectedMode ?? readMode(accountId);
+  const projects = useQuery(projectsQuery);
+  const search = useLocation({ select: (location) => location.searchStr });
+  const requested = new URLSearchParams(search).get('project') ?? '';
+  const existing = projects.data?.find((project) => project.slug === requested);
+  const last = readProgress(`project.${accountId}`, '');
+  const step = STEPS.find((each) => each === param) ?? 'owner';
+  const project =
+    existing ?? projects.data?.find((item) => item.slug === last) ?? projects.data?.[0];
+  const searchProject = requested || project?.slug;
+  const carriedSearch = searchProject ? { project: searchProject } : {};
   const active = STEPS.filter(
     (s) => s !== 'connection' || mode === 'github' || param === 'connection',
   );
-  const step = STEPS.find((each) => each === param) ?? 'owner';
   const index = active.indexOf(step);
   const next = active[index + 1];
   const hasConnection = !!useConnections().data?.length;
-  const done = step === 'owner' || (step === 'connection' && hasConnection);
-  const Content = CONTENT[step];
+  const done =
+    step === 'owner' ||
+    (step === 'connection' && hasConnection) ||
+    (step === 'runner' && !!project);
   const choose = (value: Mode) => {
     setMode(value);
     if (me.data) {
@@ -322,7 +429,7 @@ function Welcome() {
         /* Optional preference. */
       }
     }
-    void navigate({ to: value === 'github' ? '/welcome/connection' : '/welcome/runner' });
+    void navigate({ to: value === 'github' ? '/welcome/connection' : '/welcome/project' });
   };
 
   return (
@@ -334,6 +441,13 @@ function Welcome() {
             <li key={each}>
               <Link
                 to={`/welcome/${each}`}
+                search={
+                  each === 'project'
+                    ? step === 'project' && requested
+                      ? { project: requested }
+                      : {}
+                    : carriedSearch
+                }
                 aria-current={each === step ? 'step' : undefined}
                 className={`flex min-h-11 items-center rounded-control border px-3 text-sm ${
                   each === step ? 'border-accent font-medium' : 'border-border text-muted'
@@ -347,9 +461,39 @@ function Welcome() {
       </nav>
       <Panel className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">{t(`${step}.title`)}</h2>
-        {Content && <Content />}
-        {step === 'project' && <FirstProject mode={mode} />}
-        {step === 'verify' && <Verification mode={mode} />}
+        {step === 'owner' && <Owner />}
+        {step === 'connection' && <Connection />}
+        {step === 'project' && (!requested || !projects.isPending) && (
+          <FirstProject mode={mode} existing={existing} accountId={accountId} />
+        )}
+        {(step === 'runner' || step === 'verify') && (
+          <>
+            {projects.error && <p role="alert">{errorText(t, projects.error)}</p>}
+            <Select
+              label={t('verify.project')}
+              value={project?.slug ?? ''}
+              onChange={(event) => {
+                if (accountId) writeProgress(`project.${accountId}`, event.target.value);
+                void navigate({
+                  to: `/welcome/${step}`,
+                  search: { project: event.target.value },
+                  replace: true,
+                });
+              }}
+            >
+              {!project && <option value="">{t('verify.noProject')}</option>}
+              {projects.data?.map((item) => (
+                <option key={item.id} value={item.slug}>
+                  {item.name}
+                </option>
+              ))}
+            </Select>
+          </>
+        )}
+        {step === 'runner' && <Runner key={project?.id ?? ''} project={project} />}
+        {step === 'verify' && (
+          <Verification project={project} accountId={accountId} owner={me.data?.role === 'owner'} />
+        )}
         {step === 'choice' && (
           <div className="flex flex-wrap gap-2">
             <Link
@@ -374,6 +518,7 @@ function Welcome() {
         {next ? (
           <Link
             to={`/welcome/${next}`}
+            search={next === 'project' ? {} : carriedSearch}
             className="flex min-h-11 items-center rounded-control bg-accent px-4 font-medium text-accent-text"
           >
             {t(done ? 'next' : 'skip')}

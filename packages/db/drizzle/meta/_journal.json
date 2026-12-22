@@ -15,6 +15,13 @@
       "when": 1797354719443,
       "tag": "0001_access",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797926834199,
+      "tag": "0002_runner_pairings",
+      "breakpoints": true
     }
   ]
 }

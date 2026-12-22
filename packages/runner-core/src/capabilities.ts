@@ -44,16 +44,30 @@ export async function detectCapabilities(
   const found = await Promise.all(
     executors.map(async (executor) => {
       const detected = await executor.detect().catch(() => null);
-      return detected?.installed ? { id: executor.id, models: await modelsOf(executor) } : null;
+      return detected?.installed
+        ? {
+            id: executor.id,
+            authenticated: detected.authenticated,
+            models: await modelsOf(executor),
+          }
+        : null;
     }),
   );
   const installed = found.filter((entry) => entry !== null);
   return {
     executors: installed.map((entry) => entry.id),
     models: Object.fromEntries(installed.map((entry) => [entry.id, entry.models])),
+    agent_auth: Object.fromEntries(
+      installed
+        .filter(({ id }) => id !== 'fake')
+        .map(({ id, authenticated }) => [
+          id,
+          authenticated === null ? 'unknown' : authenticated ? 'ready' : 'missing',
+        ]),
+    ),
     os: process.platform,
     // `read-only`: this runner honours read-only runs (import analyses).
-    tools: [...TOOLS.filter((tool) => onPath(tool)), READ_ONLY_CAPABILITY],
+    tools: [...TOOLS.filter((tool) => onPath(tool)), READ_ONLY_CAPABILITY, 'local-example'],
     labels,
   };
 }

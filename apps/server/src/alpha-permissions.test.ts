@@ -42,7 +42,11 @@ async function createToken(cookies: Record<string, string>, scopes: string[]) {
     method: 'POST',
     url: '/api/api-tokens',
     cookies,
-    payload: { name: 'synthetic-alpha-permission-token', scopes },
+    payload: {
+      name: 'synthetic-alpha-permission-token',
+      scopes,
+      allow_global: scopes.includes('runner'),
+    },
   });
   expect(reply.statusCode).toBe(201);
   return { authorization: `Bearer ${reply.json().secret as string}` };

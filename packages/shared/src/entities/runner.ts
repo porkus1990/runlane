@@ -10,6 +10,8 @@ export const runnerCapabilitiesSchema = z.object({
   /** Available programs, e.g. `git`, `gh`, `herdr`, `tmux`, `docker`, `flutter`. */
   tools: z.array(z.string()),
   labels: z.array(z.string()),
+  /** Sign-in as observed on the runner. Older runners may omit this. */
+  agent_auth: z.record(z.string(), z.enum(['ready', 'missing', 'unknown'])).optional(),
 });
 export type RunnerCapabilities = z.infer<typeof runnerCapabilitiesSchema>;
 

@@ -7,6 +7,7 @@ services:
     image: werkbank:local
     restart: unless-stopped
     environment:
+      WERKBANK_TEAM: '${WERKBANK_TEAM:-0}'
       WERKBANK_PUBLIC_URL: https://${WERKBANK_DOMAIN:?WERKBANK_DOMAIN fehlt}
       WERKBANK_MASTER_KEY: ${WERKBANK_MASTER_KEY:-}
       # Caddy is the only way in (no published port) and has a private address: rate limits count

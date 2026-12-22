@@ -68,3 +68,61 @@ test('a connection is stored, shown masked and deleted', async ({ page }) => {
   await item.getByRole('button', { name: 'Löschen' }).click();
   await expect(page.getByText('Noch keine gespeicherten API-Zugänge.')).toBeVisible();
 });
+
+test('connector checks show failure, credential replacement clears the check and revoke removes access', async ({
+  page,
+}) => {
+  const entry = {
+    id: 'test-connector',
+    type: 'notion',
+    name: 'Team-Wiki',
+    config: {},
+    status: 'unchecked',
+    scopes: [],
+    secret_hint: 'notion_…old1',
+    last_checked_at: null as string | null,
+  };
+  let removed = false;
+  let reply = 'invalid_token';
+  await page.route('**/api/connections', (route) =>
+    route.fulfill({ json: { connections: removed ? [] : [entry] } }),
+  );
+  await page.route('**/api/connections/test-connector/check', (route) => {
+    entry.config = { last_check: { code: reply, scopes: [], missing: [] } };
+    entry.status = reply === 'ok' ? 'ok' : 'error';
+    entry.last_checked_at = new Date().toISOString();
+    return route.fulfill({ json: { connection: entry } });
+  });
+  await page.route('**/api/connections/test-connector', (route) => {
+    if (route.request().method() === 'DELETE') {
+      removed = true;
+      return route.fulfill({ status: 204 });
+    }
+    expect(route.request().postDataJSON().secret).toBe('synthetic-replacement');
+    entry.status = 'unchecked';
+    entry.last_checked_at = null;
+    entry.config = {};
+    entry.secret_hint = 'synt…ment';
+    return route.fulfill({ json: { connection: entry } });
+  });
+  await page.goto('/integrations');
+  await page.getByRole('button', { name: /Notion ·/ }).click();
+  const item = page.getByRole('listitem', { name: 'Team-Wiki' });
+  await expect(item).toContainText('Bot-Profil prüfen');
+  await expect(item).toContainText('Für diese Verbindung nicht verfügbar');
+  await item.getByRole('button', { name: 'Prüfen' }).click();
+  await expect(item).toContainText('ungültig oder abgelaufen');
+  await expect(item).toContainText('Zuletzt geprüft am');
+  await item.getByRole('button', { name: 'Geheimnis ersetzen' }).click();
+  await item.getByLabel('Neues Geheimnis').fill('synthetic-replacement');
+  await item.getByRole('button', { name: 'Speichern' }).click();
+  await expect(item).toContainText('Noch keine abgeschlossene Prüfung');
+  await expect(item).not.toContainText('synthetic-replacement');
+  reply = 'ok';
+  await item.getByRole('button', { name: 'Prüfen' }).click();
+  await expect(item).toContainText('Zuletzt geprüft am');
+  await expect(item).not.toContainText('ungültig oder abgelaufen');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await item.getByRole('button', { name: 'Löschen' }).click();
+  await expect(item).toHaveCount(0);
+});

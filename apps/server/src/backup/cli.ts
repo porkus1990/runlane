@@ -1,6 +1,7 @@
 /** `werkbank backup` and `werkbank restore` (`pnpm backup`, `pnpm restore`). */
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { lockServer } from '@werkbank/db/server-lock';
 import { loadConfig } from '../config.ts';
 import { createBackup } from './create.ts';
 import { KEY_FILE, listBackups } from './files.ts';
@@ -29,12 +30,18 @@ export async function backupCommand(
 ): Promise<number> {
   try {
     const config = loadConfig(env);
-    if (command === 'restore')
-      return restore(
-        args.filter((a) => a !== '--require-key'),
-        config,
-        args.includes('--require-key'),
-      );
+    if (command === 'restore') {
+      const unlock = lockServer(config.dataDir);
+      try {
+        return restore(
+          args.filter((a) => a !== '--require-key'),
+          config,
+          args.includes('--require-key'),
+        );
+      } finally {
+        unlock();
+      }
+    }
 
     let withKey = false;
     let backupDir = config.backupDir;

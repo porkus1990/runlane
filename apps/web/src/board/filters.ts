@@ -1,9 +1,10 @@
 /** Filters of the board page; applied in the browser to the loaded cards. */
 import type { CardKind, CardPriority, ColumnRole } from '@werkbank/shared';
-import type { ApiCard } from './types.ts';
+import type { BoardCard } from './types.ts';
 
 export interface Filters {
   q: string;
+  matchedIds?: ReadonlySet<string>;
   label: string;
   kind: CardKind | '';
   priority: CardPriority | '';
@@ -21,10 +22,12 @@ export const NO_FILTERS: Filters = {
   agentOnly: false,
 };
 
-export function matches(card: ApiCard, filters: Filters): boolean {
+export function matches(card: BoardCard, filters: Filters): boolean {
   const needle = filters.q.trim().toLowerCase();
   return (
-    (!needle || [card.ref, card.title, card.body].some((t) => t.toLowerCase().includes(needle))) &&
+    (!needle ||
+      filters.matchedIds?.has(card.id) ||
+      [card.ref, card.title, card.body ?? ''].some((t) => t.toLowerCase().includes(needle))) &&
     (!filters.label || card.labels.includes(filters.label)) &&
     (!filters.kind || card.kind === filters.kind) &&
     (!filters.priority || card.priority === filters.priority) &&

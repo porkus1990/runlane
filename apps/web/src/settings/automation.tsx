@@ -18,6 +18,7 @@ export function useSave() {
     onSuccess: (state) => {
       client.setQueryData(automationQuery.queryKey, state);
       void client.invalidateQueries({ queryKey: ['projects', 'workspace'] });
+      void client.invalidateQueries({ queryKey: ['projects', 'counts'] });
     },
   });
 }
@@ -105,6 +106,11 @@ function AutomationSettings() {
       {pause.error && <p role="alert">{errorText(t, pause.error)}</p>}
       <p className="text-sm">
         {t('spent', { amount: formatCost(spent_today_usd) })}
+        {!!state.data.unknown_cost_runs && (
+          <span className="block text-warning">
+            {t('unknownCost', { amount: state.data.unknown_cost_runs })}
+          </span>
+        )}
         {budget_exhausted ? (
           <span className="block text-danger">{t('exhausted')}</span>
         ) : (

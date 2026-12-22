@@ -110,7 +110,11 @@ export function authorizeProject(ctx: AppContext, request: FastifyRequest, auth:
   const method = request.method === 'HEAD' ? 'GET' : request.method;
   if (auth.kind === 'session' && personal.has(path)) return;
   if (method === 'GET' && shared.has(path)) return;
-  if (auth.kind === 'token' && path === '/api/runners/ws' && auth.token.scopes.includes('runner'))
+  if (
+    auth.kind === 'token' &&
+    ['/api/runners/ws', '/api/runners/session'].includes(path) &&
+    auth.token.scopes.includes('runner')
+  )
     return;
   const denied = new AppError(403, 'auth.forbidden', 'Keine Projektberechtigung.');
   const key = method + ' ' + path;

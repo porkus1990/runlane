@@ -11,18 +11,29 @@ let source: EventSource | null = null;
 function subscribe(handler: Handler): () => void {
   handlers.add(handler);
   if (!source) {
-    source = new EventSource('/api/events');
+    const stream = new EventSource('/api/events');
+    source = stream;
     let connected = false;
     source.onopen = () => {
       // Events sent while the connection was down are lost, so reload everything.
-      if (connected) void queryClient.invalidateQueries();
+      if (connected) {
+        // Do not let an old request finish after the catch-up request.
+        void queryClient.cancelQueries().then(() => {
+          if (source === stream) return queryClient.invalidateQueries();
+        });
+      }
       connected = true;
     };
     source.onerror = () => {
-      if (source?.readyState !== EventSource.CLOSED) return;
+      // A revoked session closes the event stream before the reconnect attempt.
+      if (source !== stream) return;
       void fetch('/api/auth/me', { cache: 'no-store' })
         .then((response) => {
-          if (response.status === 401) location.replace('/login');
+          if (source === stream && response.status === 401) {
+            stream.close();
+            queryClient.clear();
+            location.replace('/login');
+          }
         })
         .catch(() => {});
     };

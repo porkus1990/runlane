@@ -4,18 +4,20 @@ The embedded runner runs in the server process. A separate runner opens its own 
 
 ## Connect a separate runner
 
-1. In [Settings](/settings) → Runners, generate a unique token. It is shown once.
-2. Build the runner from the checkout with `pnpm --filter @werkbank/runner build`. Copy `apps/runner/dist/werkbank-runner.mjs` to the target machine.
-3. On Linux or WSL with systemd enabled, run:
+1. In [Settings](/settings) → Runners, download the package for the server version and, if needed, the Linux runner account setup.
+2. Configure the dedicated service account on the target machine. When it shares the server machine, run `sudo bash runner-account.sh /path/to/server-data` with the actual server data directory and any separate key, backup and private project directories. Install Git and the agent CLI for the runner account.
+3. Copy the package to the target machine and run the installer as the runner account, on Linux or WSL with systemd enabled:
 
 ```bash
 node werkbank-runner.mjs runner install --server https://werkbank.example.org
 systemctl --user status werkbank-runner
 ```
 
-The installer prompts for a token or reads `WERKBANK_RUNNER_TOKEN`. It stores the token in `~/.config/werkbank-runner/token`. The service captures the installer's PATH and Node location, so reinstall after changing them. Set service environment variables in `~/.config/werkbank-runner/env`. Install and sign in to [Claude](/help/claude) or [Codex](/help/codex) as that user. Use a separate unprivileged user when [isolating server secrets](/help/sicherheit).
+In the runner settings, enter the device code shown in the terminal. Check the device and select its project, then confirm the pairing within five minutes. The installer stores the credential in `~/.config/werkbank-runner/credential` under the runner account. Use `runner install --re-pair` to pair again. Use `runner unpair` or revoke the credential in runner settings to disconnect.
 
-Check [Agents](/agents) or [System](/system) for reachability and reported executors. On the runner, `journalctl --user -u werkbank-runner` shows service messages. To disable the runner, stop its service and revoke its token. Rebuild and reinstall an outdated runner while keeping its token.
+With manual access, the browser shows the token once. Run `runner install --manual-token` and paste it at the hidden terminal prompt. Older installers prompt for the token without that flag.
+
+The service captures the installer's PATH and Node location, so reinstall after changing them. Set service environment variables in `~/.config/werkbank-runner/env`. Sign in to [Claude](/help/claude) or [Codex](/help/codex) as the runner account. Check [Agents](/agents) or [System](/system) for reachability and reported executors. On the runner, `journalctl --user -u werkbank-runner` shows service messages.
 
 ## Platforms and terminals
 

@@ -228,7 +228,7 @@ function Agents() {
               {t('home:desk.active')}
             </Link>
           </h2>
-          <Jobs />
+          <Jobs showPause={false} />
         </section>
         <section>
           <h2>

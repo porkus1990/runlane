@@ -19,22 +19,56 @@
     "offline": "Offline"
   },
   "add": {
-    "title": "Weiteren Rechner anbinden",
-    "hint": "Jeder Runner braucht ein eigenes Token. Zuerst das Programm im Ordner der Runlane bauen (apps/runner/dist/werkbank-runner.mjs), auf den anderen Rechner kopieren und dort installieren (Linux oder WSL, Node ab 22.18).",
+    "title": "Manueller Zugang für ältere Runner",
+    "hint": "Diese Option ist für Runner ohne Gerätekopplung. Der Zugang läuft nach {{days}} Tagen ab. Ältere Installer fragen das Token ohne --manual-token ab.",
     "name": "Name des Runners",
     "create": "Token erzeugen",
-    "once": "Das Token wird nur jetzt angezeigt.",
+    "once": "Das Token wird einmalig angezeigt. Füge es nur in die verdeckte Eingabe im Terminal ein.",
     "build": "Baubefehl",
     "command": "Installationsbefehl",
-    "token": "Token"
+    "token": "Token",
+    "hide": "Token ausblenden"
   },
   "copy": "{{label}} kopieren",
   "copied": "Kopiert",
   "revoke": "Token „{{name}}“ widerrufen",
   "confirmRevoke": "Token „{{name}}“ widerrufen? Der Runner wird getrennt.",
   "errors": {
-    "token_required": "Runner brauchen ein API-Token mit dem Recht „runner“."
+    "token_required": "Runner brauchen ein API-Token mit dem Recht „runner“.",
+    "pairing_expired": "Der Gerätecode ist ungültig, abgelaufen oder bereits verwendet. Fordere im Terminal einen neuen Code an.",
+    "pairing_version": "Lade den Runner für diese Serverversion und starte die Installation erneut.",
+    "pairing_unavailable": "Die Gerätekopplung ist derzeit nicht verfügbar.",
+    "pairing_approved": "Dieses Gerät wurde bereits bestätigt. Prüfe das Terminal.",
+    "global_confirmation": "Bestätige vor dem Erstellen den Zugriff auf alle Projekte.",
+    "pairing_https": "Verwende HTTPS oder localhost für die Gerätekopplung.",
+    "team_scope": "Team-Runner brauchen ein Projekt und ein Ablaufdatum.",
+    "example_scope": "Wähle einen gültigen Runner dieses Projekts.",
+    "example_busy": "Zu viele Testläufe. Versuche es in einer Minute erneut."
   },
   "project": "Projektzugriff",
-  "globalAccess": "Alle Projekte"
+  "globalAccess": "Alle Projekte",
+  "pair": {
+    "title": "Runner koppeln",
+    "download": "Runner {{version}} herunterladen",
+    "packageUnavailable": "Das Runner-Paket ist auf diesem Server nicht verfügbar. Lass dir vom Betreiber den Runner für diese Serverversion geben.",
+    "code": "Gerätecode",
+    "codeHint": "Führe den Installationsbefehl auf dem Runner aus und gib den im Terminal angezeigten Code ein.",
+    "inspect": "Gerätecode prüfen",
+    "details": "Gerät zur Bestätigung",
+    "device": "Gerät {{name}} · Runner {{version}}",
+    "deadline": "Code gültig bis {{time}}",
+    "approve": "Gerät koppeln",
+    "approveProject": "Mit {{name}} koppeln",
+    "reject": "Kopplung abbrechen",
+    "approveDone": "Gerät bestätigt. Der Runner stellt die Verbindung im Terminal fertig.",
+    "rejectDone": "Kopplung abgebrochen. Starte den Installer erneut, um es noch einmal zu versuchen.",
+    "downloadAccount": "Einrichtung des Linux-Runner-Kontos herunterladen"
+  },
+  "chooseProject": "Projekt auswählen",
+  "allowGlobal": "Ich erlaube diesem Runner den Zugriff auf alle Projekte.",
+  "copyFailed": "Wähle den Text aus, um ihn zu kopieren.",
+  "accessTitle": "Runner-Zugänge",
+  "expires": "Gültig bis {{time}}",
+  "expired": "Abgelaufen am {{time}}",
+  "noExpiry": "Unbefristet"
 }

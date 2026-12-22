@@ -17,6 +17,7 @@ import {
 } from '@werkbank/runner-core';
 import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
 import type { Approval, Card, Column, Run, RunEventData } from '@werkbank/shared';
+import { hashToken, randomToken } from './auth/tokens.ts';
 import { mcpSettings, DEFAULT_WAIT_MS } from './mcp/server.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { runService } from './runs/service.ts';
@@ -761,18 +762,30 @@ test('the API key of the anthropic connection goes to the embedded runner only',
   });
   const service = runService(app.ctx);
   await runner.stop();
-  const host = (kind: 'embedded' | 'remote') =>
-    app.ctx.repos.runners.create({
+  const host = (kind: 'embedded' | 'remote', project_id: string) => {
+    const { runners, apiTokens } = app.ctx.repos;
+    const token =
+      kind === 'remote'
+        ? apiTokens.create({
+            name: 'Test Linux',
+            project_id,
+            hash: hashToken(randomToken()),
+            scopes: ['runner'],
+            expires_at: null,
+          })
+        : null;
+    return runners.create({
       name: `host-${kind}`,
       kind,
-      token_id: null,
+      token_id: token?.id ?? null,
       capabilities: { executors: ['claude-code'], os: 'linux', tools: [], labels: [] },
       limits: { max_parallel: 1, resources: {} },
     });
+  };
   const claim = async (kind: 'embedded' | 'remote') => {
     const c = await card({ agent_config: { executor: 'claude-code' } });
     service.enqueue(c.id, { actor: 'system' });
-    const assignment = (await service.claim(host(kind)))!;
+    const assignment = (await service.claim(host(kind, c.project_id)))!;
     service.cancel(assignment.run.id, 'system');
     app.ctx.repos.runners.delete(assignment.run.runner_id!);
     return assignment;

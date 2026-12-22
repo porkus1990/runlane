@@ -84,7 +84,15 @@ function Commands({ project }: { project: Project }) {
 
 const EMPTY = { owner: '', name: '', default_branch: 'main', connection_id: '', local_path: '' };
 
-export function Repositories({ project, repos }: { project: Project; repos: ProjectRepo[] }) {
+export function Repositories({
+  project,
+  repos,
+  onLinked,
+}: {
+  project: Project;
+  repos: ProjectRepo[];
+  onLinked?: () => void;
+}) {
   const { t } = useTranslation('project');
   const client = useQueryClient();
   const [provider, setProvider] = useState<(typeof PROVIDERS)[number]>('github');
@@ -112,9 +120,10 @@ export function Repositories({ project, repos }: { project: Project; repos: Proj
           local_path: local ? values.local_path.trim() || null : null,
         },
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setValues(EMPTY);
-      return refresh();
+      await refresh();
+      onLinked?.();
     },
   });
   const change = useMutation({

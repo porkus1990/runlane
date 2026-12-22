@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useColumnChange, useMoveCard } from '../../board/api.ts';
 import { matches, type Filters } from '../../board/filters.ts';
 import { neighbours } from '../../board/move.ts';
-import type { ApiCard, BoardData } from '../../board/types.ts';
+import type { BoardCard, BoardData } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { Dialog } from '../Dialog.tsx';
 import { Icon } from '../Icon.tsx';
@@ -112,7 +112,7 @@ export function Board({
 
   /** A card waits while one of its dependencies is not in a `done` column. */
   const isBlocked = useCallback(
-    (card: ApiCard) =>
+    (card: BoardCard) =>
       card.depends_on.some((id) => {
         const other = byId.get(id);
         const column = board.columns.find((c) => c.id === other?.column_id);

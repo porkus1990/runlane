@@ -56,6 +56,7 @@ const team: FastifyPluginAsync = async (app) => {
     return reply.status(204).send();
   });
   app.get('/api/team', owner, async () => ({
+    teamProfile: ctx.config.team,
     oidc: !!ctx.config.oidc,
     required: !!ctx.config.oidc?.required,
     members: repos.users

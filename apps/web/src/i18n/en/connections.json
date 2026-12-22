@@ -24,7 +24,13 @@
     "gitlab": "GitLab",
     "gitea_webhook": "Gitea webhook",
     "gitlab_webhook": "GitLab webhook",
-    "google": "Google"
+    "google": "Google",
+    "linear": "Linear",
+    "sentry": "Sentry",
+    "n8n": "n8n",
+    "googledrive": "Google Drive",
+    "notion": "Notion",
+    "jira": "Jira"
   },
   "status": {
     "unchecked": "Unchecked",
@@ -108,5 +114,45 @@
     "invalid_base_url": "The server URL must start with https:// (http:// is allowed only for localhost) and cannot contain credentials, “?” or “#”.",
     "base_url_needs_secret": "Re-enter the token when changing the server URL.",
     "changed": "Connection changed. Check it again."
+  },
+  "access": {
+    "read": "Read actions",
+    "write": "Write actions",
+    "noWrite": "Unavailable for this connection",
+    "target": "Configured target · {{target}}",
+    "scopes": "Reported scopes · {{scopes}}",
+    "checked": "Last checked on {{time}}",
+    "unchecked": "No completed check yet.",
+    "accountLabel": "Account label",
+    "email": "Account email",
+    "reads": {
+      "github": "Repository and permission checks",
+      "gitlab": "Repository and permission checks",
+      "gitea": "Repository and permission checks",
+      "anthropic": "Model list check",
+      "openai": "Model list check",
+      "google": "Mail and calendar reads with enabled plugins and granted scopes",
+      "linear": "User profile check",
+      "sentry": "Organization check",
+      "n8n": "Workflow list check",
+      "googledrive": "Account ID check",
+      "notion": "Bot profile check",
+      "jira": "User profile check"
+    },
+    "writes": {
+      "github": "Branch pushes, pull requests and issue updates with the required permissions",
+      "gitlab": "Branch pushes, merge requests and issue updates with the required permissions",
+      "gitea": "Branch pushes, pull requests and issue updates with the required permissions",
+      "google": "Mail and event creation with enabled plugins and scopes. Approval previews show the destination and content before sending."
+    },
+    "readVerified": "Read access for the account check was verified."
+  },
+  "repair": {
+    "invalid_token": "Create a new credential at the provider, replace it here and check again.",
+    "forbidden": "Check which account and scopes the provider has authorized, then check again.",
+    "unreachable": "Check the provider address and the server’s network connection, then retry.",
+    "missing_permissions": "Grant only the required permissions, then check again.",
+    "repository_not_found": "Check the repository name and grant access to that repository.",
+    "unexpected": "Check the provider URL and account, then retry."
   }
 }

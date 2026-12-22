@@ -30,25 +30,32 @@ export function dayKey(date: Date, timeZone: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(date);
 }
 
-export function spentToday(ctx: AppContext, now = new Date()): number {
+function costsToday(ctx: AppContext, now = new Date()) {
   const zone = ctx.repos.settings.getValue('timezone');
   const today = dayKey(now, zone);
   // No time zone is more than a day away from UTC; the exact day is checked below.
   const since = new Date(now.getTime() - 48 * 3_600_000).toISOString();
-  return ctx.repos.runs
+  const runs = ctx.repos.runs
     .listStartedSince(since)
-    .filter((run) => dayKey(new Date(run.started_at!), zone) === today)
-    .reduce((sum, run) => sum + (run.usage?.cost_usd ?? 0), 0);
+    .filter((run) => dayKey(new Date(run.started_at!), zone) === today);
+  return {
+    unknown_cost_runs: runs.filter((run) => run.usage?.cost_usd == null).length,
+    spent_today_usd: runs.reduce((sum, run) => sum + (run.usage?.cost_usd ?? 0), 0),
+  };
+}
+export function spentToday(ctx: AppContext, now = new Date()): number {
+  return costsToday(ctx, now).spent_today_usd;
 }
 
 export function automationState(ctx: AppContext) {
   const { settings } = ctx.repos;
   const daily_budget_usd = settings.getValue('daily_budget_usd');
-  const spent_today_usd = spentToday(ctx);
+  const { spent_today_usd, unknown_cost_runs } = costsToday(ctx);
   return {
     paused: settings.getValue('automation_paused'),
     daily_budget_usd,
     spent_today_usd,
+    unknown_cost_runs,
     budget_warning:
       daily_budget_usd !== null && spent_today_usd >= daily_budget_usd * BUDGET_WARNING_SHARE,
     budget_exhausted: daily_budget_usd !== null && spent_today_usd >= daily_budget_usd,

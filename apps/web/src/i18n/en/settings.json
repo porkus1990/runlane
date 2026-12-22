@@ -6,6 +6,8 @@
     "signedInAs": "Signed in as {{name}} ({{email}})."
   },
   "team": {
+    "profile": "Team profile enabled. New projects require independent approval. Runners need a project and expiry date.",
+    "missingReviewer": "{{name}} needs an additional reviewer or lead. Otherwise the owner cannot approve their own external actions.",
     "title": "Team and project access",
     "name": "Full name",
     "email": "Email",

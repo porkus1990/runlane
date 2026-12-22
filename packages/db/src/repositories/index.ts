@@ -14,6 +14,7 @@ import { pluginRepository } from './plugins.ts';
 import { projectRepoRepository } from './project-repos.ts';
 import { projectRepository } from './projects.ts';
 import { runEventRepository } from './run-events.ts';
+import { runnerPairingRepository } from './runner-pairings.ts';
 import { runnerRepository } from './runners.ts';
 import { runRepository } from './runs.ts';
 import { secretRepository } from './secrets.ts';
@@ -39,6 +40,7 @@ export function createRepositories(db: Db) {
     projectRepos: projectRepoRepository(db),
     projects: projectRepository(db),
     runEvents: runEventRepository(db),
+    runnerPairings: runnerPairingRepository(db),
     runners: runnerRepository(db),
     runs: runRepository(db),
     secrets: secretRepository(db),

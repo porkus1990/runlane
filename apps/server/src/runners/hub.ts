@@ -63,6 +63,10 @@ export class RunnerHub {
   #open = new Set<Session>();
   /** Last sign of life of runners that may still own runs. */
   #seen = new Map<string, number>();
+  #examples = new Map<
+    string,
+    { session: Session; done: (result: 'ok' | 'git' | 'failed' | 'offline') => void }
+  >();
   #scans = new Map<string, { session: Session; done: (result: ScanResult | null) => void }>();
   #lostAfterMs: number;
   #timer: NodeJS.Timeout | null = null;
@@ -109,6 +113,7 @@ export class RunnerHub {
   close(): void {
     this.#closed = true;
     if (this.#timer) clearInterval(this.#timer);
+    for (const example of this.#examples.values()) example.done('offline');
     for (const scan of this.#scans.values()) scan.done(null);
     for (const session of this.#open) session.connection.close();
     this.#open.clear();
@@ -116,7 +121,8 @@ export class RunnerHub {
   }
 
   isConnected(runnerId: string): boolean {
-    return this.#sessions.has(runnerId);
+    const session = this.#sessions.get(runnerId);
+    return !!session && this.#tokenValid(session.identity);
   }
 
   hasAssignedRun(runId: string): boolean {
@@ -156,10 +162,26 @@ export class RunnerHub {
     return this.#toRun(runId, { type: 'terminal_control', run_id: runId, control });
   }
 
+  example(runnerId: string): Promise<'ok' | 'git' | 'failed' | 'offline'> {
+    const session = this.#sessions.get(runnerId);
+    if (!session || !this.#tokenValid(session.identity)) return Promise.resolve('offline');
+    const request_id = randomUUID();
+    return new Promise((resolve) => {
+      const done = (reason: 'ok' | 'git' | 'failed' | 'offline') => {
+        clearTimeout(timer);
+        this.#examples.delete(request_id);
+        resolve(reason);
+      };
+      const timer = setTimeout(() => done('failed'), 12_000);
+      this.#examples.set(request_id, { session, done });
+      this.#send(session, { type: 'example', request_id });
+    });
+  }
+
   /** Repositories below the runner's projects root; `null` if it does not answer. */
   scan(runnerId: string, timeoutMs = SCAN_TIMEOUT_MS): Promise<ScanResult | null> {
     const session = this.#sessions.get(runnerId);
-    if (!session) return Promise.resolve(null);
+    if (!session || !this.#tokenValid(session.identity)) return Promise.resolve(null);
     const request_id = randomUUID();
     return new Promise((resolve) => {
       const done = (result: ScanResult | null) => {
@@ -203,6 +225,8 @@ export class RunnerHub {
 
   #disconnected(session: Session): void {
     this.#open.delete(session);
+    for (const example of this.#examples.values())
+      if (example.session === session) example.done('offline');
     for (const scan of this.#scans.values()) if (scan.session === session) scan.done(null);
     const id = session.runnerId;
     if (this.#closed || !id || this.#sessions.get(id) !== session) return;
@@ -240,7 +264,7 @@ export class RunnerHub {
 
   #toRun(runId: string, message: WireToRunner): boolean {
     for (const session of this.#sessions.values()) {
-      if (!session.runs.has(runId)) continue;
+      if (!session.runs.has(runId) || !this.#tokenValid(session.identity)) continue;
       this.#send(session, message);
       return true;
     }
@@ -272,6 +296,9 @@ export class RunnerHub {
       return this.#reject(session, 'protocol.invalid', 'Ungültige Nachricht.');
     }
 
+    if (!this.#tokenValid(session.identity)) {
+      return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
+    }
     if (message.type === 'hello') return this.#hello(session, message);
     const id = session.runnerId;
     if (!id || this.#sessions.get(id) !== session) {
@@ -280,6 +307,11 @@ export class RunnerHub {
     this.#seen.set(id, Date.now());
 
     switch (message.type) {
+      case 'example_result': {
+        const example = this.#examples.get(message.request_id);
+        if (example?.session === session) example.done(message.reason);
+        return;
+      }
       case 'scan_result': {
         const scan = this.#scans.get(message.request_id);
         if (scan?.session !== session) return;
@@ -288,9 +320,6 @@ export class RunnerHub {
         return;
       }
       case 'heartbeat':
-        if (!this.#tokenValid(session.identity)) {
-          return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
-        }
         this.#ctx.repos.runners.update(id, { last_seen_at: new Date().toISOString() });
         return;
       case 'claim':
@@ -339,7 +368,6 @@ export class RunnerHub {
     const runner = this.#register(session.identity, hello);
     const previous = this.#sessions.get(runner.id);
     session.runnerId = runner.id;
-    session.runs = new Set(hello.running_runs);
     this.#sessions.set(runner.id, session);
     this.#seen.set(runner.id, Date.now());
     if (previous) {
@@ -351,6 +379,18 @@ export class RunnerHub {
     }
     this.#publish(runner.id);
     const { cancel } = await this.#dispatcher.reconcile(runner.id, hello.running_runs);
+    if (this.#sessions.get(runner.id) !== session) return;
+    if (!this.#tokenValid(session.identity)) {
+      return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
+    }
+    const cancelled = new Set(cancel);
+    // Keep an owned cancellation in the slot until the worker reports its final outcome.
+    session.runs = new Set(
+      hello.running_runs.filter(
+        (id) => !cancelled.has(id) || this.#ctx.repos.runs.get(id)?.runner_id === runner.id,
+      ),
+    );
+    this.#refreshStatus(session);
     this.#send(session, { type: 'welcome', runner_id: runner.id });
     if (isOlderVersion(hello.version, RUNNER_VERSION)) {
       // Not fatal: the runner only logs it and keeps working (D-144).
@@ -405,6 +445,11 @@ export class RunnerHub {
         if (!runner || session.runs.size >= runner.limits.max_parallel) break;
         const assignment: Assignment | null = await this.#dispatcher.claim(runner);
         if (!assignment) break;
+        // A revocation or replacement may have occurred while claim() was waiting.
+        if (this.#sessions.get(id) !== session || !this.#tokenValid(session.identity)) {
+          session.connection.close();
+          break;
+        }
         for (const [name, secret] of Object.entries(assignment.secrets)) {
           if (!PUBLIC_RUN_VALUES.has(name)) this.#ctx.redactor.addSecret(secret);
         }

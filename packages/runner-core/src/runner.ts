@@ -26,6 +26,7 @@ import {
 } from './executor.ts';
 import { AskWatch, ReportWatch, localMcpConfig, mcpSecrets, restrictionOf } from './mcp.ts';
 import { newProjectOf } from './new-project.ts';
+import { localExample } from './example.ts';
 import { exec } from './process.ts';
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -57,6 +58,8 @@ export interface RunnerOptions {
   labels?: string[];
   /** Folder whose repositories can be imported; default `WERKBANK_PROJECTS_ROOT`. */
   projectsRoot?: string;
+  /** Managed Linux runner: local repositories must resolve beneath this directory. */
+  localRepoRoot?: string;
   /** Where runs are visible; default is `WERKBANK_DISPLAY`, else without a terminal. */
   display?: Display;
   version?: string;
@@ -133,6 +136,7 @@ export class RunnerAgent {
   #welcomed = false;
   #claimPending = false;
   #stopped = false;
+  #exampleRunning = false;
   #heartbeat: NodeJS.Timeout | null = null;
   #reconnect: NodeJS.Timeout | null = null;
   #delay = 0;
@@ -143,7 +147,7 @@ export class RunnerAgent {
     this.#options = options;
     this.#dataDir = resolve(options.dataDir);
     this.resources = new Semaphores(options.limits.resources);
-    this.worktrees = new Worktrees(this.#dataDir);
+    this.worktrees = new Worktrees(this.#dataDir, options.localRepoRoot);
   }
 
   /** Detects the executors and starts connecting; returns without waiting for the server. */
@@ -304,7 +308,7 @@ export class RunnerAgent {
           type: 'finished',
           run_id: message.run_id,
           status: 'cancelled',
-          exit_reason: 'cancelled',
+          exit_reason: 'run_not_found',
           result: null,
           usage: null,
           session_ref: null,
@@ -330,6 +334,19 @@ export class RunnerAgent {
         if (run && !run.done) run.handle?.terminal?.(message.control);
         return;
       }
+      case 'example': {
+        const { request_id } = message;
+        if (this.#exampleRunning)
+          return this.#send({ type: 'example_result', request_id, reason: 'failed' });
+        this.#exampleRunning = true;
+        void localExample(this.#dataDir)
+          .catch(() => 'failed' as const)
+          .then((reason) => this.#send({ type: 'example_result', request_id, reason }))
+          .finally(() => {
+            this.#exampleRunning = false;
+          });
+        return;
+      }
       case 'scan':
         void this.#scan(message.request_id);
         return;
@@ -343,7 +360,11 @@ export class RunnerAgent {
     const answer = { type: 'scan_result' as const, request_id: requestId, root };
     if (!root) return this.#send({ ...answer, repos: [], error: 'not_configured' });
     try {
-      this.#send({ ...answer, repos: await scanRepos(root), error: null });
+      this.#send({
+        ...answer,
+        repos: await scanRepos(root, !!this.#options.localRepoRoot),
+        error: null,
+      });
     } catch (error) {
       this.#send({ ...answer, repos: [], error: (error as Error).message });
     }
@@ -623,7 +644,9 @@ export class RunnerAgent {
         run.stopReason === 'cancelled' || run.stopReason === 'timed_out'
           ? run.stopReason
           : 'failed';
-      outcome = { ...outcome, status, exit_reason: run.stopReason };
+      const exit_reason =
+        outcome.exit_reason === 'stop_unconfirmed' ? outcome.exit_reason : run.stopReason;
+      outcome = { ...outcome, status, exit_reason };
     }
     run.terminal?.stream.flush();
     run.done = true;
@@ -660,7 +683,7 @@ export class RunnerAgent {
           () =>
             done({
               status: 'cancelled',
-              exit_reason: 'cancelled',
+              exit_reason: 'stop_unconfirmed',
               result: null,
               usage: null,
               session_ref: null,

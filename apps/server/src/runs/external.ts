@@ -1,6 +1,7 @@
 import { isFinalStatus, type Actor, type CardEvent } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
+import { runnerHub } from '../runners/hub.ts';
 
 /** The start event's id identifies the operation, including after a server restart.
  * A transport failure cannot tell us whether the provider accepted a write. */
@@ -16,8 +17,15 @@ export function unresolved(events: CardEvent[]) {
 const needsReview = () =>
   new AppError(409, 'runs.external_unknown', 'Externe Aktion vor einem neuen Versuch prüfen.');
 
-export function ensureReconciled(ctx: AppContext, cardId: string) {
-  if (unresolved(ctx.repos.cardEvents.listByCard(cardId)).length) throw needsReview();
+export function ensureReconciled(ctx: AppContext, cardId: string, stoppingRunId?: string) {
+  const pending = unresolved(ctx.repos.cardEvents.listByCard(cardId));
+  if (
+    pending.some(
+      (event) => event.payload.awaiting_receipt !== true || event.payload.run_id !== stoppingRunId,
+    )
+  ) {
+    throw needsReview();
+  }
 }
 
 /** Synchronous reservation on the server before passing control to a plugin.
@@ -75,7 +83,9 @@ export function resolveExternal(
     (e) => e.id === operationId,
   );
   const run = event && ctx.repos.runs.get(String(event.payload.run_id));
-  if (!run || !isFinalStatus(run.status)) throw needsReview();
+  if (!run || !isFinalStatus(run.status) || runnerHub(ctx).hasAssignedRun(run.id)) {
+    throw needsReview();
+  }
   const payload = { run_id: run.id, operation_id: operationId, performed };
   ctx.repos.cardEvents.create({ card_id: cardId, type: 'external_resolved', actor, payload });
   ctx.repos.auditLog.create({
@@ -89,4 +99,5 @@ export function resolveExternal(
     project_id: ctx.repos.cards.get(cardId)!.project_id,
     data: { card_id: cardId },
   });
+  runnerHub(ctx).wake();
 }

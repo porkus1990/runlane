@@ -6,7 +6,8 @@ import { join } from 'node:path';
 
 const versionPattern = /^0\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-alpha\.[1-9]\d*$/;
 const revisionPattern = /^[a-f0-9]{40}$/;
-const files = ['werkbank-image.tar', 'werkbank-runner.mjs'];
+const files = ['werkbank-image.tar', 'werkbank-runner.mjs', 'runner-account.sh'];
+const legacyFiles = files.slice(0, 2);
 const checksums = 'SHA256SUMS';
 const manifestName = 'manifest.json';
 const json = (value) => JSON.stringify(value, null, 2) + '\n';
@@ -25,7 +26,7 @@ async function hashFile(path) {
   return { bytes: stat.size, sha256: hash.digest('hex') };
 }
 
-async function measurements(dir) {
+async function measurements(dir, files) {
   return Promise.all(files.map(async (name) => ({ name, ...(await hashFile(join(dir, name))) })));
 }
 
@@ -34,12 +35,12 @@ function sums(entries) {
 }
 
 function validate(manifest) {
-  assert.equal(manifest.schema, 1);
+  assert.ok([1, 2].includes(manifest.schema));
   assert.equal(manifest.image, expected(manifest.version, manifest.revision));
   assert.match(manifest.platform, /^linux\/(amd64|arm64)$/);
   assert.deepEqual(
     manifest.files.map(({ name }) => name),
-    files,
+    manifest.schema === 1 ? legacyFiles : files,
   );
 }
 
@@ -56,23 +57,24 @@ if (mode === '--self-test') {
   console.log(expected(dir, version));
 } else if (mode === 'write') {
   const manifest = {
-    schema: 1,
+    schema: 2,
     version,
     revision,
     platform,
     image: expected(version, revision),
-    files: await measurements(dir),
+    files: await measurements(dir, files),
   };
   validate(manifest);
   await writeFile(join(dir, checksums), sums(manifest.files), { flag: 'wx' });
   await writeFile(join(dir, manifestName), json(manifest), { flag: 'wx' });
 } else if (mode === 'verify') {
-  assert.deepEqual((await readdir(dir)).sort(), [...files, manifestName, checksums].sort());
   const manifest = JSON.parse(await readFile(join(dir, manifestName), 'utf8'));
   validate(manifest);
+  const names = manifest.schema === 1 ? legacyFiles : files;
+  assert.deepEqual((await readdir(dir)).sort(), [...names, manifestName, checksums].sort());
   if (version) assert.equal(manifest.version, version);
   if (revision) assert.equal(manifest.revision, revision);
-  assert.deepEqual(await measurements(dir), manifest.files);
+  assert.deepEqual(await measurements(dir, names), manifest.files);
   assert.equal(await readFile(join(dir, checksums), 'utf8'), sums(manifest.files));
   console.log('Release checksums verified for ' + manifest.revision);
 } else {
