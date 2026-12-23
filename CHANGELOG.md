@@ -4,6 +4,10 @@
 
 ## Unveröffentlicht
 
+- Suche in Karten und Läufen über einen Volltextindex (auch Abnahmekriterien), schnellere Freigabeliste und Kartendetails. Die Datenbank wird beim Start einmalig ergänzt (Migration 0008).
+- Plugin-Werkzeuge mit Verbindungen brauchen in Projekten mit weiteren Mitgliedern die Freigabe des Besitzers (`PUT /api/projects/:id/plugin-grants`). Ohne Freigabe sind sie dort gesperrt ([Hinweis](docs/upgrade.md#plugin-freigabe-je-projekt)).
+- Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.
+- Übersicht: Karten, die nur warten, stehen getrennt von „Braucht dich“; die API meldet je Projekt, ob Karten angelegt werden dürfen.
 - Eine Karte kann ihr Repository aus dem Projekt wählen. Der Runner meldet Werkzeuge, die er vermisst; verbindlich sind nur die Pflichtwerkzeuge des Projekts.
 - Checklisten behalten beim Abhaken den Tastaturfokus.
 - Browsertests laufen mit `make e2e-parallel` in drei Teilen gleichzeitig. Commits brauchen eine GitHub-noreply-Adresse.

@@ -16,11 +16,22 @@ const LEGACY_PREFIX = 'wbr_';
 /** On top of the run's maximum runtime, for setup and shutdown. */
 const GRACE_MIN = 15;
 
+/** Tokens issued by this process per run, so that the redactor can forget them again. */
+const issued = new WeakMap<AppContext, Map<string, string[]>>();
+
+export function forgetRunTokens(ctx: AppContext, runId: string): void {
+  for (const token of issued.get(ctx)?.get(runId) ?? []) ctx.redactor.removeSecret(token);
+  issued.get(ctx)?.delete(runId);
+}
+
 export function issueRunToken(ctx: AppContext, runId: string, maxRuntimeMin: number): string {
   const job = ctx.repos.jobs.findByRun(runId);
   if (!job) throw new Error(`Run ${runId} has no job`);
   const token = randomToken(`${PREFIX}${runId}.`);
   ctx.redactor.addSecret(token);
+  const runs = issued.get(ctx) ?? new Map<string, string[]>();
+  issued.set(ctx, runs);
+  runs.set(runId, [...(runs.get(runId) ?? []), token]);
   const expires_at = new Date(Date.now() + (maxRuntimeMin + GRACE_MIN) * 60_000).toISOString();
   ctx.repos.jobs.update(job.id, {
     payload: { ...job.payload, token_hash: hashToken(token), token_expires_at: expires_at },

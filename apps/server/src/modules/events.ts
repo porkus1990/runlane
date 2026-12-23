@@ -2,6 +2,7 @@
 import { projectFor, visible } from '../auth/access.ts';
 import { currentAuth } from '../auth/guard.ts';
 import type { FastifyPluginAsync } from 'fastify';
+import { sseWrite } from '../sse.ts';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -22,7 +23,7 @@ const events: FastifyPluginAsync = async (app) => {
       return auth;
     };
     const heartbeat = setInterval(() => {
-      if (active()) response.write(': ping\n\n');
+      if (active()) sseWrite(response, ': ping\n\n');
     }, HEARTBEAT_MS);
     const unsubscribe = app.ctx.events.subscribe({
       send: (event) => {
@@ -36,7 +37,7 @@ const events: FastifyPluginAsync = async (app) => {
               data: { ...data, project: projectFor(app.ctx, auth, data.project) },
             }
           : event;
-        response.write(`data: ${JSON.stringify(shown)}\n\n`);
+        sseWrite(response, `data: ${JSON.stringify(shown)}\n\n`);
       },
       close: () => {
         // Final event so that clients reconnect to the next instance instead of reporting an error.

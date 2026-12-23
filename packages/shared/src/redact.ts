@@ -23,6 +23,8 @@ export const REDACTED = '[redacted]';
 export interface Redactor {
   /** Registers a known secret value so that it is replaced wherever it appears. */
   addSecret(value: string): void;
+  /** Forgets a short-lived value, e.g. the token of an ended run. */
+  removeSecret(value: string): void;
   redact(text: string): string;
   /** Redacts all strings inside a JSON-like value. */
   redactDeep<T>(value: T): T;
@@ -30,11 +32,16 @@ export interface Redactor {
 
 export function createRedactor(): Redactor {
   const secrets = new Set<string>();
+  /** Longest first; rebuilt only after a change, every log line passes through here. */
+  let ordered: string[] | null = null;
+  /** A value and the way it appears inside a JSON string. */
+  const forms = (value: string) => [value, JSON.stringify(value).slice(1, -1)];
 
   const redact = (text: string): string => {
     let result = text;
     // Longest first: a secret that contains another one must not leave its rest behind.
-    for (const secret of [...secrets].sort((a, b) => b.length - a.length)) {
+    ordered ??= [...secrets].sort((a, b) => b.length - a.length);
+    for (const secret of ordered) {
       result = result.replaceAll(secret, REDACTED);
     }
     for (const pattern of PATTERNS) result = result.replace(pattern, REDACTED);
@@ -56,9 +63,14 @@ export function createRedactor(): Redactor {
     addSecret(value) {
       // Very short values would blank out ordinary text.
       if (value.length < 6) return;
-      secrets.add(value);
-      // The same value as it appears inside a JSON string.
-      secrets.add(JSON.stringify(value).slice(1, -1));
+      for (const form of forms(value)) {
+        if (secrets.has(form)) continue;
+        secrets.add(form);
+        ordered = null;
+      }
+    },
+    removeSecret(value) {
+      for (const form of forms(value)) if (secrets.delete(form)) ordered = null;
     },
     redact,
     redactDeep,

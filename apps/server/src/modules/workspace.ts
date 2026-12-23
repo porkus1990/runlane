@@ -1,14 +1,17 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { isFinalStatus } from '@runlane/shared';
-import { attention, packWork } from '@runlane/shared/workspace';
+import { isFinalStatus, type RunStatus } from '@runlane/shared';
+import { packWork } from '@runlane/shared/workspace';
 import { z } from 'zod';
 import { parse } from '../errors.ts';
-import { visible } from '../auth/access.ts';
+import { permissions, visible } from '../auth/access.ts';
 import { cardRef } from '../board/common.ts';
+import { classify, toCard } from '../board/inbox.ts';
 import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
 
 /** Cross-project view. Column names and automation settings remain project-specific. */
+const active = (status: RunStatus | null | undefined) => !!status && !isFinalStatus(status);
+
 const workspace: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   app.get('/api/workspace', async (request, reply) => {
@@ -40,7 +43,7 @@ const workspace: FastifyPluginAsync = async (app) => {
     const cards = rows.map((row) => {
       const { id, project_id, title, role, status, trigger, kind } = row;
       const project = projects.get(project_id)!;
-      const active = status && !isFinalStatus(status);
+      const working = active(status);
       const queueReason = status === 'queued' ? reasons?.get(id) : undefined;
       const missingRepo = kind === 'code' && !withRepo.has(project_id);
       const automatic =
@@ -48,7 +51,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         (!trigger.only_kinds || trigger.only_kinds.includes(kind));
       // Also cover existing boards that predate structured start events.
       const blocked =
-        !active &&
+        !working &&
         !pending.has(id) &&
         (row.lastAction === 'start_blocked' ||
           (!status &&
@@ -64,7 +67,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         status,
         ...(queueReason ? { queueReason } : {}),
         blocked,
-        pending: !active && pending.has(id),
+        pending: !working && pending.has(id),
         scheduled: !!row.scheduled,
         ref: cardRef(project, row),
         accepted: role === 'done' && !!row.accepted,
@@ -75,23 +78,42 @@ const workspace: FastifyPluginAsync = async (app) => {
         ...(row.gmailPending ? { gmailPending: true } : {}),
       };
     });
+    const entries = cards.map(classify);
+    const waiting = entries.filter((e) => e.bucket === 'waiting' && !active(e.status));
     if (view === 'counts')
       return {
-        count: cards.filter(attention).length,
+        count: entries.filter((e) => e.bucket === 'action').length,
+        waiting_count: waiting.length,
         queued: cards.some((c) => c.status === 'queued'),
       };
+    // Whether the caller may create cards in a project (never only hidden in the client).
+    const readOnly =
+      request.auth?.kind === 'token' && !request.auth.token.scopes.includes('api:write');
+    const rights = [...projects.keys()].map((id) => ({
+      id,
+      can_create: !readOnly && permissions(ctx, request.auth, id).permissions.edit,
+    }));
     if (view === 'compact')
       return {
-        rows: cards.slice(0, limit).map(packWork),
+        rows: entries.slice(0, limit).map((e) => packWork(toCard(e))),
         next: cards.length > limit ? offset + limit : null,
+        projects: rights,
       };
     if (view === 'overview')
       return {
-        rows: cards
-          .filter((card) => attention(card) || (card.status && !isFinalStatus(card.status)))
-          .map(packWork),
+        rows: entries
+          .filter((e) => e.bucket === 'action' || active(e.status))
+          .map((e) => packWork(toCard(e))),
+        waiting: waiting.map((e) => packWork(toCard(e))),
+        waiting_count: waiting.length,
+        projects: rights,
       };
-    return { cards };
+    return {
+      cards: entries.map(toCard),
+      waiting: waiting.map(toCard),
+      waiting_count: waiting.length,
+      projects: rights,
+    };
   });
 };
 export default workspace;

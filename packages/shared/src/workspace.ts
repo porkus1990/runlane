@@ -18,7 +18,15 @@ export interface WorkCard {
   missingBody: boolean;
   missingRepo: boolean;
   gmailPending?: boolean;
+  /** Set by the server for entries of the inbox ("needs you") and of the waiting list. */
+  attention_kind?: AttentionKind;
+  /** What the owner has to decide; `null` for waiting entries. */
+  decision?: AttentionDecision | null;
 }
+export type AttentionKind =
+  'question' | 'approval' | 'failed' | 'start' | 'review' | 'delivery' | 'waiting';
+export type AttentionDecision =
+  'answer' | 'decide' | 'retry' | 'complete' | 'unblock' | 'review' | 'confirm_delivery';
 export function attention(
   c: WorkCard,
 ):

@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { isFinalStatus, type Column, type Project, type RunStatus } from '@runlane/shared';
 import { attention, packWork, type WorkCard } from '@runlane/shared/workspace';
+
 import { SESSION_COOKIE } from './auth/session.ts';
 import { hashToken } from './auth/tokens.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
@@ -87,14 +88,34 @@ test('overview preserves active work and ordered attention without exposing othe
     });
     const cookies = { [SESSION_COOKIE]: sessionToken };
     const get = (query = '') => app.inject({ url: '/api/workspace' + query, cookies });
-    const { cards } = (await get()).json<{ cards: WorkCard[] }>();
+    const waitingOnly = card('waiting', 'Imported into the waiting column');
+    const { cards, waiting, projects } = (await get()).json<{
+      cards: WorkCard[];
+      waiting: WorkCard[];
+      projects: { id: string; can_create: boolean }[];
+    }>();
+    expect(waiting.map((entry) => entry.id)).toEqual([waitingOnly.id]);
+    expect(projects).toEqual([{ id: visible.project.id, can_create: false }]);
+    const kinds = Object.fromEntries(cards.map((c) => [c.id, [c.attention_kind, c.decision]]));
+    expect(kinds[question.id]).toEqual(['question', 'answer']);
+    expect(kinds[review.id]).toEqual(['review', 'review']);
+    expect(kinds[failed.id]).toEqual(['failed', 'retry']);
+    expect(kinds[refused.id]).toEqual(['start', 'complete']);
+    expect(kinds[waitingOnly.id]).toEqual(['waiting', null]);
     const result = await get('?view=overview');
     const expected = cards.filter(
-      (entry) => attention(entry) || (entry.status && !isFinalStatus(entry.status)),
+      (entry) =>
+        entry.id !== waitingOnly.id &&
+        (attention(entry) || (entry.status && !isFinalStatus(entry.status))),
     );
     expect(result.statusCode).toBe(200);
     expect(result.headers['cache-control']).toBe('no-store');
-    expect(result.json()).toEqual({ rows: expected.map(packWork) });
+    expect(result.json()).toEqual({
+      rows: expected.map(packWork),
+      waiting: waiting.map(packWork),
+      waiting_count: 1,
+      projects,
+    });
     expect(expected.map((entry) => entry.id)).toEqual(
       expect.arrayContaining([
         running.id,
@@ -113,15 +134,22 @@ test('overview preserves active work and ordered attention without exposing othe
     expect(cards.find((entry) => entry.id === review.id)?.hint).toBe('Current summary');
     expect(cards.find((entry) => entry.id === done.id)?.accepted).toBe(true);
     expect((await get('?view=counts')).json()).toEqual({
-      count: cards.filter(attention).length,
+      count: cards.filter((c) => c.id !== waitingOnly.id && attention(c)).length,
+      waiting_count: 1,
       queued: true,
     });
     expect((await get('?view=compact&limit=2')).json()).toEqual({
       rows: cards.slice(0, 2).map(packWork),
       next: 2,
+      projects,
     });
     repos.projects.update(visible.project.id, { archived: true });
-    expect((await get('?view=overview')).json()).toEqual({ rows: [] });
+    expect((await get('?view=overview')).json()).toEqual({
+      rows: [],
+      waiting: [],
+      waiting_count: 0,
+      projects: [],
+    });
     const revoke = await app.inject({
       method: 'PUT',
       url: `/api/team/${user.id}/projects/${visible.project.id}`,

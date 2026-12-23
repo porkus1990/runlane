@@ -160,3 +160,51 @@ test('durable signed webhook attempts stay locked when n8n may already have run 
     app.ctx.repos.auditLog.list().filter((entry) => entry.action === 'automation-webhook.delivery'),
   ).toHaveLength(3);
 });
+
+test('stopping the worker aborts the request in flight and leaves the rest queued', async () => {
+  const connect = app.ctx.connections.create(
+    { type: 'n8n', name: 'Pilot', config: { tenant: 'pilot' }, secret: 'mock-n8n-api-key' },
+    'system',
+  );
+  app.ctx.repos.connections.update(connect.id, { status: 'ok' });
+  await endpoint({
+    direction: 'outbound',
+    project_id: project.id,
+    connection_id: connect.id,
+    path: '/webhook/receive',
+    events: ['run.failed'],
+  });
+  const backlog = app.ctx.repos.columns
+    .listByProject(project.id)
+    .find((col) => col.role === 'backlog')!;
+  const card = app.ctx.repos.cards.create({
+    project_id: project.id,
+    column_id: backlog.id,
+    title: 'Intern',
+  });
+  for (const id of ['run-1', 'run-2']) {
+    app.ctx.events.publish({
+      type: 'run.updated',
+      project_id: project.id,
+      data: { run: { id, card_id: card.id, status: 'failed' } },
+    } as ServerEvent);
+  }
+  let started = 0;
+  app.ctx.fetcher = (_url, init) => {
+    started += 1;
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    });
+  };
+  const worker = deliveryWorker(app.ctx);
+  const tick = worker.tick(Date.now() + 1000);
+  await expect.poll(() => started).toBe(1);
+  await worker.stop();
+  await tick;
+  expect(started).toBe(1);
+  expect(
+    deliveryHistory(app.ctx)
+      .map((d) => d.state)
+      .sort(),
+  ).toEqual(['queued', 'unknown']);
+});

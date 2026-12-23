@@ -98,7 +98,7 @@ const automationWebhooks: FastifyPluginAsync = async (app) => {
   app.addHook('onClose', async () => {
     clearInterval(timer);
     unsubscribe?.();
-    await worker.idle().catch(log);
+    await worker.stop().catch(log);
   });
 };
 

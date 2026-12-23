@@ -12,6 +12,7 @@ import type { Run } from '@runlane/shared';
 import { createApprovalService } from '../approvals/service.ts';
 import { errorBody } from '../errors.ts';
 import { runOfToken } from '../mcp/access.ts';
+import { releaseEndedRuns } from '../mcp/release.ts';
 import { createRunServer } from '../mcp/server.ts';
 import { pluginHost } from '../plugins/host.ts';
 import { MCP_PATH, PLUGINS_PATH, runService } from '../runs/service.ts';
@@ -31,7 +32,9 @@ const mcp: FastifyPluginAsync = async (app) => {
   const plugins = createMcpHandler(({ authInfo }) => gateways.get(authInfo!.clientId)!.server(), {
     onerror,
   });
+  const unsubscribe = releaseEndedRuns(ctx, (runId) => gateways.delete(runId));
   app.addHook('preClose', async () => {
+    unsubscribe();
     for (const abort of open) abort.abort();
     await runlane.close();
     await plugins.close();

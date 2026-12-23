@@ -13,6 +13,8 @@ export const WEBHOOK_TYPE = 'automation_webhook';
 export const DELIVERY_JOB = 'automation.webhook_delivery';
 const MAX_ENDPOINTS = 20;
 const LEASE_MS = 30_000;
+/** One delivery pass starts no further request after this long; the rest follows next time. */
+const CYCLE_MS = 30_000;
 const TTL_MS = 30 * 24 * 60 * 60_000;
 const SIGNING_WINDOW = 300;
 /** A sender may repeat an event id with a new signature; duplicates are recognised this long. */
@@ -440,6 +442,7 @@ function settle(
 /** Recover interrupted claims from disk without replaying possible workflow writes. */
 export function deliveryWorker(ctx: AppContext) {
   let active: Promise<void> | null = null;
+  const stopping = new AbortController();
 
   async function send(job: Job, data: Delivery, now: number) {
     const endpoint = listEndpoints(ctx).find((value) => value.id === data.endpoint_id);
@@ -481,7 +484,7 @@ export function deliveryWorker(ctx: AppContext) {
         {
           method: 'POST',
           redirect: 'manual',
-          signal: AbortSignal.timeout(10_000),
+          signal: AbortSignal.any([AbortSignal.timeout(10_000), stopping.signal]),
           body,
           headers: {
             'Content-Type': 'application/json',
@@ -506,7 +509,10 @@ export function deliveryWorker(ctx: AppContext) {
   async function cycle(now: number) {
     const time = new Date(now).toISOString();
     ctx.repos.jobs.pruneWebhookHistory(DELIVERY_JOB, new Date(now - TTL_MS).toISOString());
+    const deadline = Date.now() + CYCLE_MS;
     for (const original of ctx.repos.jobs.webhookDue(DELIVERY_JOB, time, 25)) {
+      // Unclaimed deliveries stay queued.
+      if (stopping.signal.aborted || Date.now() >= deadline) break;
       const started = Math.max(now, Date.now());
       const job = ctx.db.transaction(
         () => {
@@ -542,6 +548,11 @@ export function deliveryWorker(ctx: AppContext) {
       return active;
     },
     async idle() {
+      await active;
+    },
+    /** For the shutdown: aborts the request in flight (stays `unknown`) and starts no more. */
+    async stop() {
+      stopping.abort();
       await active;
     },
   };
