@@ -12,6 +12,7 @@ import {
   type PriceVersionInput,
   type Project,
   type Run,
+  type RunUsage,
   type Runner,
 } from '@runlane/shared';
 import { STRICT_COST_FIXTURE } from '@runlane/runner-core';
@@ -37,6 +38,38 @@ function providerModel(executor: string, model: string | null) {
     provider,
     model: executor === 'fake' && (!model || model === 'auto') ? 'fixture' : model,
   };
+}
+
+/**
+ * A run that only reports tokens (visible terminals) gets its cost from the price table (P4-8),
+ * marked as estimated. Cached tokens count with the input rate, so this errs upwards.
+ */
+export function withEstimatedCost<T extends RunUsage | null | undefined>(
+  repos: Repositories,
+  run: Pick<Run, 'executor' | 'model'>,
+  usage: T,
+): T {
+  if (!usage || (usage.cost_usd !== undefined && !usage.cost_estimated)) return usage;
+  if (usage.input_tokens === undefined && usage.output_tokens === undefined) return usage;
+  const input =
+    (usage.input_tokens ?? 0) + (usage.cache_read_tokens ?? 0) + (usage.cache_write_tokens ?? 0);
+  const { estimate_micros } = priceEstimate(
+    repos,
+    run.executor,
+    run.model,
+    input,
+    usage.output_tokens ?? 0,
+    0,
+  );
+  if (estimate_micros === null) return usage;
+  return { ...usage, cost_usd: estimate_micros / USD_MICROS, cost_estimated: true };
+}
+
+/** New usage on top of the old one; a reported cost is never labelled as estimated. */
+export function mergeUsage(old: RunUsage | null, next: RunUsage): RunUsage {
+  const merged = { ...old, ...next };
+  if (next.cost_usd !== undefined) delete merged.cost_estimated;
+  return merged;
 }
 
 export function costBlocked(repos: Repositories, executor: string) {

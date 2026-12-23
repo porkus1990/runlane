@@ -737,3 +737,57 @@ test('C02 validates a completed seven-area planning result without starting any 
   expect(app.ctx.repos.plans.list()).toHaveLength(0);
   expect(app.ctx.repos.jobs.list()).toHaveLength(0);
 });
+
+test('D05 dispatches to a real runner with a soft cost limit; strict mode stays closed', async () => {
+  const { repos } = app.ctx;
+  const runner = repos.runners.create({
+    name: 'real',
+    kind: 'embedded',
+    status: 'online',
+    limits: { max_parallel: 2, resources: {} },
+    capabilities: {
+      os: 'linux',
+      executors: ['fake'],
+      tools: [],
+      labels: [],
+      execution: { revision: 1, isolation: 'none', no_shell: [] },
+    },
+  });
+  await price();
+  const url = await draft({
+    draft: { ...flow(), parallelism: 1, steps: [step('A', 1)], edges: [] },
+  });
+  const decision = await approve(url);
+  await call('PUT', '/api/projects/local/plan-start-policy', { enabled: true });
+  await call('POST', url + '/start', { operation_id: newId(), ...decision });
+  const dispatch = () =>
+    call('POST', url + '/dispatch', {
+      step: 'A',
+      operation_id: newId(),
+      revision: 1,
+      runner_id: runner.id,
+    });
+  repos.projects.update(project.id, {
+    defaults: { strict_budget: true, daily_budget_micros: 10_000 },
+  });
+  // The approval digest covers the project defaults.
+  expect((await dispatch()).json().error.code).toBe('planning.stale');
+  repos.projects.update(project.id, { defaults: {} });
+  const response = await dispatch();
+  expect(response.statusCode, response.body).toBe(201);
+  const id = response.json().run.id;
+  expect(repos.costs.hold(id)).toBeUndefined();
+  const service = runService(app.ctx);
+  service.sweep();
+  const assignment = await service.claim(runner);
+  expect(assignment?.run.id).toBe(id);
+  expect(assignment?.limits.max_cost_usd).toBeCloseTo(0.00006);
+  expect(assignment?.limits.strict_cost_micros).toBeUndefined();
+  const cardId = assignment!.card.id;
+  expect(
+    repos.cardComments
+      .listByCard(cardId)
+      .map((c) => c.body)
+      .join(' '),
+  ).toContain('nicht garantiert');
+});

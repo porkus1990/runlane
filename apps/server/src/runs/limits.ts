@@ -37,7 +37,14 @@ function smallest(...values: (number | null | undefined)[]): number | null {
 }
 
 /** A card may only ask for less than the project and the instance allow, never for more. */
-export function runLimits(ctx: AppContext, card: Card, project: Project): RunLimits {
+export function runLimits(
+  ctx: AppContext,
+  card: Card,
+  project: Project,
+  /** The run, to apply the soft limit of its plan assignment (P4-8). */
+  runId?: string,
+): RunLimits {
+  const soft = runId ? ctx.repos.jobs.findByRun(runId)?.payload.soft_max_cost_usd : undefined;
   const config = card.agent_config;
   const caps = project.defaults;
   // HS-5: cards that were configured before the bounds existed are cut at run time, not rewritten.
@@ -51,6 +58,7 @@ export function runLimits(ctx: AppContext, card: Card, project: Project): RunLim
       config.max_cost_usd ?? DEFAULT_MAX_COST_USD,
       caps.max_cost_usd,
       bounds?.max_cost_usd,
+      typeof soft === 'number' ? soft : undefined,
     )!,
     max_turns: smallest(config.max_turns, caps.max_turns, maxTurnsCap(ctx)),
     max_tokens: smallest(config.max_tokens, caps.max_tokens, maxTokensCap(ctx)),
@@ -101,7 +109,7 @@ export function exceededLimit(
   spentInProject: number,
 ): LimitHit | null {
   const usage = run.usage ?? {};
-  const limits = runLimits(ctx, card, project);
+  const limits = runLimits(ctx, card, project, run.id);
   const cost = usage.cost_usd ?? 0;
   if (cost > limits.max_cost_usd) {
     return {

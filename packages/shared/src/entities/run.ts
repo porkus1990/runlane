@@ -12,6 +12,8 @@ export const runUsageSchema = z.object({
   cache_read_tokens: z.number().int().nonnegative().optional(),
   cache_write_tokens: z.number().int().nonnegative().optional(),
   cost_usd: z.number().nonnegative().optional(),
+  /** `cost_usd` was computed from the tokens and the price table, not reported (P4-8). */
+  cost_estimated: z.boolean().optional(),
   /** Agent turns so far (HL-4); only reported by executors that know it. */
   turns: z.number().int().nonnegative().optional(),
   duration_ms: z.number().int().nonnegative().optional(),

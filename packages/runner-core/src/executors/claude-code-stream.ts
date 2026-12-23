@@ -154,7 +154,7 @@ export class ClaudeStreamParser {
 
   #result(data: Json): void {
     const usage = isObject(data.usage) ? data.usage : {};
-    const tokens: [keyof RunUsage, unknown][] = [
+    const tokens: [Exclude<keyof RunUsage, 'cost_estimated'>, unknown][] = [
       ['input_tokens', usage.input_tokens],
       ['output_tokens', usage.output_tokens],
       ['cache_read_tokens', usage.cache_read_input_tokens],

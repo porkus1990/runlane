@@ -22977,6 +22977,9 @@
                                   "type": "number",
                                   "minimum": 0
                                 },
+                                "cost_estimated": {
+                                  "type": "boolean"
+                                },
                                 "turns": {
                                   "type": "integer",
                                   "minimum": 0,

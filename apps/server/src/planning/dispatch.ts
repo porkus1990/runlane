@@ -9,6 +9,7 @@ import {
   type Project,
   type Runner,
 } from '@runlane/shared';
+import { costBalance } from '../runs/costs.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { runnerAuthorized, supportsNoShell } from '../runners/execution.ts';
@@ -150,17 +151,24 @@ export function dispatchPlan(
     throw planError('runner_unavailable', 'Der Runner ist für diese Planaufgabe nicht verfügbar.');
   }
   // Strict cost accounting currently has an enforceable ceiling only on the local fixture.
+  // Without the strict profile the estimate is a soft limit: the run stops when the reported cost
+  // passes it, which a provider does not guarantee.
+  const strict = project.defaults.strict_budget === true;
   if (
-    !project.defaults.strict_budget ||
-    process.env.NODE_ENV !== 'test' ||
-    data.executor !== 'fake' ||
-    runner.kind !== 'embedded' ||
-    !runner.capabilities.tools.includes(STRICT_COST_FIXTURE)
+    strict &&
+    (process.env.NODE_ENV !== 'test' ||
+      data.executor !== 'fake' ||
+      runner.kind !== 'embedded' ||
+      !runner.capabilities.tools.includes(STRICT_COST_FIXTURE))
   ) {
     throw planError('unbounded', 'Für die Planaufgabe fehlt eine verbindliche Kostenobergrenze.');
   }
   const max = snapshot.estimate.lines.find((line) => line.key === step.key)?.max_micros;
   if (max == null) throw stale();
+  const available = strict ? null : costBalance(repos, new Date(), project).available_micros;
+  if (!own && available !== null && available < max / data.estimate.attempts) {
+    throw planError('budget', 'Das Projektbudget reicht für die geschätzten Kosten nicht aus.');
+  }
   const open = repos.runs.listByStatus(openStatuses).filter((run) => run.id !== runId);
   const projectCards = new Set(repos.cards.listByProject(project.id).map((card) => card.id));
   const projectOpen = open.filter((run) => projectCards.has(run.card_id));

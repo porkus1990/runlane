@@ -9,6 +9,7 @@
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.
 - Overview: cards that only wait are listed apart from "needs you"; the API reports per project whether cards may be created.
 - “Needs you” (formerly Inbox) lists only questions, approvals, failures, blocked starts and finished reviews. Waiting cards sit collapsed below and are not counted.
+- Plan tasks can be given to real agents: without the strict budget with a soft, not guaranteed cost limit from the estimate. Runs that only report tokens get estimated costs (`usage.cost_estimated`).
 - Before a rework the current target branch is merged into the card branch; the agent resolves conflicts, anything unresolved is not published but kept on `runlane-rescue/…` (`merge_conflict`). Update runners.
 - The agent answers every acceptance criterion (met, not met, unclear); open ones are named clearly and nothing is ticked off automatically. `POST /api/cards/:id/criteria/suggest` asks for a proposal of criteria.
 - The automatic review sees the code: it checks out the head commit of the reviewed run read-only, gets diff and test output and writes its findings into the original card; `defaults.review_rework` optionally starts one rework. Update runners.

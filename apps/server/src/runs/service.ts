@@ -78,6 +78,8 @@ import {
   recordCost,
   rejectCost,
   reserveCost,
+  mergeUsage,
+  withEstimatedCost,
   updateAttemptCost,
 } from './costs.ts';
 import { isStaleEpoch } from '../runners/fencing.ts';
@@ -498,6 +500,9 @@ export class RunService implements Dispatcher {
             ...(resumeSession && { resume_session: true }),
             ...(feedback !== undefined && card.kind === 'code' ? { merge_base: true } : {}),
             ...(strictCostRequired ? { strict_cost_required: true } : {}),
+            ...(dispatch && !strictCostRequired
+              ? { soft_max_cost_usd: dispatch.costCard.agent_config.max_cost_usd }
+              : {}),
           },
         });
         // Something follows a run that was given up: its old assignment is stale from now on.
@@ -533,6 +538,18 @@ export class RunService implements Dispatcher {
             now,
             new Date(now.getTime() + LEASE_MS).toISOString(),
           );
+          if (!strictCostRequired) {
+            const usd = dispatch.costCard.agent_config.max_cost_usd!;
+            addComment(
+              { ...ctx, repos },
+              created.card_id,
+              {
+                kind: 'comment',
+                body: `Weiche Kostengrenze ${usd.toFixed(2)} USD aus der Planschätzung. Sie ist nicht garantiert: Der Lauf wird beendet, sobald die gemeldeten Kosten darüber liegen.`,
+              },
+              'system',
+            );
+          }
           repos.plans.attempts.create({
             plan_step_id: dispatch.step.id,
             run_id: created.id,
@@ -840,7 +857,8 @@ export class RunService implements Dispatcher {
       const card = ctx.repos.cards.get(queued.card_id)!;
       const project = ctx.repos.projects.get(card.project_id)!;
       const planAttempt = ctx.repos.plans.attemptForRun(queued.id);
-      if (state.budget_exhausted && !planAttempt) continue;
+      // Only a strict plan run already holds its money.
+      if (state.budget_exhausted && !(planAttempt && ctx.repos.costs.hold(queued.id))) continue;
       if (planAttempt && planAttempt.runner_id !== runner.id) continue;
       const planRestricted = Boolean(planAttempt && NO_SHELL_KINDS.includes(card.kind));
       const profile = executionProfileOf(project.defaults);
@@ -920,7 +938,7 @@ export class RunService implements Dispatcher {
         session_ref = null;
       }
 
-      const limits = runLimits(ctx, card, project);
+      const limits = runLimits(ctx, card, project, queued.id);
       const maxRuntime = limits.max_runtime_min;
       let hold: ReturnType<typeof reserveCost>;
       let assignmentPrompt = queued.prompt;
@@ -970,8 +988,8 @@ export class RunService implements Dispatcher {
             const expiresAt = new Date(
               now.getTime() + maxRuntime * 60_000 + LEASE_MS,
             ).toISOString();
-            if (dispatch) {
-              assignmentPrompt = withPlanHandoffs(fresh.prompt, dispatch.handoffs);
+            if (dispatch) assignmentPrompt = withPlanHandoffs(fresh.prompt, dispatch.handoffs);
+            if (dispatch && currentProject.defaults.strict_budget) {
               hold = repos.costs.hold(fresh.id);
               if (hold?.state !== 'held' || hold.expires_at <= now.toISOString())
                 throw new AppError(409, 'costs.stale', 'Die Reservierung ist abgelaufen.');
@@ -1193,8 +1211,12 @@ export class RunService implements Dispatcher {
     if (!run) return;
     const seq = (message.seq + 1) * SEQ_STEP;
     const { event } = message;
+    const counted =
+      event.type === 'usage'
+        ? withEstimatedCost(this.#ctx.repos, run, mergeUsage(run.usage, event.payload))
+        : null;
     if (event.type === 'usage') {
-      this.#applyCost(run, 'runner:' + seq, 'usage', event.payload.cost_usd);
+      this.#applyCost(run, 'runner:' + seq, 'usage', counted?.cost_usd);
     }
     if (this.#ctx.repos.runEvents.findBySeq(run.id, seq)) return;
     this.#store(run, event, seq);
@@ -1210,7 +1232,7 @@ export class RunService implements Dispatcher {
       this.#advance(run, event.payload.status, event.payload.reason);
     } else if (event.type === 'usage') {
       const updated = this.#ctx.repos.runs.update(run.id, {
-        usage: { ...run.usage, ...event.payload },
+        usage: counted,
       })!;
       this.#publish(updated);
       this.#checkBudget();
@@ -1239,8 +1261,10 @@ export class RunService implements Dispatcher {
       }
       return;
     }
-    this.#bookFinishCost(run, message);
-    const usage = message.usage ? { ...run.usage, ...message.usage } : run.usage;
+    const merged = message.usage ? mergeUsage(run.usage, message.usage) : run.usage;
+    // Tokens without a price: estimated, booked and shown as such (P4-8).
+    const usage = withEstimatedCost(this.#ctx.repos, run, merged);
+    this.#bookFinishCost(run, usage?.cost_estimated ? { ...message, usage } : message);
     const reported = run.result;
     let result = this.#ctx.redactor.redactDeep(message.result);
     // The agent's report wins over its last message; tests and pull request come from the runner.
@@ -1499,7 +1523,9 @@ export class RunService implements Dispatcher {
         continue;
       }
       if (run.status === 'queued') {
-        if (this.#ctx.repos.plans.attemptForRun(run.id)) {
+        const strict =
+          this.#ctx.repos.jobs.findByRun(run.id)?.payload.strict_cost_required === true;
+        if (strict && this.#ctx.repos.plans.attemptForRun(run.id)) {
           const hold = this.#ctx.repos.costs.hold(run.id);
           if (!hold || hold.state === 'void') this.#fail(run, 'costs.reservation_expired');
         }
