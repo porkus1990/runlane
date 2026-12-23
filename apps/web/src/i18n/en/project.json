@@ -72,5 +72,12 @@
     "save": "Save limits",
     "fourEyes": "Four eyes: whoever started a run may not approve its actions or merge its result",
     "fourEyesHelp": "Applies to the owner too. If the project has no second authorised person, self-approval is possible and is recorded in the audit log."
+  },
+  "repair": {
+    "rounds": "Automatic rework after red tests (rounds)",
+    "off": "Off",
+    "hint": "If the test command fails after a run, the agent reworks the result itself. Each round costs one run and stays within the budget.",
+    "ci": "Also rework when the CI of the pull request is red",
+    "review": "Rework once after a review with serious findings"
   }
 }

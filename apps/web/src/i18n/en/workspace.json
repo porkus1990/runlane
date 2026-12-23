@@ -216,7 +216,8 @@
     "offline": "No matching runner online",
     "busy": "Capacity in use",
     "paused": "New runs paused",
-    "budget": "Daily budget reached"
+    "budget": "Daily budget reached",
+    "project_budget": "Daily budget of the project reached"
   },
   "verifyAction": "Review external action",
   "externalDecisionReason": "Evidence and reason for this decision",

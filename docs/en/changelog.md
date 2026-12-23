@@ -14,7 +14,7 @@
 - Before a rework the current target branch is merged into the card branch; the agent resolves conflicts, anything unresolved is not published but kept on `runlane-rescue/…` (`merge_conflict`). Update runners.
 - The agent answers every acceptance criterion (met, not met, unclear); open ones are named clearly and nothing is ticked off automatically. `POST /api/cards/:id/criteria/suggest` asks for a proposal of criteria.
 - The automatic review sees the code: it checks out the head commit of the reviewed run read-only, gets diff and test output and writes its findings into the original card; `defaults.review_rework` optionally starts one rework. Update runners.
-- Red tests or red CI start an automatic rework (project setting `defaults.repair_rounds`, 0 to 5, default 2); after that the card is marked as red. Rework asked for by a person no longer counts against the daily limit of the card.
+- Red tests start an automatic rework (project setting, 0 to 5 rounds, default 2), red CI only on request (off by default); after that the card is marked as red. Rework asked for by a person no longer counts against the daily limit of the card.
 - A retry tells the agent about the previous attempt (reason, summary, files, test output); mirrored GitHub/GitLab comments are part of the prompt as foreign text.
 - Failures before the agent starts are retried up to three times, configuration errors are not; usage limits (`usage_limit`) continue after the reset when nothing can have been published. Update runners.
 - A lost runner connection no longer ends runs after 90 s: a notice first, final after `RUNLANE_RUNNER_GRACE_MIN` (default 30 minutes). A later success of the same runner is taken over if nothing followed the run.

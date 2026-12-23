@@ -216,7 +216,8 @@
     "offline": "Kein passender Runner online",
     "busy": "Kapazität belegt",
     "paused": "Neue Läufe pausiert",
-    "budget": "Tagesbudget erreicht"
+    "budget": "Tagesbudget erreicht",
+    "project_budget": "Tagesbudget des Projekts erreicht"
   },
   "verifyAction": "Externe Aktion prüfen",
   "externalDecisionReason": "Nachweis und Grund für die Entscheidung",

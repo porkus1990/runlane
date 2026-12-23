@@ -12618,6 +12618,9 @@
                                 "minimum": 0,
                                 "maximum": 5
                               },
+                              "ci_repair": {
+                                "type": "boolean"
+                              },
                               "setup_command": {
                                 "type": "string"
                               },
@@ -12950,6 +12953,9 @@
                         "minimum": 0,
                         "maximum": 5
                       },
+                      "ci_repair": {
+                        "type": "boolean"
+                      },
                       "setup_command": {
                         "type": "string"
                       },
@@ -13239,6 +13245,9 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 5
+                            },
+                            "ci_repair": {
+                              "type": "boolean"
                             },
                             "setup_command": {
                               "type": "string"
@@ -13672,6 +13681,9 @@
                               "minimum": 0,
                               "maximum": 5
                             },
+                            "ci_repair": {
+                              "type": "boolean"
+                            },
                             "setup_command": {
                               "type": "string"
                             },
@@ -14019,6 +14031,9 @@
                         "minimum": 0,
                         "maximum": 5
                       },
+                      "ci_repair": {
+                        "type": "boolean"
+                      },
                       "setup_command": {
                         "type": "string"
                       },
@@ -14306,6 +14321,9 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 5
+                            },
+                            "ci_repair": {
+                              "type": "boolean"
                             },
                             "setup_command": {
                               "type": "string"
@@ -17364,6 +17382,9 @@
                               "type": "integer",
                               "minimum": 0,
                               "maximum": 5
+                            },
+                            "ci_repair": {
+                              "type": "boolean"
                             },
                             "setup_command": {
                               "type": "string"

@@ -23,7 +23,8 @@
     "invalid_dependency": "Eine Karte kann nur auf andere Karten desselben Projekts warten.",
     "dependency_cycle": "So würden die Karten gegenseitig aufeinander warten.",
     "limit_exceeded": "Diese Einstellung liegt außerhalb der Obergrenzen des Projekts. Die Leitung kann sie ändern.",
-    "invalid_cursor": "Der Seitenverweis ist ungültig."
+    "invalid_cursor": "Der Seitenverweis ist ungültig.",
+    "comment_kind": "Hier sind nur normale Kommentare möglich. Antworten auf Rückfragen gehen an den Lauf."
   },
   "back": "Projekte",
   "paused": "Automatik pausiert",

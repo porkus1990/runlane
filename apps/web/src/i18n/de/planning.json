@@ -158,7 +158,8 @@
     "attempt_limit": "Die freigegebene Anzahl der Versuche ist erreicht.",
     "handoff_required": "Eine aktuelle, lesbare Übergabe fehlt.",
     "handoff_evidence": "Die Übergabebelege fehlen oder stimmen nicht überein.",
-    "handoff_link": "Übergaben erlauben keine externen Links."
+    "handoff_link": "Übergaben erlauben keine externen Links.",
+    "budget": "Das Projektbudget reicht für die geschätzten Kosten nicht aus."
   },
   "importPlan": "Planungsergebnis übernehmen",
   "planningRunId": "Kennung des abgeschlossenen Laufs",

@@ -180,7 +180,21 @@
       "body": "Text",
       "state": "Status"
     },
-    "schedule_skipped": "Occurrence skipped: an earlier card is still open"
+    "schedule_skipped": "Occurrence skipped: an earlier card is still open",
+    "answer_rejected": "answer could not be used, the question is open again",
+    "connection_lost": "connection to the runner lost, the run waits for it",
+    "connection_restored": "connection to the runner restored",
+    "run_lost": "runner stayed away, run given up",
+    "run_recovered": "late result of the runner accepted",
+    "usage_limit": "usage limit of the provider reached",
+    "checks_failed": "tests or CI red, not a clean result",
+    "ci_repair": "rework started because of red CI",
+    "review_of": "created as the review of another card",
+    "review_result": "review result recorded",
+    "criteria_result": "criteria assessed by the agent",
+    "criteria_for": "created to suggest criteria",
+    "criteria_requested": "suggestion for criteria requested",
+    "criteria_suggested": "criteria suggested"
   },
   "quick": {
     "title": "Quick actions",

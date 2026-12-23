@@ -23,7 +23,8 @@
     "invalid_dependency": "A card can only wait for cards in the same project.",
     "dependency_cycle": "This would create a circular dependency.",
     "limit_exceeded": "This setting is outside the project limits. A lead can change it.",
-    "invalid_cursor": "The page cursor is invalid."
+    "invalid_cursor": "The page cursor is invalid.",
+    "comment_kind": "Only plain comments are possible here. Answers to questions go to the run."
   },
   "back": "Projects",
   "paused": "Automation paused",

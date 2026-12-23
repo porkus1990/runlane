@@ -158,7 +158,8 @@
     "attempt_limit": "The approved attempt limit was reached.",
     "handoff_required": "A current, readable handoff is missing.",
     "handoff_evidence": "Handoff evidence is missing or does not match.",
-    "handoff_link": "Handoffs cannot contain external links."
+    "handoff_link": "Handoffs cannot contain external links.",
+    "budget": "The project budget does not cover the estimated cost."
   },
   "importPlan": "Import planning result",
   "planningRunId": "Completed run ID",

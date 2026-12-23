@@ -47,8 +47,9 @@ export function CommentForm({
   const { t } = useTranslation('card');
   const add = useAddComment(detail.card.ref);
   const action = useRunAction();
-  const { waiting, question } = useQuestion(detail);
-  const answering = !commentOnly && (!!waiting || !!question);
+  const { waiting } = useQuestion(detail);
+  // Only a waiting run takes an answer; everything else is a plain comment.
+  const answering = !commentOnly && !!waiting;
   const key = detail.card.id;
   const [body, setBody] = useState(() => drafts?.get(key) ?? '');
   const change = (value: string) => {
@@ -63,7 +64,7 @@ export function CommentForm({
     // The run stores the answer on the card itself.
     if (!commentOnly && waiting)
       action.mutate({ type: 'input', id: waiting.id, text: body.trim() }, done);
-    else add.mutate({ body, kind: answering ? 'answer' : 'comment' }, done);
+    else add.mutate({ body, kind: 'comment' }, done);
   };
 
   return (

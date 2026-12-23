@@ -180,7 +180,21 @@
       "body": "Text",
       "state": "Status"
     },
-    "schedule_skipped": "Termin ausgelassen: eine frühere Karte ist noch offen"
+    "schedule_skipped": "Termin ausgelassen: eine frühere Karte ist noch offen",
+    "answer_rejected": "Antwort konnte nicht verwendet werden, die Frage ist wieder offen",
+    "connection_lost": "Verbindung zum Runner verloren, der Lauf wartet auf ihn",
+    "connection_restored": "Verbindung zum Runner wieder da",
+    "run_lost": "Runner blieb weg, Lauf aufgegeben",
+    "run_recovered": "Spätes Ergebnis des Runners übernommen",
+    "usage_limit": "Nutzungsgrenze des Anbieters erreicht",
+    "checks_failed": "Tests oder CI rot, kein sauberes Ergebnis",
+    "ci_repair": "Nacharbeit wegen roter CI gestartet",
+    "review_of": "als Prüfung einer anderen Karte angelegt",
+    "review_result": "Prüfergebnis eingetragen",
+    "criteria_result": "Kriterien vom Agenten bewertet",
+    "criteria_for": "als Vorschlag für Kriterien angelegt",
+    "criteria_requested": "Vorschlag für Kriterien angefordert",
+    "criteria_suggested": "Kriterien vorgeschlagen"
   },
   "quick": {
     "title": "Schnellaktionen",

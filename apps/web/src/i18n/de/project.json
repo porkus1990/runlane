@@ -72,5 +72,12 @@
     "save": "Obergrenzen speichern",
     "fourEyes": "Vieraugenprinzip: Wer einen Lauf gestartet hat, darf dessen Freigaben und den Merge nicht selbst bestätigen",
     "fourEyesHelp": "Gilt auch für den Besitzer. Gibt es im Projekt keine zweite berechtigte Person, ist die Selbstfreigabe möglich und wird im Auditlog vermerkt."
+  },
+  "repair": {
+    "rounds": "Automatische Nacharbeit bei roten Tests (Runden)",
+    "off": "Aus",
+    "hint": "Schlägt der Testbefehl nach einem Lauf fehl, arbeitet der Agent selbst nach. Jede Runde kostet einen Lauf und bleibt im Budget.",
+    "ci": "Auch bei roter CI des Pull Requests nacharbeiten",
+    "review": "Nach einer Prüfung mit schweren Befunden einmal nacharbeiten"
   }
 }

@@ -163,6 +163,7 @@ export function repairCi(
   const card = ctx.repos.cards.get(cardId);
   if (!card || card.archived || card.kind !== 'code') return;
   const project = ctx.repos.projects.get(card.project_id)!;
+  if (project.defaults.ci_repair !== true) return;
   if (project.archived || ctx.repos.columns.get(card.column_id)?.role === 'done') return;
   if (runs.openRun(card.id)) return;
   const history = ctx.repos.cardEvents.listByCard(card.id);

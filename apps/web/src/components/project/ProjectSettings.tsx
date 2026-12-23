@@ -41,6 +41,9 @@ function Commands({ project }: { project: Project }) {
   const [setup, setSetup] = useState(project.defaults.setup_command ?? '');
   const [test, setTest] = useState(project.defaults.test_command ?? '');
   const [tools, setTools] = useState((project.defaults.required_tools ?? []).join(', '));
+  const [rounds, setRounds] = useState(String(project.defaults.repair_rounds ?? 2));
+  const [ciRepair, setCiRepair] = useState(project.defaults.ci_repair === true);
+  const [reviewRework, setReviewRework] = useState(project.defaults.review_rework === true);
   const save = useMutation({
     mutationFn: () => {
       const {
@@ -54,6 +57,9 @@ function Commands({ project }: { project: Project }) {
       const defaults = {
         ...rest,
         require_pr_checks: requireChecks,
+        repair_rounds: Number(rounds),
+        ci_repair: ciRepair,
+        review_rework: reviewRework,
         independent_approval: independent,
         strict_budget: strict,
         model_data_class: dataClass,
@@ -133,6 +139,33 @@ function Commands({ project }: { project: Project }) {
         onChange={(e) => setTools(e.target.value)}
       />
       <p className="text-sm text-muted">{t('requiredToolsHint')}</p>
+      <Select label={t('repair.rounds')} value={rounds} onChange={(e) => setRounds(e.target.value)}>
+        {[0, 1, 2, 3, 4, 5].map((n) => (
+          <option key={n} value={n}>
+            {n === 0 ? t('repair.off') : n}
+          </option>
+        ))}
+      </Select>
+      <p className="text-sm text-muted">{t('repair.hint')}</p>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={ciRepair}
+          disabled={rounds === '0'}
+          onChange={(e) => setCiRepair(e.target.checked)}
+        />
+        {t('repair.ci')}
+      </label>
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-1"
+          checked={reviewRework}
+          onChange={(e) => setReviewRework(e.target.checked)}
+        />
+        {t('repair.review')}
+      </label>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"

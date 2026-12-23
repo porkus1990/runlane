@@ -34,7 +34,12 @@
     "parked_expired": "The run waited too long for an answer or a decision and was ended.",
     "runner_disk_low": "The runner has too little disk space; the run was not started.",
     "cancel_pending": "The cancel is not confirmed yet: the agent process is still running.",
-    "cancel_failed": "The agent process could not be ended; its worktree stays locked. End the process on the runner by hand."
+    "cancel_failed": "The agent process could not be ended; its worktree stays locked. End the process on the runner by hand.",
+    "missing_tools": "The runner lacks tools the project requires.",
+    "agent_login_missing": "The agent is not signed in on the runner.",
+    "runner_configuration": "The runner is not set up correctly.",
+    "usage_limit": "The usage limit of the provider is reached.",
+    "merge_conflict": "The target branch could not be merged without conflicts."
   },
   "list": {
     "title": "Runs",
@@ -152,7 +157,9 @@
     "not_ready": "The card is incomplete.",
     "not_waiting": "This run is not waiting for an answer.",
     "runner_offline": "The runner is currently disconnected.",
-    "external_unknown": "Review the external action on the task before retrying."
+    "external_unknown": "Review the external action on the task before retrying.",
+    "criteria_pending": "A proposal is already being worked on.",
+    "no_backlog": "There is no backlog column."
   },
   "control": {
     "interrupt": "Interrupt",
