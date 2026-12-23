@@ -1172,16 +1172,19 @@ body:has(.tk-drawer[open]) {
   margin-block: 12px;
   overflow-wrap: anywhere;
 }
-.rl .tk-results ul {
+.rl .tk-results > ul {
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: 100%;
 }
-.rl .tk-results code,
+.rl .tk-results li > code,
 .rl .tk-results li p {
   display: block;
   color: var(--color-muted);
+}
+.rl .tk-results > .markdown li + li {
+  margin-top: 6px;
 }
 .rl .tk-results b.met {
   color: var(--color-success);

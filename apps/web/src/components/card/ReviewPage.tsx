@@ -9,6 +9,7 @@ import { isPractice } from '../../lib/practice.ts';
 import { cardRunsQuery } from '../../runs/api.ts';
 import { AgentIcon, Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
+import { MarkdownView } from '../MarkdownEditor.tsx';
 import { Recovery } from '../Recovery.tsx';
 import { PracticeReviewPreview } from './PracticeReviewPreview.tsx';
 import { ReviewImage } from './ReviewImage.tsx';
@@ -214,7 +215,7 @@ export function ReviewPage({
               ))}
             </div>
           </div>
-          <p>{result?.summary || data.title || card.body}</p>
+          <MarkdownView text={result?.summary || data.title || card.body} />
           {showImage || practicePreview ? (
             <div className="preview">
               <div className="browser">
@@ -338,9 +339,10 @@ export function ReviewPage({
             ))}
           {!reviewedRun && latest?.result && <p className="tiny">{t('previousRevision')}</p>}
           {card.acceptance && (
-            <p className="tiny">
-              {t('card:acceptance')} · {card.acceptance}
-            </p>
+            <details className="tiny">
+              <summary>{t('card:acceptance')}</summary>
+              <MarkdownView text={card.acceptance} />
+            </details>
           )}
           <hr />
           {decision ? (

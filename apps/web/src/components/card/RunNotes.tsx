@@ -55,8 +55,9 @@ export function RunResults({
           <ul>
             {criteria.map((c) => (
               <li key={c.index}>
-                <b className={c.status}>{t('notes.status.' + c.status)}</b> <span>{c.text}</span>
-                {c.evidence && <p>{c.evidence}</p>}
+                <b className={c.status}>{t('notes.status.' + c.status)}</b>
+                <MarkdownView text={c.text} />
+                {c.evidence && <MarkdownView text={c.evidence} />}
               </li>
             ))}
           </ul>
@@ -67,11 +68,7 @@ export function RunResults({
           {open.length > 0 && (
             <>
               <h3>{t('notes.suggestion')}</h3>
-              <ul>
-                {open.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
+              <MarkdownView text={open.map((text) => '- ' + text).join('\n')} />
               <Button
                 variant="secondary"
                 onClick={() =>

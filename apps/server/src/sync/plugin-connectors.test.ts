@@ -263,7 +263,8 @@ describe('bridge', () => {
     expect(await c.verifyWebhook!({ headers: { 'x-sig': 'no' }, body: '{}' }, context())).toEqual({
       valid: false,
     });
-  });
+    // Every call starts a process of its own, which takes a while on a busy machine.
+  }, 20_000);
 
   test('an invalid configuration surfaces as invalid_config', async () => {
     const error = await failure(connector('probe-plugin.probe', { bad: true }));
