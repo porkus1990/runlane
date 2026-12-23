@@ -81,4 +81,6 @@ test('review findings, criteria, red checks, lost connection and suggestions', a
     })
     .toBe('- [ ] Export enthält die Kopfzeile');
   await expect(dialog.getByRole('button', { name: 'Vorschlag übernehmen' })).toHaveCount(0);
+  // A refetch may still be on its way when the test ends.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
