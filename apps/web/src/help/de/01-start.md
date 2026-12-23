@@ -67,6 +67,10 @@ Klappt das Speichern nicht, bleibt der Text im Feld mit dem Hinweis „Noch nich
 
 Hat ein anderer Mensch, ein Agent oder der Abgleich dasselbe Feld geändert, während du es bearbeitet hast, siehst du beide Fassungen und wählst eine oder führst sie zusammen. Änderungen an anderen Feldern gehen ohne Rückfrage durch.
 
+## Darstellung
+
+Unter **Einstellungen → Darstellung und Sprache** (auch im Menü „Mein Arbeitsbereich“) wählst du das Farbschema: **System** folgt dem Gerät, **Hell** und **Dunkel** bleiben fest. Die Wahl gilt für diesen Browser.
+
 ## Lange Titel
 
 Kacheln zeigen höchstens drei Zeilen, der volle Titel steht in der Karte. Beim Import kannst du den vorgeschlagenen kürzeren Titel ändern; das Original steht in der Beschreibung.

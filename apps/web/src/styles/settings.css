@@ -311,7 +311,7 @@
 }
 .settings-pause input:checked::before {
   transform: translateX(16px);
-  background: var(--ink);
+  background: var(--on-brand);
 }
 .settings-pause input:disabled {
   opacity: 0.6;

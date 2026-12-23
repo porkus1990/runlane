@@ -8,7 +8,7 @@
   --ws-line: var(--border);
   --ws-tint: var(--surface-2);
   --ws-page: var(--bg);
-  --ws-hero: var(--brand-tint);
+  --ws-hero: var(--brand-wash);
   --ws-hero-line: var(--brand-line-soft);
   --ws-muted: var(--muted);
 }

@@ -363,7 +363,7 @@ body:has(.rl) {
     padding: 32px clamp(24px, 3vw, 54px) 50px;
   }
   .hero {
-    background: var(--brand-tint);
+    background: var(--brand-wash);
     border: 1px solid var(--brand-line-soft);
     position: relative;
     overflow: hidden;
@@ -380,6 +380,7 @@ body:has(.rl) {
   }
   .art img {
     filter: var(--art-filter);
+    mask-image: var(--art-mask);
     display: block;
     width: 100%;
     height: 100%;
@@ -755,7 +756,7 @@ body:has(.rl) {
     padding: 8px 14px;
   }
   .filters .sel {
-    background: var(--ink);
+    background: var(--inverse-bg);
     color: var(--inverse-text) !important;
   }
   .filters .sel:hover {
@@ -869,7 +870,7 @@ body:has(.rl) {
     gap: 14px;
   }
   .lane {
-    background: var(--surface-3);
+    background: var(--lane);
     padding: 12px;
     border-radius: 13px;
     min-height: 408px;

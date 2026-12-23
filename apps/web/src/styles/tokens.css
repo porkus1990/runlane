@@ -12,6 +12,8 @@
   --surface-2: #f6f5f1;
   --surface-3: #f2f1ed;
   --hover: #00000008;
+  /* Board column: below its cards in both themes. */
+  --lane: #f1f0eb;
 
   --border: #e6e3dd;
   --border-strong: #dedbd4;
@@ -29,6 +31,7 @@
   --on-brand: #2e210d;
   --brand-line: #f0a332;
   --brand-line-soft: #efe4cf;
+  --brand-wash: #fffaf0;
   --brand-tint: #fff3dc;
   --brand-tint-strong: #ffeac6;
   --focus: #bc6c11;
@@ -65,9 +68,13 @@
   --shadow: #3326110d;
   --shadow-strong: #23190926;
   --overlay: #201c154d;
+  /* Behind the card drawer: the board stays readable. */
+  --overlay-soft: #211e1834;
 
   --terminal-bg: #141311;
+  /* The artwork has a cream sky; in the dark it is dimmed and its sky fades out. */
   --art-filter: none;
+  --art-mask: none;
   --logo-sentry: #49355a;
   --logo-claude: #ce6848;
 }
@@ -77,11 +84,12 @@
   color-scheme: dark;
 
   --bg: #171614;
-  --surface: #201f1c;
+  --surface: #23221e;
   --surface-subtle: #262421;
   --surface-2: #2a2825;
   --surface-3: #322f2b;
   --hover: #ffffff0d;
+  --lane: #1c1b18;
 
   --border: #35322d;
   --border-strong: #454139;
@@ -97,6 +105,7 @@
   --on-brand: #2e210d;
   --brand-line: #c78a34;
   --brand-line-soft: #4d3f27;
+  --brand-wash: #2a251b;
   --brand-tint: #32291a;
   --brand-tint-strong: #43331a;
   --focus: #f0a332;
@@ -131,9 +140,11 @@
   --shadow: #00000047;
   --shadow-strong: #00000080;
   --overlay: #000000a6;
+  --overlay-soft: #00000080;
 
   --terminal-bg: #0f0e0d;
-  --art-filter: brightness(0.5) saturate(0.85);
+  --art-filter: sepia(0.45) saturate(1.5) brightness(0.6);
+  --art-mask: linear-gradient(to bottom, #0003 0%, #0006 40%, #000 80%);
   --logo-sentry: #bfa5d6;
   --logo-claude: #e08566;
 }

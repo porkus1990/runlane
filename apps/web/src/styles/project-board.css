@@ -16,7 +16,7 @@
   line-height: 1.25;
 }
 .project-board .lane {
-  background: var(--surface-3);
+  background: var(--lane);
   border-radius: 13px;
   min-height: min(408px, 100%);
 }

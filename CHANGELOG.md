@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Dunkles Farbschema mit Umschalter „System / Hell / Dunkel“ (Einstellungen → Darstellung und Sprache, je Browser gespeichert, Standard System). Kartennummern und andere kleine graue Texte sind kontrastreicher.
 - Der Server beendet sich auch dann zügig, wenn ein Browser eine Verbindung auf Vorrat offen hält
 - „Braucht dich“ wird auch in der schmalen Seitenleiste mit zweistelligem Zähler nicht mehr abgeschnitten.
 - Hilfe: automatische Nacharbeit, Prüfung mit Befunden, Kriterien-Vorschläge und Verbindungsverlust erklärt.

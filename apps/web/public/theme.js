@@ -3,6 +3,7 @@
  * so the first paint already has the right colours; it is a file because the CSP forbids inline
  * scripts. The control (src/components/Theme.tsx) sends the event `runlane:theme` with the choice.
  */
+/* global window, document */
 (function () {
   var KEY = 'runlane.theme';
   var root = document.documentElement;

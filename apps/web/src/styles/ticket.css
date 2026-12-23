@@ -6,7 +6,7 @@ body:has(.tk-drawer[open]) {
 .rl .lanes .ticket[data-selected='true'] {
   border-color: var(--brand-line);
   box-shadow: inset 0 0 0 1px var(--brand-line);
-  background: var(--brand-tint);
+  background: var(--brand-wash);
 }
 @keyframes ticket-slide {
   from {
@@ -54,7 +54,7 @@ body:has(.tk-drawer[open]) {
   animation: ticket-slide 320ms cubic-bezier(0.22, 0.82, 0.22, 1);
 }
 .rl .tk-drawer::backdrop {
-  background: var(--overlay);
+  background: var(--overlay-soft);
   animation: ticket-dim 240ms ease;
 }
 .rl .tk-drawer.tk-closing {
@@ -193,7 +193,7 @@ body:has(.tk-drawer[open]) {
   position: absolute;
   top: 50px;
   left: var(--pad);
-  background: var(--ink);
+  background: var(--inverse-bg);
   color: var(--inverse-text);
   border-radius: 8px;
   z-index: 2;

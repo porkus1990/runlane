@@ -26,7 +26,7 @@ export function contrast(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-const surfaces = ['bg', 'surface', 'surface-subtle', 'surface-2', 'surface-3'];
+const surfaces = ['bg', 'surface', 'surface-subtle', 'surface-2', 'surface-3', 'lane'];
 
 // Text colour on background, WCAG AA for normal text (4.5:1).
 const pairs: [string, string][] = [
@@ -36,6 +36,9 @@ const pairs: [string, string][] = [
     ['text-2', bg],
     ['muted', bg],
   ]),
+  ['muted', 'brand-wash'],
+  ['text', 'brand-wash'],
+  ['accent', 'brand-wash'],
   ['muted', 'brand-tint'],
   ['text', 'brand-tint'],
   ['text', 'brand-tint-strong'],

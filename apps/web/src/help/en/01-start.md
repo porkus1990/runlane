@@ -68,6 +68,10 @@ If saving fails, the text stays in the field, marked as not saved yet. Save it a
 
 If another person, an agent or the sync changed the same field while you edited it, you see both versions and pick one or merge them. Changes of other fields go through without a question.
 
+## Appearance
+
+Under **Settings → Appearance and language** (also in the “My workspace” menu) you choose the theme: **System** follows your device, **Light** and **Dark** stay fixed. The choice applies to this browser.
+
 ## Long titles
 
 Tiles show at most three lines, the card has the full title. During import you can edit the suggested shorter title; the original goes into the description.
