@@ -1,9 +1,11 @@
 # Notifications
 
-In [Settings](/settings) → Notifications, choose when to receive a message. The message includes the card reference and title. Links use `RUNLANE_PUBLIC_URL`. Use a reachable address for the devices you notify.
+Runlane reports when something waits for you (approval or question), is done or fails. Configure it in [Settings](/settings) → "Notifications". The message only names the card reference and title.
 
-- **Push.** Enable it on each device. Push needs HTTPS or localhost. On iPhone and iPad, add Runlane to the Home Screen first.
-- **ntfy.** Configure a server, topic and token if required. Anyone who knows a topic on a public server can read its notifications.
-- **Email.** Configure an SMTP server, sender and recipient. Unencrypted SMTP is limited to a mail server on the same machine.
+- **Push:** on the device choose "Enable on this device". The browser needs `https` (or `localhost`); on iPhone and iPad add Runlane to the Home Screen first.
+- **ntfy:** enter server and topic, an access token if needed. Anyone who knows the topic of a public server can read along.
+- **Email:** SMTP server, sender and recipient. Without encryption only to a mail server on the same machine.
 
-Send test message delivers real notifications using the configured methods. To turn delivery off, deselect channels and remove push devices. Open [Approvals](/approvals) to see pending decisions without enabling notifications.
+"Send test message" checks all configured ways. The links in the messages come from `RUNLANE_PUBLIC_URL`; if the phone should open them, it must be an address the phone reaches (for example through Tailscale).
+
+The test message triggers real deliveries. To switch off, remove the push devices and disable the configured channels. Open decisions remain in [Approvals](/approvals).

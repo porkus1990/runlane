@@ -27,6 +27,12 @@ Der eingebaute Runner ist standardmäßig aus. Die Schritte für einen eigenen B
 
 Auch getrennt bleibt für den Agent erreichbar, was der Runner selbst braucht: Claude-Anmeldung, Runner-Token und die Git-Tokens und API-Schlüssel der Läufe. Begrenze Git-Tokens auf die nötigen Repositories.
 
+## Zugänge und Sitzungen
+
+- **API-Tokens** laufen ab: standardmäßig nach 90 Tagen, höchstens nach 365 (`RUNLANE_TOKEN_MAX_DAYS`). Ohne Projektbindung dürfen sie nur lesen, außer der Besitzer bestätigt Schreibrechte ausdrücklich. Ältere unbefristete Tokens meldet die Diagnose.
+- **Reichweite von Schlüsseln:** Bei einer Verbindung legst du unter „Reichweite für Läufe“ fest, ob der Schlüssel an Läufe aller Runner, nur ausgewählter Projekte oder an keine geht. „Alle Runner“ nur wählen, wenn alle Runner vertrauenswürdig sind.
+- **Sitzungen:** Unter [Einstellungen](/settings) → „Konto“ siehst du deine angemeldeten Geräte und beendest alle anderen. Ohne Aktivität endet eine Sitzung nach 8 Stunden (`RUNLANE_SESSION_IDLE_MINUTES`).
+
 ## Außerdem
 
 - Schalte Branch-Schutz beim Git-Anbieter ein.

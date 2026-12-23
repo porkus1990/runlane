@@ -1,15 +1,28 @@
-# Google, Gmail and Calendar
+# Google and Gmail
 
-In [Settings](/settings) enable the Gmail or Google Calendar plugin and configure your own Google OAuth web application client. In Google Cloud, enable the relevant API, configure the consent screen and add the scopes shown in Runlane. Copy Runlane's exact redirect URI into the OAuth client, enter the client ID and secret, and connect your account. Testing mode requires a test user and authorization can expire after seven days. The flow is unverified with a real Google account.
+The Gmail plugin (search, create a draft, send) needs your **own** OAuth client at Google. The flow has not been tried with a real Google account yet.
 
-For an Action card, select only the tools needed, such as `gmail.search`, `gmail.create_draft`, and `gmail.send`. Gmail sends plain text without attachments.
+1. In [Settings](/settings) → "Plugins", check and enable the Gmail plugin.
+2. On console.cloud.google.com create a project and enable the **Gmail API** under "APIs & Services → Library".
+3. Under "Google Auth Platform" set up the consent screen (audience "External") and add under "Data access" the scopes Runlane shows under "Google": `gmail.readonly`, `gmail.compose`, `gmail.send`.
+4. Under "Clients" create an OAuth client of type **"Web application"**. Enter exactly the address from Runlane as "Authorized redirect URI" (Settings → "Google", ends with `/api/google/callback`).
+5. Enter client ID and client secret in Runlane and "Connect". Tick all permissions.
 
-Sending mail has real external effects. Review the recipient and content in [Approvals](/approvals). You can disable the Gmail plugin in Settings.
+## Having a mail written
+
+Create an "Action" card, enter for example `gmail.search, gmail.create_draft, gmail.send` under "Tools" and move it to "Umsetzung". A separate "email" card type cannot be selected yet.
+
+## Please note
+
+- The redirect URL comes from `RUNLANE_PUBLIC_URL`. Google allows `https` and `http://localhost`, but no IP addresses.
+- If the app is in "Testing" at Google, add your account as a test user; the sign-in then expires after 7 days. "Publish app" avoids this, and Google then warns about an "unverified app".
+- Runlane stores only client secret and refresh token, encrypted.
+- Only plain text mails without attachments are sent. Before sending comes the [approval](/help/freigaben) with a preview.
 
 ## Google Calendar
 
-Reconnect after adding `calendar.events`. Use `google-calendar.list_events` to list events and `google-calendar.preview_event` to check the time, zone, duration, attendees, and conflicts when you have write access. `google-calendar.create_event` creates a standalone event after individual confirmation in [Approvals](/approvals). Google sends invitations to attendees.
+Additionally enable the **Google Calendar API**, add `calendar.events`, enable the Calendar plugin and connect Google in [Settings](/settings) again. Select the needed tools on the Action card. `google-calendar.list_events` lists events. `google-calendar.preview_event` shows time, time zone, duration, attendees and, with write access, conflicts. `google-calendar.create_event` creates a single event after [individual confirmation](/help/freigaben). Google sends invitations to the attendees.
 
-To move or delete an event, obtain its current revision with `google-calendar.read_event`. `google-calendar.move_event` and `google-calendar.delete_event` require that revision and individual confirmation. You can inspect series and occurrences.
+To move or delete, first get the current revision with `google-calendar.read_event`. `google-calendar.move_event` and `google-calendar.delete_event` require this revision and an individual confirmation. For series and single occurrences you can view the event data.
 
-To disconnect Calendar in Runlane, disable only the Calendar plugin in Settings. Gmail continues to use the existing Google connection.
+To disconnect the calendar in Runlane, switch off only the Calendar plugin in Settings. Gmail keeps using the existing Google connection.

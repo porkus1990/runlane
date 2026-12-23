@@ -1,26 +1,50 @@
 # Runners
 
-The embedded runner runs in the server process. A separate runner opens its own outbound connection to the server. It needs Git, Node 22.18 or later, and a supported agent CLI accessible to its user.
+A runner executes the runs. The **built-in** one runs in the server. A **separate** runner connects to the server itself, the server does not need to reach your machine. It needs `git`, the agent CLI (for example `claude`, signed in) and Node 22.18 or later.
 
-## Connect a separate runner
+## Connecting a machine
 
-1. In [Settings](/settings) → Runners, download the package for the server version and, if needed, the Linux runner account setup.
-2. Configure the dedicated service account on the target machine. When it shares the server machine, run `sudo bash runner-account.sh /path/to/server-data` with the actual server data directory and any separate key, backup and private project directories. Install Git and the agent CLI for the runner account.
-3. Copy the package to the target machine and run the installer as the runner account, on Linux or WSL with systemd enabled:
+1. In [Settings](/settings), section "Runners", download the package for the server version and, if needed, the setup of the Linux runner account.
+2. Set up the separate service account on the target machine. On the same machine as the server, run `sudo bash runner-account.sh /path/to/server-data` with the actual data directory of the server. Add separate key, backup and private project folders. Install Git and the agent CLI for the runner account.
+3. Copy the runner package to the target machine and start the installation in the terminal of the runner account (Linux or WSL with systemd):
 
 ```bash
 node runlane-runner.mjs runner install --server https://runlane.example.org
 systemctl --user status runlane-runner
 ```
 
-In the runner settings, enter the device code shown in the terminal. Check the device and select its project, then confirm the pairing within five minutes. The installer stores the credential in `~/.config/runlane-runner/credential` under the runner account. Use `runner install --re-pair` to pair again. Use `runner unpair` or revoke the credential in runner settings to disconnect.
+Enter the device code from the terminal in the runner settings. Check device and project and confirm the pairing within five minutes. The installer stores the credential in the protected folder `~/.config/runlane-runner/credential` of the runner account. To pair again use `runner install --re-pair`. To disconnect use `runner unpair` or revoke the access in the runner settings.
 
-With manual access, the browser shows the token once. Run `runner install --manual-token` and paste it at the hidden terminal prompt. Older installers prompt for the token without that flag.
+For manual access the browser shows the token once. Use `runner install --manual-token` and paste it only into the hidden prompt in the terminal. Older installers ask for the token without this flag.
 
-The service captures the installer's PATH and Node location, so reinstall after changing them. Set service environment variables in `~/.config/runlane-runner/env`. Sign in to [Claude](/help/claude) or [Codex](/help/codex) as the runner account. Check [Agents](/agents) or [System](/system) for reachability and reported executors. On the runner, `journalctl --user -u runlane-runner` shows service messages.
+The service remembers `PATH` and `node` of the installation. After changing the Node version or adding tools, run `install` again. Options are `--max-parallel`, `--resource name=n`, `--label name` and `--data folder` (default `~/.runlane-runner`).
 
-## Platforms and terminals
+## Windows without WSL
 
-The native Windows installer and native Windows agent runs are unverified. WSL needs systemd enabled for service installation. Terminal display modes are experimental and do not report costs. The optional web terminal needs the documented PTY dependency. See the repository's `docs/en/operations.md` for install commands.
+`deploy/windows/install-runner.ps1` creates a task at sign-in. **Never run on Windows yet**, runs with `claude` are untested there too. Use WSL.
 
-Set `RUNLANE_PROJECTS_ROOT` to enable local-folder [import](/help/import). Worktree retention uses `RUNLANE_WORKTREE_DAYS`. On-runner project and post-run script setup lives in `~/.config/runlane/hooks.json`.
+## Watching in the terminal
+
+With `runner --display herdr` or `--display tmux`, Claude Code runs visibly in herdr or tmux. For the installed service and the built-in runner set the variable `RUNLANE_DISPLAY` (service: `~/.config/runlane-runner/env`). On the first visible run per repository Claude Code asks for trust: the run waits until you agree in the terminal. Visible runs report no costs.
+
+### In the browser (web terminal)
+
+With `web-terminal` instead of `herdr` the screen appears in the run view. "Take over" allows one line of text and the keys ↑, ↓, Enter and Esc; the run then stays open until you press "Hand back". Confirm the trust dialog there with ↓ and Enter. The runner needs the package `@lydell/node-pty` for this, for the installed program like this:
+
+```bash
+cd ~/.local/share/runlane-runner && npm install @lydell/node-pty@1.2.0-beta.18
+```
+
+Without the package the run has no terminal and says so in the log. Untested on Windows, macOS and in the Docker image.
+
+## Outdated
+
+If a runner is older than the server, the runner list says so. Download the matching version and repeat `install`.
+
+## Local folders and new projects
+
+- `RUNLANE_PROJECTS_ROOT`: folder whose Git repositories the [import](/help/import) finds.
+- `RUNLANE_WORKTREE_DAYS`: after this many days without a run a worktree is deleted, open changes stay as a commit in the branch (default 14, `0` = never).
+- `~/.config/runlane/hooks.json`: where new projects are cloned to and what runs afterwards.
+
+For Codex see [ChatGPT sign-in](/help/codex). Check in [Agents](/agents) or [System](/system) whether the runner is online and reports the wanted executor. To deactivate, stop the service and revoke the token in Settings.

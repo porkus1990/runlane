@@ -40,6 +40,46 @@ describe('help pages', () => {
   });
 });
 
+const repository = import.meta.glob(
+  ['../../../../docs/**/*.md', '../../../../deploy/**/*', '../../../../docker-compose*.yml'],
+  { query: '?url' },
+);
+
+it('names only repository files that exist', () => {
+  const known = new Set(Object.keys(repository).map((path) => path.replace('../../../../', '')));
+  for (const topic of [...topics, ...englishTopics])
+    for (const [file] of topic.text.matchAll(
+      /\b(docs\/[\w./-]+\.md|deploy\/[\w./-]+\.\w+|docker-compose[\w.-]*\.yml)\b/g,
+    ))
+      expect(known, `${topic.id}: ${file}`).toContain(file);
+});
+
+/** Headings, list items, table rows and code blocks: a rough measure of the same content. */
+const outline = (text: string) => ({
+  headings: text.match(/^#{2,3} /gm)?.length ?? 0,
+  items: text.match(/^(- |\d+\. |\|)/gm)?.length ?? 0,
+  code: text.match(/^```/gm)?.length ?? 0,
+});
+
+it('gives English readers the same sections, steps and commands as German ones', () => {
+  for (const [index, topic] of topics.entries())
+    expect(outline(englishTopics[index]!.text), topic.id).toEqual(outline(topic.text));
+});
+
+it('explains the newer safeguards', () => {
+  for (const entries of [topics, englishTopics]) {
+    const all = entries.map((topic) => topic.text).join('\n');
+    for (const needle of [
+      'RUNLANE_SESSION_IDLE_MINUTES',
+      'RUNLANE_TOKEN_MAX_DAYS',
+      'RUNLANE_RETENTION_PLUGIN_CALLS_DAYS',
+      'RUNLANE_RETENTION_RUNS_DAYS',
+      '/help/abgleich',
+    ])
+      expect(all, needle).toContain(needle);
+  }
+});
+
 it('keeps stable topic URLs across languages and falls back per topic', () => {
   const ids = (entries: typeof topics) => entries.map(({ id }) => id);
   expect(ids(englishTopics)).toEqual(ids(topics));

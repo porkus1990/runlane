@@ -19,7 +19,7 @@ Die Verbindungsprüfung testet Metadata, Contents, Pull requests, Issues und bei
 
 Zeigt Runlane den CI-Status eines Pull Requests nicht, kann dem Token zusätzlich „Actions: Read-only“ oder „Commit statuses: Read-only“ fehlen. Der Ablauf wurde noch nicht mit einem echten Token erprobt.
 
-Eine GitHub-App wird nicht unterstützt, nur Tokens.
+Für vorhandene Repositories mit normalen Code-Läufen lässt sich statt eines Tokens eine GitHub App verbinden (Einstellungen → „GitHub App und Webhooks“). Bisher nur mit Testdaten geprüft.
 
 ## Gitea / Forgejo
 

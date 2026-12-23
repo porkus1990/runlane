@@ -1,26 +1,60 @@
 # Getting started
 
-A project is a board, a card is a task, and a run is an agent's attempt at that task. A runner executes the run on the server or another machine.
+Runlane is a board whose cards are carried out by AI agents. A **project** is a board, a **card** is a task, a **run** is one attempt of an agent to complete it. Runs are executed by a **runner**: the one built into the server, or one on your own machine.
 
-## Try the demo or connect a runner
+## Four steps to the first run
 
-Open the [demo](/demo) to explore example data. For your first real run, create the owner account using the setup link from the server log and use the [setup wizard](/welcome). You can skip steps and return later.
+The [setup wizard](/welcome) leads through the same steps; each can be skipped.
 
-1. For a hosted repository, add a token under [Settings](/settings) and use Check. See [Git connections](/help/github).
-2. Check [Agents](/agents) for an online runner and the executor you want. For sign-in, see [Claude](/help/claude) or [Codex](/help/codex).
-3. Create a project and link a repository, or use [Import](/import). Add a small Code card such as “Clarify local setup instructions” with acceptance criteria.
-4. Choose the executor and move the card into the column that starts runs. Follow the run in the card. Answer questions and review [approvals](/approvals) when prompted.
+1. **Owner:** on the first start you create your account with the setup link from the server log.
+2. **Connection:** in [Settings](/settings), save a token of your Git provider and test it with "Check" ([GitHub, Gitea and GitLab](/help/github)).
+3. **Runner:** make sure a runner can use `claude` ([Runners](/help/runner), [Claude](/help/claude)).
+4. **Project:** create a project with a repository or [import](/help/import) existing ones.
 
-## Review and merge
+## Overview and search
 
-The runner uses a dedicated Git worktree and branch and executes any configured test command. On a hosted repository it opens a pull request if the run completes and the provider allows it. A local repository produces a branch without a pull request. Inspect the changes in the card or on the runner before merging.
+"Needs you" collects questions, open approvals, failures, blocked starts and finished reviews. A click on its heading in the overview hides the reviews, a second click shows them again. Cards that only sit in a waiting column (for example after an import) are listed below, collapsed under "Waiting", and are not counted. If a [sync](/help/abgleich) stops, the overview tells the owner. "New task" creates a card in the selected project without starting a run.
 
-In the card's Runs section you can refresh GitHub PR status, inspect the target branch, commit and checks, and choose a merge method. Only Merge now initiates a merge. Missing checks may also indicate missing read permissions. GitHub may truncate large diffs, and posting a PR comment publishes it on GitHub.
+Open the global search with **Ctrl + K** or **⌘ + K**. The star remembers favorite projects in this browser. The search finds projects and cards by number, title and description.
 
-If a run cannot start, confirm the runner, executor, repository, dependencies and limits. [System](/system) shows local diagnostic results. An interrupted run moves the card to Waiting for you when that column exists. Continue with instructions starts another run and can resume the saved session when supported.
+## Agents and history
 
-## Find work and review results
+[Agents](/agents) shows runners, models, the queue and the run history. The sign-in status of Claude Code and Codex refers to the built-in runner. A model list reflects the configuration. The provider decides which models your account can use.
 
-The inbox lists questions, approvals and blocked cards. Review filters the inbox. New task creates a card without starting a run. Open global search with **Ctrl + K** or **⌘ + K**. Favorites live in this browser.
+The history search covers stored messages and result reports. A click opens the log. Costs and token counts are only recorded as far as the executor reports them. Subscription models may have no cost data.
 
-In a card, splitting into tasks uses unchecked checklist items or a suggested set of steps. A profile adds guidance. Tool permissions still come from the card and [approval rules](/help/freigaben). An optional post-run review uses a separate research run and may incur costs.
+**Interrupt** stops a running process and moves the card to "Waiting for you" if that column exists. "Continue with instructions" starts another run. Whether the earlier session can be reused depends on the stored session and the runner. Actions already carried out remain.
+
+## Planning tasks
+
+"Split into subtasks" takes the open checklist items from the description and the acceptance criteria. Without a list, Runlane suggests three steps. Edit the lines before creating them. If you wish, each new card waits for the previous one. The original card remains.
+
+An agent profile adds guidance on how to work. Permissions stay unchanged. On Code cards you can enable an additional review report. Runlane then creates a Research card after a successful run. The selected executor receives the task and the result report. This run can cost money.
+
+## Running a card
+
+A new project has the columns "Ideen" (ideas), "Bereit" (ready), "Umsetzung" (in progress), "Wartet auf dich" (waiting for you), "Review" and "Erledigt" (done). Moving a card into **"Umsetzung"** starts a run. The card needs a title and a description, a Code card also a repository in the project. If something is missing, the card stays there and gets a comment naming it. A card that waits for another one ("Dependencies") starts only when that one is in "Erledigt".
+
+In a Code run the agent works in its own Git worktree on its own branch. Then the runner runs the test command of the project (if there is one), pushes the branch and opens a pull request. The card moves to "Review", after the merge to "Erledigt". You merge yourself.
+
+As the owner you can merge open GitHub pull requests in the card under "Runs". Choose **"Merge"** next to "Refresh PR status", check target branch, commit and checks and pick the merge method. Only **"Merge now"** performs the merge. With running or failed checks you can check again. If no checks are visible, the read permission may be missing.
+
+**Review changes** shows the file comparisons delivered by GitHub. GitHub may shorten large changes. "Comment on GitHub" publishes a general PR comment.
+
+Which column starts runs is set in the settings of the column on the board.
+
+## Repository and commands
+
+On the board under "Settings" you link repositories and enter the setup and test command. Both need your sign-in, not an API token: the commands run on the runner with its permissions.
+
+## What the interface cannot do yet
+
+- A local repository without a provider gets no pull request: the result is a branch and the card stays in "Review".
+
+With a real Claude Code the path from the card to branch and pull request was checked against a local test repository, **not against GitHub**.
+
+## Demo, Codex and diagnostics
+
+Open the [demo](/demo) to try the interface with example data. For a real Code run you can use a signed-in [Codex runner](/help/codex). Example card: "Explain the local setup in the README". As acceptance criterion, describe which commands and prerequisites the section has to name. After the run check the diff and the checks before you merge the pull request or take over the local branch.
+
+If the card does not start, check the notices in [System](/system) and runner, executor, queue and limits in [Agents](/agents). A stored cost of zero and missing cost data are different findings.

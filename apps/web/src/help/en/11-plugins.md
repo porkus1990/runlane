@@ -1,7 +1,32 @@
-# Plugins
+# Writing plugins
 
-A plugin uses a `runlane.plugin.json` manifest and usually an MCP server. From the repository, `pnpm plugin new example-plugin` creates a template. In [Settings](/settings) → Plugins, install, review and enable it. A changed manifest requires another review. Other supported sources include absolute local paths, pinned npm versions and Git repositories pinned to a commit. Installation scripts are disabled.
+A plugin is a folder with `runlane.plugin.json` and usually an MCP server. It gives agents new tools. The full guide is in `docs/en/plugins.md` in the repository.
 
-The manifest describes tools as `read`, `internal` or `external`. An unclassified tool is treated as external. A card sees only tools allowed on it. [Approval settings](/help/freigaben) control whether a tool call prompts for approval. The manifest's permission list is descriptive. The plugin process has its user's privileges. Enable only trusted code.
+## Getting started
 
-Custom plugin card types are not yet selectable. Plugin view scripts run in an isolated frame. To stop using a plugin, disable it in Settings. Disable connected credentials separately when you no longer need them.
+```bash
+pnpm plugin new my-plugin
+pnpm install
+```
+
+This copies `plugins/_template` to the new plugin folder. In [Settings](/settings) → "Plugins" it appears as "Not installed": install, check the permissions, enable. If the manifest changes, you have to confirm again.
+
+Other sources: a local folder (absolute path on the server), an npm package with an exact version or a Git repository with a commit ID. Installation runs no install scripts.
+
+## Tools and effect
+
+Each tool has an effect in the manifest: `read` (reads), `internal` (changes internally) or `external` (acts outside, needs an [approval](/help/freigaben)). What is not named counts as `external`.
+
+A run only sees the tools listed on the card under "Tools" (for example `my-plugin.hello`).
+
+## Release per project
+
+If members other than the owner work in a project, tools that use a connection (for example Gmail) are blocked there until the owner releases them: on the board under "Settings" → "Plugin release", per tool and connection. Without a release the run starts without these tools and names the reason in its log.
+
+## Limits
+
+- Own card types from manifests cannot be selected in the card form yet.
+- Permissions in the manifest are information, they are not enforced.
+- Plugin interfaces are a single script in an isolated frame without network access.
+
+To switch off, choose "Disable" under Settings → Plugins. Remove connections you no longer need separately.

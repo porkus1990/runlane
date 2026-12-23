@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Hilfe: Englisch entspricht inhaltlich dem Deutschen; neu erklärt sind Abgleich, Token-Ablauf, Schlüsselreichweite, Sitzungen, Aufbewahrung, Projektgrenzen und Plugin-Freigabe.
 - Kleineres Startpaket: nur noch die gewählte Sprache wird geladen, das Bild der Übersicht ist eine eigene Datei (255 kB auf 157 kB plus 47 kB Sprachdatei, gzip).
 - Bestätigungen in Team und Abgleich nutzen denselben Dialog wie der Rest der Oberfläche.
 - Suche in Karten und Läufen über einen Volltextindex (auch Abnahmekriterien), schnellere Freigabeliste und Kartendetails. Die Datenbank wird beim Start einmalig ergänzt (Migration 0008).

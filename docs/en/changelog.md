@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Help: English now matches the German content; sync, token expiry, key reach, sessions, retention, project limits and plugin release are explained.
 - Smaller start package: only the chosen language is loaded and the overview artwork is a separate file (255 kB down to 157 kB plus a 47 kB catalog, gzip).
 - Confirmations in team and sync use the same dialog as the rest of the interface.
 - Card and run search use a full text index (acceptance criteria included); faster approval list and card details. The database is extended once at start (migration 0008).

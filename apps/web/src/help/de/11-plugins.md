@@ -19,6 +19,10 @@ Jedes Werkzeug hat im Manifest eine Wirkung: `read` (liest), `internal` (ändert
 
 Ein Lauf sieht nur die Werkzeuge, die an der Karte unter „Werkzeuge“ stehen (z. B. `mein-plugin.hello`).
 
+## Freigabe je Projekt
+
+Arbeiten in einem Projekt außer dem Besitzer weitere Mitglieder, sind Werkzeuge, die eine Verbindung nutzen (zum Beispiel Gmail), dort gesperrt, bis der Besitzer sie freigibt: am Board unter „Einstellungen“ → „Plugin-Freigabe“, je Werkzeug und Verbindung. Ohne Freigabe startet der Lauf ohne diese Werkzeuge und nennt den Grund im Protokoll.
+
 ## Grenzen
 
 - Eigene Kartentypen aus Manifesten sind in der Kartenmaske noch nicht wählbar.

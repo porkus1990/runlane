@@ -1,16 +1,36 @@
 # Runs and approvals
 
-Open a card to view, cancel, retry or revise a run. A question sends the card to Waiting for you until you respond. To pause new runs, use Automation and limits in [Settings](/settings). Existing runs can finish. Budget and concurrency limits can also leave runs queued.
+## Runs
 
-The card's approval level takes precedence over the project's level. The default is `external`.
+The card shows its runs with events, costs and result. You can cancel, restart (new session) or rework (continues the session with your feedback). If the agent asks back, the card waits in "Wartet auf dich" until you answer.
 
-| Level | Behavior |
+Limits in [Settings](/settings) → "Automation and limits": emergency stop, daily budget, parallel runs and runs per card and day (default 3). With a pause or a used-up budget, runs stay in the queue.
+
+## Limits per project
+
+On the board under "Settings" the owner and the project lead set the daily budget and the cost, turn and token limit per run. The server stops a running run that exceeds a limit. "Upper limits" says what developers may set on a card at most. There you can also enable the four-eyes rule: whoever started a run then does not confirm its approvals and merge, provided there is a second eligible person.
+
+A run that waits longer than 14 days for an answer or approval ends (`RUNLANE_PARKED_DAYS`).
+
+## Approval levels
+
+The level is set on the card, otherwise on the project, otherwise "external" applies.
+
+| Level | What happens |
 |---|---|
-| `none` | Plugin tools run without a prompt |
-| `external` | Tools with external effects require approval |
-| `plan` | Approve a read-only plan first, then apply the external level |
-| `every_step` | Each plugin tool call requires approval, with shell and web tools disabled |
+| `none` | plugin tools run without asking |
+| `external` | tools with effects outside (for example sending mail) need your approval |
+| `plan` | first a plan without write access, after approval continue like `external` |
+| `every_step` | every plugin call needs an approval, no shell and no web tools |
 
-Review and edit previews in [Approvals](/approvals). Approval may enable an external effect such as email, a calendar invitation or repository creation. Denying with a note sends feedback to the agent. Denying without a note stops the run. An approval expires after 24 hours and the run stays paused until you continue it.
+## Approving
 
-Tool rules block recognized merges, force pushes, pushes to the default branch, repository deletion or transfer, and payment actions regardless of approval level. A disguised tool name may fall under the normal approval rules. Profiles only provide guidance. Plugin declarations refer to the plugin itself and do not sandbox its process. Use [Notifications](/help/benachrichtigungen) to receive approval alerts.
+Open approvals are in [Approvals](/approvals) with a preview (mail, event, diff, plan). You can approve, change the content or deny. Denying **without** a note ends the run, with a note the agent gets it back. A plan of an action or research denied this way puts the card into "Wartet auf dich", otherwise into "blocked" if the board has such a column. An approval expires after 24 hours; the run stays paused until you continue it.
+
+The agent does not wait meanwhile: it ends its turn and your decision starts a follow-up run in the same session.
+
+## Always blocked
+
+Regardless of the level: merge, force push or push to the default branch, deleting or reconfiguring a repository, and payments. This is recognized by tool name and input; a misleadingly named tool only falls under the normal approval.
+
+For notices about new approvals you can enable [notifications](/help/benachrichtigungen). An agent profile gives guidance on how to work. Approval levels control tool calls and do not change the operating-system permissions of a plugin.

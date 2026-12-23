@@ -69,6 +69,10 @@ docker compose run --rm runlane node apps/server/src/main.ts restore <name>
 docker compose start runlane
 ```
 
+## Aufbewahrung
+
+Von selbst gelöscht werden nur abgelaufene Sitzungen und Protokolle mit Standardfrist: Benachrichtigungen und Abgleichläufe (je 30 Tage) sowie Plugin-Aufrufe (`RUNLANE_RETENTION_PLUGIN_CALLS_DAYS`, 30 Tage). Laufereignisse, Kartenverlauf, beendete Läufe und das Audit-Log bleiben, bis du eine Frist in Tagen setzt: `RUNLANE_RETENTION_RUN_EVENTS_DAYS`, `RUNLANE_RETENTION_CARD_EVENTS_DAYS`, `RUNLANE_RETENTION_RUNS_DAYS`, `RUNLANE_AUDIT_RETENTION_DAYS`. Gelöschtes kommt nur aus einer Sicherung zurück.
+
 ## Aktualisieren
 
 `git pull`, dann `docker compose up -d --build`. Vorher sichern. `docker compose down` behält die Daten, `down -v` **löscht** sie. Entfernte Runner danach neu bauen und installieren.
