@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Smaller start package: only the chosen language is loaded and the overview artwork is a separate file (255 kB down to 157 kB plus a 47 kB catalog, gzip).
 - Confirmations in team and sync use the same dialog as the rest of the interface.
 - Card and run search use a full text index (acceptance criteria included); faster approval list and card details. The database is extended once at start (migration 0008).
 - In projects with other members, plugin tools that use a connection need the owner's release (`PUT /api/projects/:id/plugin-grants`). Without it they are blocked there ([note](upgrade.md#plugin-release-per-project)).

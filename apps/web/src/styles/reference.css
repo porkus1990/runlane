@@ -380,7 +380,8 @@ body:has(.rl) {
     width: 64%;
     mask-image: linear-gradient(to right, transparent 0%, #0002 9%, #000 38%);
   }
-  .art svg {
+  .art img {
+    display: block;
     width: 100%;
     height: 100%;
   }

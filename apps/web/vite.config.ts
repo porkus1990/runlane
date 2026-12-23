@@ -39,7 +39,7 @@ export default defineConfig({
       writeBundle({ dir }, bundle) {
         if (!dir) return;
         for (const name of Object.keys(bundle)) {
-          if (!/^assets\/[A-Za-z0-9._-]+\.(?:js|css)$/.test(name)) continue;
+          if (!/^assets\/[A-Za-z0-9._-]+\.(?:js|css|svg)$/.test(name)) continue;
           const path = join(dir, name);
           const source = readFileSync(path);
           if (source.length < 1024) continue;
@@ -60,7 +60,8 @@ export default defineConfig({
       output: {
         codeSplitting: {
           groups: [
-            { name: 'catalogs', test: /[\\/]src[\\/]i18n[\\/](de|en)[\\/].*\.json$/ },
+            { name: 'catalog-de', test: /[\\/]src[\\/]i18n[\\/]de[\\/].*\.json$/ },
+            { name: 'catalog-en', test: /[\\/]src[\\/]i18n[\\/]en[\\/].*\.json$/ },
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'navigation', test: /[\\/]node_modules[\\/]@tanstack[\\/]/ },
             { name: 'schemas', test: /[\\/]node_modules[\\/]zod[\\/]/ },

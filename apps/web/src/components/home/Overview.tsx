@@ -1,4 +1,4 @@
-import landscape from './mountains.svg?raw';
+import landscape from './mountains.svg?url';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -67,10 +67,11 @@ export function WorkBadge({ card }: { card: WorkCard }) {
   if (col === 'running') return <Badge color="blue" text={t('runs:status.' + card.status)} />;
   return <Badge color="gray" text={t(card.scheduled ? 'board:card.scheduled' : 'draft')} />;
 }
-// The artwork contains a thousand paths. Keep one React element so query
-// updates do not replace its innerHTML or rebuild the SVG tree.
+// A separate, cached file: the artwork has a thousand paths and stays out of the start package.
 const landscapeArt = (
-  <div className="art" aria-hidden="true" dangerouslySetInnerHTML={{ __html: landscape }} />
+  <div className="art" aria-hidden="true">
+    <img src={landscape} alt="" />
+  </div>
 );
 export function Overview({
   projects,

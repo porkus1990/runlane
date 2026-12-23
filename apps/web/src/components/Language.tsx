@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { activeLanguage, englishReady } from '../i18n/index.ts';
+import { activeLanguage, englishReady, loadLanguage } from '../i18n/index.ts';
 import { normalizeLanguage, storeLanguage } from '../i18n/locale.ts';
 
 export function Language() {
@@ -14,8 +14,14 @@ export function Language() {
       onChange={(event) => {
         const language = normalizeLanguage(event.currentTarget.value);
         if (!language) return;
-        storeLanguage(language);
-        void i18n.changeLanguage(language);
+        // Switch only once the texts are there; offline the current language stays.
+        void loadLanguage(language).then(
+          () => {
+            storeLanguage(language);
+            return i18n.changeLanguage(language);
+          },
+          () => {},
+        );
       }}
     >
       <option value="de" lang="de">

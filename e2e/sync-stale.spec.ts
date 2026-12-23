@@ -26,7 +26,8 @@ test('overview and diagnostics name a stopped sync until it succeeds again', asy
       '/settings#settings-sync-sources',
     );
   }
-  expect(await scanA11y(page)).toEqual([]);
+  // The header button fades in from its disabled state once the projects are there.
+  await expect.poll(() => scanA11y(page)).toEqual([]);
   stale = [];
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
