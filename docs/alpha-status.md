@@ -29,4 +29,20 @@
 | Datenbank / Database | SQLite, ein Knoten / SQLite, single node | Postgres nur als Entscheidungsvorlage; keine Hochverfügbarkeit. / Postgres only as a decision paper; no high availability. |
 | Unabhängiges Audit / Independent audit | Nicht durchgeführt / Not performed | Unterlagen: [pruefung](pruefung/architektur.md), [Architecture and acceptance](en/architecture-review.md). / Documents: [pruefung](pruefung/architektur.md), [architecture and acceptance](en/architecture-review.md). |
 
+## Verzeichnis der Integrationen / Integrations directory
+
+Die Seite „Integrationen“ kennzeichnet jeden Dienst so wie diese Tabelle. / The "Integrations" page labels each service as this table does.
+
+| Dienst / Service | Kennzeichnung / Label | Grundlage / Basis |
+|---|---|---|
+| `github` | Geprüft / Verified | Pull Request und Merge in der Vorschau; Issue-Abgleich offen. / Pull request and merge in the preview; issue sync pending. |
+| `gmail` | Experimentell / Experimental | Kein echtes Google-Konto geprüft. / No real Google account verified. |
+| `google-calendar` | Experimentell / Experimental | Kein echtes Google-Konto geprüft. / No real Google account verified. |
+| `linear` | Experimentell / Experimental | Simuliert. / Simulated. |
+| `sentry` | Experimentell / Experimental | Simuliert. / Simulated. |
+| `n8n` | Experimentell / Experimental | Simuliert. / Simulated. |
+| `googledrive` | Experimentell / Experimental | Simuliert. / Simulated. |
+| `notion` | Experimentell / Experimental | Simuliert. / Simulated. |
+| `jira` | Experimentell / Experimental | Simuliert. / Simulated. |
+
 [Betriebs-Checkliste](betriebs-checkliste.md) · [Operations checklist](en/operations-checklist.md) · [Betrieb](betrieb.md) · [Operations](en/operations.md) · [Sicherheit](../SECURITY.md) · [Security](en/security.md)

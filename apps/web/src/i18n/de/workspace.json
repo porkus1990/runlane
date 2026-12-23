@@ -239,5 +239,11 @@
   "noDecision": "Keine Entscheidung offen",
   "waitingMore_one": "{{count}} weitere Karte im Board",
   "waitingMore_other": "{{count}} weitere Karten im Board",
-  "viewAll": "Alle ansehen"
+  "viewAll": "Alle ansehen",
+  "proof": {
+    "verified": "Geprüft",
+    "experimental": "Experimentell",
+    "scope_github": "Pull Request und Merge"
+  },
+  "proofIntro": "„Geprüft“ heißt: mit einem echten Konto nachgewiesen. „Experimentell“ ist bisher nur mit Testdaten geprüft."
 }

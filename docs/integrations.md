@@ -1,5 +1,7 @@
 # GitHub App und Webhooks
 
+Welche Dienste im Verzeichnis als „geprüft“ oder „experimentell“ gelten, steht in [Funktionen und Nachweise](alpha-status.md#verzeichnis-der-integrationen--integrations-directory). Die GitHub App, n8n und die Webhooks auf dieser Seite sind bisher nur simuliert geprüft.
+
 ## GitHub App einrichten
 
 1. Erstelle eine GitHub App. Gib ihr Schreibrechte für **Contents** und **Pull requests** sowie Leserechte für **Issues**, **Checks** und **Commit statuses**. GitHub fügt Leserechte für **Metadata** hinzu. Der optionale beidseitige Issue-Abgleich braucht zusätzlich Schreibrechte für **Issues**. Für diesen Ablauf genügt die periodische Abfrage des PR-Status.

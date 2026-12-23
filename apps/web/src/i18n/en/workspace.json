@@ -239,5 +239,11 @@
   "noDecision": "No decision pending",
   "waitingMore_one": "{{count}} more card on the board",
   "waitingMore_other": "{{count}} more cards on the board",
-  "viewAll": "View all"
+  "viewAll": "View all",
+  "proof": {
+    "verified": "Verified",
+    "experimental": "Experimental",
+    "scope_github": "Pull request and merge"
+  },
+  "proofIntro": "“Verified” means proven with a real account. “Experimental” has only been tested with test data so far."
 }

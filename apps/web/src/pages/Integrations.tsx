@@ -11,6 +11,7 @@ import { Badge } from '../components/home/Overview.tsx';
 import { Connect } from '../components/home/Connect.tsx';
 import { pluginsQuery, type PluginView } from '../components/plugins/types.ts';
 import { ServiceAccount } from '../components/home/ServiceAccount.tsx';
+import { serviceStatus } from '../integrations/status.ts';
 
 type Target = { type: 'github' | 'google'; name: string; icon: string; id: string };
 const categories = [
@@ -132,6 +133,7 @@ function Catalog() {
       <div className="pagetitle">
         <h1>{t('integrations')}</h1>
         <p>{t('intro')}</p>
+        <p>{t('proofIntro')}</p>
       </div>
       <div className="filters">
         {categories.map((key) => (
@@ -159,6 +161,13 @@ function Catalog() {
               )}
             </div>
             <h2>{name}</h2>
+            <p className="proof">
+              <Badge
+                text={t('proof.' + serviceStatus(id))}
+                color={serviceStatus(id) === 'verified' ? 'green' : 'gray'}
+              />
+              {serviceStatus(id) === 'verified' && <small>{t('proof.scope_' + id)}</small>}
+            </p>
             <p>{t(id)}</p>
             <button
               className="btn"
