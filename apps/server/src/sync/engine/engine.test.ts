@@ -849,7 +849,8 @@ describe('volume', () => {
       10_000,
     );
     // Only a safety net against a slide into quadratic behavior, not a benchmark.
-    expect(seconds).toBeLessThan(45);
+    // A net against quadratic work, not a benchmark: about 20 s alone, twice that beside other suites.
+    expect(seconds).toBeLessThan(120);
     const again = performance.now();
     await pull(link.id);
     expect((performance.now() - again) / 1000).toBeLessThan(30);

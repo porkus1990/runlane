@@ -62,6 +62,7 @@
     "saved": "Gespeichert."
   },
   "errors": {
+    "not_released": "Diese Plugin-Werkzeuge sind für dieses Projekt nicht freigegeben. Der Besitzer muss Werkzeug und Verbindung freigeben.",
     "invalid_location": "Die Ortsangabe ist ungültig.",
     "fetch_failed": "Das Plugin ließ sich nicht laden.",
     "invalid_manifest": "Das Manifest ist ungültig oder passt nicht zu dieser Runlane.",

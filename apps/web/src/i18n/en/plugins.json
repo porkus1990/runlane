@@ -62,6 +62,7 @@
     "saved": "Saved."
   },
   "errors": {
+    "not_released": "These plugin tools are not released for this project. The owner has to release the tool and the connection.",
     "invalid_location": "Invalid location.",
     "fetch_failed": "The plugin could not be loaded.",
     "invalid_manifest": "The manifest is invalid or incompatible with this version of Runlane.",
