@@ -26,7 +26,8 @@
   "confirmation": {
     "title": "Confirm action",
     "cancel": "Cancel",
-    "accept": "Confirm"
+    "accept": "Confirm",
+    "discard": "Discard unsaved input?"
   },
   "close": "Close",
   "connection": {

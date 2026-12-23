@@ -1076,3 +1076,18 @@ body:has(.tk-drawer[open]) {
     }
   }
 }
+
+.draft-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-warning);
+}
+.draft-notice button {
+  min-height: 32px;
+  text-decoration: underline;
+  color: inherit;
+  cursor: pointer;
+}

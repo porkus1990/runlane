@@ -32,7 +32,7 @@ export function AgentSettings({
   config: AgentConfig;
   /** Project bounds that apply to this user (HS-5); missing for lead and owner. */
   limits?: ProjectLimits | undefined;
-  onSave: (patch: Record<string, unknown>) => void;
+  onSave: (patch: Record<string, unknown>) => unknown;
 }) {
   const { t } = useTranslation('card');
   /** Empty values mean "not set". */
@@ -136,6 +136,7 @@ export function AgentSettings({
         />
       ) : (
         <TextField
+          draftKey={cardId && cardId + ':tools'}
           label={t('agent.tools')}
           hint={t('agent.toolsHint')}
           value={config.tools?.join(', ') ?? ''}
@@ -174,6 +175,7 @@ export function AgentSettings({
         />
       ) : (
         <TextField
+          draftKey={cardId && cardId + ':runner_labels'}
           label={t('agent.runnerLabels')}
           hint={t('agent.commaHint')}
           value={selector.labels?.join(', ') ?? ''}
@@ -181,6 +183,7 @@ export function AgentSettings({
         />
       )}
       <TextField
+        draftKey={cardId && cardId + ':max_runtime'}
         label={t('agent.maxRuntime')}
         hint={bound(limits?.max_runtime_min)}
         type="number"
@@ -190,6 +193,7 @@ export function AgentSettings({
         onSave={(value) => set({ max_runtime_min: positive(value) && Math.ceil(Number(value)) })}
       />
       <TextField
+        draftKey={cardId && cardId + ':max_cost'}
         label={t('agent.maxCost')}
         hint={bound(limits?.max_cost_usd)}
         type="number"

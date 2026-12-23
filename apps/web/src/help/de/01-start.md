@@ -58,3 +58,7 @@ Der Weg von der Karte über Branch und Pull Request bis zum Merge ist mit echtem
 Öffne die [Demo](/demo), um die Oberfläche mit Beispieldaten auszuprobieren. Für einen echten Code-Lauf kannst du einen angemeldeten [Codex-Runner](/help/codex) verwenden. Beispielkarte: „Lokale Einrichtung in der README erklären“. Als Akzeptanzkriterium beschreibst du, welche Befehle und Voraussetzungen der Abschnitt nennen soll. Prüfe nach dem Lauf den Diff und die Checks, bevor du den Pull Request mergst oder den lokalen Branch selbst übernimmst.
 
 Startet die Karte nicht, prüfe unter [System](/system) die Hinweise und unter [Agenten](/agents) Runner, Ausführer, Warteschlange und Limits. Eine gespeicherte Kostenangabe von null und fehlende Kostendaten sind verschiedene Befunde.
+
+## Ungespeicherte Eingaben
+
+Klappt das Speichern nicht, bleibt der Text im Feld mit dem Hinweis „Noch nicht gespeichert“. Speichere ihn erneut oder verwirf ihn. Kommentare bleiben je Karte erhalten, bis sie angekommen sind, solange der Browser-Tab offen ist.

@@ -14,5 +14,6 @@
     "runner": "Agenten öffnen",
     "limit": "Laufgrenzen öffnen",
     "unknown": "Systemdiagnose öffnen"
-  }
+  },
+  "stale": "Der Stand konnte nicht neu geladen werden. Du siehst die zuletzt geladenen Daten."
 }

@@ -61,10 +61,15 @@ export function useCreateProject() {
 }
 
 /** Puts a changed card into every cache that shows it, so the UI does not wait for a refetch. */
-function patchCaches(client: QueryClient, ref: string, patch: CardUpdate) {
+function patchCaches(client: QueryClient, ref: string, patch: Partial<ApiCard>) {
   client.setQueriesData<BoardData>({ queryKey: ['board'] }, (board) =>
     board
-      ? { ...board, cards: board.cards.map((c) => (c.ref === ref ? { ...c, ...patch } : c)) }
+      ? {
+          ...board,
+          cards: board.cards.map((c) =>
+            c.ref === ref ? { ...c, ...(patch as Partial<BoardCard>) } : c,
+          ),
+        }
       : undefined,
   );
   client.setQueryData<CardDetail>(cardQuery(ref).queryKey, (detail) =>
@@ -86,7 +91,16 @@ export function useUpdateCard(ref: string) {
     // A short gap in the network (phone) must not cost the typed text.
     retry: (count, error) => count < 3 && error instanceof ApiRequestError && error.status === 0,
     mutationFn: (patch: CardUpdate) => api(`/cards/${ref}`, { method: 'PATCH', body: patch }),
-    onMutate: (patch) => patchCaches(client, ref, patch),
+    onMutate: (patch) => {
+      const card = client.getQueryData<CardDetail>(cardQuery(ref).queryKey)?.card;
+      const before = card
+        ? Object.fromEntries(Object.keys(patch).map((key) => [key, card[key as keyof ApiCard]]))
+        : undefined;
+      patchCaches(client, ref, patch);
+      return before;
+    },
+    // The refused value must not look stored, also while the server cannot be read again.
+    onError: (_error, _patch, before) => before && patchCaches(client, ref, before),
     onSettled: () => refresh(client),
   });
 }

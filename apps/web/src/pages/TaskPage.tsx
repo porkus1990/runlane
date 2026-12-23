@@ -3,6 +3,7 @@ import { resolvePermissions } from '../lib/permissions.ts';
 import { ExternalReview } from '../components/card/ExternalReview.tsx';
 import { StartCost, costBlocksStart } from '../components/run/CostPreview.tsx';
 import { isPractice } from '../lib/practice.ts';
+import { useStoredText } from '../lib/stored-text.ts';
 import { useNotice } from '../app/notice.ts';
 import { executionProfileOf, isFinalStatus } from '@runlane/shared';
 import { lazy, Suspense, useEffect, useState } from 'react';
@@ -36,6 +37,7 @@ import { TaskRepository } from '../components/project/TaskRepository.tsx';
 import { useQuestion } from '../components/card/useQuestion.ts';
 import { ReviewPage } from '../components/card/ReviewPage.tsx';
 import { Recovery } from '../components/Recovery.tsx';
+import { StaleBanner } from '../components/StaleBanner.tsx';
 import {
   cardRunsQuery,
   runnersQuery,
@@ -85,8 +87,8 @@ function Task() {
     return () => window.removeEventListener('keydown', key);
   });
   const err = detail.error ?? board.error ?? work.error;
-  if (err) return <Recovery error={err} />;
-  if (!board.data || !detail.data || !work.data) return <p>{t('common:loading')}</p>;
+  if (!board.data || !detail.data || !work.data)
+    return err ? <Recovery error={err} /> : <p>{t('common:loading')}</p>;
   const { card } = detail.data;
   if ((!item && !editing) || card.project_id !== board.data.project.id)
     return <p>{t('common:notFound.title')}</p>;
@@ -112,6 +114,16 @@ function Task() {
     rights.review;
   return (
     <>
+      {err && (
+        <StaleBanner
+          error={err}
+          readAgain={() => {
+            void detail.refetch();
+            void board.refetch();
+            void work.refetch();
+          }}
+        />
+      )}
       <button className="quiet back" onClick={back}>
         <Glyph name="ArrowLeft" size={16} />
         {t('back')}
@@ -220,6 +232,7 @@ function TaskBody({
   const owner = rights.admin;
   const [dialog, setDialog] = useState('');
   const [text, setText] = useState('');
+  const [answer, setAnswer] = useStoredText(card.id + ':answer');
   const runs = useQuery({ ...cardRunsQuery(card.ref), refetchInterval: 15000 });
   const latest = runs.data?.runs.at(-1);
   const cap = runs.data?.capacity;
@@ -274,7 +287,7 @@ function TaskBody({
     (o) => o.id === picked?.optionId && question?.id === picked?.questionId,
   );
   const putContext = (context: string) =>
-    setText((draft) => [draft.trim(), context].filter(Boolean).join('\n\n').slice(0, 600));
+    setAnswer([answer.trim(), context].filter(Boolean).join('\n\n').slice(0, 600));
   const close = () => setDialog('');
   const steps = [
     {
@@ -639,7 +652,7 @@ function TaskBody({
                     aria-pressed={chosen?.id === o.id}
                     onClick={() => {
                       setPicked({ questionId: question.id, optionId: o.id });
-                      setText(o.answer);
+                      setAnswer(o.answer);
                     }}
                   >
                     <Glyph name={index === 0 ? 'Check' : 'Minus'} size={16} />
@@ -679,9 +692,10 @@ function TaskBody({
             <label>
               {t('reply')}
               <textarea
-                value={text}
+                value={answer}
+                data-persisted
                 maxLength={600}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => setAnswer(e.target.value)}
                 placeholder={t('replyHint')}
               />
             </label>
@@ -689,7 +703,7 @@ function TaskBody({
               className="btn primary"
               disabled={action.isPending}
               onClick={() => {
-                if (!text.trim()) {
+                if (!answer.trim()) {
                   notify(t('answerRequired'));
                   return;
                 }
@@ -697,12 +711,13 @@ function TaskBody({
                   {
                     type: 'input',
                     id: waiting.id,
-                    text: text.trim(),
+                    text: answer.trim(),
                     ...(question && { question_id: question.id }),
                     ...(chosen && { option_id: chosen.id }),
                   },
                   {
                     onSuccess: () => {
+                      setAnswer('');
                       notify(t(isPractice ? 'demo:practice.replied' : 'answerSaved'));
                       void navigate({ to: '/' });
                     },

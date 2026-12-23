@@ -63,7 +63,7 @@ export function TaskProperties({
 }: {
   card: ApiCard;
   board: BoardData;
-  save: (patch: CardUpdate) => void;
+  save: (patch: CardUpdate) => unknown;
 }) {
   const { t } = useTranslation('card');
   const me = useQuery(meQuery).data;
@@ -325,6 +325,7 @@ export function TaskProperties({
           </div>
           {!readOnly && (
             <TextField
+              draftKey={card.id + ':labels'}
               label={t('labels')}
               placeholder={t('labelsHint')}
               value={card.labels.join(', ')}

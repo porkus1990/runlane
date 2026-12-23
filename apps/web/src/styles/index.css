@@ -150,3 +150,12 @@
     scroll-behavior: auto !important;
   }
 }
+
+.stale-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--color-warning);
+}

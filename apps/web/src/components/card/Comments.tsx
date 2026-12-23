@@ -1,5 +1,6 @@
 import { useQuestion } from './useQuestion.ts';
-import { useState, type FormEvent } from 'react';
+import { type FormEvent } from 'react';
+import { useStoredText } from '../../lib/stored-text.ts';
 import { useTranslation } from 'react-i18next';
 import { useAddComment } from '../../board/api.ts';
 import type { CardDetail } from '../../board/types.ts';
@@ -38,11 +39,9 @@ export function Comments({ detail }: { detail: CardDetail }) {
 export function CommentForm({
   detail,
   commentOnly = false,
-  drafts,
 }: {
   detail: CardDetail;
   commentOnly?: boolean;
-  drafts?: Map<string, string>;
 }) {
   const { t } = useTranslation('card');
   const add = useAddComment(detail.card.ref);
@@ -50,21 +49,20 @@ export function CommentForm({
   const { waiting } = useQuestion(detail);
   // Only a waiting run takes an answer; everything else is a plain comment.
   const answering = !commentOnly && !!waiting;
-  const key = detail.card.id;
-  const [body, setBody] = useState(() => drafts?.get(key) ?? '');
-  const change = (value: string) => {
-    if (value) drafts?.set(key, value);
-    else drafts?.delete(key);
-    setBody(value);
-  };
+  const [body, change] = useStoredText(detail.card.id + ':comment');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!body.trim() || add.isPending || action.isPending) return;
-    const done = { onSuccess: () => change('') };
     // The run stores the answer on the card itself.
-    if (!commentOnly && waiting)
-      action.mutate({ type: 'input', id: waiting.id, text: body.trim() }, done);
-    else add.mutate({ body, kind: 'comment' }, done);
+    const sent =
+      !commentOnly && waiting
+        ? action.mutateAsync({ type: 'input', id: waiting.id, text: body.trim() })
+        : add.mutateAsync({ body, kind: 'comment' });
+    // Clear only what arrived, also if the panel was closed meanwhile.
+    sent.then(
+      () => change(''),
+      () => undefined,
+    );
   };
 
   return (
@@ -81,6 +79,7 @@ export function CommentForm({
           }
         }}
         value={body}
+        data-persisted
         disabled={add.isPending || action.isPending}
         onChange={(e) => change(e.target.value)}
         className="field-sizing-content max-h-[24dvh] flex-1 min-w-0"

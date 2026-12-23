@@ -1,6 +1,8 @@
 import { Glyph } from './Glyph.tsx';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCanConfirm, useConfirm } from './Confirmation.tsx';
+import { useUnsavedInput } from '../lib/unsaved.ts';
 
 /**
  * Modal built on the native `<dialog>` (focus trap, Escape, inert background). `side` shows it as a
@@ -39,6 +41,14 @@ export function Dialog({
   const { t } = useTranslation();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const confirm = useConfirm();
+  const canConfirm = useCanConfirm();
+  const unsaved = useUnsavedInput(ref);
+  // Escape and a click beside the dialog are easy to hit by accident; they ask first.
+  const dismiss = () => {
+    if (!canConfirm || !unsaved()) return onClose();
+    void confirm(t('confirmation.discard')).then((accepted) => accepted && onClose());
+  };
   useEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement;
@@ -66,17 +76,21 @@ export function Dialog({
         if (event.key === 'Escape') {
           event.stopPropagation();
           event.preventDefault();
-          onClose();
+          dismiss();
         }
       }}
       onCancel={(event) => {
         event.stopPropagation();
         event.preventDefault();
-        onClose();
+        dismiss();
       }}
       onPointerDown={(event) => {
         // A press on the backdrop targets the dialog element itself.
-        if (event.target === ref.current) onClose();
+        if (event.target === ref.current) {
+          // Without this the press would move the focus out of the question that opens.
+          event.preventDefault();
+          dismiss();
+        }
       }}
       className={
         workspace

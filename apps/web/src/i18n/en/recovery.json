@@ -14,5 +14,6 @@
     "runner": "Open Agents",
     "limit": "Open run limits",
     "unknown": "Open diagnostics"
-  }
+  },
+  "stale": "Could not reload. You see the data loaded last."
 }

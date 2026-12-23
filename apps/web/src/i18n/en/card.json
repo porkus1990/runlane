@@ -225,5 +225,10 @@
     "plan": "Clarify requirements",
     "build": "Implement",
     "check": "Review the result"
+  },
+  "draft": {
+    "unsaved": "Not saved yet",
+    "save": "Save draft",
+    "discard": "Discard draft"
   }
 }

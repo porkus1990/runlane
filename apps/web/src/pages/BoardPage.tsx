@@ -8,6 +8,7 @@ import { Board } from '../components/board/Board.tsx';
 import { IssueSync } from '../components/issues/IssueSync.tsx';
 import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
 import { Glyph } from '../components/Glyph.tsx';
+import { StaleBanner } from '../components/StaleBanner.tsx';
 import '../styles/project-board.css';
 import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
 import { api, errorText } from '../lib/api.ts';
@@ -75,7 +76,8 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
     [board.data],
   );
 
-  if (board.error) {
+  // Data that is already shown stays; a failed refresh only adds a banner.
+  if (board.error && !board.data) {
     return (
       <p role="alert" className="p-4 text-danger">
         {errorText(t, board.error)}
@@ -91,6 +93,7 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
           {t('paused')}
         </Link>
       )}
+      {board.error && <StaleBanner error={board.error} readAgain={() => void board.refetch()} />}
       {search.error && <p role="alert">{errorText(t, search.error)}</p>}
       <Board
         slug={slug}

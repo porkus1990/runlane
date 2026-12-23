@@ -58,3 +58,8 @@ The path from the card through branch and pull request to the merge has been use
 Open the [demo](/demo) to try the interface with example data. For a real Code run you can use a signed-in [Codex runner](/help/codex). Example card: "Explain the local setup in the README". As acceptance criterion, describe which commands and prerequisites the section has to name. After the run check the diff and the checks before you merge the pull request or take over the local branch.
 
 If the card does not start, check the notices in [System](/system) and runner, executor, queue and limits in [Agents](/agents). A stored cost of zero and missing cost data are different findings.
+In a card, splitting into tasks uses unchecked checklist items or a suggested set of steps. A profile adds guidance. Tool permissions still come from the card and [approval rules](/help/freigaben). An optional post-run review uses a separate research run and may incur costs.
+
+## Unsaved input
+
+If saving fails, the text stays in the field, marked as not saved yet. Save it again or discard it. Comments are kept per card until they arrived, as long as the browser tab stays open.

@@ -13,6 +13,7 @@ import { ConfirmationProvider } from '../components/Confirmation.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
+import { clearDrafts } from '../lib/draft-store.ts';
 import { projectsQuery } from '../board/api.ts';
 import { isPractice } from '../lib/practice.ts';
 import { inboxCountQuery, inboxQuery } from '../components/home/inbox.ts';
@@ -61,7 +62,10 @@ export function Layout() {
   useLiveBoard();
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
-    onSuccess: () => location.assign('/login'),
+    onSuccess: () => {
+      clearDrafts();
+      location.assign('/login');
+    },
   });
   const wide = useMatches({ select: (matches) => matches.some((m) => m.staticData.wide) });
   const detail = path.startsWith('/tasks/');

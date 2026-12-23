@@ -8,6 +8,9 @@ export type AuthProbe = 'ok' | 'unauthorized' | 'forbidden' | 'unreachable';
 
 export const BACKOFF_BASE_MS = 1000;
 export const BACKOFF_MAX_MS = 30_000;
+/** A proxy may hold a request open without ever answering; both waits are bounded. */
+export const CONNECT_TIMEOUT_MS = 20_000;
+export const PROBE_TIMEOUT_MS = 10_000;
 
 /** Delay before reconnect attempt `attempt` (0-based): 50-100 % of min(cap, base * 2^attempt). */
 export function backoffDelay(attempt: number, random: () => number = Math.random): number {
@@ -45,7 +48,9 @@ export function connectLive(options: LiveOptions): LiveConnection {
   let source: SourceLike | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let attempt = 0;
-  let everOpened = false;
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  /** Set once events may have been missed: after an open connection or a failed attempt. */
+  let missed = false;
   let stopped = false;
   let discarded = 0;
   let status: LiveStatus = 'connecting';
@@ -57,6 +62,7 @@ export function connectLive(options: LiveOptions): LiveConnection {
   };
 
   const drop = () => {
+    clearTimeout(watchdog);
     if (!source) return;
     source.onopen = source.onerror = source.onmessage = null;
     source.close();
@@ -78,14 +84,15 @@ export function connectLive(options: LiveOptions): LiveConnection {
       if (stopped || source !== current) return;
       attempt = 0;
       setStatus('open');
-      if (everOpened) {
+      clearTimeout(watchdog);
+      if (missed) {
         try {
           options.onReconnected?.();
         } catch {
           discarded++;
         }
       }
-      everOpened = true;
+      missed = true;
     };
     current.onmessage = (message) => {
       if (stopped) return;
@@ -104,10 +111,27 @@ export function connectLive(options: LiveOptions): LiveConnection {
     };
     current.onerror = () => {
       if (stopped || source !== current) return;
-      // Close the browser's own retry and decide ourselves.
-      drop();
-      setStatus('reconnecting');
-      void options.probe().then((result) => {
+      fail();
+    };
+    watchdog = setTimeout(() => source === current && fail(), CONNECT_TIMEOUT_MS);
+  };
+
+  const fail = () => {
+    missed = true;
+    // Close the browser's own retry and decide ourselves.
+    drop();
+    setStatus('reconnecting');
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const bounded = Promise.race([
+      options.probe(),
+      new Promise<AuthProbe>((resolve) => {
+        limit = setTimeout(() => resolve('unreachable'), PROBE_TIMEOUT_MS);
+      }),
+    ]);
+    void bounded
+      .catch((): AuthProbe => 'unreachable')
+      .then((result) => {
+        clearTimeout(limit);
         if (stopped) return;
         if (result === 'unauthorized') {
           stop('closed');
@@ -118,7 +142,6 @@ export function connectLive(options: LiveOptions): LiveConnection {
           timer = setTimeout(start, backoffDelay(attempt++, random));
         }
       });
-    };
   };
 
   start();

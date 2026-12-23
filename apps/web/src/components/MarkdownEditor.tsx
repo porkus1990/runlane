@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { safeUrl } from '../lib/safe-url.ts';
-import { useDraft } from '../board/draft.ts';
+import { useDraft, type SaveDraft } from '../board/draft.ts';
+import { DraftNotice } from './card/DraftNotice.tsx';
 
 const Checklist = createContext<{ text: string; onCheck?: ((value: string) => void) | undefined }>({
   text: '',
@@ -115,16 +116,19 @@ export function MarkdownEditor({
   onSave,
   compact = false,
   checklist = false,
+  draftKey,
 }: {
+  /** Keeps unsaved text across reloads. */
+  draftKey?: string;
   compact?: boolean;
   checklist?: boolean;
   label: string;
   value: string;
-  onSave: (next: string) => void;
+  onSave: SaveDraft;
 }) {
   const { t } = useTranslation('card');
   const id = useId();
-  const draft = useDraft(value, onSave);
+  const draft = useDraft(value, onSave, draftKey);
   const [editing, setEditing] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
 
@@ -207,13 +211,24 @@ export function MarkdownEditor({
         </div>
       ) : draft.value ? (
         <div id={id} className="rounded-control border border-border p-3">
-          <MarkdownView text={draft.value} onCheck={checklist ? onSave : undefined} />
+          <MarkdownView
+            text={draft.value}
+            onCheck={
+              checklist
+                ? (next) => {
+                    draft.set(next);
+                    draft.commit();
+                  }
+                : undefined
+            }
+          />
         </div>
       ) : (
         <p id={id} className="text-sm text-muted">
           {t('editor.empty')}
         </p>
       )}
+      {draft.unsaved && <DraftNotice onSave={draft.commit} onDiscard={draft.discard} />}
     </div>
   );
 }

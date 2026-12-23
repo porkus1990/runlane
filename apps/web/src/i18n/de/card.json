@@ -225,5 +225,10 @@
     "plan": "Anforderungen klären",
     "build": "Umsetzen",
     "check": "Ergebnis prüfen"
+  },
+  "draft": {
+    "unsaved": "Noch nicht gespeichert",
+    "save": "Entwurf speichern",
+    "discard": "Entwurf verwerfen"
   }
 }

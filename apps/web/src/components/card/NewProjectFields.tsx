@@ -16,11 +16,13 @@ export const useGitConnections = () =>
 
 /** Form of a "new project" card (PLAN 10.2); the idea itself is the card's text. */
 export function NewProjectFields({
+  cardId,
   fields,
   onSave,
 }: {
+  cardId: string;
   fields: JsonRecord;
-  onSave: (next: JsonRecord) => void;
+  onSave: (next: JsonRecord) => unknown;
 }) {
   const { t } = useTranslation('newProject');
   const connections = useGitConnections();
@@ -33,6 +35,7 @@ export function NewProjectFields({
       <legend className="mb-2 font-semibold">{t('title')}</legend>
       <TextField
         label={t('name')}
+        draftKey={cardId + ':name'}
         hint={t('nameHint')}
         value={text('name')}
         maxLength={100}
@@ -52,6 +55,7 @@ export function NewProjectFields({
       </Select>
       <TextField
         label={t('owner')}
+        draftKey={cardId + ':owner'}
         hint={t('ownerHint')}
         value={text('owner')}
         onSave={(owner) => set({ owner: owner.trim() })}
@@ -79,6 +83,7 @@ export function NewProjectFields({
       {template === 'repo' && (
         <TextField
           label={t('templateRepo')}
+          draftKey={cardId + ':template_repo'}
           hint={t('templateRepoHint')}
           value={text('template_repo')}
           onSave={(value) => set({ template_repo: value.trim() })}
@@ -86,6 +91,7 @@ export function NewProjectFields({
       )}
       <TextField
         label={t('path')}
+        draftKey={cardId + ':path'}
         hint={t('pathHint')}
         value={text('path')}
         onSave={(path) => set({ path: path.trim() })}

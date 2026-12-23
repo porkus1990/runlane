@@ -39,9 +39,7 @@ export function TaskEditor({
   board,
   onOpen,
   onClose,
-  drafts,
 }: {
-  drafts?: Map<string, string>;
   detail: CardDetail;
   board: BoardData;
   onOpen: (ref: string) => void;
@@ -62,7 +60,17 @@ export function TaskEditor({
   // Lead and owner are not bound by the project limits (HS-5).
   const limits = rights.manage ? undefined : (board.project.defaults.limits ?? undefined);
   const mayPlan = rights.manage || board.project.defaults.limits?.allow_schedule !== false;
-  const save = (patch: CardUpdate) => update.mutate(patch);
+  const save = (patch: CardUpdate) => {
+    const saved = update.mutateAsync(patch);
+    // Failures show in `update.error`; drafts listen to the promise and keep their text.
+    saved.catch(() => undefined);
+    return saved;
+  };
+  const saveAgent = (patch: Record<string, unknown>) => {
+    const saved = agent.mutateAsync(patch);
+    saved.catch(() => undefined);
+    return saved;
+  };
   const error = update.error ?? agent.error;
   const scheduleKey = JSON.stringify(card.schedule);
   const cost = runs.data?.cost;
@@ -76,7 +84,7 @@ export function TaskEditor({
               {readOnly ? (
                 <h2 className="tk-title">{card.title}</h2>
               ) : (
-                <TaskTitle title={card.title} cardRef={card.ref} />
+                <TaskTitle title={card.title} cardRef={card.ref} save={save} />
               )}
               {!!detail.external_pending?.length && (
                 <ExternalReview detail={detail} owner={rights.admin} />
@@ -164,12 +172,14 @@ export function TaskEditor({
                     <>
                       <MarkdownEditor
                         label={t('body')}
+                        draftKey={card.id + ':body'}
                         value={card.body}
                         onSave={(body) => save({ body })}
                         compact
                       />
                       <MarkdownEditor
                         label={t('acceptance')}
+                        draftKey={card.id + ':acceptance'}
                         value={card.acceptance}
                         onSave={(acceptance) => save({ acceptance })}
                         compact
@@ -185,13 +195,14 @@ export function TaskEditor({
                   </h2>
                   <Comments detail={detail} />
                   {(rights.edit || rights.review) && (
-                    <CommentForm drafts={drafts} detail={detail} commentOnly={readOnly} />
+                    <CommentForm detail={detail} commentOnly={readOnly} />
                   )}
                 </section>
                 {!readOnly && (
                   <>
                     {card.kind === 'new_project' && (
                       <NewProjectFields
+                        cardId={card.id}
                         fields={card.fields}
                         onSave={(fields) => save({ fields })}
                       />
@@ -243,6 +254,7 @@ export function TaskEditor({
                       <p className="text-sm text-muted">{t('kindHint.' + card.kind)}</p>
                       <TextField
                         label={t('due')}
+                        draftKey={card.id + ':due'}
                         type="datetime-local"
                         value={card.due_at ? toLocalInput(card.due_at) : ''}
                         onSave={(value) => save({ due_at: fromLocalInput(value) })}
@@ -254,7 +266,7 @@ export function TaskEditor({
                           cardId={card.id}
                           code={card.kind === 'code'}
                           config={card.agent_config}
-                          onSave={(patch) => agent.mutate(patch)}
+                          onSave={saveAgent}
                         />
                       </Section>
                       <Section title={t('schedule.title')} open={card.schedule !== null}>

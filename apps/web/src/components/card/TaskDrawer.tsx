@@ -5,6 +5,9 @@ import { boardQuery, cardQuery, projectsQuery } from '../../board/api.ts';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { Glyph, ProjectGlyph, KIND_ICONS } from '../Glyph.tsx';
 import { Recovery } from '../Recovery.tsx';
+import { StaleBanner } from '../StaleBanner.tsx';
+import { useConfirm } from '../Confirmation.tsx';
+import { useUnsavedInput } from '../../lib/unsaved.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
 import '../../styles/task.css';
@@ -23,8 +26,6 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [closing, setClosing] = useState(false);
-  // Unsent comments belong to a ticket, even while stepping through other cards.
-  const [drafts] = useState(() => new Map<string, string>());
   const [notice, setNotice] = useState('');
   const detail = useQuery(cardQuery(cardRef));
   const board = useQuery(boardQuery(slug));
@@ -39,7 +40,14 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
   const index = order.indexOf(cardRef);
   const previous = index > 0 ? order[index - 1] : undefined;
   const next = index >= 0 ? order[index + 1] : undefined;
+  const confirm = useConfirm();
+  const unsaved = useUnsavedInput(dialog);
   const close = () => setClosing(true);
+  // Escape and a click beside the panel ask before they drop input no draft covers.
+  const dismiss = () => {
+    if (!unsaved()) return close();
+    void confirm(t('common:confirmation.discard')).then((accepted) => accepted && close());
+  };
   const closeAfterAnimation = useEffectEvent(onClose);
   useLayoutEffect(() => {
     const el = dialog.current!;
@@ -93,14 +101,16 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
       onCancel={(e) => {
         if (e.target !== e.currentTarget) return;
         e.preventDefault();
-        close();
+        dismiss();
       }}
       onPointerDown={(e) => {
         if (
           e.target === e.currentTarget &&
           e.clientX < e.currentTarget.getBoundingClientRect().left
-        )
-          close();
+        ) {
+          e.preventDefault();
+          dismiss();
+        }
       }}
       onKeyDown={(e) => {
         if (e.defaultPrevented || (e.target as HTMLElement).closest('dialog') !== dialog.current)
@@ -111,7 +121,7 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           if ((e.target as HTMLElement).closest('option,select')) return;
           e.preventDefault();
           e.stopPropagation();
-          close();
+          dismiss();
         }
         if (
           e.altKey &&
@@ -156,12 +166,23 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           {notice}
         </div>
       )}
-      {error ? (
-        <Recovery error={error} />
-      ) : !board.data || !detail.data ? (
-        <p className="p-6" role="status">
-          {t('common:loading')}
-        </p>
+      {error && board.data && detail.data && (
+        <StaleBanner
+          error={error}
+          readAgain={() => {
+            void board.refetch();
+            void detail.refetch();
+          }}
+        />
+      )}
+      {!board.data || !detail.data ? (
+        error ? (
+          <Recovery error={error} />
+        ) : (
+          <p className="p-6" role="status">
+            {t('common:loading')}
+          </p>
+        )
       ) : detail.data.card.project_id !== board.data.project.id ? (
         <p className="p-6">{t('common:notFound.title')}</p>
       ) : (
@@ -169,7 +190,6 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           key={detail.data.card.id}
           board={board.data}
           detail={detail.data}
-          drafts={drafts}
           onOpen={onOpen}
           onClose={close}
         />

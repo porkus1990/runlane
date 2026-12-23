@@ -115,6 +115,9 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** Whether questions can be asked here; sign-in screens have no provider. */
+export const useCanConfirm = () => useContext(Confirmation) !== null;
+
 export function useConfirm() {
   const ask = useContext(Confirmation);
   // Navigating away or removing a row while the question is open must cancel it.

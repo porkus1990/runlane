@@ -10,6 +10,7 @@ import { workspaceQuery, lane } from '../board/workspace.ts';
 import { Badge, WorkBadge } from '../components/home/Overview.tsx';
 import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
 import { errorText } from '../lib/api.ts';
+import { StaleBanner } from '../components/StaleBanner.tsx';
 import { isPractice } from '../lib/practice.ts';
 const TaskDrawer = lazy(() => import('../components/card/TaskDrawer.tsx'));
 const lanes = ['open', 'running', 'attention', 'done'] as const;
@@ -92,10 +93,21 @@ function Workspace() {
           ))}
         </select>
       </div>
-      {failure ? (
-        <p role="alert">{errorText(t, failure)}</p>
-      ) : !cards || projects.isPending ? (
-        <p>{t('common:loading')}</p>
+      {failure && cards && (
+        <StaleBanner
+          error={failure}
+          readAgain={() => {
+            void projects.refetch();
+            void items.refetch();
+          }}
+        />
+      )}
+      {!cards || projects.isPending ? (
+        failure ? (
+          <p role="alert">{errorText(t, failure)}</p>
+        ) : (
+          <p>{t('common:loading')}</p>
+        )
       ) : (
         <div className="lanes">
           {lanes.map((name) => {

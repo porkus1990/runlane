@@ -26,7 +26,8 @@
   "confirmation": {
     "title": "Aktion bestätigen",
     "cancel": "Abbrechen",
-    "accept": "Bestätigen"
+    "accept": "Bestätigen",
+    "discard": "Ungespeicherte Eingaben verwerfen?"
   },
   "close": "Schließen",
   "connection": {
