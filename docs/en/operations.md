@@ -125,12 +125,13 @@ Each run has a cap (`RUNLANE_RUNNER_EVENT_CAP`, `RUNLANE_RUNNER_OUTBOX_MAX_MB`).
 | `RUNLANE_AGENT_CPU_NICE` | Runner only, optional. Nice value 1 to 19 for agent processes (`nice -n`); `0` or empty = unchanged. Default: off |
 | `RUNLANE_AGENT_NOFILE` | Runner only, optional. Open-file limit per agent process (`ulimit -n`). Default: off |
 | `RUNLANE_CANCEL_TIMEOUT_SECONDS` | Runner only. After a cancel the runner keeps sending SIGKILL to the agent's process group until it is gone; after this many seconds it reports `cancel_failed` (default 60) |
-| `RUNLANE_RUNNER_SELF_FENCE_SECONDS` | Runner only. After this many seconds without a server connection the runner ends its agents itself and keeps the work locally (default 120 = server lease window of 90 s + 30 s, minimum 10, invalid values mean the default) |
+| `RUNLANE_RUNNER_SELF_FENCE_SECONDS` | Runner only. After this many seconds without a server connection the runner ends its agents itself and keeps the work locally (default: the grace the server announces, `RUNLANE_RUNNER_GRACE_MIN`, plus 30 s; 120 with older servers, minimum 10, invalid values mean the default) |
 | `RUNLANE_RUNNER_EVENT_CAP` | Runner only. Most events a run keeps in its outbox (default 20000). Beyond that only plain output (log, message, tool call and result) is summarised ("N events omitted"); status, cost, result and the end are never dropped. |
 | `RUNLANE_RUNNER_OUTBOX_MAX_MB` | Runner only. Size of a run's reports in the outbox in MiB (default 16), same effect as the event cap. |
 | `RUNLANE_PARKED_DAYS` | Days a run may wait for an answer or approval before it ends (default 14, range 1 to 365, `0` = never), see [Waiting runs](#waiting-runs) |
 | `RUNLANE_RETRY_MAX_ATTEMPTS` | Automatic retries of a run after a transient failure (default 3, range 0 to 10, `0` = off), see [Queue and retries](#queue-and-retries) |
 | `RUNLANE_RETRY_BASE_SECONDS` | Base of the wait between retries in seconds (default 30, range 1 to 900; the wait never exceeds 15 minutes) |
+| `RUNLANE_RUNNER_GRACE_MIN` | Minutes an unreachable runner keeps its runs (default 30, range 2 to 720). After 90 s the run only shows "connection lost" and the card stays locked; it is given up after the grace period. A success the same runner reports later still counts while nothing followed the run |
 | `RUNLANE_READY_MIN_FREE_MB`, `RUNLANE_READY_MIN_FREE_PERCENT` | `/ready` reports unavailable below this free space in the data directory. Defaults 500 and 5; both must hold, `0` disables a limit |
 | `RUNLANE_WORKER_TOKEN_TTL_MINUTES` | Lifetime of one-time worker tokens in minutes (default 30, 5 to 240; for a run-bound token at most the run's `max_runtime_min` + 5) |
 | `RUNLANE_TOKEN_MAX_DAYS` | Longest lifetime of new API tokens in days (default 365, 1 to 3650). New tokens default to 90 days, or this value if smaller |

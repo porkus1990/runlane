@@ -35,7 +35,12 @@ export interface Dispatcher {
    * runs the server no longer wants (cancelled, unknown, given up) are returned in `cancel`.
    */
   reconcile(runnerId: string, runningRuns: string[]): Promise<{ cancel: string[] }>;
-  /** Silent for more than 90 s (PLAN 5.6): fail its runs with `runner_lost`. */
+  /**
+   * Silent for more than 90 s: mark its runs as disconnected (P4-2). Dispatchers without this are
+   * told `runnerLost` right away.
+   */
+  runnerSilent?(runnerId: string): Promise<void>;
+  /** Give up the runs of this runner: fail them with `runner_lost`. */
   runnerLost(runnerId: string): Promise<void>;
 }
 

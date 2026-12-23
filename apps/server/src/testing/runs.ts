@@ -25,7 +25,7 @@ export async function createRunHarness(env: Record<string, string> = {}) {
     const response = await app.inject({ method, url, cookies, ...(payload ? { payload } : {}) });
     if (status) expect(response.statusCode, response.body).toBe(status);
     else expect(response.statusCode, response.body).toBeLessThan(300);
-    return response.json();
+    return response.body ? response.json() : null;
   }
 
   const created = await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' });

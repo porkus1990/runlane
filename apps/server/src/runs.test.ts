@@ -600,7 +600,7 @@ describe('lost runners', () => {
     expect(runsOf(c.id).map((r) => r.status)).toEqual(['failed']);
     expect((await api('GET', '/api/cards/' + c.id)).external_pending).toEqual([]);
   });
-  test('an expired lease fails the run and queues it again after a backoff', async () => {
+  test('a lost connection ends the run only after the grace and queues it again', async () => {
     const service = runService(app.ctx);
     const host = fakeHost();
     const c = await card({});
@@ -609,6 +609,8 @@ describe('lost runners', () => {
     service.sweep(Date.now() + 1000);
     expect(runsOf(c.id)[0]!.status).toBe('claimed');
     service.sweep(Date.now() + LEASE_MS + 1000);
+    expect(runsOf(c.id).map((r) => r.status)).toEqual(['claimed']);
+    service.sweep(Date.now() + 30 * 60_000 + 1000);
     expect(runsOf(c.id).map((r) => [r.status, r.exit_reason])).toEqual([
       ['failed', 'runner_lost'],
       ['queued', null],

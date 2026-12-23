@@ -278,7 +278,9 @@ export class RunnerHub {
       this.#setStatus(runnerId, 'offline');
       this.terminals.closeRunner(runnerId);
       try {
-        await this.#dispatcher.runnerLost(runnerId);
+        await (this.#dispatcher.runnerSilent
+          ? this.#dispatcher.runnerSilent(runnerId)
+          : this.#dispatcher.runnerLost(runnerId));
       } catch (error) {
         this.#log('runnerLost fehlgeschlagen', error);
         this.#seen.set(runnerId, seen);
@@ -536,7 +538,12 @@ export class RunnerHub {
       ),
     );
     this.#refreshStatus(session);
-    this.#send(session, { type: 'welcome', runner_id: runner.id });
+    this.#send(session, {
+      type: 'welcome',
+      runner_id: runner.id,
+      // The runner ends its agents itself only after the server has given the run up.
+      lost_grace_ms: this.#ctx.config.runnerGraceMin * 60_000,
+    });
     if (isOlderVersion(hello.version, RUNNER_VERSION)) {
       // Not fatal: the runner only logs it and keeps working (D-144).
       const message = `Der Runner ist veraltet (${hello.version}, Server ${RUNNER_VERSION}). Bitte aktualisieren (docs/betrieb.md).`;

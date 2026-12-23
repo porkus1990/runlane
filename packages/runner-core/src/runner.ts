@@ -215,6 +215,8 @@ export class RunnerAgent {
   #reconnect: NodeJS.Timeout | null = null;
   #delay = 0;
   #fenceTimer: NodeJS.Timeout | null = null;
+  /** Grace of the server for a silent runner, from the last `welcome`. */
+  #lostGraceMs: number | null = null;
   #cleanupTimer: NodeJS.Timeout | null = null;
   #cleaning: Promise<void> | null = null;
   #outboxLimits: OutboxLimits = outboxLimits(process.env);
@@ -436,7 +438,11 @@ export class RunnerAgent {
   #armFence(): void {
     if (this.#fenceTimer || this.#stopped) return;
     const window =
-      this.#options.selfFenceMs ?? selfFenceMs(readEnv(process.env, 'RUNNER_SELF_FENCE_SECONDS'));
+      this.#options.selfFenceMs ??
+      selfFenceMs(
+        readEnv(process.env, 'RUNNER_SELF_FENCE_SECONDS'),
+        this.#lostGraceMs === null ? undefined : this.#lostGraceMs + 30_000,
+      );
     this.#fenceTimer = setTimeout(() => {
       this.#fenceTimer = null;
       const open = [...this.#runs.values()].filter((run) => !run.done);
@@ -501,6 +507,7 @@ export class RunnerAgent {
     }
     switch (message.type) {
       case 'welcome':
+        this.#lostGraceMs = message.lost_grace_ms ?? null;
         return this.#welcome(message.runner_id);
       case 'error':
         if (

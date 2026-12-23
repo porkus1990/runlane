@@ -115,6 +115,8 @@ const envSchema = z.object({
   RUNLANE_RETRY_MAX_ATTEMPTS: optional(z.coerce.number().int().min(0).max(10)),
   /** Base of the exponential backoff between automatic retries, in seconds (HL-7). */
   RUNLANE_RETRY_BASE_SECONDS: optional(z.coerce.number().int().min(1).max(900)),
+  /** Minutes a silent runner keeps its runs before they are given up (P4-2). */
+  RUNLANE_RUNNER_GRACE_MIN: optional(z.coerce.number().int().min(2).max(720)),
   /** Sync runs (pull, discovery) that may run at the same time (SY-3a). */
   RUNLANE_SYNC_MAX_PARALLEL: optional(z.coerce.number().int().min(1).max(16)),
   /** Issue mirroring runs on the generic sync engine (connector `git-issues`, SY-6) instead of the old service. */
@@ -240,6 +242,7 @@ export interface Config {
   parkedDays: number;
   retryMaxAttempts: number;
   retryBaseSeconds: number;
+  runnerGraceMin: number;
   /** Notification retries after the first attempt and the first delay in seconds (HA-4). */
   notifyMaxAttempts: number;
   notifyRetryBaseSeconds: number;
@@ -396,6 +399,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     parkedDays: e.RUNLANE_PARKED_DAYS ?? 14,
     retryMaxAttempts: e.RUNLANE_RETRY_MAX_ATTEMPTS ?? 3,
     retryBaseSeconds: e.RUNLANE_RETRY_BASE_SECONDS ?? 30,
+    runnerGraceMin: e.RUNLANE_RUNNER_GRACE_MIN ?? 30,
     syncMaxParallel: e.RUNLANE_SYNC_MAX_PARALLEL ?? 2,
     issueSyncEngine: e.RUNLANE_ISSUE_SYNC_ENGINE === '1',
     syncPushMaxAttempts: e.RUNLANE_SYNC_PUSH_MAX_ATTEMPTS ?? 5,

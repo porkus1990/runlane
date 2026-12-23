@@ -222,6 +222,12 @@ describe('server side', () => {
 });
 
 describe('over the connection', () => {
+  /** Silent for 90 s, then for longer than the grace period. */
+  async function giveUp(hub: ReturnType<typeof runnerHub>, service: ReturnType<typeof runService>) {
+    await hub.sweep(Date.now() + RUNNER_LOST_AFTER_MS + 1);
+    service.sweep(Date.now() + app.ctx.config.runnerGraceMin * 60_000 + 1000);
+  }
+
   async function work() {
     const service = runService(app.ctx);
     const hub = runnerHub(app.ctx);
@@ -236,13 +242,13 @@ describe('over the connection', () => {
   }
 
   test('partition: the old runner writes nothing after the run was handed out again', async () => {
-    const { hub, c, old, assign, runId } = await work();
+    const { hub, service, c, old, assign, runId } = await work();
     expect(assign.epoch).toBe(1);
     await old.say(statusEvent(runId, 'preparing', assign.epoch));
     expect(runsOf(c.id)[0]!.status).toBe('preparing');
 
-    // The network is gone for longer than the lease window.
-    await hub.sweep(Date.now() + RUNNER_LOST_AFTER_MS + 1);
+    // The network is gone for longer than the grace period.
+    await giveUp(hub, service);
     const [lost, retry] = runsOf(c.id);
     expect(lost).toMatchObject({ status: 'failed', exit_reason: 'runner_lost', epoch: 2 });
     expect(retry!.status).toBe('queued');
@@ -290,8 +296,8 @@ describe('over the connection', () => {
   });
 
   test('a stale event gets stale_epoch once and is dropped', async () => {
-    const { hub, old, assign, runId } = await work();
-    await hub.sweep(Date.now() + RUNNER_LOST_AFTER_MS + 1);
+    const { hub, service, old, assign, runId } = await work();
+    await giveUp(hub, service);
     const back = fakeConnection();
     hub.accept(back.connection, { kind: 'embedded' });
     await back.say(hello());
@@ -303,12 +309,12 @@ describe('over the connection', () => {
   });
 
   test('an older runner without epoch works until the run is given up, then it is stopped', async () => {
-    const { hub, c, old, runId } = await work();
+    const { hub, service, c, old, runId } = await work();
     await old.say(statusEvent(runId, 'preparing'));
     expect(runsOf(c.id)[0]!.status).toBe('preparing');
     expect(old.of('ack')).toHaveLength(1);
 
-    await hub.sweep(Date.now() + RUNNER_LOST_AFTER_MS + 1);
+    await giveUp(hub, service);
     const back = fakeConnection();
     hub.accept(back.connection, { kind: 'embedded' });
     await back.say(hello([runId]));

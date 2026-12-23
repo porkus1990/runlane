@@ -62,12 +62,13 @@ Als Umgebungsvariablen oder in einer Datei `.env` neben der Compose-Datei (nie c
 | `RUNLANE_WORKER_TOKEN_TTL_MINUTES` | Gültigkeit von Einmal-Worker-Tokens in Minuten (Standard 30, 5 bis 240; bei gebundenem Lauf höchstens `max_runtime_min` + 5) |
 | `RUNLANE_TOKEN_MAX_DAYS` | Höchste Laufzeit neuer API-Tokens in Tagen (Standard 365, 1 bis 3650); der Standard für neue Tokens ist 90 Tage oder weniger, wenn dieser Wert kleiner ist |
 | `RUNLANE_TOKEN_RATE_PER_MINUTE` | Anfragen je API-Token und Minute (Standard 600, `0` = aus); darüber Antwort 429 mit `Retry-After`, Zähler je Serverprozess |
-| `RUNLANE_RUNNER_SELF_FENCE_SECONDS` | Nur Runner. Nach so vielen Sekunden ohne Serververbindung beendet der Runner seine Agenten selbst, die Arbeit bleibt lokal (Standard 120 = Lease-Fenster des Servers 90 s + 30 s, Mindestwert 10, ungültige Werte gelten als Standard; alter Name `WERKBANK_RUNNER_SELF_FENCE_SECONDS` bleibt Alias) |
+| `RUNLANE_RUNNER_SELF_FENCE_SECONDS` | Nur Runner. Nach so vielen Sekunden ohne Serververbindung beendet der Runner seine Agenten selbst, die Arbeit bleibt lokal (Standard: die vom Server genannte Frist `RUNLANE_RUNNER_GRACE_MIN` + 30 s, bei älteren Servern 120, Mindestwert 10, ungültige Werte gelten als Standard; alter Name `WERKBANK_RUNNER_SELF_FENCE_SECONDS` bleibt Alias) |
 | `RUNLANE_RUNNER_EVENT_CAP` | Nur Runner. Höchstzahl der Ereignisse, die ein Lauf im Ausgangspuffer behält (Standard 20000). Danach werden nur reine Ausgaben (Log, Nachricht, Werkzeugaufruf und -ergebnis) zusammengefasst („N Ereignisse ausgelassen“); Status, Kosten, Ergebnis und Ende gehen nie verloren. |
 | `RUNLANE_RUNNER_OUTBOX_MAX_MB` | Nur Runner. Größe der Meldungen eines Laufs im Ausgangspuffer in MiB (Standard 16), gleiche Wirkung wie die Ereignis-Obergrenze. |
 | `RUNLANE_PARKED_DAYS` | Tage, die ein Lauf auf eine Antwort oder Freigabe warten darf, bevor er endet (Standard 14, Bereich 1 bis 365, `0` = nie), siehe [Wartende Läufe](#wartende-läufe) |
 | `RUNLANE_RETRY_MAX_ATTEMPTS` | Automatische Wiederholungen eines Laufs nach einem vorübergehenden Fehler (Standard 3, Bereich 0 bis 10, `0` = aus), siehe [Warteschlange und Wiederholung](#warteschlange-und-wiederholung) |
 | `RUNLANE_RETRY_BASE_SECONDS` | Basis der Wartezeit zwischen Wiederholungen in Sekunden (Standard 30, Bereich 1 bis 900; Obergrenze der Wartezeit 15 Minuten) |
+| `RUNLANE_RUNNER_GRACE_MIN` | Minuten, die ein nicht erreichbarer Runner seine Läufe behält (Standard 30, Bereich 2 bis 720). Nach 90 s steht nur der Hinweis „Verbindung verloren“ am Lauf, die Karte bleibt gesperrt; erst nach der Frist ist der Lauf verloren. Ein danach gemeldeter Erfolg desselben Runners zählt, solange kein Folgelauf existiert |
 
 `RUNLANE_PORT`, `RUNLANE_HOST` und `RUNLANE_DATA` setzt das Image selbst; nicht ändern.
 

@@ -65,7 +65,12 @@ export type RunnerToServer = z.infer<typeof runnerToServerSchema>;
 
 export const serverToRunnerSchema = z.discriminatedUnion('type', [
   /** Answer to `hello`. */
-  z.object({ type: z.literal('welcome'), runner_id: idSchema }),
+  z.object({
+    type: z.literal('welcome'),
+    runner_id: idSchema,
+    /** How long the server keeps runs of a silent runner (additive; older servers omit it). */
+    lost_grace_ms: z.number().int().positive().optional(),
+  }),
   /** E.g. incompatible protocol version; the server closes the connection afterwards. */
   z.object({ type: z.literal('error'), code: z.string(), message: z.string() }),
   z.object({

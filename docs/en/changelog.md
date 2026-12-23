@@ -9,6 +9,7 @@
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.
 - Overview: cards that only wait are listed apart from "needs you"; the API reports per project whether cards may be created.
 - “Needs you” (formerly Inbox) lists only questions, approvals, failures, blocked starts and finished reviews. Waiting cards sit collapsed below and are not counted.
+- A lost runner connection no longer ends runs after 90 s: a notice first, final after `RUNLANE_RUNNER_GRACE_MIN` (default 30 minutes). A later success of the same runner is taken over if nothing followed the run.
 - A project's daily budget (`daily_budget_micros`) holds back new runs without the strict mode too; the overview names the reason (`project_budget`).
 - Comments posted through the API are plain comments only (`board.comment_kind`); answers to questions go to the run. If the server refuses the follow-up run, the question or approval stays open.
 - A card can pick its repository from the project. The runner reports tools it cannot find; only the required tools of the project are binding.

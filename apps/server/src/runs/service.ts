@@ -115,6 +115,16 @@ import { isWorkerToken, WORKER_LABEL, workerRunId } from '../runners/worker-toke
 import { nextRetryDelay } from './retry.ts';
 import { mayRelease, readKeyScope, recordRelease, type KeyCaller } from './key-scope.ts';
 import {
+  CONNECTION_LOST,
+  CONNECTION_RESTORED,
+  graceMs,
+  isConnectionLost,
+  lateSuccessMarkers,
+  lossFingerprint,
+  RUN_LOST,
+  RUN_RECOVERED,
+} from './lost.ts';
+import {
   exceededLimit,
   projectBudgetSpent,
   runLimits,
@@ -464,6 +474,13 @@ export class RunService implements Dispatcher {
             ...(strictCostRequired ? { strict_cost_required: true } : {}),
           },
         });
+        // Something follows a run that was given up: its old assignment is stale from now on.
+        for (const event of repos.cardEvents.listByCard(card.id)) {
+          if (event.type !== RUN_LOST) continue;
+          const given = repos.runs.get(String(event.payload.run_id));
+          if (given && given.epoch === event.payload.epoch)
+            repos.runs.update(given.id, { epoch: (given.epoch ?? 0) + 1 });
+        }
         repos.cardEvents.create({
           card_id: card.id,
           type: 'run_queued',
@@ -1174,7 +1191,7 @@ export class RunService implements Dispatcher {
     const reported = run.result;
     let result = this.#ctx.redactor.redactDeep(message.result);
     // The agent's report wins over its last message; tests and pull request come from the runner.
-    if (reported && !isFinalStatus(run.status)) {
+    if (reported) {
       const { tests, pr_url } = result ?? {};
       // Notes of the runner (e.g. tests not run) stay next to the agent's.
       const open_points = [
@@ -1189,6 +1206,7 @@ export class RunService implements Dispatcher {
       };
     }
     const session_ref = message.session_ref ?? run.session_ref;
+    if (this.#adoptLate(run, message, { usage, result, session_ref })) return;
     if (isFinalStatus(run.status)) {
       // A confirmed process exit alone does not establish whether a cancelled shell already wrote.
       if (
@@ -1272,10 +1290,52 @@ export class RunService implements Dispatcher {
     this.#checkBudget();
   }
 
+  /** A success that arrives after the run was given up (see `runs/lost.ts`). */
+  #adoptLate(
+    run: Run,
+    message: RunFinishedMessage,
+    patch: Pick<Run, 'usage' | 'result' | 'session_ref'>,
+  ): boolean {
+    if (message.status !== 'succeeded' || patch.result?.completed === false) return false;
+    if (this.#ctx.repos.plans.attemptForRun(run.id) && patch.result?.completed !== true)
+      return false;
+    const markers = lateSuccessMarkers(this.#ctx, run);
+    if (!markers) return false;
+    atomically(this.#ctx, () => {
+      const { cardEvents } = this.#ctx.repos;
+      for (const operation_id of markers)
+        cardEvents.create({
+          card_id: run.card_id,
+          actor: 'system',
+          type: 'external_confirmed',
+          payload: { run_id: run.id, operation_id },
+        });
+      const recovered = this.#ctx.repos.runs.update(run.id, {
+        ...patch,
+        status: 'succeeded',
+        exit_reason: null,
+      })!;
+      this.#store(recovered, { type: 'status', payload: { status: 'succeeded' } });
+      cardEvents.create({
+        card_id: run.card_id,
+        actor: 'system',
+        type: RUN_RECOVERED,
+        payload: { run_id: run.id },
+      });
+      this.#publish(recovered);
+      this.#report(recovered);
+      this.#ctx.events.defer(() => this.onRunEnded(recovered));
+    });
+    this.#checkBudget();
+    return true;
+  }
+
   async reconcile(runnerId: string, runningRuns: string[]): Promise<{ cancel: string[] }> {
     for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
-      if (run.runner_id !== runnerId || runningRuns.includes(run.id)) continue;
-      if (!this.#parked(run)) this.#lose(run);
+      if (run.runner_id !== runnerId) continue;
+      if (runningRuns.includes(run.id)) this.#markReconnected(run);
+      // A runner that does not know the run any more (restarted) has lost it for good.
+      else if (!this.#parked(run)) this.#lose(run);
     }
     const cancel = runningRuns.filter((id) => {
       const run = this.#own(runnerId, id);
@@ -1286,6 +1346,14 @@ export class RunService implements Dispatcher {
       return true;
     });
     return { cancel };
+  }
+
+  async runnerSilent(runnerId: string): Promise<void> {
+    for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
+      if (run.runner_id !== runnerId || this.#parked(run)) continue;
+      const lease = this.#ctx.repos.jobs.findByRun(run.id)?.lease_until;
+      this.#markDisconnected(run, lease ? Date.parse(lease) - LEASE_MS : Date.now());
+    }
   }
 
   async runnerLost(runnerId: string): Promise<void> {
@@ -1343,10 +1411,16 @@ export class RunService implements Dispatcher {
         hub.cancel(run.id);
         continue;
       }
-      if (run.status !== 'claimed' && run.runner_id && hub.isConnected(run.runner_id)) {
+      const connected = !!run.runner_id && hub.isConnected(run.runner_id);
+      if (run.status !== 'claimed' && connected) {
         this.#lease(run.id, false, now);
-      } else if (!job?.lease_until || Date.parse(job.lease_until) < now) {
+      } else if (!job?.lease_until) {
         this.#lose(run);
+      } else if (Date.parse(job.lease_until) < now) {
+        const lastContact = Date.parse(job.lease_until) - LEASE_MS;
+        // Connected but never started: the assignment got lost.
+        if (connected || now >= lastContact + graceMs(this.#ctx)) this.#lose(run);
+        else this.#markDisconnected(run, lastContact);
       }
     }
     this.#enforceRuntime(now);
@@ -2063,7 +2137,7 @@ export class RunService implements Dispatcher {
       payload: {
         run_id: run.id,
         tool: 'runner.shell-or-git',
-        fingerprint: 'runner-loss/' + run.id,
+        fingerprint: lossFingerprint(run.id),
         ...(awaitingReceipt && { awaiting_receipt: true }),
       },
     });
@@ -2139,13 +2213,44 @@ export class RunService implements Dispatcher {
     return count;
   }
 
-  /** `runner_lost` (PLAN 5.6): retries only when the previous outcome is safe to replay. */
+  /** The first 90 s without a runner: only a notice, the run stays and the card stays locked. */
+  #markDisconnected(run: Run, lastContact: number): void {
+    if (isConnectionLost(this.#ctx, run)) return;
+    const grace_until = new Date(lastContact + graceMs(this.#ctx)).toISOString();
+    this.#ctx.repos.cardEvents.create({
+      card_id: run.card_id,
+      actor: 'system',
+      type: CONNECTION_LOST,
+      payload: { run_id: run.id, runner_id: run.runner_id, grace_until },
+    });
+    this.#store(run, {
+      type: 'log',
+      payload: { level: 'warn', message: `Verbindung verloren. Warten bis ${grace_until}.` },
+    });
+    this.#publish(run);
+  }
+
+  #markReconnected(run: Run): void {
+    if (!isConnectionLost(this.#ctx, run)) return;
+    this.#ctx.repos.cardEvents.create({
+      card_id: run.card_id,
+      actor: 'system',
+      type: CONNECTION_RESTORED,
+      payload: { run_id: run.id },
+    });
+    this.#store(run, {
+      type: 'log',
+      payload: { level: 'info', message: 'Verbindung wieder da.' },
+    });
+    this.#publish(run);
+  }
+
+  /** `runner_lost`: the run is given up; retries only when the outcome is safe to replay. */
   #lose(lost: Run): void {
     if (isFinalStatus(lost.status)) return;
-    // Fences the old assignment first: whatever the silent runner still reports is stale from now
-    // on, also a result that is already queued behind this call (HL-2). All synchronous, so a
-    // report cannot slip in between.
-    const run = this.#ctx.repos.runs.update(lost.id, { epoch: (lost.epoch ?? 0) + 1 })!;
+    // The epoch is only raised once something follows the run (`enqueue`): until then a success
+    // of the same assignment still counts, afterwards everything of it is stale (HL-2).
+    const run = lost;
     const pending = unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length > 0;
     const uncertain = this.#markUncertain(run);
     const reason = uncertain || pending ? 'external_unknown' : 'runner_lost';
@@ -2153,6 +2258,12 @@ export class RunService implements Dispatcher {
       reason === 'runner_lost' && this.#replayable(run)
         ? nextRetryDelay(this.#ctx, { ...run, exit_reason: reason }, this.random)
         : null;
+    this.#ctx.repos.cardEvents.create({
+      card_id: run.card_id,
+      actor: 'system',
+      type: RUN_LOST,
+      payload: { run_id: run.id, runner_id: run.runner_id, reason, epoch: run.epoch ?? 0 },
+    });
     this.#store(run, { type: 'status', payload: { status: 'failed', reason } });
     const failed = this.#end(run, 'failed', reason, delay === null);
     if (delay !== null) this.#retryLater(failed, delay);

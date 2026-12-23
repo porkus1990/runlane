@@ -40,6 +40,10 @@ function withImports(imports: ImportService, runs: Dispatcher): Dispatcher {
       const { cancel } = await runs.reconcile(runnerId, rest);
       return { cancel: [...cancel, ...imports.reconcile(runnerId, own).cancel] };
     },
+    runnerSilent: async (runnerId) => {
+      imports.runnerLost(runnerId);
+      await (runs.runnerSilent ? runs.runnerSilent(runnerId) : runs.runnerLost(runnerId));
+    },
     runnerLost: async (runnerId) => {
       imports.runnerLost(runnerId);
       await runs.runnerLost(runnerId);
