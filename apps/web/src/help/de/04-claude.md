@@ -42,6 +42,14 @@ Aktion ist nur für Wirkung nach außen (Mail, Termin), Recherche nur für reine
 
 Der Agent meldet am Ende ausdrücklich, ob er die Aufgabe erledigt hat. Hat er sie nicht erledigt, gilt der Lauf als fehlgeschlagen, ein Kommentar nennt, was fehlt, und die Karte geht nach „blockiert“ bzw. „Wartet auf dich“. Es entsteht kein Pull Request; angefangene Arbeit bleibt auf dem Branch des Runners. Eine Aktion oder Recherche ohne diese Meldung wartet auf deine Prüfung, statt nach „Erledigt“ zu wandern.
 
+## Automatische Nacharbeit, Prüfung, Kriterien
+
+Schlägt nach einem Lauf der Testbefehl fehl, arbeitet der Agent selbst nach: in den Projekteinstellungen 0 bis 5 Runden, Standard 2. Jede Runde ist ein eigener Lauf, kostet Geld bzw. Kontingent und endet, wenn das Budget der Karte, des Projekts oder des Tages nicht reicht. Danach steht „Tests rot“ an der Karte. Eine rote CI des Pull Requests löst nur dann eine Nacharbeit aus, wenn du das in den Projekteinstellungen einschaltest.
+
+Ist für eine Karte die automatische Prüfung gewählt, liest der prüfende Agent (Claude Code) den Code des Laufs, den Diff und die Testausgabe, ohne etwas zu ändern. Seine Befunde stehen als Kommentar an der geprüften Karte. Auf Wunsch (Projekteinstellung) folgt bei schweren Befunden einmal eine Nacharbeit.
+
+Der Agent beantwortet außerdem jedes Akzeptanzkriterium mit erfüllt, nicht erfüllt oder unklar; abgehakt wird nichts von selbst. Kriterien kannst du dir vorschlagen lassen (bisher über `POST /api/cards/:id/criteria/suggest`). Der Vorschlag erscheint als Kommentar und wird nicht übernommen.
+
 ## Projektregeln
 
 `CLAUDE.md` (sonst `AGENTS.md`) aus der obersten Ebene des Repositorys wird mitgegeben. Nutzereinstellungen, Hooks und `.mcp.json` des Repositorys werden **nicht** geladen.

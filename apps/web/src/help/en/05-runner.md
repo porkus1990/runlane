@@ -37,6 +37,10 @@ cd ~/.local/share/runlane-runner && npm install @lydell/node-pty@1.2.0-beta.18
 
 Without the package the run has no terminal and says so in the log. Untested on Windows, macOS and in the Docker image.
 
+## Lost connection
+
+If the server loses the connection to a runner, it does not end that runner's runs at once: the card gets a note and the run waits. Only after `RUNLANE_RUNNER_GRACE_MIN` (30 minutes by default) is it treated as lost. If the same runner reports success later, it is accepted as long as there is no follow-up run.
+
 ## Outdated
 
 If a runner is older than the server, the runner list says so. Download the matching version and repeat `install`.

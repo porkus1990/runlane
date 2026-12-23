@@ -42,6 +42,14 @@ Action is only for effects outside (mail, event), Research only for pure researc
 
 At the end the agent reports explicitly whether it completed the task. If not, the run counts as failed, a comment names what is missing and the card moves to "blocked" or "Wartet auf dich". No pull request is created; started work stays on the branch of the runner. An action or research without this report waits for your review instead of moving to "Erledigt".
 
+## Automatic rework, review, criteria
+
+If the test command fails after a run, the agent reworks the result itself: 0 to 5 rounds in the project settings, 2 by default. Each round is a run of its own, costs money or quota, and stops when the budget of the card, the project or the day is not enough. The card then shows that the tests are red. A red CI of the pull request only starts a rework if you switch that on in the project settings.
+
+If the automatic review is selected for a card, the reviewing agent (Claude Code) reads the code of the run, the diff and the test output without changing anything. Its findings appear as a comment on the reviewed card. Optionally (project setting) serious findings start one rework.
+
+The agent also answers every acceptance criterion with met, not met or unclear; nothing is ticked off automatically. You can ask for criteria to be suggested (so far through `POST /api/cards/:id/criteria/suggest`). The suggestion appears as a comment and is not applied.
+
 ## Project rules
 
 `CLAUDE.md` (otherwise `AGENTS.md`) from the top level of the repository is passed along. User settings, hooks and `.mcp.json` of the repository are **not** loaded.
