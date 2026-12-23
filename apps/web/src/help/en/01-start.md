@@ -51,7 +51,7 @@ On the board under "Settings" you link repositories and enter the setup and test
 
 - A local repository without a provider gets no pull request: the result is a branch and the card stays in "Review".
 
-With a real Claude Code the path from the card to branch and pull request was checked against a local test repository, **not against GitHub**.
+The path from the card through branch and pull request to the merge has been used with a real Claude Code and a real GitHub repository. Other Git services have only been checked with test data so far.
 
 ## Demo, Codex and diagnostics
 

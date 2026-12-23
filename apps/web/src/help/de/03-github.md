@@ -17,7 +17,7 @@ Auf github.com unter **Settings → Developer settings → Personal access token
 
 Die Verbindungsprüfung testet Metadata, Contents, Pull requests, Issues und bei gesetztem Haken Administration, **nicht** Actions. Sie prüft an einem Repository (dem eingetragenen Test-Repository, sonst dem zuletzt genutzten privaten) und legt dabei nichts an.
 
-Zeigt Runlane den CI-Status eines Pull Requests nicht, kann dem Token zusätzlich „Actions: Read-only“ oder „Commit statuses: Read-only“ fehlen. Der Ablauf wurde noch nicht mit einem echten Token erprobt.
+Zeigt Runlane den CI-Status eines Pull Requests nicht, kann dem Token zusätzlich „Actions: Read-only“ oder „Commit statuses: Read-only“ fehlen.
 
 Für vorhandene Repositories mit normalen Code-Läufen lässt sich statt eines Tokens eine GitHub App verbinden (Einstellungen → „GitHub App und Webhooks“). Bisher nur mit Testdaten geprüft.
 

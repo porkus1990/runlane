@@ -51,7 +51,7 @@ Am Board unter „Einstellungen“ verknüpfst du Repositories und trägst Einri
 
 - Ein lokales Repository ohne Anbieter bekommt keinen Pull Request: Das Ergebnis ist ein Branch, die Karte bleibt in „Review“.
 
-Mit echtem Claude Code wurde der Weg von der Karte bis zum Branch und Pull Request gegen ein lokales Test-Repository geprüft, **nicht gegen GitHub**.
+Der Weg von der Karte über Branch und Pull Request bis zum Merge ist mit echtem Claude Code und einem echten GitHub-Repository erprobt. Andere Git-Dienste sind bisher nur mit Testdaten geprüft.
 
 ## Demo, Codex und Diagnose
 

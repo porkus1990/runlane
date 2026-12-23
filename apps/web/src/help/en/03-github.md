@@ -17,7 +17,7 @@ On github.com under **Settings → Developer settings → Personal access tokens
 
 The connection check tests Metadata, Contents, Pull requests, Issues and, if ticked, Administration, but **not** Actions. It checks one repository (the test repository entered, otherwise the most recently used private one) and creates nothing.
 
-If Runlane does not show the CI status of a pull request, the token may additionally lack "Actions: Read-only" or "Commit statuses: Read-only". The flow has not been tried with a real token yet.
+If Runlane does not show the CI status of a pull request, the token may additionally lack "Actions: Read-only" or "Commit statuses: Read-only".
 
 For existing repositories with normal Code runs you can connect a GitHub App instead of a token (Settings → "GitHub App and webhooks"). Checked with test data only so far.
 
