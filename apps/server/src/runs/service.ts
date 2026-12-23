@@ -496,6 +496,7 @@ export class RunService implements Dispatcher {
             execution_profile: executionProfile,
             ...(card.kind === 'code' && repo ? { repo_id: repo.id } : {}),
             ...(resumeSession && { resume_session: true }),
+            ...(feedback !== undefined && card.kind === 'code' ? { merge_base: true } : {}),
             ...(strictCostRequired ? { strict_cost_required: true } : {}),
           },
         });
@@ -1136,6 +1137,7 @@ export class RunService implements Dispatcher {
         // The origin project's commands say nothing about the new repository.
         project: phase ? { ...project, defaults: {}, rules: '' } : project,
         execution_profile: noShell ? 'no_shell' : profile,
+        ...(ctx.repos.jobs.findByRun(run.id)?.payload.merge_base ? { merge_base: true } : {}),
         repo,
         prompt: assignmentPrompt,
         mcp_config: {

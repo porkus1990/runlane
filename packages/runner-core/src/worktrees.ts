@@ -21,6 +21,18 @@ import { exec } from './process.ts';
 import { acquireWorktreeLock, releaseWorktreeLock, worktreeLocked } from './worktree-lock.ts';
 import { trimTrailingSlashes } from './trim-slashes.ts';
 
+/** For merges in a folder an agent wrote to: our identity, no hooks, no monitor program. */
+const MERGE_CONFIG = [
+  '-c',
+  'user.name=Runlane',
+  '-c',
+  'user.email=runlane@localhost',
+  '-c',
+  'core.hooksPath=/dev/null',
+  '-c',
+  'core.fsmonitor=false',
+];
+
 export interface Workspace {
   workdir: string;
   branch: string;
@@ -101,6 +113,8 @@ export interface IdleMirror {
 }
 
 export class Worktrees {
+  /** Conflicting files of an open merge, per worktree. */
+  #conflicts = new Map<string, string[]>();
   #dataDir: string;
   #localRoot: string | undefined;
   #locks = new Map<string, Promise<unknown>>();
@@ -198,6 +212,80 @@ export class Worktrees {
       stat: await this.#git(mirror, [...diff, '--stat', base, head]),
       diff: await this.#git(mirror, [...diff, base, head]),
     };
+  }
+
+  /**
+   * Merges the fetched default branch into the card's branch (P4-7): never a rebase, never a force.
+   * Conflicts stay in the worktree for the agent. `null`: the branch already contains everything.
+   */
+  async mergeDefault(workspace: Workspace): Promise<{ conflicts: string[] } | null> {
+    const { mirror, workdir, defaultBranch } = workspace;
+    const target = `refs/remotes/origin/${defaultBranch}`;
+    return this.#locked(mirror, async () => {
+      if (await this.#isAncestor(workdir, target, 'HEAD')) return null;
+      const merge = await exec(
+        'git',
+        [...MERGE_CONFIG, 'merge', '--quiet', '--no-ff', '--no-edit', '--no-verify', target],
+        { cwd: workdir, env: withConfig(agentEnv(process.env)), timeoutMs: 15 * 60_000 },
+      );
+      if (merge.code === 0) return { conflicts: [] };
+      const unmerged = await this.#git(workdir, ['diff', '--name-only', '--diff-filter=U']);
+      const conflicts = unmerged.split('\n').filter(Boolean);
+      if (!conflicts.length) {
+        throw new Error(`git merge fehlgeschlagen: ${merge.stderr.trim().slice(-2000)}`);
+      }
+      this.#conflicts.set(workdir, conflicts);
+      return { conflicts };
+    });
+  }
+
+  /**
+   * Ends an open merge. Resolved: committed. Not resolved: the state (with the agent's edits) is
+   * kept on a `runlane-rescue/…` branch and the merge is aborted, so nothing is lost and no
+   * conflict markers reach the card's branch.
+   */
+  async concludeMerge(workdir: string): Promise<'none' | 'merged' | 'unresolved'> {
+    if (!(await this.#exists(workdir, 'MERGE_HEAD'))) return 'none';
+    const env = agentEnv(process.env);
+    const git = (args: string[]) => this.#git(workdir, [...MERGE_CONFIG, ...args], { env });
+    const open = await git(['diff', '--name-only', '--diff-filter=U']);
+    const unmerged = open.split('\n').filter(Boolean);
+    const files = [...new Set([...(this.#conflicts.get(workdir) ?? []), ...unmerged])];
+    const check = await exec('git', ['diff', '--check', 'HEAD', '--', ...files], {
+      cwd: workdir,
+      env: withConfig(env),
+    });
+    let unresolved = check.stdout.includes('leftover conflict marker');
+    // Without `git add` a file only counts if both sides had it and the agent changed ours
+    // (a binary or delete conflict leaves one side untouched and without markers).
+    for (const file of unmerged) {
+      const stages = await git(['ls-files', '--unmerged', '--', file]);
+      const both = / 2\t/.test(stages) && / 3\t/.test(stages);
+      const same = await exec('git', ['diff', '--quiet', 'HEAD', '--', file], {
+        cwd: workdir,
+        env: withConfig(env),
+      });
+      if (!both || same.code === 0) unresolved = true;
+    }
+    await git(['add', '--all']);
+    this.#conflicts.delete(workdir);
+    if (!unresolved) {
+      await git(['commit', '--quiet', '--no-verify', '--no-edit']);
+      return 'merged';
+    }
+    const tree = await git(['write-tree']);
+    const rescue = await git([
+      'commit-tree',
+      tree,
+      '-p',
+      'HEAD',
+      '-m',
+      'Runlane: ungelöste Zusammenführung',
+    ]);
+    const name = `runlane-rescue/${basename(workdir)}-${Date.now()}`;
+    await git(['update-ref', `refs/heads/${name}`, rescue]);
+    await git(['merge', '--abort']);
+    return 'unresolved';
   }
 
   /** Call when the run is over; the folder stays until `remove` or `removeStale`. */
@@ -528,6 +616,7 @@ export class Worktrees {
 
   /** Commits leftovers of an earlier run so that removing its folder loses nothing. */
   async #keepChanges(workdir: string, when: string): Promise<void> {
+    await this.concludeMerge(workdir);
     if ((await this.#git(workdir, ['status', '--porcelain'])) === '') return;
     // Filters and the like from a config the agent wrote must not see the runner's secrets.
     const env = agentEnv(process.env);

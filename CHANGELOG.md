@@ -9,6 +9,7 @@
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.
 - Übersicht: Karten, die nur warten, stehen getrennt von „Braucht dich“; die API meldet je Projekt, ob Karten angelegt werden dürfen.
 - „Braucht dich“ (früher Posteingang) zeigt nur Rückfragen, Freigaben, Fehler, blockierte Starts und fertige Prüfungen. Wartende Karten stehen zugeklappt darunter und zählen nicht.
+- Vor einer Nacharbeit wird der aktuelle Zielbranch in den Karten-Branch gemergt; Konflikte löst der Agent, Ungelöstes wird nicht veröffentlicht, sondern auf `runlane-rescue/…` gesichert (`merge_conflict`). Runner aktualisieren.
 - Der Agent beantwortet jedes Akzeptanzkriterium (erfüllt, nicht erfüllt, unklar); Offenes wird deutlich genannt, nichts automatisch abgehakt. `POST /api/cards/:id/criteria/suggest` lässt Kriterien vorschlagen.
 - Die automatische Prüfung sieht den Code: Sie checkt den Head-Commit des geprüften Laufs nur lesend aus, bekommt Diff und Testausgabe und schreibt Befunde in die Ursprungskarte; optional startet `defaults.review_rework` eine Nacharbeit. Runner aktualisieren.
 - Rote Tests oder rote CI starten eine automatische Nacharbeit (Projekteinstellung `defaults.repair_rounds`, 0 bis 5, Standard 2), danach steht „Tests rot“ an der Karte. Von Menschen ausgelöste Nacharbeit zählt nicht mehr gegen das Tageslimit der Karte.

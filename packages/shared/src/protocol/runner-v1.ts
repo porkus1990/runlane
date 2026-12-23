@@ -85,6 +85,8 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
     card: cardSchema,
     project: projectSchema,
     execution_profile: executionProfileSchema.optional(),
+    /** Rework (P4-7): merge the current target branch into the card's branch before the agent. */
+    merge_base: z.boolean().optional(),
     repo: projectRepoSchema.nullable(),
     prompt: z.string(),
     mcp_config: jsonRecordSchema.nullable(),

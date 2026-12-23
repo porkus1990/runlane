@@ -188,6 +188,18 @@ const MAX_TEXT = 32 * 1024;
 const SUPPRESSIBLE: ReadonlySet<string> = new Set(['log', 'message', 'tool_call', 'tool_result']);
 const SETUP_TIMEOUT_MS = 15 * 60_000;
 
+/** Tells the agent what the merge before its start left behind. */
+function mergeNote(workspace: Workspace, conflicts: string[]): string {
+  const head = `## Stand des Zielbranchs\n\nDer aktuelle Stand von \`${workspace.defaultBranch}\` wurde in deinen Branch gemergt.`;
+  if (!conflicts.length) return `${head} Es gab keine Konflikte.`;
+  return `${head} Es gibt Konflikte in diesen Dateien:\n\n${conflicts
+    .slice(0, 100)
+    .map((f) => `- ${f}`)
+    .join(
+      '\n',
+    )}\n\nLöse sie zuerst so, dass beide Absichten erhalten bleiben (keine Konfliktmarker, kein Abbruch der Zusammenführung, kein Rebase), dann \`git add\` und \`git commit\`.`;
+}
+
 /** Keeps single events small enough for the transport and the database. */
 function truncate<T>(value: T): T {
   if (typeof value === 'string') {
@@ -902,6 +914,11 @@ export class RunnerAgent {
           'Für diese Karte ist kein Repository hinterlegt.',
         );
       }
+      const restrictedEdit = noShell || restriction === 'plan' || restriction === 'no_shell';
+      const merge =
+        assignment.merge_base && workspace && !workspace.initial && !readOnly && !restrictedEdit
+          ? await this.worktrees.mergeDefault(workspace)
+          : null;
       this.#report(run, 'workspace', {
         type: 'workspace',
         run_id: run.id,
@@ -960,7 +977,12 @@ export class RunnerAgent {
       run.handle = await executor.start({
         runId: run.id,
         workdir,
-        prompt: [assignment.prompt, review, commits ? `## Letzte Commits\n\n${commits}` : null]
+        prompt: [
+          assignment.prompt,
+          merge ? mergeNote(workspace!, merge.conflicts) : null,
+          review,
+          commits ? `## Letzte Commits\n\n${commits}` : null,
+        ]
           .filter(Boolean)
           .join('\n\n'),
         readOnly,
@@ -1018,6 +1040,19 @@ export class RunnerAgent {
           ...(result.open_points ?? []),
         ];
         outcome = { ...outcome, result };
+      }
+      if (merge && workspace && outcome.status === 'succeeded' && !run.asked.pending) {
+        if ((await this.worktrees.concludeMerge(workdir)) === 'unresolved') {
+          this.#emit(run, {
+            type: 'log',
+            payload: {
+              level: 'error',
+              message:
+                'Die Konflikte mit dem Zielbranch sind nicht gelöst: nichts veröffentlicht. Der Stand liegt auf einem Branch „runlane-rescue/…“.',
+            },
+          });
+          outcome = { ...outcome, status: 'failed', exit_reason: 'merge_conflict' };
+        }
       }
       if (
         this.#options.afterRun &&

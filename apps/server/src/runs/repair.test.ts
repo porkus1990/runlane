@@ -20,8 +20,8 @@ const green = { summary: 'Umgesetzt.', tests: { command: 'pnpm test', passed: tr
 async function start(patch: object = {}) {
   const host = h.host(['claude-code']);
   const card = await h.card({ agent_config: { executor: 'claude-code' }, ...patch });
-  const { run } = await h.claim(host, card.id);
-  return { host, card, run };
+  const assigned = await h.claim(host, card.id);
+  return { host, card, run: assigned.run, merge: assigned.merge_base };
 }
 
 async function next(host: Awaited<ReturnType<typeof start>>['host'], result: object) {
@@ -99,4 +99,12 @@ test('red CI starts one rework per head commit', async () => {
   expect(h.runsOf(card.id)).toHaveLength(2);
   ci('b'.repeat(40));
   expect(h.runsOf(card.id)).toHaveLength(3);
+});
+
+test('only a rework merges the target branch first', async () => {
+  const { host, run, merge } = await start();
+  expect(merge).toBeUndefined();
+  await h.finish(host, run, { result: red });
+  const rework = (await h.service.claim(host))!;
+  expect(rework.merge_base).toBe(true);
 });
