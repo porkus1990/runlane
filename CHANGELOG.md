@@ -12,6 +12,7 @@
 - Hilfe: Englisch entspricht inhaltlich dem Deutschen; neu erklärt sind Abgleich, Token-Ablauf, Schlüsselreichweite, Sitzungen, Aufbewahrung, Projektgrenzen und Plugin-Freigabe.
 - Kleineres Startpaket: nur noch die gewählte Sprache wird geladen, das Bild der Übersicht ist eine eigene Datei (255 kB auf 157 kB plus 47 kB Sprachdatei, gzip).
 - Bestätigungen in Team und Abgleich nutzen denselben Dialog wie der Rest der Oberfläche.
+- Die Kartenansicht zeigt Prüfbefunde, die Bewertung der Akzeptanzkriterien, rote Tests oder CI, verlorene Verbindungen und geschätzte Kosten; Kriterien lassen sich vorschlagen und übernehmen.
 - Suche in Karten und Läufen über einen Volltextindex (auch Abnahmekriterien), schnellere Freigabeliste und Kartendetails. Die Datenbank wird beim Start einmalig ergänzt (Migration 0008).
 - Plugin-Werkzeuge mit Verbindungen brauchen in Projekten mit weiteren Mitgliedern die Freigabe des Besitzers (`PUT /api/projects/:id/plugin-grants`). Ohne Freigabe sind sie dort gesperrt ([Hinweis](docs/upgrade.md#plugin-freigabe-je-projekt)).
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.

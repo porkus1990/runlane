@@ -20,6 +20,7 @@ import { Comments, CommentForm } from './Comments.tsx';
 import { useQuestion } from './useQuestion.ts';
 import { Dependencies } from './Dependencies.tsx';
 import { History } from './History.tsx';
+import { RunResults, RunWarnings } from './RunNotes.tsx';
 import { NewProjectFields } from './NewProjectFields.tsx';
 import { ScheduleFields } from './ScheduleFields.tsx';
 import { Section } from './Section.tsx';
@@ -109,6 +110,7 @@ export function TaskEditor({
             ))}
           </div>
           {card.archived && <p className="p-3">{t('archived')}</p>}
+          <RunWarnings events={detail.events} />
           <CardOriginNote card={card} canManage={rights.manage} />
           {error && (
             <p role="alert" className="text-danger">
@@ -183,6 +185,19 @@ export function TaskEditor({
                     </>
                   )}
                 </div>
+                <RunResults
+                  cardRef={card.ref}
+                  events={detail.events}
+                  acceptance={card.acceptance}
+                  onTake={
+                    readOnly || card.archived
+                      ? undefined
+                      : (acceptance) =>
+                          void save({ acceptance }, { acceptance: card.acceptance }).catch(
+                            () => undefined,
+                          )
+                  }
+                />
                 <section className="tk-comments">
                   <h2>
                     {t('drawer.comments')}{' '}

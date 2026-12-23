@@ -141,7 +141,11 @@ export function CardRuns({
               <StatusBadge status={run.status} />
               <span className="text-sm text-muted">{formatTime(run.created_at)}</span>
               {run.usage?.cost_usd !== undefined && (
-                <span className="text-sm text-muted">{formatCost(run.usage.cost_usd)}</span>
+                <span className="text-sm text-muted">
+                  {run.usage.cost_estimated
+                    ? t('card:notes.estimated', { cost: formatCost(run.usage.cost_usd) })
+                    : formatCost(run.usage.cost_usd)}
+                </span>
               )}
               <span className="ml-auto text-sm text-accent">{t('list.open')}</span>
             </Link>

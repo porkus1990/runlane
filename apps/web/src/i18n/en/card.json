@@ -257,5 +257,32 @@
       "fields": "Project details",
       "archived": "Archive"
     }
+  },
+  "notes": {
+    "red": {
+      "tests": "Tests red: not a clean result",
+      "ci": "CI red: not a clean result"
+    },
+    "lost": "Connection lost, the run is waiting",
+    "criteria": "Acceptance criteria according to the agent",
+    "status": {
+      "met": "Met",
+      "not_met": "Not met",
+      "unclear": "Unclear"
+    },
+    "findings": "Review result",
+    "noFindings": "Review without findings.",
+    "unstructured": "Review without structured findings, see the comment.",
+    "severity": {
+      "blocker": "Blocker",
+      "major": "Major",
+      "minor": "Minor"
+    },
+    "suggestion": "Suggested criteria",
+    "take": "Take over suggestion",
+    "suggest": "Suggest criteria",
+    "requested": "A suggestion was requested.",
+    "showSuggestRun": "Show suggestion run",
+    "estimated": "about {{cost}} (estimated)"
   }
 }

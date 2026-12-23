@@ -75,3 +75,5 @@ Tiles show at most three lines, the card has the full title. During import you c
 ## Boards and cards
 
 A project opens its board directly. “All projects” shows every card by state: search, filter by project and move it within its project by dragging or through the card menu. A card looks the same in the side panel and on its own page.
+
+After runs the card shows review findings and, per acceptance criterion, “Met”, “Not met” or “Unclear” with evidence; nothing is ticked automatically. “Suggest criteria” starts a run whose proposal you take over yourself.

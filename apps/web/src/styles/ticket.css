@@ -1139,3 +1139,46 @@ body:has(.tk-drawer[open]) {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.rl .tk-note {
+  border: 1px solid currentcolor;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+.rl .tk-note.danger {
+  color: var(--color-danger);
+}
+.rl .tk-note.warn {
+  color: var(--color-warning);
+}
+.rl .tk-results {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.rl .tk-results ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+.rl .tk-results code,
+.rl .tk-results li p {
+  display: block;
+  color: var(--color-muted);
+}
+.rl .tk-results b.met {
+  color: var(--color-success);
+}
+.rl .tk-results b.not_met,
+.rl .tk-results b.blocker {
+  color: var(--color-danger);
+}
+.rl .tk-results b.unclear,
+.rl .tk-results b.major {
+  color: var(--color-warning);
+}

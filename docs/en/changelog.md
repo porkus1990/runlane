@@ -12,6 +12,7 @@
 - Help: English now matches the German content; sync, token expiry, key reach, sessions, retention, project limits and plugin release are explained.
 - Smaller start package: only the chosen language is loaded and the overview artwork is a separate file (255 kB down to 157 kB plus a 47 kB catalog, gzip).
 - Confirmations in team and sync use the same dialog as the rest of the interface.
+- The card view shows review findings, the assessment of acceptance criteria, red tests or CI, lost connections and estimated cost; criteria can be suggested and taken over.
 - Card and run search use a full text index (acceptance criteria included); faster approval list and card details. The database is extended once at start (migration 0008).
 - In projects with other members, plugin tools that use a connection need the owner's release (`PUT /api/projects/:id/plugin-grants`). Without it they are blocked there ([note](upgrade.md#plugin-release-per-project)).
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.

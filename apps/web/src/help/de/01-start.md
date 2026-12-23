@@ -74,3 +74,5 @@ Kacheln zeigen höchstens drei Zeilen, der volle Titel steht in der Karte. Beim 
 ## Boards und Karten
 
 Ein Projekt öffnet direkt sein Board. „Alle Projekte“ zeigt jede Karte nach Zustand: suchen, nach Projekt filtern und per Ziehen oder über das Kartenmenü innerhalb ihres Projekts verschieben. Eine Karte sieht in der Seitenansicht und als eigene Seite gleich aus.
+
+Nach Läufen zeigt die Karte Prüfbefunde und je Akzeptanzkriterium „Erfüllt“, „Nicht erfüllt“ oder „Unklar“ mit Nachweis; abgehakt wird nichts automatisch. „Kriterien vorschlagen“ startet einen Lauf, dessen Vorschlag du selbst übernimmst.

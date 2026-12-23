@@ -257,5 +257,32 @@
       "fields": "Projektangaben",
       "archived": "Archiv"
     }
+  },
+  "notes": {
+    "red": {
+      "tests": "Tests rot: kein sauberes Ergebnis",
+      "ci": "CI rot: kein sauberes Ergebnis"
+    },
+    "lost": "Verbindung verloren, Lauf wartet",
+    "criteria": "Akzeptanzkriterien laut Agent",
+    "status": {
+      "met": "Erfüllt",
+      "not_met": "Nicht erfüllt",
+      "unclear": "Unklar"
+    },
+    "findings": "Prüfergebnis",
+    "noFindings": "Prüfung ohne Befunde.",
+    "unstructured": "Prüfung ohne strukturierte Befunde, siehe Kommentar.",
+    "severity": {
+      "blocker": "Blocker",
+      "major": "Schwer",
+      "minor": "Gering"
+    },
+    "suggestion": "Vorschlag für Kriterien",
+    "take": "Vorschlag übernehmen",
+    "suggest": "Kriterien vorschlagen",
+    "requested": "Ein Vorschlag wurde angefordert.",
+    "showSuggestRun": "Vorschlagslauf ansehen",
+    "estimated": "ca. {{cost}} (geschätzt)"
   }
 }
