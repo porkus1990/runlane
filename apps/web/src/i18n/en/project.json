@@ -79,5 +79,14 @@
     "hint": "If the test command fails after a run, the agent reworks the result itself. Each round costs one run and stays within the budget.",
     "ci": "Also rework when the CI of the pull request is red",
     "review": "Rework once after a review with serious findings"
+  },
+  "release": {
+    "title": "Plugin release",
+    "hint": "If other members work in this project, plugin tools that use a connection only work once the tool and the connection are released here. They then act with your access.",
+    "tools": "Tools",
+    "connections": "Connections",
+    "noConnections": "No matching connection yet.",
+    "none": "No enabled plugin uses a connection.",
+    "save": "Save release"
   }
 }

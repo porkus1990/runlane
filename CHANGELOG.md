@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Projekteinstellungen: Der Besitzer gibt Plugin-Werkzeuge und Verbindungen jetzt auch in der Oberfläche frei.
 - Skript `scripts/migrate-compose-override.mjs` stellt eine eigene `docker-compose.override.yml` auf den neuen Dienstnamen um (Probelauf als Standard).
 - Integrationen: Jeder Dienst ist sichtbar als „geprüft“ (mit echtem Konto nachgewiesen) oder „experimentell“ gekennzeichnet.
 - Hilfe: Englisch entspricht inhaltlich dem Deutschen; neu erklärt sind Abgleich, Token-Ablauf, Schlüsselreichweite, Sitzungen, Aufbewahrung, Projektgrenzen und Plugin-Freigabe.

@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Project settings: the owner can now release plugin tools and connections in the interface.
 - Script `scripts/migrate-compose-override.mjs` moves your own `docker-compose.override.yml` to the new service name (dry run by default).
 - Integrations: every service is visibly labelled “verified” (proven with a real account) or “experimental”.
 - Help: English now matches the German content; sync, token expiry, key reach, sessions, retention, project limits and plugin release are explained.

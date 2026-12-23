@@ -20,6 +20,7 @@ import { Button } from '../Button.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Field } from '../Field.tsx';
 import { Select } from '../Select.tsx';
+import { PluginRelease } from './PluginRelease.tsx';
 import { LimitsForm } from './ProjectLimits.tsx';
 
 const PROVIDERS = ['github', 'gitea', 'gitlab', 'local'] as const;
@@ -463,6 +464,7 @@ export function ProjectSettings({ project, repos }: { project: Project; repos: P
           <Commands project={project} />
           <Budget project={project} />
           <LimitsForm project={project} />
+          <PluginRelease project={project} />
         </Dialog>
       )}
     </>

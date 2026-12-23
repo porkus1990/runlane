@@ -79,5 +79,14 @@
     "hint": "Schlägt der Testbefehl nach einem Lauf fehl, arbeitet der Agent selbst nach. Jede Runde kostet einen Lauf und bleibt im Budget.",
     "ci": "Auch bei roter CI des Pull Requests nacharbeiten",
     "review": "Nach einer Prüfung mit schweren Befunden einmal nacharbeiten"
+  },
+  "release": {
+    "title": "Plugin-Freigabe",
+    "hint": "Arbeiten weitere Mitglieder im Projekt, wirken Plugin-Werkzeuge mit Verbindung erst, wenn Werkzeug und Verbindung hier freigegeben sind. Sie handeln dann mit deinem Zugang.",
+    "tools": "Werkzeuge",
+    "connections": "Verbindungen",
+    "noConnections": "Noch keine passende Verbindung angelegt.",
+    "none": "Kein aktiviertes Plugin nutzt eine Verbindung.",
+    "save": "Freigabe speichern"
   }
 }
