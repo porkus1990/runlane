@@ -26,7 +26,6 @@ import {
   questionChoicesSchema,
   type QuestionChoices,
   isFinalStatus,
-  RUN_STATUSES,
   type Actor,
   type Approval,
   type ApprovalLevel,
@@ -35,7 +34,6 @@ import {
   type KnowledgeVersion,
   type Project,
   type Run,
-  type RunEventData,
   type RunEventRecord,
   type Runner,
   type RunResult,
@@ -50,6 +48,7 @@ import {
   CONTINUED,
   planApproved,
   ttlHours,
+  announce as announceApproval,
 } from '../approvals/store.ts';
 import { builtinToolsFor } from '@runlane/runner-core/restricted';
 import { addComment, createCard } from '../board/cards.ts';
@@ -82,7 +81,6 @@ import {
   withEstimatedCost,
   updateAttemptCost,
 } from './costs.ts';
-import { isStaleEpoch } from '../runners/fencing.ts';
 import { chooseModel, modelFits, type ModelChoice } from './model-auto.ts';
 import { appSelection, githubAppToken, isGithubApp } from '../git/github-app.ts';
 import { issueGitGrant, RUNNER_GIT_PATH } from '../git/runner-grant.ts';
@@ -99,7 +97,7 @@ import { newProjectPhase, runRepo } from '../new-project/state.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
 import { checkCriteria, deliverSuggestion, suggestCriteria } from './criteria.ts';
 import { deliverReview, REVIEW_OF, reviewRequest } from './review.ts';
-import { markRed, repairTests, testStop, type RepairSource } from './repair.ts';
+import { markRed, repairTests, testStop } from './repair.ts';
 import {
   atomically,
   continueOrReopen,
@@ -115,7 +113,6 @@ import {
   PARKED_WARNING_MESSAGE,
   parkedDeadline,
 } from './parked.ts';
-import { announce as announceApproval } from '../approvals/store.ts';
 import { isWorkerToken, WORKER_LABEL, workerRunId } from '../runners/worker-token.ts';
 import {
   CONFIG_REASONS,
@@ -136,51 +133,71 @@ import {
   RUN_RECOVERED,
 } from './lost.ts';
 import { exceededLimit, projectBudgetSpent, runLimits, spentTodayInProject } from './limits.ts';
+import {
+  LEASE_MS,
+  INTERRUPTED_BY_SHUTDOWN,
+  ACTIVE_STATUSES,
+  MCP_SERVER_NAME,
+  MCP_PATH,
+  PLUGINS_PATH,
+  OPEN_STATUSES,
+  ASKED,
+  ANSWERED,
+  DECIDED,
+  NOT_COMPLETED,
+  CONFIRMED_KINDS,
+  RESTRICTABLE,
+  NO_SHELL_KINDS,
+  type ApprovalInput,
+  type EnqueueOptions,
+} from './common.ts';
+import { RunJournal } from './journal.ts';
+import {
+  getRun,
+  openRunOf,
+  ownRun,
+  levelOf,
+  isParked,
+  openQuestion,
+  waitsForInput,
+  dialogOf,
+  shellLocked,
+  renewLease,
+} from './state.ts';
 
 /** The runner stops itself at the limit; the server waits this long before it does. */
 const RUNTIME_GRACE_MS = 120_000;
 
-/** Matches the time after which the hub gives up a silent runner (PLAN 5.6). */
-export const LEASE_MS = 90_000;
-/**
- * Runner event `n` is stored as `(n + 1) * SEQ_STEP`; events of the server take the numbers in
- * between, so the order is kept and repeats of the runner are recognised.
- */
-const SEQ_STEP = 1000;
+export {
+  LEASE_MS,
+  INTERRUPTED_BY_SHUTDOWN,
+  ACTIVE_STATUSES,
+  MCP_SERVER_NAME,
+  MCP_PATH,
+  GATE_PATH,
+  PLUGINS_PATH,
+  runSummary,
+} from './common.ts';
+export type { ApprovalInput, EnqueueOptions, RunSummary } from './common.ts';
+
 /** Plain words for configuration errors of a runner; other reasons are shown as they are. */
 const CONFIG_TEXT: Record<string, string> = {
   missing_tools: 'Dem Runner fehlen Pflichtwerkzeuge des Projekts (siehe Laufprotokoll).',
   agent_login_missing: 'Der Agent ist auf dem Runner nicht angemeldet.',
   runner_configuration: 'Der Runner kann diesen Lauf nicht ausführen (siehe Laufprotokoll).',
 };
-/** `exit_reason` of runs that were stopped because the server shuts down (HO-2). */
-export const INTERRUPTED_BY_SHUTDOWN = 'interrupted_by_shutdown';
-
-export const ACTIVE_STATUSES = RUN_STATUSES.filter((s) => s !== 'queued' && !isFinalStatus(s));
-const OPEN_STATUSES = RUN_STATUSES.filter((s) => !isFinalStatus(s));
-/** `reason` of the status event of a question asked with `runlane.ask_user`. */
-const ASKED = 'ask_user';
-/** `exit_reason` of a run whose question was answered; the next run continues it. */
-const ANSWERED = 'answered';
-/** `exit_reason` of a run whose approval was decided; the next run continues it. */
-const DECIDED = 'decided';
-/** `exit_reason` of a run whose agent reported that the task was not carried out. */
-const NOT_COMPLETED = 'not_completed';
-/** Kinds that only count as done if the agent said so: nothing else shows what happened. */
-const CONFIRMED_KINDS = ['action', 'research'];
-/** Executors that can take tools away from the agent, as `plan` and `every_step` need. */
+/**
+ * Runner event `n` is stored as `(n + 1) * SEQ_STEP`; events of the server take the numbers in
+ * between, so the order is kept and repeats of the runner are recognised.
+ */
+const SEQ_STEP = 1000;
 const SWEEP_LOSS_LIMIT = 200;
-const RESTRICTABLE = ['claude-code', 'agent-sdk', 'fake'];
-/** Name of the Runlane server in the MCP configuration of a run. */
-export const MCP_SERVER_NAME = 'werkbank';
-/** Relative: the runner prefixes the address under which it reaches the server. */
-export const MCP_PATH = '/api/mcp';
-/** The approval gate over HTTP, for the run token. */
-export const GATE_PATH = `${MCP_PATH}/gateway`;
-/** The plugin gateway of the run (`modules/mcp.ts`). */
-export const PLUGINS_PATH = `${MCP_PATH}/plugins`;
-/** Kinds whose agents work with mail, calendars and web pages, not with a shell (AP 6.7a). */
-const NO_SHELL_KINDS = ['action', 'research'];
+
+/**
+ * Per-server `timeout` of Claude Code (https://code.claude.com/docs/en/mcp): above 60 s it also
+ * raises the limit for the first response of an HTTP request.
+ */
+const MCP_TIMEOUT_MS = 600_000;
 const executionBlocked = (code: 'unknown_profile' | 'vm_unavailable' | 'no_shell_executor') =>
   new AppError(
     422,
@@ -191,55 +208,6 @@ const executionBlocked = (code: 'unknown_profile' | 'vm_unavailable' | 'no_shell
       no_shell_executor: 'Der gewählte Agent unterstützt keine Läufe ohne Shell.',
     }[code],
   );
-/**
- * Per-server `timeout` of Claude Code (https://code.claude.com/docs/en/mcp): above 60 s it also
- * raises the limit for the first response of an HTTP request.
- */
-const MCP_TIMEOUT_MS = 600_000;
-
-export interface ApprovalInput {
-  kind: Approval['kind'];
-  title: string;
-  /** What is shown to the human; `hash` binds the decision to it. */
-  request: JsonRecord;
-  /** Text for the card. */
-  text: string;
-}
-
-export type RunSummary = Omit<Run, 'prompt'>;
-export const runSummary = ({ prompt: _prompt, ...run }: Run): RunSummary => run;
-
-export interface EnqueueOptions {
-  actor: Actor;
-  planAssignment?: { operation_id: string; revision: number; runner_id: string };
-  /** Run this one continues: rework (with `feedback`) or retry. */
-  parent?: Run | null;
-  feedback?: string;
-  /** Set for the run that replaces one interrupted by a shutdown: no new attempt, no daily limit. */
-  requeue?: boolean;
-  /** Repeat of a run that changed nothing (P4-3): does not count against the daily limit. */
-  automaticRetry?: boolean;
-  /** Automatic rework after red tests or CI (P4-4); limited by `repair_rounds`. */
-  repair?: RepairSource;
-  /** Rework a person asked for: does not count against the daily limit. */
-  byPerson?: boolean;
-  /** Earliest start (ISO) of an automatic retry after a transient failure (HL-7). */
-  notBefore?: string;
-  /** Set for the run that continues one with an answered question. */
-  answer?: { question: string; answer: string };
-  /** Set for the run that continues one after a decision on an approval. */
-  approval?: Approval;
-  /** Level of the run that is continued. */
-  level?: ApprovalLevel;
-  /** Settings of the column that triggered the run. */
-  trigger?: {
-    executor?: string | undefined;
-    model?: string | undefined;
-    approval_level?: ApprovalLevel | undefined;
-  } | null;
-}
-
-type EventListener = (event: RunEventRecord) => void;
 
 /** An MCP server of this process as the agent reaches it. */
 const endpoint = (url: string, token: string): JsonRecord => ({
@@ -251,7 +219,7 @@ const endpoint = (url: string, token: string): JsonRecord => ({
 
 export class RunService implements Dispatcher {
   #ctx: AppContext;
-  #listeners = new Map<string, Set<EventListener>>();
+  #journal: RunJournal;
   #budgetWarned = '';
   /** Source of the backoff jitter; replaced in tests. */
   random: () => number = Math.random;
@@ -262,6 +230,7 @@ export class RunService implements Dispatcher {
 
   constructor(ctx: AppContext) {
     this.#ctx = ctx;
+    this.#journal = new RunJournal(ctx);
   }
 
   // Queue
@@ -290,13 +259,11 @@ export class RunService implements Dispatcher {
 
   /** The queued or working run of a card, if any. */
   openRun(cardId: string): Run | undefined {
-    return this.#ctx.repos.runs.listByCard(cardId).find((run) => !isFinalStatus(run.status));
+    return openRunOf(this.#ctx, cardId);
   }
 
   get(runId: string): Run {
-    const run = this.#ctx.repos.runs.get(runId);
-    if (!run) throw notFound();
-    return run;
+    return getRun(this.#ctx, runId);
   }
 
   /** Creates a queued run with its job and offers it to the runners. */
@@ -334,7 +301,7 @@ export class RunService implements Dispatcher {
     const executionProfile = executionProfileOf(project.defaults);
     if (!executionProfile) throw executionBlocked('unknown_profile');
     if (executionProfile === 'isolated') throw executionBlocked('vm_unavailable');
-    if (this.openRun(card.id)) {
+    if (openRunOf(this.#ctx, card.id)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
     const repo = this.#repo(card);
@@ -573,7 +540,7 @@ export class RunService implements Dispatcher {
       { behavior: 'immediate' },
     );
     if (replayed) return run;
-    this.#publish(run);
+    this.#journal.publish(run);
     // Not inside a surrounding transaction: a runner could claim what is not committed yet.
     ctx.events.defer(() => runnerHub(ctx).wake());
     return run;
@@ -581,7 +548,7 @@ export class RunService implements Dispatcher {
 
   /** "Erneut": a fresh run after one that did not succeed. */
   retry(runId: string, actor: Actor): Run {
-    const parent = this.get(runId);
+    const parent = getRun(this.#ctx, runId);
     if (!['failed', 'cancelled', 'timed_out'].includes(parent.status)) {
       throw new AppError(409, 'runs.not_finished', 'Dieser Lauf kann nicht wiederholt werden.');
     }
@@ -604,7 +571,7 @@ export class RunService implements Dispatcher {
 
   /** "Nachbessern": continues on the same branch and session with the given feedback. */
   rework(runId: string, feedback: string, actor: Actor): Run {
-    const parent = this.get(runId);
+    const parent = getRun(this.#ctx, runId);
     if (!isFinalStatus(parent.status)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
@@ -615,11 +582,11 @@ export class RunService implements Dispatcher {
   }
 
   interrupt(runId: string, actor: Actor): Run {
-    const run = this.get(runId);
+    const run = getRun(this.#ctx, runId);
     if (run.status !== 'running')
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist nicht aktiv.');
     this.#trackRunnerStop(run);
-    this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
     const stopped = this.#end(run, 'cancelled', 'interrupted', false);
     runnerHub(this.#ctx).cancel(run.id);
     followRun(this.#ctx, run.card_id, run.id, 'waiting');
@@ -627,12 +594,12 @@ export class RunService implements Dispatcher {
   }
 
   cancel(runId: string, actor: Actor): Run {
-    const run = this.get(runId);
+    const run = getRun(this.#ctx, runId);
     if (isFinalStatus(run.status)) {
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist schon beendet.');
     }
     this.#trackRunnerStop(run);
-    this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
     const cancelled = this.#end(run, 'cancelled', 'cancelled');
     runnerHub(this.#ctx).cancel(run.id);
     return cancelled;
@@ -645,7 +612,7 @@ export class RunService implements Dispatcher {
     actor: Actor,
     input: { question_id?: string | undefined; option_id?: string | undefined } = {},
   ): Run {
-    const run = this.get(runId);
+    const run = getRun(this.#ctx, runId);
     if (run.status !== 'needs_input') {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
     }
@@ -679,13 +646,13 @@ export class RunService implements Dispatcher {
       }
     }
     const clean = this.#ctx.redactor.redact(text);
-    if (this.#openQuestion(run.id)) {
+    if (openQuestion(this.#ctx, run.id)) {
       return atomically(this.#ctx, () => this.#answerQuestion(run, clean, actor));
     }
     if (!runnerHub(this.#ctx).input(run.id, clean)) {
       throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
     }
-    this.#store(run, { type: 'message', payload: { role: 'user', text: clean } });
+    this.#journal.store(run, { type: 'message', payload: { role: 'user', text: clean } });
     addComment(this.#ctx, run.card_id, { body: clean, kind: 'answer' }, actor);
     return run;
   }
@@ -697,8 +664,8 @@ export class RunService implements Dispatcher {
    * the answer starts a run that continues the session (D-95).
    */
   askUser(runId: string, question: string, choices?: QuestionChoices): void {
-    const run = this.get(runId);
-    if (this.#openQuestion(run.id)) {
+    const run = getRun(this.#ctx, runId);
+    if (openQuestion(this.#ctx, run.id)) {
       throw new AppError(409, 'runs.active', 'Es ist schon eine Rückfrage offen.');
     }
     const body = this.#ctx.redactor.redact(question);
@@ -728,20 +695,17 @@ export class RunService implements Dispatcher {
         actor: runActor(run.id),
         payload: { question_id: comment.id, choices: safe },
       });
-    this.#store(run, { type: 'status', payload: { status: 'needs_input', reason: ASKED } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'needs_input', reason: ASKED } });
     this.#advance(run, 'needs_input', body);
   }
 
   hasOpenQuestion(runId: string): boolean {
-    return this.#openQuestion(runId);
+    return openQuestion(this.#ctx, runId);
   }
 
   /** The level a working run was queued with. */
   levelOf(run: Run): ApprovalLevel {
-    const stored = this.#ctx.repos.jobs.findByRun(run.id)?.payload.approval_level;
-    if (stored) return stored as ApprovalLevel;
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    return approvalLevel(card, this.#ctx.repos.projects.get(card.project_id)!);
+    return levelOf(this.#ctx, run);
   }
 
   /**
@@ -750,7 +714,7 @@ export class RunService implements Dispatcher {
    */
   requestApproval(runId: string, input: ApprovalInput): Approval {
     const ctx = this.#ctx;
-    const run = this.get(runId);
+    const run = getRun(this.#ctx, runId);
     const pending = ctx.repos.approvals.listPending().find((a) => a.run_id === run.id);
     if (pending) return pending;
     // While a new project is planned, whatever is asked for becomes the gate before the
@@ -762,7 +726,7 @@ export class RunService implements Dispatcher {
     const text = typeof input.request.text === 'string' ? input.request.text : input.text;
     const clean = ctx.redactor.redactDeep(gate ? createRepoRequest(ctx, card, text) : input);
     // Kept for the run that continues: the job, and with it a column's level, is gone by then.
-    clean.request.level = this.levelOf(run);
+    clean.request.level = levelOf(this.#ctx, run);
     const approval = ctx.repos.approvals.create({
       run_id: run.id,
       card_id: run.card_id,
@@ -771,7 +735,7 @@ export class RunService implements Dispatcher {
       status: 'pending',
       expires_at: new Date(Date.now() + ttlHours(ctx) * 3_600_000).toISOString(),
     });
-    this.#store(run, {
+    this.#journal.store(run, {
       type: 'approval',
       payload: { approval_id: approval.id, status: 'pending' },
     });
@@ -791,19 +755,19 @@ export class RunService implements Dispatcher {
 
   /** A human decided. A run whose agent is still ending its turn is picked up at `finished`. */
   decided(approval: Approval, actor: Actor): void {
-    const run = this.get(approval.run_id);
-    this.#store(run, {
+    const run = getRun(this.#ctx, approval.run_id);
+    this.#journal.store(run, {
       type: 'approval',
       payload: { approval_id: approval.id, status: approval.status },
     });
-    if (this.#parked(run)) this.#decide(run, approval, actor);
+    if (isParked(this.#ctx, run)) this.#decide(run, approval, actor);
   }
 
   /** The request ran out: the run is paused, not failed. */
   expired(approval: Approval): void {
-    const run = this.get(approval.run_id);
+    const run = getRun(this.#ctx, approval.run_id);
     if (isFinalStatus(run.status)) return;
-    this.#store(run, {
+    this.#journal.store(run, {
       type: 'approval',
       payload: { approval_id: approval.id, status: 'expired' },
     });
@@ -817,8 +781,8 @@ export class RunService implements Dispatcher {
 
   /** "Fortsetzen" of a paused run: the agent has to ask again. */
   resume(approval: Approval, actor: Actor): Run {
-    const run = this.get(approval.run_id);
-    if (!this.#parked(run)) {
+    const run = getRun(this.#ctx, approval.run_id);
+    if (!isParked(this.#ctx, run)) {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf ist nicht pausiert.');
     }
     return atomically(this.#ctx, () => this.#continueAfter(run, approval, actor));
@@ -834,8 +798,8 @@ export class RunService implements Dispatcher {
 
   /** `report_result`: kept on the run and merged with what the runner reports at the end. */
   report(runId: string, result: RunResult): void {
-    const run = this.get(runId);
-    this.#publish(
+    const run = getRun(this.#ctx, runId);
+    this.#journal.publish(
       this.#ctx.repos.runs.update(run.id, { result: this.#ctx.redactor.redactDeep(result) })!,
     );
   }
@@ -846,7 +810,9 @@ export class RunService implements Dispatcher {
     const ctx = this.#ctx;
     const state = automationState(ctx);
     if (state.paused) return null;
-    const active = ctx.repos.runs.listByStatus(ACTIVE_STATUSES).filter((run) => !this.#parked(run));
+    const active = ctx.repos.runs
+      .listByStatus(ACTIVE_STATUSES)
+      .filter((run) => !isParked(this.#ctx, run));
     if (active.length >= state.max_parallel) return null;
 
     const hub = runnerHub(ctx);
@@ -916,7 +882,7 @@ export class RunService implements Dispatcher {
       if (running.length >= (project.defaults.max_parallel_runs ?? 1)) continue;
       // The project's own daily budget holds only this project's queue (HL-4).
       if (projectBudgetSpent(ctx, project)) continue;
-      const level = this.levelOf(queued);
+      const level = levelOf(this.#ctx, queued);
       // A new project always only plans until its repository was approved and created.
       const phase = newProjectPhase(ctx, card);
       const planning =
@@ -1141,11 +1107,11 @@ export class RunService implements Dispatcher {
       }
       const restrict =
         byLevel ?? (noShell || NO_SHELL_KINDS.includes(card.kind) ? 'no_shell' : undefined);
-      this.#publish(run);
+      this.#journal.publish(run);
       followRun(ctx, card.id, run.id, 'started');
       const token = issueRunToken(ctx, run.id, maxRuntime);
       for (const message of plugins.skipped) {
-        this.#store(run, { type: 'log', payload: { level: 'warn', message } });
+        this.#journal.store(run, { type: 'log', payload: { level: 'warn', message } });
       }
       if (plugins.config) this.#preparePlugins(run.id, plugins.config);
       return {
@@ -1186,13 +1152,13 @@ export class RunService implements Dispatcher {
   }
 
   async workspace(runnerId: string, message: RunWorkspaceMessage): Promise<void> {
-    const run = this.#own(runnerId, message.run_id, message);
+    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
     if (!run) return;
     const updated = this.#ctx.repos.runs.update(run.id, {
       workdir: message.workdir,
       branch: message.branch,
     })!;
-    this.#publish(updated);
+    this.#journal.publish(updated);
     const card = this.#ctx.repos.cards.get(run.card_id)!;
     // A new project's branch belongs to another repository.
     if (card.kind !== 'new_project' && message.branch && card.branch !== message.branch) {
@@ -1207,7 +1173,7 @@ export class RunService implements Dispatcher {
   }
 
   async event(runnerId: string, message: RunEventMessage): Promise<void> {
-    const run = this.#own(runnerId, message.run_id, message);
+    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
     if (!run) return;
     const seq = (message.seq + 1) * SEQ_STEP;
     const { event } = message;
@@ -1219,13 +1185,13 @@ export class RunService implements Dispatcher {
       this.#applyCost(run, 'runner:' + seq, 'usage', counted?.cost_usd);
     }
     if (this.#ctx.repos.runEvents.findBySeq(run.id, seq)) return;
-    this.#store(run, event, seq);
+    this.#journal.store(run, event, seq);
     // Late events of a cancelled or lost run are kept for the transcript only.
     if (isFinalStatus(run.status)) return;
-    this.#lease(run.id);
+    renewLease(this.#ctx, run.id);
     // A terminal that is now ready for an answer that came early.
     if (event.type === 'status' && event.payload.status === 'needs_input') {
-      const early = this.#openQuestion(run.id) ? this.#dialog(run).answer : null;
+      const early = openQuestion(this.#ctx, run.id) ? dialogOf(this.#ctx, run).answer : null;
       if (early !== null) runnerHub(this.#ctx).input(run.id, early);
     }
     if (event.type === 'status') {
@@ -1234,23 +1200,23 @@ export class RunService implements Dispatcher {
       const updated = this.#ctx.repos.runs.update(run.id, {
         usage: counted,
       })!;
-      this.#publish(updated);
+      this.#journal.publish(updated);
       this.#checkBudget();
       this.#enforceLimits(updated);
     }
   }
 
   async artifact(runnerId: string, message: RunArtifactMessage): Promise<void> {
-    const run = this.#own(runnerId, message.run_id, message);
+    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
     if (!run) return;
-    this.#store(run, {
+    this.#journal.store(run, {
       type: 'artifact',
       payload: { name: message.name, sha256: message.sha256 },
     });
   }
 
   async finished(runnerId: string, message: RunFinishedMessage): Promise<void> {
-    const run = this.#own(runnerId, message.run_id, message);
+    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
     if (!run) {
       // Fenced report of a run that was already given up: it changes nothing but the cost ledger,
       // because the money it names was spent.
@@ -1306,7 +1272,7 @@ export class RunService implements Dispatcher {
         }
       }
       // Cancelled or given up on the server: keep what the runner still knows, above all the cost.
-      this.#publish(
+      this.#journal.publish(
         this.#ctx.repos.runs.update(run.id, {
           usage,
           result: run.result ?? result,
@@ -1329,7 +1295,7 @@ export class RunService implements Dispatcher {
       this.#checkBudget();
       return;
     }
-    if (message.status === 'succeeded' && this.#openQuestion(run.id)) {
+    if (message.status === 'succeeded' && openQuestion(this.#ctx, run.id)) {
       this.#park(updated);
       this.#checkBudget();
       return;
@@ -1360,10 +1326,10 @@ export class RunService implements Dispatcher {
     // Keep the failure reason and require reconciliation before a retry or rework.
     const limited = exit_reason === 'usage_limit';
     // A usage limit with a shell locked away published nothing: the work is only local.
-    const harmless = untouched || (limited && this.#shellLocked(updated));
+    const harmless = untouched || (limited && shellLocked(this.#ctx, updated));
     if (status !== 'succeeded' && run.executor !== 'fake' && !harmless)
       this.#recordRunnerEffects(updated);
-    this.#store(updated, {
+    this.#journal.store(updated, {
       type: 'status',
       payload: { status, ...(exit_reason ? { reason: exit_reason } : {}) },
     });
@@ -1409,27 +1375,19 @@ export class RunService implements Dispatcher {
         status: 'succeeded',
         exit_reason: null,
       })!;
-      this.#store(recovered, { type: 'status', payload: { status: 'succeeded' } });
+      this.#journal.store(recovered, { type: 'status', payload: { status: 'succeeded' } });
       cardEvents.create({
         card_id: run.card_id,
         actor: 'system',
         type: RUN_RECOVERED,
         payload: { run_id: run.id },
       });
-      this.#publish(recovered);
+      this.#journal.publish(recovered);
       this.#report(recovered);
       this.#ctx.events.defer(() => this.onRunEnded(recovered));
     });
     this.#checkBudget();
     return true;
-  }
-
-  #shellLocked(run: Run): boolean {
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    return (
-      NO_SHELL_KINDS.includes(card.kind) ||
-      this.#ctx.repos.jobs.findByRun(run.id)?.payload.execution_shell_locked === true
-    );
   }
 
   #noteUsageLimit(run: Run, resetAt: string | null, automatic: boolean): void {
@@ -1456,10 +1414,10 @@ export class RunService implements Dispatcher {
       if (run.runner_id !== runnerId) continue;
       if (runningRuns.includes(run.id)) this.#markReconnected(run);
       // A runner that does not know the run any more (restarted) has lost it for good.
-      else if (!this.#parked(run)) this.#lose(run);
+      else if (!isParked(this.#ctx, run)) this.#lose(run);
     }
     const cancel = runningRuns.filter((id) => {
-      const run = this.#own(runnerId, id);
+      const run = ownRun(this.#ctx, runnerId, id);
       if (!run || isFinalStatus(run.status)) return true;
       if (executionCurrent(this.#ctx, run)) return false;
       this.#trackRunnerStop(run);
@@ -1471,7 +1429,7 @@ export class RunService implements Dispatcher {
 
   async runnerSilent(runnerId: string): Promise<void> {
     for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
-      if (run.runner_id !== runnerId || this.#parked(run)) continue;
+      if (run.runner_id !== runnerId || isParked(this.#ctx, run)) continue;
       const lease = this.#ctx.repos.jobs.findByRun(run.id)?.lease_until;
       this.#markDisconnected(run, lease ? Date.parse(lease) - LEASE_MS : Date.now());
     }
@@ -1479,14 +1437,15 @@ export class RunService implements Dispatcher {
 
   async runnerLost(runnerId: string): Promise<void> {
     for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
-      if (run.runner_id === runnerId && !this.#parked(run)) this.#lose(run);
+      if (run.runner_id === runnerId && !isParked(this.#ctx, run)) this.#lose(run);
     }
   }
 
   executionPolicyChanged(projectId: string): void {
     const ctx = this.#ctx;
     for (const run of ctx.repos.runs.listByStatus(OPEN_STATUSES)) {
-      if (ctx.repos.cards.get(run.card_id)?.project_id !== projectId || this.#parked(run)) continue;
+      if (ctx.repos.cards.get(run.card_id)?.project_id !== projectId || isParked(this.#ctx, run))
+        continue;
       this.#trackRunnerStop(run);
       this.#fail(run, 'execution.profile_changed');
       runnerHub(ctx).cancel(run.id);
@@ -1533,7 +1492,7 @@ export class RunService implements Dispatcher {
         }
         continue;
       }
-      if (this.#parked(run)) continue;
+      if (isParked(this.#ctx, run)) continue;
       const job = this.#ctx.repos.jobs.findByRun(run.id);
       if (run.runner_id && job && !executionCurrent(this.#ctx, run)) {
         this.#trackRunnerStop(run);
@@ -1543,7 +1502,7 @@ export class RunService implements Dispatcher {
       }
       const connected = !!run.runner_id && hub.isConnected(run.runner_id);
       if (run.status !== 'claimed' && connected) {
-        this.#lease(run.id, false, now);
+        renewLease(this.#ctx, run.id, false, now);
       } else if (!job?.lease_until) {
         lose(run);
       } else if (Date.parse(job.lease_until) < now) {
@@ -1695,9 +1654,15 @@ export class RunService implements Dispatcher {
     const result = updateAttemptCost(this.#ctx, run.id, eventId, kind, usd);
     if (!result) return;
     if (result.warning)
-      this.#store(run, { type: 'log', payload: { level: 'warn', message: 'costs.warning' } });
+      this.#journal.store(run, {
+        type: 'log',
+        payload: { level: 'warn', message: 'costs.warning' },
+      });
     if (result.incident)
-      this.#store(run, { type: 'log', payload: { level: 'error', message: 'costs.incident' } });
+      this.#journal.store(run, {
+        type: 'log',
+        payload: { level: 'error', message: 'costs.incident' },
+      });
     if ((result.incident || result.exhausted) && !isFinalStatus(run.status))
       runnerHub(this.#ctx).cancel(run.id);
   }
@@ -1709,7 +1674,7 @@ export class RunService implements Dispatcher {
   #expireParked(now: number): void {
     const ctx = this.#ctx;
     for (const run of ctx.repos.runs.listByStatus(['needs_input', 'awaiting_approval'])) {
-      if (!this.#parked(run)) continue;
+      if (!isParked(this.#ctx, run)) continue;
       const deadline = parkedDeadline(ctx, run);
       if (deadline === null) continue;
       const card = ctx.repos.cards.get(run.card_id);
@@ -1725,13 +1690,13 @@ export class RunService implements Dispatcher {
         for (const approval of ctx.repos.approvals.listPending()) {
           if (approval.run_id !== run.id) continue;
           const expired = ctx.repos.approvals.update(approval.id, { status: 'expired' })!;
-          this.#store(run, {
+          this.#journal.store(run, {
             type: 'approval',
             payload: { approval_id: expired.id, status: 'expired' },
           });
           announceApproval(ctx, 'expired', expired);
         }
-        this.#store(run, {
+        this.#journal.store(run, {
           type: 'status',
           payload: { status: 'cancelled', reason: PARKED_EXPIRED },
         });
@@ -1756,7 +1721,7 @@ export class RunService implements Dispatcher {
         now >= deadline - PARKED_WARNING_LEAD_MS &&
         !ctx.repos.runEvents.hasLog(run.id, PARKED_WARNING_MESSAGE)
       ) {
-        this.#store(run, {
+        this.#journal.store(run, {
           type: 'log',
           payload: { level: 'warn', message: PARKED_WARNING_MESSAGE },
         });
@@ -1775,61 +1740,18 @@ export class RunService implements Dispatcher {
   }
   // Events
 
+  // Events
+
   events(runId: string, after = -1): RunEventRecord[] {
-    return this.#ctx.repos.runEvents.listByRun(runId, after);
+    return this.#journal.events(runId, after);
   }
 
   /** Live events of one run, for the SSE stream. */
-  subscribe(runId: string, listener: EventListener): () => void {
-    let set = this.#listeners.get(runId);
-    if (!set) this.#listeners.set(runId, (set = new Set()));
-    set.add(listener);
-    return () => {
-      set.delete(listener);
-      if (set.size === 0 && this.#listeners.get(runId) === set) this.#listeners.delete(runId);
-    };
+  subscribe(runId: string, listener: (event: RunEventRecord) => void): () => void {
+    return this.#journal.subscribe(runId, listener);
   }
 
   // Internals
-
-  #store(run: Run, event: RunEventData, seq?: number): void {
-    const clean = this.#ctx.redactor.redactDeep(event);
-    const record = this.#ctx.db.transaction((tx) => {
-      const { runEvents } = createRepositories(tx);
-      return runEvents.create({
-        run_id: run.id,
-        seq: seq ?? runEvents.nextSeq(run.id),
-        type: clean.type,
-        payload: clean.payload as JsonRecord,
-      });
-    });
-    this.#ctx.events.defer(() => {
-      for (const listener of this.#listeners.get(run.id) ?? []) listener(record);
-    });
-  }
-
-  /** `run.updated` on the global stream; the prompt is left out. */
-  #publish(run: Run): void {
-    const card = this.#ctx.repos.cards.get(run.card_id);
-    if (!card) return;
-    const project = this.#ctx.repos.projects.get(card.project_id)!;
-    this.#ctx.events.publish({
-      type: 'run.updated',
-      project_id: project.id,
-      data: { run: runSummary(run), card_ref: cardRef(project, card) },
-    });
-  }
-
-  /**
-   * The run if it belongs to this runner. With `epoch` (every report that changes something) a
-   * report of an outdated assignment is refused as well (HL-2).
-   */
-  #own(runnerId: string, runId: string, fence?: { epoch?: number | undefined }): Run | undefined {
-    const run = this.#ctx.repos.runs.get(runId);
-    if (run?.runner_id !== runnerId) return undefined;
-    if (fence && isStaleEpoch(run.epoch, fence.epoch)) return undefined;
-    return run;
-  }
 
   /** Status reported by a runner while the run works; the end comes with `finished`. */
   #advance(run: Run, to: RunStatus, reason: string | undefined): void {
@@ -1846,7 +1768,7 @@ export class RunService implements Dispatcher {
       status: current,
       started_at: run.started_at ?? new Date().toISOString(),
     })!;
-    this.#publish(updated);
+    this.#journal.publish(updated);
     if (current === 'needs_input') this.#question(updated, reason);
     if (current === 'needs_input' || current === 'awaiting_approval') {
       followRun(this.#ctx, run.card_id, run.id, 'waiting');
@@ -1892,7 +1814,7 @@ export class RunService implements Dispatcher {
       if (approval.run_id !== run.id) continue;
       this.#ctx.repos.approvals.update(approval.id, { status: 'expired' });
     }
-    this.#publish(updated);
+    this.#journal.publish(updated);
     if (move) this.#report(updated);
     // The hub frees the runner's slot after this call returns.
     setImmediate(() => runnerHub(this.#ctx).wake());
@@ -2050,7 +1972,7 @@ export class RunService implements Dispatcher {
   /** The last plan of the run was not approved, so its action did not happen (PLAN 6.6). */
   #planRefused(runId: string): boolean {
     // The decision usually belongs to the run this one continues (AP 3.1).
-    const plan = approvalsOfChain(this.#ctx, this.get(runId))
+    const plan = approvalsOfChain(this.#ctx, getRun(this.#ctx, runId))
       .filter((a) => a.kind === 'plan')
       .sort((a, b) => a.id.localeCompare(b.id))
       .at(-1);
@@ -2067,37 +1989,6 @@ export class RunService implements Dispatcher {
     });
   }
 
-  /** The statuses since the last `ask_user` of a run, `null` if it never asked. */
-  #sinceAsked(runId: string): JsonRecord[] | null {
-    const statuses = this.events(runId).flatMap((e) => (e.type === 'status' ? [e.payload] : []));
-    const at = statuses.findLastIndex((payload) => payload.reason === ASKED);
-    return at < 0 ? null : statuses.slice(at + 1);
-  }
-
-  /** Asked, and the agent has not gone on working since. */
-  #openQuestion(runId: string): boolean {
-    return this.#sinceAsked(runId)?.every((payload) => payload.status !== 'running') ?? false;
-  }
-
-  /**
-   * A visible run (AP 5.1) stays open after the question and reports `needs_input` itself; it
-   * takes the answer as input. A headless agent ends instead.
-   */
-  #waitsForInput(runId: string): boolean {
-    return this.#sinceAsked(runId)?.some((payload) => payload.status === 'needs_input') ?? false;
-  }
-
-  /**
-   * Waiting for an answer or a decision with no agent running: needs no runner and counts against
-   * no limit.
-   */
-  #parked(run: Run): boolean {
-    return (
-      (run.status === 'needs_input' || run.status === 'awaiting_approval') &&
-      !this.#ctx.repos.jobs.findByRun(run.id)
-    );
-  }
-
   /**
    * Level `plan`: a run that ends without having asked (and without an approved plan) hands in its
    * last message as the plan, so nothing counts as done that nobody approved.
@@ -2110,7 +2001,7 @@ export class RunService implements Dispatcher {
       return this.requestApproval(run.id, { kind: 'create_repo', title: '', text, request: {} });
     }
     if (phase) return undefined;
-    if (this.levelOf(run) !== 'plan' || planApproved(this.#ctx, run)) return undefined;
+    if (levelOf(this.#ctx, run) !== 'plan' || planApproved(this.#ctx, run)) return undefined;
     const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
     return this.requestApproval(run.id, {
       kind: 'plan',
@@ -2123,16 +2014,16 @@ export class RunService implements Dispatcher {
   /** The agent is gone: the run waits for the decision, or goes on if it is there already. */
   #parkForApproval(runId: string, approvalId: string): void {
     // A status report may have come after the request.
-    this.#advance(this.get(runId), 'awaiting_approval', undefined);
-    const run = this.get(runId);
+    this.#advance(getRun(this.#ctx, runId), 'awaiting_approval', undefined);
+    const run = getRun(this.#ctx, runId);
     this.#close(run);
-    this.#publish(run);
+    this.#journal.publish(run);
     const approval = this.#ctx.repos.approvals.get(approvalId)!;
     if (approval.status === 'approved' || approval.status === 'rejected') {
       continueOrReopen(
         this.#ctx,
         () => this.#decide(run, approval, approval.decided_by as Actor),
-        (error) => reopenApproval(this.#ctx, this.get(run.id), approval, error),
+        (error) => reopenApproval(this.#ctx, getRun(this.#ctx, run.id), approval, error),
       );
     } else {
       setImmediate(() => runnerHub(this.#ctx).wake());
@@ -2154,7 +2045,10 @@ export class RunService implements Dispatcher {
       this.#continueAfter(run, approval, actor);
       return;
     }
-    this.#store(run, { type: 'status', payload: { status: 'cancelled', reason: 'rejected' } });
+    this.#journal.store(run, {
+      type: 'status',
+      payload: { status: 'cancelled', reason: 'rejected' },
+    });
     this.#end(run, 'cancelled', 'rejected', false);
     addComment(this.#ctx, run.card_id, { body: 'Freigabe abgelehnt.', kind: 'comment' }, actor);
     // A refused action or research just waits for its owner (PLAN 6.6); nothing is broken.
@@ -2178,14 +2072,16 @@ export class RunService implements Dispatcher {
     this.#creating.add(run.id);
     try {
       await createProject(this.#ctx, approval, actor);
-      if (!isFinalStatus(this.get(run.id).status)) {
-        atomically(this.#ctx, () => this.#continueAfter(this.get(run.id), approval, actor));
+      if (!isFinalStatus(getRun(this.#ctx, run.id).status)) {
+        atomically(this.#ctx, () =>
+          this.#continueAfter(getRun(this.#ctx, run.id), approval, actor),
+        );
       }
     } catch (error) {
       const reason = this.#ctx.redactor.redact((error as Error).message);
       this.log('Neues Projekt fehlgeschlagen', error);
-      if (!isFinalStatus(this.get(run.id).status)) {
-        this.#fail(this.get(run.id), `Repository nicht angelegt: ${reason}`);
+      if (!isFinalStatus(getRun(this.#ctx, run.id).status)) {
+        this.#fail(getRun(this.#ctx, run.id), `Repository nicht angelegt: ${reason}`);
       }
     } finally {
       this.#creating.delete(run.id);
@@ -2195,7 +2091,7 @@ export class RunService implements Dispatcher {
   /** After a restart: creations that were approved but not finished. */
   resumeNewProjects(): void {
     for (const run of this.#ctx.repos.runs.listByStatus(['awaiting_approval'])) {
-      if (!this.#parked(run)) continue;
+      if (!isParked(this.#ctx, run)) continue;
       const approval = approvalsOfRun(this.#ctx, run.id).findLast(
         (a) => a.kind === 'create_repo' && a.status === 'approved',
       );
@@ -2203,7 +2099,7 @@ export class RunService implements Dispatcher {
       continueOrReopen(
         this.#ctx,
         () => this.#decide(run, approval, approval.decided_by as Actor),
-        (error) => reopenApproval(this.#ctx, this.get(run.id), approval, error),
+        (error) => reopenApproval(this.#ctx, getRun(this.#ctx, run.id), approval, error),
       );
     }
   }
@@ -2215,7 +2111,7 @@ export class RunService implements Dispatcher {
       throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
     }
     const level = approval.request.level as ApprovalLevel | undefined;
-    this.#store(run, { type: 'status', payload: { status: 'succeeded', reason: DECIDED } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'succeeded', reason: DECIDED } });
     const ended = this.#end(run, 'succeeded', DECIDED, false);
     if (approval.note && actor !== 'system') {
       addComment(this.#ctx, run.card_id, { body: approval.note, kind: 'comment' }, actor);
@@ -2228,46 +2124,31 @@ export class RunService implements Dispatcher {
     });
   }
 
-  /** Question and answer of a run, as far as there are any. */
-  #dialog(run: Run): { question: string; answer: string | null; answerId: string | null } {
-    const comments = this.#ctx.repos.cardComments.listByCard(run.card_id);
-    const at = comments.findLastIndex(
-      (c) => c.kind === 'question' && c.author === runActor(run.id),
-    );
-    const voided = voidedAnswers(this.#ctx, run.card_id);
-    const answer = comments.slice(at + 1).find((c) => c.kind === 'answer' && !voided.has(c.id));
-    return {
-      question: comments[at]?.body ?? '',
-      answer: answer?.body ?? null,
-      answerId: answer?.id ?? null,
-    };
-  }
-
   #answerQuestion(run: Run, text: string, actor: Actor): Run {
-    if (this.#dialog(run).answer !== null) {
+    if (dialogOf(this.#ctx, run).answer !== null) {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
     }
     const card = this.#ctx.repos.cards.get(run.card_id)!;
     if (card.archived || this.#ctx.repos.projects.get(card.project_id)!.archived) {
       throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
     }
-    const typed = this.#waitsForInput(run.id);
+    const typed = waitsForInput(this.#ctx, run.id);
     if (typed && !runnerHub(this.#ctx).input(run.id, text)) {
       throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
     }
     // A terminal reports the typed answer itself.
-    if (!typed) this.#store(run, { type: 'message', payload: { role: 'user', text } });
+    if (!typed) this.#journal.store(run, { type: 'message', payload: { role: 'user', text } });
     addComment(this.#ctx, run.card_id, { body: text, kind: 'answer' }, actor);
     // Still ending its turn: `finished` or its `needs_input` picks the answer up.
-    if (this.#parked(run)) this.#continue(run);
-    return this.get(run.id);
+    if (isParked(this.#ctx, run)) this.#continue(run);
+    return getRun(this.#ctx, run.id);
   }
 
   /** The asking agent has ended its turn. */
   #park(run: Run): void {
     this.#close(run);
-    this.#publish(run);
-    const { answerId } = this.#dialog(run);
+    this.#journal.publish(run);
+    const { answerId } = dialogOf(this.#ctx, run);
     if (answerId === null) {
       setImmediate(() => runnerHub(this.#ctx).wake());
       return;
@@ -2276,14 +2157,17 @@ export class RunService implements Dispatcher {
     continueOrReopen(
       this.#ctx,
       () => this.#continue(run),
-      (error) => reopenQuestion(this.#ctx, this.get(run.id), answerId, error),
+      (error) => reopenQuestion(this.#ctx, getRun(this.#ctx, run.id), answerId, error),
     );
   }
 
   /** Ends the asking run and queues the one that gets the answer. */
   #continue(run: Run): void {
-    const { question, answer } = this.#dialog(run);
-    this.#store(run, { type: 'status', payload: { status: 'succeeded', reason: ANSWERED } });
+    const { question, answer } = dialogOf(this.#ctx, run);
+    this.#journal.store(run, {
+      type: 'status',
+      payload: { status: 'succeeded', reason: ANSWERED },
+    });
     const ended = this.#end(run, 'succeeded', ANSWERED, false);
     this.enqueue(run.card_id, {
       actor: 'system',
@@ -2293,13 +2177,13 @@ export class RunService implements Dispatcher {
   }
 
   #fail(run: Run, reason: string): void {
-    this.#store(run, { type: 'status', payload: { status: 'failed', reason } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'failed', reason } });
     this.#end(run, 'failed', reason);
   }
 
   /** Preserve a pending stop across server restarts and runner disconnects. */
   #trackRunnerStop(run: Run): void {
-    if (run.executor !== 'fake' && run.runner_id && !this.#parked(run)) {
+    if (run.executor !== 'fake' && run.runner_id && !isParked(this.#ctx, run)) {
       this.#recordRunnerEffects(run, true);
     }
   }
@@ -2367,13 +2251,14 @@ export class RunService implements Dispatcher {
   interruptForShutdown(runnerIds: string[]): number {
     let count = 0;
     for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
-      if (!run.runner_id || !runnerIds.includes(run.runner_id) || this.#parked(run)) continue;
+      if (!run.runner_id || !runnerIds.includes(run.runner_id) || isParked(this.#ctx, run))
+        continue;
       count++;
       if (this.#markUncertain(run) || !this.#replayable(run)) {
         this.#fail(run, 'external_unknown');
         continue;
       }
-      this.#store(run, {
+      this.#journal.store(run, {
         type: 'status',
         payload: { status: 'cancelled', reason: 'interrupted_by_shutdown' },
       });
@@ -2398,11 +2283,11 @@ export class RunService implements Dispatcher {
       type: CONNECTION_LOST,
       payload: { run_id: run.id, runner_id: run.runner_id, grace_until },
     });
-    this.#store(run, {
+    this.#journal.store(run, {
       type: 'log',
       payload: { level: 'warn', message: `Verbindung verloren. Warten bis ${grace_until}.` },
     });
-    this.#publish(run);
+    this.#journal.publish(run);
   }
 
   #markReconnected(run: Run): void {
@@ -2413,11 +2298,11 @@ export class RunService implements Dispatcher {
       type: CONNECTION_RESTORED,
       payload: { run_id: run.id },
     });
-    this.#store(run, {
+    this.#journal.store(run, {
       type: 'log',
       payload: { level: 'info', message: 'Verbindung wieder da.' },
     });
-    this.#publish(run);
+    this.#journal.publish(run);
   }
 
   /** `runner_lost`: the run is given up; retries only when the outcome is safe to replay. */
@@ -2439,7 +2324,7 @@ export class RunService implements Dispatcher {
       type: RUN_LOST,
       payload: { run_id: run.id, runner_id: run.runner_id, reason, epoch: run.epoch ?? 0 },
     });
-    this.#store(run, { type: 'status', payload: { status: 'failed', reason } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'failed', reason } });
     const failed = this.#end(run, 'failed', reason, delay === null);
     if (delay !== null) this.#retryLater(failed, delay);
   }
@@ -2464,15 +2349,6 @@ export class RunService implements Dispatcher {
     }
   }
 
-  #lease(runId: string, claimed = false, now = Date.now()): void {
-    const job = this.#ctx.repos.jobs.findByRun(runId);
-    if (!job) return;
-    this.#ctx.repos.jobs.update(job.id, {
-      lease_until: new Date(now + LEASE_MS).toISOString(),
-      ...(claimed ? { attempts: job.attempts + 1 } : {}),
-    });
-  }
-
   /** Snapshot dispatch constraints once per workspace request. Return no project names,
    * cost figures or runner identifiers to members of the project. */
   queueReasons(projects: ReadonlyMap<string, Project>) {
@@ -2481,7 +2357,7 @@ export class RunService implements Dispatcher {
     const reasons = new Map<string, NonNullable<WorkCard['queueReason']>>();
     if (!queued.length) return reasons;
     const state = automationState(this.#ctx);
-    const active = repos.runs.listByStatus(ACTIVE_STATUSES).filter((r) => !this.#parked(r));
+    const active = repos.runs.listByStatus(ACTIVE_STATUSES).filter((r) => !isParked(this.#ctx, r));
     const perProject = new Map<string, number>();
     for (const run of active) {
       const id = repos.cards.get(run.card_id)?.project_id;
@@ -2514,7 +2390,7 @@ export class RunService implements Dispatcher {
   codeCapacity(card: Card) {
     const project = this.#ctx.repos.projects.get(card.project_id)!;
     const executor =
-      this.openRun(card.id)?.executor ??
+      openRunOf(this.#ctx, card.id)?.executor ??
       card.agent_config.executor ??
       project.defaults.executor ??
       this.#fallback(null, card);
@@ -2654,7 +2530,7 @@ export class RunService implements Dispatcher {
     const tools = payload?.plugin_tools;
     if (!Array.isArray(tools)) return null;
     if (!executionCurrent(this.#ctx, run)) return null;
-    const plugins = this.#plugins(run, run.card_id, tools as string[], this.levelOf(run));
+    const plugins = this.#plugins(run, run.card_id, tools as string[], levelOf(this.#ctx, run));
     return plugins.secretive && payload?.execution_shell_locked !== true ? null : plugins.config;
   }
 
@@ -2892,7 +2768,7 @@ export class RunService implements Dispatcher {
    * as `failed` with the limit as reason, the card gets the event and the runner gets `cancel`.
    */
   #enforceLimits(run: Run): void {
-    if (isFinalStatus(run.status) || this.#parked(run)) return;
+    if (isFinalStatus(run.status) || isParked(this.#ctx, run)) return;
     const card = this.#ctx.repos.cards.get(run.card_id);
     const project = card && this.#ctx.repos.projects.get(card.project_id);
     if (!card || !project) return;
@@ -2906,8 +2782,8 @@ export class RunService implements Dispatcher {
     );
     if (!hit) return;
     this.#trackRunnerStop(run);
-    this.#store(run, { type: 'log', payload: { level: 'error', message: hit.message } });
-    this.#store(run, { type: 'status', payload: { status: 'failed', reason: hit.reason } });
+    this.#journal.store(run, { type: 'log', payload: { level: 'error', message: hit.message } });
+    this.#journal.store(run, { type: 'status', payload: { status: 'failed', reason: hit.reason } });
     this.#end(run, 'failed', hit.reason);
     runnerHub(this.#ctx).cancel(run.id);
     this.log(`Lauf ${run.id} gestoppt: ${hit.reason} (${hit.scope}).`);
@@ -2924,14 +2800,17 @@ export class RunService implements Dispatcher {
    */
   #enforceRuntime(now: number): void {
     for (const run of this.#ctx.repos.runs.listByStatus(ACTIVE_STATUSES)) {
-      if (!run.started_at || this.#parked(run)) continue;
+      if (!run.started_at || isParked(this.#ctx, run)) continue;
       const card = this.#ctx.repos.cards.get(run.card_id);
       const project = card && this.#ctx.repos.projects.get(card.project_id);
       if (!card || !project) continue;
       const { max_runtime_min } = runLimits(this.#ctx, card, project);
       if (now < Date.parse(run.started_at) + max_runtime_min * 60_000 + RUNTIME_GRACE_MS) continue;
       this.#trackRunnerStop(run);
-      this.#store(run, { type: 'status', payload: { status: 'timed_out', reason: 'timed_out' } });
+      this.#journal.store(run, {
+        type: 'status',
+        payload: { status: 'timed_out', reason: 'timed_out' },
+      });
       this.#end(run, 'timed_out', 'timed_out');
       runnerHub(this.#ctx).cancel(run.id);
     }
