@@ -55,6 +55,11 @@ Gilt für eine Installation mit eigener `docker-compose.override.yml` (Dienst `w
 2. Neuen Stand holen. In der Override-Datei den Dienst `werkbank:` in `runlane:` umbenennen; `./data:/data` bleibt und
    ersetzt weiterhin das benannte Volume. Ein gesetztes `image: werkbank:local` wird `runlane:local`. Ohne diese
    Änderung bricht Compose mit `has neither an image nor a build context` ab.
+
+   Die Schritte 2 und 3 erledigt ein Skript (braucht Node): `node scripts/migrate-compose-override.mjs` zeigt die
+   betroffenen Zeilen, ohne etwas zu schreiben (und ohne Werte auszugeben); mit `--write` ändert es die Datei und legt
+   vorher eine Kopie `docker-compose.override.yml.bak` an. Dienstname, `image: werkbank:local`, Verweise in
+   `depends_on` und `WERKBANK_*`-Variablen des Dienstes werden umgestellt, alles andere bleibt unverändert.
 3. Unter `environment` in der Override-Datei `WERKBANK_<NAME>` in `RUNLANE_<NAME>` umbenennen: Die mitgelieferte Datei
    setzt `RUNLANE_EMBEDDED_RUNNER`, `RUNLANE_BACKUP` und `RUNLANE_PUBLIC_URL` mit Vorgaben, und der neue Name gewinnt.
    Eine `.env` mit alten Namen wirkt weiter.

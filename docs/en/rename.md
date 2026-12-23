@@ -55,6 +55,11 @@ in the data folder.
 2. Get the new version. In the override file rename the service `werkbank:` to `runlane:`; `./data:/data` stays and
    still replaces the named volume. An `image: werkbank:local` becomes `runlane:local`. Without this change Compose stops
    with `has neither an image nor a build context`.
+
+   A script does steps 2 and 3 (needs Node): `node scripts/migrate-compose-override.mjs` lists the affected lines
+   without writing anything (and without printing values); with `--write` it changes the file after keeping a copy
+   `docker-compose.override.yml.bak`. The service name, `image: werkbank:local`, references in `depends_on` and the
+   `WERKBANK_*` variables of the service are moved, everything else stays unchanged.
 3. Under `environment` in the override file rename `WERKBANK_<NAME>` to `RUNLANE_<NAME>`: the shipped file sets
    `RUNLANE_EMBEDDED_RUNNER`, `RUNLANE_BACKUP` and `RUNLANE_PUBLIC_URL` with defaults, and the new name wins. A `.env`
    with old names keeps working.
@@ -99,6 +104,7 @@ entries of `DECISIONS.md` and internal planning notes) lists only the places bel
 | `apps/server/src/mcp/server.ts`, `runs/service.ts`, `approvals/service.ts`, `new-project/service.ts`, `packages/mcp-gateway/src/config.ts`, `gateway.ts`, `token.ts`, `packages/prompts/src/index.ts`, `packages/runner-core/src/executors/claude-code-terminal.ts`, `fake.ts`, `mcp.ts` | Protocol names that stay (MCP server names, `mcp__werkbank__*`, `werkbank-token:`, checksum namespace). |
 | `apps/web/src/i18n/locale.ts`, `apps/web/src/lib/legacy-storage.ts`, `routes/welcome.tsx`, `components/home/Finder.tsx`, `components/card/History.tsx` | Old browser storage keys and the old payload key of issue conflicts. |
 | `apps/server/src/auth/common-passwords.ts` | Blocklist entries (`werkbank123` and similar) stay forbidden. |
+| `scripts/migrate-compose-override.mjs` and its test | Recognise the old service, image and variable names in order to replace them. |
 | `LICENSE` | Legal text; the copyright holder line is the owners' decision. |
 | `docs/umbenennung.md`, this file, `docs/upgrade.md`, `docs/en/upgrade.md`, `docs/betrieb.md`, `docs/en/operations.md`, `docs/enterprise.md`, `docs/en/enterprise.md`, `docs/PLUGINS.md`, `CONTRIBUTING.md`, `docs/en/contributing.md`, `scripts/release-check.mjs` | They describe the old names and the transition. |
 | Tests (`apps/server/src/rename.test.ts`, `env.test.ts`, `secret-files.test.ts`, `server.test.ts`, `oidc.test.ts`, `scheduler.test.ts`, `browser-hardening.test.ts`, `cloud/cloud.test.ts`, `git/*.test.ts`, `key-scope.test.ts`, `runners/runners.test.ts`, `token-policy.test.ts`, `worker-token.test.ts`, `route-matrix.test.ts`, `plugins/*.test.ts`, `mcp.test.ts`, `actions.test.ts`, `mcp.real.test.ts`, `packages/runner-core/src/**/*.test.ts`, `packages/shared/src/redact.test.ts`, `apps/runner/src/*.test.ts`, `apps/web/src/**/*.test.ts`, `e2e/runs.spec.ts`) | They cover the old names on purpose (compatibility tests) or use the protocol names that stay. |
