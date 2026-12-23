@@ -7,7 +7,7 @@
 import { ensureReconciled, unresolved } from './external.ts';
 import type { ErrLog } from '../log.ts';
 import { createRepositories } from '@runlane/db';
-import { callHash, GATEWAY_SERVER_NAME, type GatewayConfig } from '@runlane/mcp-gateway';
+import { GATEWAY_SERVER_NAME, type GatewayConfig } from '@runlane/mcp-gateway';
 import {
   assertRunKnowledgeCurrent,
   knowledgeFrom,
@@ -22,7 +22,6 @@ import {
   executionProfileOf,
   USD_MICROS,
   type CostPreview,
-  questionChoicesSchema,
   type QuestionChoices,
   isFinalStatus,
   type Actor,
@@ -37,12 +36,10 @@ import {
   type RunResult,
 } from '@runlane/shared';
 import {
-  announce,
   approvalLevel,
   approvalsOfRun,
   CONTINUED,
   planApproved,
-  ttlHours,
   announce as announceApproval,
 } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
@@ -72,18 +69,12 @@ import {
 } from './costs.ts';
 import { modelFits } from './model-auto.ts';
 import { appSelection, isGithubApp } from '../git/github-app.ts';
-import { createProject, createRepoRequest, newProjectMarker } from '../new-project/service.ts';
+import { newProjectMarker } from '../new-project/service.ts';
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase } from '../new-project/state.ts';
 import { followRun, runActor } from './movement.ts';
 import { suggestCriteria } from './criteria.ts';
-import {
-  atomically,
-  continueOrReopen,
-  reopenApproval,
-  reopenQuestion,
-  voidedAnswers,
-} from './transitions.ts';
+import { atomically } from './transitions.ts';
 import { automationState, dayKey, maxRunsPerCard, spentToday } from './settings.ts';
 import {
   announceParked,
@@ -109,9 +100,6 @@ import {
   MCP_PATH,
   PLUGINS_PATH,
   OPEN_STATUSES,
-  ASKED,
-  ANSWERED,
-  DECIDED,
   NOT_COMPLETED,
   RESTRICTABLE,
   NO_SHELL_KINDS,
@@ -126,7 +114,6 @@ import {
   levelOf,
   isParked,
   openQuestion,
-  waitsForInput,
   dialogOf,
   shellLocked,
   renewLease,
@@ -146,6 +133,7 @@ import { issueCost, bookFinishCost, applyCost } from './run-costs.ts';
 import { trackRunnerStop, recordRunnerEffects, replayable } from './effects.ts';
 import { RunEnding } from './ending.ts';
 import { RunRecovery } from './recovery.ts';
+import { RunDialogs } from './dialogs.ts';
 
 /** The runner stops itself at the limit; the server waits this long before it does. */
 const RUNTIME_GRACE_MS = 120_000;
@@ -198,10 +186,10 @@ export class RunService implements Dispatcher {
   #journal: RunJournal;
   #ending: RunEnding;
   #recovery: RunRecovery;
+  #dialogs: RunDialogs;
   #budgetWarned = '';
   /** Source of the backoff jitter; replaced in tests. */
   random: () => number = Math.random;
-  #creating = new Set<string>();
   /** Called whenever a run ends. */
   onRunEnded: (run: Run) => void = () => {};
   log: ErrLog = () => {};
@@ -211,6 +199,7 @@ export class RunService implements Dispatcher {
     this.#journal = new RunJournal(ctx);
     this.#ending = new RunEnding(ctx, this.#journal, this);
     this.#recovery = new RunRecovery(ctx, this.#journal, this.#ending, this);
+    this.#dialogs = new RunDialogs(ctx, this.#journal, this.#ending, this);
   }
 
   // Queue
@@ -611,6 +600,10 @@ export class RunService implements Dispatcher {
     return cancelled;
   }
 
+  // Werkzeuge of the agent (MCP, AP 2.4)
+
+  // Rückfragen und Freigaben, see `dialogs.ts`
+
   /** Answer to a question of the agent. */
   answer(
     runId: string,
@@ -618,91 +611,15 @@ export class RunService implements Dispatcher {
     actor: Actor,
     input: { question_id?: string | undefined; option_id?: string | undefined } = {},
   ): Run {
-    const run = getRun(this.#ctx, runId);
-    if (run.status !== 'needs_input') {
-      throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
-    }
-    assertRunKnowledgeCurrent(this.#ctx, run.id);
-    const voided = voidedAnswers(this.#ctx, run.card_id);
-    const thread = this.#ctx.repos.cardComments.listByCard(run.card_id);
-    const latest = thread.findLast(
-      (c) =>
-        (c.kind === 'question' && c.author === runActor(run.id)) ||
-        (c.kind === 'answer' && !voided.has(c.id)),
-    );
-    if (latest?.kind === 'answer' || (input.question_id && input.question_id !== latest?.id)) {
-      throw new AppError(409, 'runs.not_waiting', 'Diese Frage ist nicht mehr offen.');
-    }
-    if (input.option_id) {
-      const event = this.#ctx.repos.cardEvents
-        .listByCard(run.card_id)
-        .findLast(
-          (e) =>
-            e.type === 'question_options' &&
-            e.actor === runActor(run.id) &&
-            e.payload.question_id === input.question_id,
-        );
-      const choices = questionChoicesSchema.safeParse(event?.payload.choices);
-      if (
-        !input.question_id ||
-        !choices.success ||
-        !choices.data.options.some((o) => o.id === input.option_id)
-      ) {
-        throw new AppError(409, 'runs.not_waiting', 'Diese Auswahl ist nicht mehr aktuell.');
-      }
-    }
-    const clean = this.#ctx.redactor.redact(text);
-    if (openQuestion(this.#ctx, run.id)) {
-      return atomically(this.#ctx, () => this.#answerQuestion(run, clean, actor));
-    }
-    if (!runnerHub(this.#ctx).input(run.id, clean)) {
-      throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
-    }
-    this.#journal.store(run, { type: 'message', payload: { role: 'user', text: clean } });
-    addComment(this.#ctx, run.card_id, { body: clean, kind: 'answer' }, actor);
-    return run;
+    return this.#dialogs.answer(runId, text, actor, input);
   }
-
-  // Werkzeuge of the agent (MCP, AP 2.4)
 
   /**
    * Puts the question on the card and waits for the answer. The agent ends its turn afterwards;
    * the answer starts a run that continues the session (D-95).
    */
   askUser(runId: string, question: string, choices?: QuestionChoices): void {
-    const run = getRun(this.#ctx, runId);
-    if (openQuestion(this.#ctx, run.id)) {
-      throw new AppError(409, 'runs.active', 'Es ist schon eine Rückfrage offen.');
-    }
-    const body = this.#ctx.redactor.redact(question);
-    const redact = (value: string) => this.#ctx.redactor.redact(value);
-    const safe =
-      choices &&
-      questionChoicesSchema.parse({
-        ...choices,
-        options: choices.options.map((o) => ({
-          ...o,
-          label: redact(o.label),
-          answer: redact(o.answer),
-          consequence: o.consequence && redact(o.consequence),
-        })),
-        rationale: choices.rationale && redact(choices.rationale),
-      });
-    const comment = addComment(
-      this.#ctx,
-      run.card_id,
-      { body, kind: 'question' },
-      runActor(run.id),
-    );
-    if (safe)
-      this.#ctx.repos.cardEvents.create({
-        card_id: run.card_id,
-        type: 'question_options',
-        actor: runActor(run.id),
-        payload: { question_id: comment.id, choices: safe },
-      });
-    this.#journal.store(run, { type: 'status', payload: { status: 'needs_input', reason: ASKED } });
-    this.#ending.advance(run, 'needs_input', body);
+    this.#dialogs.askUser(runId, question, choices);
   }
 
   hasOpenQuestion(runId: string): boolean {
@@ -714,84 +631,29 @@ export class RunService implements Dispatcher {
     return levelOf(this.#ctx, run);
   }
 
-  /**
-   * Creates the approval (or returns the pending one) and lets the run wait for it. The agent ends
-   * its turn; the decision starts a run that continues the session, so waiting costs no runtime.
-   */
+  /** Creates the approval (or returns the pending one) and lets the run wait for it. */
   requestApproval(runId: string, input: ApprovalInput): Approval {
-    const ctx = this.#ctx;
-    const run = getRun(this.#ctx, runId);
-    const pending = ctx.repos.approvals.listPending().find((a) => a.run_id === run.id);
-    if (pending) return pending;
-    // While a new project is planned, whatever is asked for becomes the gate before the
-    // repository is created, with what would be created put together by the server.
-    const card = ctx.repos.cards.get(run.card_id)!;
-    const gate =
-      (input.kind === 'plan' || input.kind === 'create_repo') &&
-      newProjectPhase(ctx, card) === 'plan';
-    const text = typeof input.request.text === 'string' ? input.request.text : input.text;
-    const clean = ctx.redactor.redactDeep(gate ? createRepoRequest(ctx, card, text) : input);
-    // Kept for the run that continues: the job, and with it a column's level, is gone by then.
-    clean.request.level = levelOf(this.#ctx, run);
-    const approval = ctx.repos.approvals.create({
-      run_id: run.id,
-      card_id: run.card_id,
-      kind: clean.kind,
-      request: { ...clean.request, title: clean.title },
-      status: 'pending',
-      expires_at: new Date(Date.now() + ttlHours(ctx) * 3_600_000).toISOString(),
-    });
-    this.#journal.store(run, {
-      type: 'approval',
-      payload: { approval_id: approval.id, status: 'pending' },
-    });
-    addComment(
-      ctx,
-      run.card_id,
-      {
-        body: `Freigabe angefordert: ${clean.title}\n\n${clean.text}`.trim(),
-        kind: clean.kind === 'plan' || clean.kind === 'create_repo' ? 'plan' : 'comment',
-      },
-      runActor(run.id),
-    );
-    this.#ending.advance(run, 'awaiting_approval', undefined);
-    announce(ctx, 'requested', approval);
-    return approval;
+    return this.#dialogs.requestApproval(runId, input);
   }
 
   /** A human decided. A run whose agent is still ending its turn is picked up at `finished`. */
   decided(approval: Approval, actor: Actor): void {
-    const run = getRun(this.#ctx, approval.run_id);
-    this.#journal.store(run, {
-      type: 'approval',
-      payload: { approval_id: approval.id, status: approval.status },
-    });
-    if (isParked(this.#ctx, run)) this.#decide(run, approval, actor);
+    this.#dialogs.decided(approval, actor);
   }
 
   /** The request ran out: the run is paused, not failed. */
   expired(approval: Approval): void {
-    const run = getRun(this.#ctx, approval.run_id);
-    if (isFinalStatus(run.status)) return;
-    this.#journal.store(run, {
-      type: 'approval',
-      payload: { approval_id: approval.id, status: 'expired' },
-    });
-    addComment(
-      this.#ctx,
-      run.card_id,
-      { body: 'Die Freigabe ist abgelaufen. Der Lauf ist pausiert.', kind: 'comment' },
-      'system',
-    );
+    this.#dialogs.expired(approval);
   }
 
   /** "Fortsetzen" of a paused run: the agent has to ask again. */
   resume(approval: Approval, actor: Actor): Run {
-    const run = getRun(this.#ctx, approval.run_id);
-    if (!isParked(this.#ctx, run)) {
-      throw new AppError(409, 'runs.not_waiting', 'Der Lauf ist nicht pausiert.');
-    }
-    return atomically(this.#ctx, () => this.#continueAfter(run, approval, actor));
+    return this.#dialogs.resume(approval, actor);
+  }
+
+  /** After a restart: creations that were approved but not finished. */
+  resumeNewProjects(): void {
+    this.#dialogs.resumeNewProjects();
   }
 
   /** A research run that only proposes acceptance criteria (P4-6). */
@@ -1307,7 +1169,7 @@ export class RunService implements Dispatcher {
       return;
     }
     if (message.status === 'succeeded' && openQuestion(this.#ctx, run.id)) {
-      this.#park(updated);
+      this.#dialogs.park(updated);
       this.#checkBudget();
       return;
     }
@@ -1317,9 +1179,9 @@ export class RunService implements Dispatcher {
       const approval =
         approvalsOfRun(this.#ctx, run.id)
           .filter((a) => !a.request.used_at)
-          .at(-1) ?? (message.status === 'succeeded' ? this.#planOf(updated) : undefined);
+          .at(-1) ?? (message.status === 'succeeded' ? this.#dialogs.planOf(updated) : undefined);
       if (approval) {
-        this.#parkForApproval(updated.id, approval.id);
+        this.#dialogs.parkForApproval(updated.id, approval.id);
         this.#checkBudget();
         return;
       }
@@ -1626,193 +1488,6 @@ export class RunService implements Dispatcher {
   }
 
   // Internals
-
-  /**
-   * Level `plan`: a run that ends without having asked (and without an approved plan) hands in its
-   * last message as the plan, so nothing counts as done that nobody approved.
-   */
-  #planOf(run: Run): Approval | undefined {
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    const phase = newProjectPhase(this.#ctx, card);
-    if (phase === 'plan') {
-      const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
-      return this.requestApproval(run.id, { kind: 'create_repo', title: '', text, request: {} });
-    }
-    if (phase) return undefined;
-    if (levelOf(this.#ctx, run) !== 'plan' || planApproved(this.#ctx, run)) return undefined;
-    const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
-    return this.requestApproval(run.id, {
-      kind: 'plan',
-      title: 'Plan',
-      text,
-      request: { preview: 'plan', text, hash: callHash('werkbank', 'plan', { text }) },
-    });
-  }
-
-  /** The agent is gone: the run waits for the decision, or goes on if it is there already. */
-  #parkForApproval(runId: string, approvalId: string): void {
-    // A status report may have come after the request.
-    this.#ending.advance(getRun(this.#ctx, runId), 'awaiting_approval', undefined);
-    const run = getRun(this.#ctx, runId);
-    this.#ending.close(run);
-    this.#journal.publish(run);
-    const approval = this.#ctx.repos.approvals.get(approvalId)!;
-    if (approval.status === 'approved' || approval.status === 'rejected') {
-      continueOrReopen(
-        this.#ctx,
-        () => this.#decide(run, approval, approval.decided_by as Actor),
-        (error) => reopenApproval(this.#ctx, getRun(this.#ctx, run.id), approval, error),
-      );
-    } else {
-      setImmediate(() => runnerHub(this.#ctx).wake());
-    }
-  }
-
-  /** A rejection without a note ends the run; everything else goes back to the agent. */
-  #decide(run: Run, approval: Approval, actor: Actor): void {
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    if (
-      approval.kind === 'create_repo' &&
-      approval.status === 'approved' &&
-      newProjectPhase(this.#ctx, card) === 'plan'
-    ) {
-      this.#ctx.events.defer(() => void this.#createProject(run, approval, actor));
-      return;
-    }
-    if (approval.status !== 'rejected' || approval.note) {
-      this.#continueAfter(run, approval, actor);
-      return;
-    }
-    this.#journal.store(run, {
-      type: 'status',
-      payload: { status: 'cancelled', reason: 'rejected' },
-    });
-    this.#ending.end(run, 'cancelled', 'rejected', false);
-    addComment(this.#ctx, run.card_id, { body: 'Freigabe abgelehnt.', kind: 'comment' }, actor);
-    // A refused action or research just waits for its owner (PLAN 6.6); nothing is broken.
-    const refusedPlan = approval.kind === 'plan' && ['action', 'research'].includes(card.kind);
-    followRun(this.#ctx, run.card_id, run.id, refusedPlan ? 'waiting' : 'failed');
-  }
-
-  /**
-   * The approved repository is created before the run that fills it is queued. The planning run
-   * stays parked meanwhile, so nothing else starts for the card.
-   */
-  async #createProject(run: Run, approval: Approval, actor: Actor): Promise<void> {
-    if (this.#creating.has(run.id)) return;
-    try {
-      assertRunKnowledgeCurrent(this.#ctx, run.id);
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      this.#ending.fail(run, error.code);
-      return;
-    }
-    this.#creating.add(run.id);
-    try {
-      await createProject(this.#ctx, approval, actor);
-      if (!isFinalStatus(getRun(this.#ctx, run.id).status)) {
-        atomically(this.#ctx, () =>
-          this.#continueAfter(getRun(this.#ctx, run.id), approval, actor),
-        );
-      }
-    } catch (error) {
-      const reason = this.#ctx.redactor.redact((error as Error).message);
-      this.log('Neues Projekt fehlgeschlagen', error);
-      if (!isFinalStatus(getRun(this.#ctx, run.id).status)) {
-        this.#ending.fail(getRun(this.#ctx, run.id), `Repository nicht angelegt: ${reason}`);
-      }
-    } finally {
-      this.#creating.delete(run.id);
-    }
-  }
-
-  /** After a restart: creations that were approved but not finished. */
-  resumeNewProjects(): void {
-    for (const run of this.#ctx.repos.runs.listByStatus(['awaiting_approval'])) {
-      if (!isParked(this.#ctx, run)) continue;
-      const approval = approvalsOfRun(this.#ctx, run.id).findLast(
-        (a) => a.kind === 'create_repo' && a.status === 'approved',
-      );
-      if (!approval) continue;
-      continueOrReopen(
-        this.#ctx,
-        () => this.#decide(run, approval, approval.decided_by as Actor),
-        (error) => reopenApproval(this.#ctx, getRun(this.#ctx, run.id), approval, error),
-      );
-    }
-  }
-
-  #continueAfter(run: Run, approval: Approval, actor: Actor): Run {
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    assertRunKnowledgeCurrent(this.#ctx, run.id, card);
-    if (card.archived || this.#ctx.repos.projects.get(card.project_id)!.archived) {
-      throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
-    }
-    const level = approval.request.level as ApprovalLevel | undefined;
-    this.#journal.store(run, { type: 'status', payload: { status: 'succeeded', reason: DECIDED } });
-    const ended = this.#ending.end(run, 'succeeded', DECIDED, false);
-    if (approval.note && actor !== 'system') {
-      addComment(this.#ctx, run.card_id, { body: approval.note, kind: 'comment' }, actor);
-    }
-    return this.enqueue(run.card_id, {
-      actor: 'system',
-      parent: ended,
-      approval,
-      ...(level ? { level } : {}),
-    });
-  }
-
-  #answerQuestion(run: Run, text: string, actor: Actor): Run {
-    if (dialogOf(this.#ctx, run).answer !== null) {
-      throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
-    }
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    if (card.archived || this.#ctx.repos.projects.get(card.project_id)!.archived) {
-      throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
-    }
-    const typed = waitsForInput(this.#ctx, run.id);
-    if (typed && !runnerHub(this.#ctx).input(run.id, text)) {
-      throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
-    }
-    // A terminal reports the typed answer itself.
-    if (!typed) this.#journal.store(run, { type: 'message', payload: { role: 'user', text } });
-    addComment(this.#ctx, run.card_id, { body: text, kind: 'answer' }, actor);
-    // Still ending its turn: `finished` or its `needs_input` picks the answer up.
-    if (isParked(this.#ctx, run)) this.#continue(run);
-    return getRun(this.#ctx, run.id);
-  }
-
-  /** The asking agent has ended its turn. */
-  #park(run: Run): void {
-    this.#ending.close(run);
-    this.#journal.publish(run);
-    const { answerId } = dialogOf(this.#ctx, run);
-    if (answerId === null) {
-      setImmediate(() => runnerHub(this.#ctx).wake());
-      return;
-    }
-    // The answer arrived before the end of the turn: nobody waits for this result.
-    continueOrReopen(
-      this.#ctx,
-      () => this.#continue(run),
-      (error) => reopenQuestion(this.#ctx, getRun(this.#ctx, run.id), answerId, error),
-    );
-  }
-
-  /** Ends the asking run and queues the one that gets the answer. */
-  #continue(run: Run): void {
-    const { question, answer } = dialogOf(this.#ctx, run);
-    this.#journal.store(run, {
-      type: 'status',
-      payload: { status: 'succeeded', reason: ANSWERED },
-    });
-    const ended = this.#ending.end(run, 'succeeded', ANSWERED, false);
-    this.enqueue(run.card_id, {
-      actor: 'system',
-      parent: ended,
-      answer: { question, answer: answer! },
-    });
-  }
 
   /**
    * Stops a running run whose usage exceeds the run, project or daily limits (HL-4): the run ends
