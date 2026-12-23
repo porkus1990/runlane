@@ -37,13 +37,12 @@ import {
 } from '@runlane/shared';
 import {
   approvalLevel,
-  approvalsOfRun,
   CONTINUED,
   planApproved,
   announce as announceApproval,
 } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
-import { apiCard, cardRef } from '../board/common.ts';
+import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { issueRunToken } from '../mcp/access.ts';
@@ -58,24 +57,16 @@ import type {
 } from '../runners/dispatcher.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { executionCurrent, runnerAuthorized, supportsNoShell } from '../runners/execution.ts';
-import {
-  costBlocked,
-  costPreview,
-  reconcileCosts,
-  rejectCost,
-  reserveCost,
-  mergeUsage,
-  withEstimatedCost,
-} from './costs.ts';
+import { costBlocked, costPreview, reconcileCosts, rejectCost, reserveCost } from './costs.ts';
 import { modelFits } from './model-auto.ts';
 import { appSelection, isGithubApp } from '../git/github-app.ts';
 import { newProjectMarker } from '../new-project/service.ts';
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase } from '../new-project/state.ts';
-import { followRun, runActor } from './movement.ts';
+import { followRun } from './movement.ts';
 import { suggestCriteria } from './criteria.ts';
 import { atomically } from './transitions.ts';
-import { automationState, dayKey, maxRunsPerCard, spentToday } from './settings.ts';
+import { automationState, dayKey, maxRunsPerCard } from './settings.ts';
 import {
   announceParked,
   PARKED_EXPIRED,
@@ -83,15 +74,8 @@ import {
   PARKED_WARNING_MESSAGE,
   parkedDeadline,
 } from './parked.ts';
-import {
-  CONFIG_REASONS,
-  nextRetryDelay,
-  PREPARE_RETRIES,
-  prepareRetryDelay,
-  retriesBefore,
-} from './retry.ts';
-import { graceMs, lateSuccessMarkers, RUN_LOST, RUN_RECOVERED } from './lost.ts';
-import { exceededLimit, projectBudgetSpent, runLimits, spentTodayInProject } from './limits.ts';
+import { graceMs, RUN_LOST } from './lost.ts';
+import { projectBudgetSpent, runLimits } from './limits.ts';
 import {
   LEASE_MS,
   INTERRUPTED_BY_SHUTDOWN,
@@ -100,24 +84,13 @@ import {
   MCP_PATH,
   PLUGINS_PATH,
   OPEN_STATUSES,
-  NOT_COMPLETED,
   RESTRICTABLE,
   NO_SHELL_KINDS,
   type ApprovalInput,
   type EnqueueOptions,
 } from './common.ts';
 import { RunJournal } from './journal.ts';
-import {
-  getRun,
-  openRunOf,
-  ownRun,
-  levelOf,
-  isParked,
-  openQuestion,
-  dialogOf,
-  shellLocked,
-  renewLease,
-} from './state.ts';
+import { getRun, openRunOf, levelOf, isParked, openQuestion, renewLease } from './state.ts';
 import {
   runRepository,
   fallbackExecutor,
@@ -129,11 +102,12 @@ import {
   jobSecrets,
 } from './content.ts';
 import { runnerMatches, chooseRunModel, queueReasons, codeCapacity } from './capacity.ts';
-import { issueCost, bookFinishCost, applyCost } from './run-costs.ts';
-import { trackRunnerStop, recordRunnerEffects, replayable } from './effects.ts';
+import { issueCost } from './run-costs.ts';
+import { trackRunnerStop } from './effects.ts';
 import { RunEnding } from './ending.ts';
 import { RunRecovery } from './recovery.ts';
 import { RunDialogs } from './dialogs.ts';
+import { RunReports } from './reports.ts';
 
 /** The runner stops itself at the limit; the server waits this long before it does. */
 const RUNTIME_GRACE_MS = 120_000;
@@ -150,11 +124,6 @@ export {
 } from './common.ts';
 export type { ApprovalInput, EnqueueOptions, RunSummary } from './common.ts';
 
-/**
- * Runner event `n` is stored as `(n + 1) * SEQ_STEP`; events of the server take the numbers in
- * between, so the order is kept and repeats of the runner are recognised.
- */
-const SEQ_STEP = 1000;
 const SWEEP_LOSS_LIMIT = 200;
 
 /**
@@ -187,7 +156,7 @@ export class RunService implements Dispatcher {
   #ending: RunEnding;
   #recovery: RunRecovery;
   #dialogs: RunDialogs;
-  #budgetWarned = '';
+  #reports: RunReports;
   /** Source of the backoff jitter; replaced in tests. */
   random: () => number = Math.random;
   /** Called whenever a run ends. */
@@ -200,6 +169,14 @@ export class RunService implements Dispatcher {
     this.#ending = new RunEnding(ctx, this.#journal, this);
     this.#recovery = new RunRecovery(ctx, this.#journal, this.#ending, this);
     this.#dialogs = new RunDialogs(ctx, this.#journal, this.#ending, this);
+    this.#reports = new RunReports(
+      ctx,
+      this.#journal,
+      this.#ending,
+      this.#recovery,
+      this.#dialogs,
+      this,
+    );
   }
 
   // Queue
@@ -1019,267 +996,20 @@ export class RunService implements Dispatcher {
     return null;
   }
 
-  async workspace(runnerId: string, message: RunWorkspaceMessage): Promise<void> {
-    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
-    if (!run) return;
-    const updated = this.#ctx.repos.runs.update(run.id, {
-      workdir: message.workdir,
-      branch: message.branch,
-    })!;
-    this.#journal.publish(updated);
-    const card = this.#ctx.repos.cards.get(run.card_id)!;
-    // A new project's branch belongs to another repository.
-    if (card.kind !== 'new_project' && message.branch && card.branch !== message.branch) {
-      const project = this.#ctx.repos.projects.get(card.project_id)!;
-      const changed = this.#ctx.repos.cards.update(card.id, { branch: message.branch })!;
-      this.#ctx.events.publish({
-        type: 'card.updated',
-        project_id: project.id,
-        data: { card: apiCard(project, changed), actor: runActor(run.id) },
-      });
-    }
+  workspace(runnerId: string, message: RunWorkspaceMessage): Promise<void> {
+    return this.#reports.workspace(runnerId, message);
   }
 
-  async event(runnerId: string, message: RunEventMessage): Promise<void> {
-    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
-    if (!run) return;
-    const seq = (message.seq + 1) * SEQ_STEP;
-    const { event } = message;
-    const counted =
-      event.type === 'usage'
-        ? withEstimatedCost(this.#ctx.repos, run, mergeUsage(run.usage, event.payload))
-        : null;
-    if (event.type === 'usage') {
-      applyCost(this.#ctx, this.#journal, run, 'runner:' + seq, 'usage', counted?.cost_usd);
-    }
-    if (this.#ctx.repos.runEvents.findBySeq(run.id, seq)) return;
-    this.#journal.store(run, event, seq);
-    // Late events of a cancelled or lost run are kept for the transcript only.
-    if (isFinalStatus(run.status)) return;
-    renewLease(this.#ctx, run.id);
-    // A terminal that is now ready for an answer that came early.
-    if (event.type === 'status' && event.payload.status === 'needs_input') {
-      const early = openQuestion(this.#ctx, run.id) ? dialogOf(this.#ctx, run).answer : null;
-      if (early !== null) runnerHub(this.#ctx).input(run.id, early);
-    }
-    if (event.type === 'status') {
-      this.#ending.advance(run, event.payload.status, event.payload.reason);
-    } else if (event.type === 'usage') {
-      const updated = this.#ctx.repos.runs.update(run.id, {
-        usage: counted,
-      })!;
-      this.#journal.publish(updated);
-      this.#checkBudget();
-      this.#enforceLimits(updated);
-    }
+  event(runnerId: string, message: RunEventMessage): Promise<void> {
+    return this.#reports.event(runnerId, message);
   }
 
-  async artifact(runnerId: string, message: RunArtifactMessage): Promise<void> {
-    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
-    if (!run) return;
-    this.#journal.store(run, {
-      type: 'artifact',
-      payload: { name: message.name, sha256: message.sha256 },
-    });
+  artifact(runnerId: string, message: RunArtifactMessage): Promise<void> {
+    return this.#reports.artifact(runnerId, message);
   }
 
-  async finished(runnerId: string, message: RunFinishedMessage): Promise<void> {
-    const run = ownRun(this.#ctx, runnerId, message.run_id, message);
-    if (!run) {
-      // Fenced report of a run that was already given up: it changes nothing but the cost ledger,
-      // because the money it names was spent.
-      const given = this.#ctx.repos.runs.get(message.run_id);
-      if (given?.runner_id === runnerId && isFinalStatus(given.status)) {
-        bookFinishCost(this.#ctx, this.#journal, given, message);
-        this.#checkBudget();
-      }
-      return;
-    }
-    const merged = message.usage ? mergeUsage(run.usage, message.usage) : run.usage;
-    // Tokens without a price: estimated, booked and shown as such (P4-8).
-    const usage = withEstimatedCost(this.#ctx.repos, run, merged);
-    bookFinishCost(
-      this.#ctx,
-      this.#journal,
-      run,
-      usage?.cost_estimated ? { ...message, usage } : message,
-    );
-    const reported = run.result;
-    let result = this.#ctx.redactor.redactDeep(message.result);
-    // The agent's report wins over its last message; tests and pull request come from the runner.
-    if (reported) {
-      const { tests, pr_url } = result ?? {};
-      // Notes of the runner (e.g. tests not run) stay next to the agent's.
-      const open_points = [
-        ...new Set([...(reported.open_points ?? []), ...(result?.open_points ?? [])]),
-      ];
-      result = {
-        ...result,
-        ...reported,
-        ...(open_points.length > 0 && { open_points }),
-        ...(tests && { tests }),
-        ...(pr_url && { pr_url }),
-      };
-    }
-    const session_ref = message.session_ref ?? run.session_ref;
-    if (this.#adoptLate(run, message, { usage, result, session_ref })) return;
-    if (isFinalStatus(run.status)) {
-      // A confirmed process exit alone does not establish whether a cancelled shell already wrote;
-      // a run that never left `prepare` had no shell yet.
-      if (
-        (message.status === 'succeeded' || message.phase === 'prepare') &&
-        message.exit_reason !== 'stop_unconfirmed' &&
-        message.exit_reason !== 'run_not_found'
-      ) {
-        const { cardEvents } = this.#ctx.repos;
-        const stop = unresolved(cardEvents.listByCard(run.card_id)).find(
-          (event) => event.payload.run_id === run.id && event.payload.awaiting_receipt === true,
-        );
-        if (stop) {
-          cardEvents.create({
-            card_id: run.card_id,
-            actor: 'system',
-            type: 'external_confirmed',
-            payload: { run_id: run.id, operation_id: stop.id },
-          });
-        }
-      }
-      // Cancelled or given up on the server: keep what the runner still knows, above all the cost.
-      this.#journal.publish(
-        this.#ctx.repos.runs.update(run.id, {
-          usage,
-          result: run.result ?? result,
-          session_ref,
-        })!,
-      );
-      this.#checkBudget();
-      return;
-    }
-    const updated = this.#ctx.repos.runs.update(run.id, { usage, result, session_ref })!;
-    // Before the agent or the setup command started, and for a runner lacking what the run needs,
-    // there is nothing to check outside (P4-3).
-    const configuration = CONFIG_REASONS.has(message.exit_reason ?? '');
-    const untouched = message.phase === 'prepare' || configuration;
-    if (message.exit_reason === 'stop_unconfirmed' && run.executor !== 'fake' && !untouched) {
-      recordRunnerEffects(this.#ctx, updated);
-    }
-    if (unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length) {
-      this.#ending.fail(updated, 'external_unknown');
-      this.#checkBudget();
-      return;
-    }
-    if (message.status === 'succeeded' && openQuestion(this.#ctx, run.id)) {
-      this.#dialogs.park(updated);
-      this.#checkBudget();
-      return;
-    }
-    // Waiting for a decision is no failure, also if the agent did not stop in time.
-    if (message.status === 'succeeded' || message.status === 'timed_out') {
-      // A call that was approved and executed while the agent still worked needs no new run.
-      const approval =
-        approvalsOfRun(this.#ctx, run.id)
-          .filter((a) => !a.request.used_at)
-          .at(-1) ?? (message.status === 'succeeded' ? this.#dialogs.planOf(updated) : undefined);
-      if (approval) {
-        this.#dialogs.parkForApproval(updated.id, approval.id);
-        this.#checkBudget();
-        return;
-      }
-    }
-    // Ending without an error says nothing about the task itself.
-    const planned = this.#ctx.repos.plans.attemptForRun(run.id);
-    const incomplete =
-      message.status === 'succeeded' &&
-      (updated.result?.completed === false || (planned && updated.result?.completed !== true));
-    const status = incomplete ? 'failed' : message.status;
-    const exit_reason = incomplete
-      ? NOT_COMPLETED
-      : message.exit_reason && this.#ctx.redactor.redact(message.exit_reason);
-    // A real runner may have pushed or run a command before reporting a failure.
-    // Keep the failure reason and require reconciliation before a retry or rework.
-    const limited = exit_reason === 'usage_limit';
-    // A usage limit with a shell locked away published nothing: the work is only local.
-    const harmless = untouched || (limited && shellLocked(this.#ctx, updated));
-    if (status !== 'succeeded' && run.executor !== 'fake' && !harmless)
-      recordRunnerEffects(this.#ctx, updated);
-    this.#journal.store(updated, {
-      type: 'status',
-      payload: { status, ...(exit_reason ? { reason: exit_reason } : {}) },
-    });
-    let delay: number | null = null;
-    if (status === 'failed' && replayable(this.#ctx, updated)) {
-      if (message.phase === 'prepare' && !configuration)
-        delay = prepareRetryDelay(this.#ctx, updated, this.random);
-      else if (limited && message.retry_at && (run.executor === 'fake' || harmless))
-        delay =
-          retriesBefore(this.#ctx, updated) < PREPARE_RETRIES
-            ? Math.max(0, Date.parse(message.retry_at) - Date.now())
-            : null;
-      else delay = nextRetryDelay(this.#ctx, { ...updated, exit_reason }, this.random);
-    }
-    if (limited) this.#noteUsageLimit(updated, message.retry_at ?? null, delay !== null);
-    const ended = this.#ending.end(updated, status, exit_reason, delay === null);
-    if (delay !== null) this.#recovery.retryLater(ended, delay);
-    this.#checkBudget();
-  }
-
-  /** A success that arrives after the run was given up (see `runs/lost.ts`). */
-  #adoptLate(
-    run: Run,
-    message: RunFinishedMessage,
-    patch: Pick<Run, 'usage' | 'result' | 'session_ref'>,
-  ): boolean {
-    if (message.status !== 'succeeded' || patch.result?.completed === false) return false;
-    if (this.#ctx.repos.plans.attemptForRun(run.id) && patch.result?.completed !== true)
-      return false;
-    const markers = lateSuccessMarkers(this.#ctx, run);
-    if (!markers) return false;
-    atomically(this.#ctx, () => {
-      const { cardEvents } = this.#ctx.repos;
-      for (const operation_id of markers)
-        cardEvents.create({
-          card_id: run.card_id,
-          actor: 'system',
-          type: 'external_confirmed',
-          payload: { run_id: run.id, operation_id },
-        });
-      const recovered = this.#ctx.repos.runs.update(run.id, {
-        ...patch,
-        status: 'succeeded',
-        exit_reason: null,
-      })!;
-      this.#journal.store(recovered, { type: 'status', payload: { status: 'succeeded' } });
-      cardEvents.create({
-        card_id: run.card_id,
-        actor: 'system',
-        type: RUN_RECOVERED,
-        payload: { run_id: run.id },
-      });
-      this.#journal.publish(recovered);
-      this.#ending.report(recovered);
-      this.#ctx.events.defer(() => this.onRunEnded(recovered));
-    });
-    this.#checkBudget();
-    return true;
-  }
-
-  #noteUsageLimit(run: Run, resetAt: string | null, automatic: boolean): void {
-    this.#ctx.repos.cardEvents.create({
-      card_id: run.card_id,
-      actor: 'system',
-      type: 'usage_limit',
-      payload: { run_id: run.id, reset_at: resetAt, automatic },
-    });
-    const when = resetAt ? ` Zurückgesetzt wird sie am ${resetAt}.` : '';
-    const next = automatic
-      ? ' Der nächste Lauf startet danach von selbst.'
-      : ' Bitte prüfen, ob schon etwas veröffentlicht wurde, und dann erneut starten.';
-    addComment(
-      this.#ctx,
-      run.card_id,
-      { body: `Nutzungsgrenze des Anbieters erreicht.${when}${next}`, kind: 'comment' },
-      'system',
-    );
+  finished(runnerId: string, message: RunFinishedMessage): Promise<void> {
+    return this.#reports.finished(runnerId, message);
   }
 
   reconcile(runnerId: string, runningRuns: string[]): Promise<{ cancel: string[] }> {
@@ -1490,37 +1220,6 @@ export class RunService implements Dispatcher {
   // Internals
 
   /**
-   * Stops a running run whose usage exceeds the run, project or daily limits (HL-4): the run ends
-   * as `failed` with the limit as reason, the card gets the event and the runner gets `cancel`.
-   */
-  #enforceLimits(run: Run): void {
-    if (isFinalStatus(run.status) || isParked(this.#ctx, run)) return;
-    const card = this.#ctx.repos.cards.get(run.card_id);
-    const project = card && this.#ctx.repos.projects.get(card.project_id);
-    if (!card || !project) return;
-    const hit = exceededLimit(
-      this.#ctx,
-      run,
-      card,
-      project,
-      spentToday(this.#ctx),
-      spentTodayInProject(this.#ctx, project.id),
-    );
-    if (!hit) return;
-    trackRunnerStop(this.#ctx, run);
-    this.#journal.store(run, { type: 'log', payload: { level: 'error', message: hit.message } });
-    this.#journal.store(run, { type: 'status', payload: { status: 'failed', reason: hit.reason } });
-    this.#ending.end(run, 'failed', hit.reason);
-    runnerHub(this.#ctx).cancel(run.id);
-    this.log(`Lauf ${run.id} gestoppt: ${hit.reason} (${hit.scope}).`);
-    this.#ctx.events.publish({
-      type: 'run.limit_exceeded',
-      project_id: project.id,
-      data: { run_id: run.id, reason: hit.reason, scope: hit.scope },
-    });
-  }
-
-  /**
    * Hard wall-clock limit (HL-4), independent of what the runner or terminal does: a run that is
    * still working a grace period after `max_runtime_min` is ended as `timed_out` and cancelled.
    */
@@ -1540,16 +1239,6 @@ export class RunService implements Dispatcher {
       this.#ending.end(run, 'timed_out', 'timed_out');
       runnerHub(this.#ctx).cancel(run.id);
     }
-  }
-
-  /** Warns once a day at 80 % of the daily budget (PLAN 6.9). */
-  #checkBudget(): void {
-    const state = automationState(this.#ctx);
-    const today = dayKey(new Date(), this.#ctx.repos.settings.getValue('timezone'));
-    if (!state.budget_warning || this.#budgetWarned === today) return;
-    this.#budgetWarned = today;
-    this.log(`Tagesbudget zu mindestens 80 % verbraucht.`);
-    this.#ctx.events.publish({ type: 'budget.warning', project_id: null, data: state });
   }
 }
 
