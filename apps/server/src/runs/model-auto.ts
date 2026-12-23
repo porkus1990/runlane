@@ -106,7 +106,7 @@ export function defaultEntry(ctx: AppContext, executor: string): ExecutorModels 
 }
 
 export function storedSettings(ctx: AppContext): ModelAutoSettings {
-  const stored = ctx.repos.settings.list().find((s) => s.key === MODEL_AUTO_KEY)?.value;
+  const stored = ctx.repos.settings.findByKey(MODEL_AUTO_KEY)?.value;
   const parsed = modelAutoSchema.safeParse(stored);
   return parsed.success ? parsed.data : {};
 }

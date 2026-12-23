@@ -25,21 +25,6 @@ export function runEventRepository(db: Db) {
       if (/^(apply_patch|edit|write|multiedit|write_file)$/i.test(last.tool)) return 'editing';
       if (/^(test|run_tests|pytest|vitest)$/i.test(last.tool)) return 'tests';
     },
-    matchingMessages(needle: string) {
-      return new Set(
-        db
-          .selectDistinct({ id: runEvents.run_id })
-          .from(runEvents)
-          .where(
-            and(
-              eq(runEvents.type, 'message'),
-              sql`instr(lower(json_extract(${runEvents.payload}, '$.text')), lower(${needle})) > 0`,
-            ),
-          )
-          .all()
-          .map((row) => row.id),
-      );
-    },
     /** Events of a run after sequence number `after`, in order. */
     listByRun: (runId: string, after = -1) =>
       base.list(and(eq(runEvents.run_id, runId), gt(runEvents.seq, after)), asc(runEvents.seq)),

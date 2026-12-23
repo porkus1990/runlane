@@ -16,7 +16,7 @@ export const DEFAULT_TTL_HOURS = 24;
 export const ttlSchema = z.number().int().min(1).max(720);
 
 export function ttlHours(ctx: AppContext): number {
-  const stored = ctx.repos.settings.list().find((s) => s.key === TTL_KEY)?.value;
+  const stored = ctx.repos.settings.findByKey(TTL_KEY)?.value;
   const parsed = ttlSchema.safeParse(stored);
   return parsed.success ? parsed.data : DEFAULT_TTL_HOURS;
 }
@@ -34,10 +34,7 @@ export function approvalLevel(
 
 /** Approvals of a run, oldest first. */
 export function approvalsOfRun(ctx: AppContext, runId: string): Approval[] {
-  return ctx.repos.approvals
-    .list()
-    .filter((a) => a.run_id === runId)
-    .sort((a, b) => a.id.localeCompare(b.id));
+  return ctx.repos.approvals.listByRun(runId);
 }
 
 /** Approvals of a run and of the runs whose work it directly continues. */

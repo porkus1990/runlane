@@ -7,7 +7,6 @@ import {
   cardMoveSchema,
   cardUpdateSchema,
   commentCreateSchema,
-  type Card,
 } from '@runlane/shared';
 import { actorOf, assertOwnerChange } from '../auth/guard.ts';
 import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
@@ -71,10 +70,10 @@ const cards: FastifyPluginAsync = async (app) => {
 
   app.get<Id>('/api/projects/:id/cards', async (request) => {
     const query = parse(cardListQuerySchema, request.query);
-    const cards = list(query, findProject(ctx, request.params.id).id);
+    const { id } = findProject(ctx, request.params.id);
     return (request.query as { view?: string }).view === 'ids'
-      ? { ids: cards.map((c) => c.id) }
-      : { cards };
+      ? { ids: repos.cards.ids(filterOf(query, id)) }
+      : { cards: list(query, id) };
   });
 
   app.post<Id>('/api/projects/:id/cards', async (request, reply) => {
@@ -90,14 +89,22 @@ const cards: FastifyPluginAsync = async (app) => {
   app.get<Id>('/api/cards/:id', async (request) => {
     const { card, project } = findCard(ctx, request.params.id);
     const events = repos.cardEvents.listByCard(card.id);
-    const summary = (other: Card) => ({
+    const summary = ({
+      number,
+      role,
+      ...other
+    }: ReturnType<typeof repos.cards.related>[number]) => ({
       id: other.id,
-      ref: cardRef(project, other),
+      ref: cardRef(project, { number }),
       title: other.title,
       column_id: other.column_id,
       archived: other.archived,
-      done: repos.columns.get(other.column_id)?.role === 'done',
+      done: role === 'done',
     });
+    // In the order of `depends_on`, as the card lists them.
+    const needed = new Map(
+      repos.cards.related(project.id, { ids: card.depends_on }).map((c) => [c.id, c]),
+    );
     return {
       card: apiCard(project, card),
       comments: repos.cardComments.listByCard(card.id),
@@ -108,13 +115,10 @@ const cards: FastifyPluginAsync = async (app) => {
         run_id: e.payload.run_id,
       })),
       dependencies: card.depends_on.flatMap((id) => {
-        const other = repos.cards.get(id);
-        return other?.project_id === project.id ? [summary(other)] : [];
+        const other = needed.get(id);
+        return other ? [summary(other)] : [];
       }),
-      dependents: repos.cards
-        .search({ project_id: project.id })
-        .filter((c) => c.depends_on.includes(card.id))
-        .map(summary),
+      dependents: repos.cards.related(project.id, { dependsOn: card.id }).map(summary),
     };
   });
 

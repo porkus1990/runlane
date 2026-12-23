@@ -27,13 +27,13 @@ export const automationPatchSchema = z
 export type AutomationPatch = z.infer<typeof automationPatchSchema>;
 
 export function maxRunsPerCard(ctx: AppContext): number {
-  const stored = ctx.repos.settings.list().find((s) => s.key === RUNS_PER_CARD_KEY)?.value;
+  const stored = ctx.repos.settings.findByKey(RUNS_PER_CARD_KEY)?.value;
   const parsed = z.number().int().positive().safeParse(stored);
   return parsed.success ? parsed.data : DEFAULT_MAX_RUNS_PER_CARD_PER_DAY;
 }
 
 function cap(ctx: AppContext, key: string): number | null {
-  const stored = ctx.repos.settings.list().find((s) => s.key === key)?.value;
+  const stored = ctx.repos.settings.findByKey(key)?.value;
   const parsed = z.number().int().positive().safeParse(stored);
   return parsed.success ? parsed.data : null;
 }

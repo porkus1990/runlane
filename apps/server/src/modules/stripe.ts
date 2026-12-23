@@ -47,6 +47,9 @@ function verify(signature: unknown, body: Buffer, secret: string) {
   }
 }
 
+/** Stripe resends events for up to 30 days; the mark is kept well beyond that. */
+export const STRIPE_EVENT_DAYS = 90;
+
 const stripe: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const hookKey = (id: string) => 'stripe.hook.' + id;
@@ -130,7 +133,7 @@ const stripe: FastifyPluginAsync = async (app) => {
         const event = verify(request.headers['stripe-signature'], request.body, signing);
         if (event.account && event.account !== conn.config['scope']) throw denied();
         const eventKey = 'stripe.event.' + digest([conn.config['scope'], config.project, event.id]);
-        const seen = () => !!ctx.repos.settings.findByKey(eventKey);
+        const seen = () => !!ctx.repos.eventMarks.findByKey(eventKey);
         if (!seen()) {
           // Never trust a webhook's amount or status. Read the invoice again using the pinned test account.
           const task = await inspect(ctx, 'system', {
@@ -143,7 +146,7 @@ const stripe: FastifyPluginAsync = async (app) => {
               if (seen()) return;
               if (revision(ctx, id) !== config.stamp || task.preview.conflict) throw stale();
               task.apply(task.preview.token);
-              ctx.repos.settings.setValue(eventKey, true);
+              ctx.repos.eventMarks.add(eventKey, true, STRIPE_EVENT_DAYS);
             },
             { behavior: 'immediate' },
           );

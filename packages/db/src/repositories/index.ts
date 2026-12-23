@@ -1,4 +1,5 @@
 import { costRepository } from './costs.ts';
+import { eventMarkRepository } from './event-marks.ts';
 import { accessRepository } from './access.ts';
 import type { Db } from '../database.ts';
 import { apiTokenRepository } from './api-tokens.ts';
@@ -56,6 +57,7 @@ export function createRepositories(db: Db) {
     columns: columnRepository(db),
     connections: connectionRepository(db),
     costs: costRepository(db),
+    eventMarks: eventMarkRepository(db),
     jobs: jobRepository(db),
     loginAttempts: loginAttemptRepository(db),
     notificationDeliveries: notificationDeliveryRepository(db),

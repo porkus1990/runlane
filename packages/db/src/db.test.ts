@@ -21,6 +21,13 @@ beforeEach(() => {
 });
 afterEach(() => db.$client.close());
 
+/** Full text index of migration 0008 (virtual tables with their shadow tables). */
+const searchTables = [
+  ...['', '_config', '_data', '_docsize', '_idx'].map((s) => `search_cards_fts${s}`),
+  'search_docs',
+  ...['', '_config', '_data', '_docsize', '_idx'].map((s) => `search_runs_fts${s}`),
+];
+
 describe('migrations', () => {
   test('D04 preserves existing planning attempts when upgrading from migration 0005', () => {
     const dir = mkdtempSync(join(process.env['TMPDIR'] ?? tmpdir(), 'werkbank-handoffs-'));
@@ -154,6 +161,7 @@ describe('migrations', () => {
         'connections',
         'cost_entries',
         'cost_incidents',
+        'event_marks',
         'identities',
         'jobs',
         'login_attempts',
@@ -177,6 +185,7 @@ describe('migrations', () => {
         'runner_pairings',
         'runners',
         'runs',
+        ...searchTables,
         'secrets',
         'sessions',
         'settings',

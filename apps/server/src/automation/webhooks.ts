@@ -15,6 +15,8 @@ const MAX_ENDPOINTS = 20;
 const LEASE_MS = 30_000;
 const TTL_MS = 30 * 24 * 60 * 60_000;
 const SIGNING_WINDOW = 300;
+/** A sender may repeat an event id with a new signature; duplicates are recognised this long. */
+export const INBOX_DAYS = 180;
 const events = z.enum(['question.requested', 'run.failed', 'review.requested']);
 const state = z.enum(['queued', 'sending', 'delivered', 'failed', 'cancelled', 'unknown']);
 const targetPath = z
@@ -172,7 +174,7 @@ export function receive(
   // Repeated serialisations of the same logical payload are accepted under the same event ID.
   const digest = hash(JSON.stringify(event));
   return ctx.db.transaction(() => {
-    const previous = ctx.repos.settings.findByKey(key)?.value as
+    const previous = ctx.repos.eventMarks.findByKey(key)?.value as
       { card_id: string; digest: string } | undefined;
     if (previous) {
       if (previous.digest !== digest)
@@ -209,7 +211,7 @@ export function receive(
     const linked = ctx.repos.cards.update(card.id, {
       external_ref: { provider: 'webhook', type: 'draft', id: event.id },
     })!;
-    ctx.repos.settings.setValue(key, { card_id: card.id, digest });
+    ctx.repos.eventMarks.add(key, { card_id: card.id, digest }, INBOX_DAYS);
     ctx.repos.auditLog.create({
       actor: 'system',
       action: 'automation-webhook.received',

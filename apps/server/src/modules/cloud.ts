@@ -32,7 +32,7 @@ const cloud: FastifyPluginAsync = async (app) => {
     }
   });
 
-  const enabled = () => ctx.repos.settings.list().find((s) => s.key === CLOUD_KEY)?.value === true;
+  const enabled = () => ctx.repos.settings.findByKey(CLOUD_KEY)?.value === true;
   const state = () => ({
     enabled: enabled(),
     workflow_path: `.github/workflows/${WORKFLOW_FILE}`,

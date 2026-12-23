@@ -25,7 +25,7 @@ export type NewProjectState = z.infer<typeof stateSchema>;
 const key = (cardId: string) => `new_project:${cardId}`;
 
 export function readState(ctx: AppContext, cardId: string): NewProjectState | null {
-  const row = ctx.repos.settings.list().find((s) => s.key === key(cardId));
+  const row = ctx.repos.settings.findByKey(key(cardId));
   return row ? (stateSchema.safeParse(row.value).data ?? null) : null;
 }
 

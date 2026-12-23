@@ -24,6 +24,7 @@ import { columns } from '../schema/columns.ts';
 import { projects } from '../schema/projects.ts';
 import { crud } from './crud.ts';
 import { likeAny } from './like.ts';
+import { cardTextMatches, ftsPhrase } from './search.ts';
 
 export type NewCard = Omit<typeof cards.$inferInsert, 'number' | 'sort'> & { sort?: string };
 
@@ -54,6 +55,44 @@ export interface CardPageFilter extends CardFilter {
   after?: { sort: string; id: string } | undefined;
   /** Without a limit all matching cards are returned. */
   limit?: number | undefined;
+}
+
+/** Conditions of `page` and `ids`; the query must join `projects`. */
+function pageWhere(filter: CardPageFilter): SQL | undefined {
+  const phrase = filter.q ? ftsPhrase(filter.q) : null;
+  const ref = sql`upper(${projects.slug}) || '-' || ${cards.number}`;
+  const text = filter.q
+    ? phrase
+      ? sql`${likeAny(filter.q, ref)} OR ${cards.id} IN ${cardTextMatches(phrase)}`
+      : likeAny(filter.q, ref, sql`${cards.title}`, sql`${cards.body}`, sql`${cards.acceptance}`)
+    : undefined;
+  return and(
+    filter.project_id ? eq(cards.project_id, filter.project_id) : undefined,
+    filter.column_id ? eq(cards.column_id, filter.column_id) : undefined,
+    filter.role
+      ? sql`${cards.column_id} IN (SELECT id FROM ${columns} WHERE ${columns.role} = ${filter.role})`
+      : undefined,
+    filter.kind ? eq(cards.kind, filter.kind) : undefined,
+    filter.priority ? eq(cards.priority, filter.priority) : undefined,
+    filter.assignee === 'user' || filter.assignee === 'agent'
+      ? like(cards.assignee, `${filter.assignee}:%`)
+      : filter.assignee
+        ? eq(cards.assignee, filter.assignee)
+        : undefined,
+    filter.archived !== undefined ? eq(cards.archived, filter.archived) : undefined,
+    filter.visible_projects ? inArray(cards.project_id, [...filter.visible_projects]) : undefined,
+    filter.skip_archived_projects ? eq(projects.archived, false) : undefined,
+    filter.after
+      ? or(
+          gt(cards.sort, filter.after.sort),
+          and(eq(cards.sort, filter.after.sort), gt(cards.id, filter.after.id)),
+        )
+      : undefined,
+    ...(filter.labels ?? []).map(
+      (label) => sql`EXISTS (SELECT 1 FROM json_each(${cards.labels}) WHERE value = ${label})`,
+    ),
+    text ? sql`(${text})` : undefined,
+  );
 }
 
 export function cardRepository(db: Db) {
@@ -229,55 +268,55 @@ export function cardRepository(db: Db) {
     page(filter: CardPageFilter) {
       if (filter.visible_projects && filter.visible_projects.length === 0)
         return { rows: [], more: false };
-      const where: (SQL | undefined)[] = [
-        filter.project_id ? eq(cards.project_id, filter.project_id) : undefined,
-        filter.column_id ? eq(cards.column_id, filter.column_id) : undefined,
-        filter.role
-          ? inArray(
-              cards.column_id,
-              db.select({ id: columns.id }).from(columns).where(eq(columns.role, filter.role)),
-            )
-          : undefined,
-        filter.kind ? eq(cards.kind, filter.kind) : undefined,
-        filter.priority ? eq(cards.priority, filter.priority) : undefined,
-        filter.assignee === 'user' || filter.assignee === 'agent'
-          ? like(cards.assignee, `${filter.assignee}:%`)
-          : filter.assignee
-            ? eq(cards.assignee, filter.assignee)
-            : undefined,
-        filter.archived !== undefined ? eq(cards.archived, filter.archived) : undefined,
-        filter.visible_projects
-          ? inArray(cards.project_id, [...filter.visible_projects])
-          : undefined,
-        filter.skip_archived_projects ? eq(projects.archived, false) : undefined,
-        filter.after
-          ? or(
-              gt(cards.sort, filter.after.sort),
-              and(eq(cards.sort, filter.after.sort), gt(cards.id, filter.after.id)),
-            )
-          : undefined,
-        ...(filter.labels ?? []).map(
-          (label) => sql`EXISTS (SELECT 1 FROM json_each(${cards.labels}) WHERE value = ${label})`,
-        ),
-      ];
-      if (filter.q)
-        where.push(
-          sql`(${likeAny(
-            filter.q,
-            sql`upper(${projects.slug}) || '-' || ${cards.number}`,
-            sql`${cards.title}`,
-            sql`${cards.body}`,
-          )})`,
-        );
       const query = db
         .select({ card: cards, slug: projects.slug })
         .from(cards)
         .innerJoin(projects, eq(projects.id, cards.project_id))
-        .where(and(...where))
+        .where(pageWhere(filter))
         .orderBy(asc(cards.sort), asc(cards.id));
       if (filter.limit === undefined) return { rows: query.all(), more: false };
       const found = query.limit(filter.limit + 1).all();
       return { rows: found.slice(0, filter.limit), more: found.length > filter.limit };
+    },
+    /** Only the ids of the cards `page` would return without a limit. */
+    ids(filter: Omit<CardPageFilter, 'limit' | 'after'>): string[] {
+      if (filter.visible_projects && filter.visible_projects.length === 0) return [];
+      return db
+        .select({ id: cards.id })
+        .from(cards)
+        .innerJoin(projects, eq(projects.id, cards.project_id))
+        .where(pageWhere(filter))
+        .orderBy(asc(cards.sort), asc(cards.id))
+        .all()
+        .map((row) => row.id);
+    },
+    /**
+     * Narrow rows of other cards of one project, for dependency lists: the cards named in `ids`,
+     * or with `dependsOn` the cards that depend on that card.
+     */
+    related(projectId: string, by: { ids: readonly string[] } | { dependsOn: string }) {
+      if ('ids' in by && by.ids.length === 0) return [];
+      return db
+        .select({
+          id: cards.id,
+          number: cards.number,
+          title: cards.title,
+          column_id: cards.column_id,
+          archived: cards.archived,
+          role: columns.role,
+        })
+        .from(cards)
+        .innerJoin(columns, eq(columns.id, cards.column_id))
+        .where(
+          and(
+            eq(cards.project_id, projectId),
+            'ids' in by
+              ? inArray(cards.id, [...by.ids])
+              : sql`EXISTS (SELECT 1 FROM json_each(${cards.depends_on}) WHERE value = ${by.dependsOn})`,
+          ),
+        )
+        .orderBy(asc(cards.sort), asc(cards.id))
+        .all();
     },
     findByNumber: (projectId: string, number: number) =>
       base.findOne(and(eq(cards.project_id, projectId), eq(cards.number, number))),

@@ -7,6 +7,7 @@ import { cards } from '../schema/cards.ts';
 import { projects } from '../schema/projects.ts';
 import { runs } from '../schema/runs.ts';
 import { likeAny } from './like.ts';
+import { ftsPhrase, runTextMatches } from './search.ts';
 import { crud } from './crud.ts';
 
 /** Conditions of a paged run listing; unset fields do not filter. */
@@ -166,18 +167,25 @@ export function runRepository(db: Db) {
       ];
       if (filter.q) {
         const ref = sql`upper(${projects.slug}) || '-' || ${cards.number}`;
-        const text = sql`json_extract(${runEvents.payload}, '$.text')`;
-        where.push(
-          sql`(${likeAny(
-            filter.q,
-            ref,
-            sql`${cards.title}`,
-            sql`${runs.executor}`,
-            sql`${runs.model}`,
-            sql`${runs.status}`,
-            sql`json_extract(${runs.result}, '$.summary')`,
-          )} OR EXISTS (SELECT 1 FROM ${runEvents} WHERE ${runEvents.run_id} = ${runs.id} AND ${runEvents.type} = 'message' AND (${likeAny(filter.q, text)})))`,
-        );
+        const phrase = ftsPhrase(filter.q);
+        const fields = [
+          ref,
+          sql`${cards.title}`,
+          sql`${runs.executor}`,
+          sql`${runs.model}`,
+          sql`${runs.status}`,
+        ];
+        if (phrase) {
+          where.push(
+            sql`(${likeAny(filter.q, ...fields)} OR ${runs.id} IN ${runTextMatches(phrase)})`,
+          );
+        } else {
+          // Too short for the trigram index: scan summaries and messages.
+          const text = sql`json_extract(${runEvents.payload}, '$.text')`;
+          where.push(
+            sql`(${likeAny(filter.q, ...fields, sql`json_extract(${runs.result}, '$.summary')`)} OR EXISTS (SELECT 1 FROM ${runEvents} WHERE ${runEvents.run_id} = ${runs.id} AND ${runEvents.type} = 'message' AND (${likeAny(filter.q, text)})))`,
+          );
+        }
       }
       const found = db
         .select({

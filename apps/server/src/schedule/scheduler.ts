@@ -27,7 +27,7 @@ export const CATCH_UP_KEY = 'schedule_catch_up';
 export const LATE_MS = 5 * 60_000;
 
 export function catchUp(ctx: AppContext): boolean {
-  return ctx.repos.settings.list().find((s) => s.key === CATCH_UP_KEY)?.value !== false;
+  return ctx.repos.settings.findByKey(CATCH_UP_KEY)?.value !== false;
 }
 
 export class Scheduler {

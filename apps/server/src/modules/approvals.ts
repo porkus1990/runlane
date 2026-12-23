@@ -2,15 +2,23 @@
  * Approval API (AP 3.1): list and decide, the gate for the plugin gateway, and the expiry clock.
  * Deciding needs a browser session: no token, least of all one an agent can reach, may approve.
  */
-import { visible, projectRole } from '../auth/access.ts';
+import { projectRole } from '../auth/access.ts';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { approvalStatusSchema, idSchema, type Approval } from '@runlane/shared';
+import {
+  approvalStatusSchema,
+  idSchema,
+  type Approval,
+  type Card,
+  type Project,
+  type Run,
+} from '@runlane/shared';
 import { createApprovalService, decisionSchema, gateRequestSchema } from '../approvals/service.ts';
 import { fourEyesState } from '../approvals/four-eyes.ts';
 import { TTL_KEY, ttlHours, ttlSchema } from '../approvals/store.ts';
 import { actorOf } from '../auth/guard.ts';
 import { cardRef, findCard } from '../board/common.ts';
+import { visibleProjects } from '../board/listing.ts';
 import { AppError, parse } from '../errors.ts';
 import { runOfToken } from '../mcp/access.ts';
 import { GATE_PATH, runService, runSummary } from '../runs/service.ts';
@@ -51,9 +59,13 @@ const approvals: FastifyPluginAsync = async (app) => {
   app.addHook('preClose', async () => clearInterval(timer));
 
   /** The approval with its card; `paused`: expired while its run still waits. */
-  const view = (approval: Approval, request?: FastifyRequest) => {
-    const { card, project } = findCard(ctx, approval.card_id);
-    const run = ctx.repos.runs.get(approval.run_id);
+  const present = (
+    approval: Approval,
+    card: Card,
+    project: Project,
+    run: Run | undefined,
+    request?: FastifyRequest,
+  ) => {
     return {
       ...approval,
       can_decide:
@@ -71,17 +83,23 @@ const approvals: FastifyPluginAsync = async (app) => {
     };
   };
 
+  const view = (approval: Approval, request?: FastifyRequest) => {
+    const { card, project } = findCard(ctx, approval.card_id);
+    return present(approval, card, project, ctx.repos.runs.get(approval.run_id), request);
+  };
+
   app.get('/api/approvals', async (request) => {
     const { status, card, open, limit } = parse(listSchema, request.query);
     const cardId = card === undefined ? undefined : findCard(ctx, card).card.id;
     const found = ctx.repos.approvals
-      .list()
-      .filter((a) => visible(ctx, request.auth, ctx.repos.cards.get(a.card_id)?.project_id ?? null))
-      .sort((a, b) => b.id.localeCompare(a.id))
-      .filter((a) => (!status || a.status === status) && (!cardId || a.card_id === cardId))
-      .map((a) => view(a, request))
-      .filter((a) => !open || a.status === 'pending' || a.paused)
-      .slice(0, limit);
+      .page({
+        status,
+        card_id: cardId,
+        open: !!open,
+        visible_projects: visibleProjects(ctx, request.auth),
+        limit,
+      })
+      .map((row) => present(row.approval, row.card, row.project, row.run, request));
     return { approvals: found };
   });
 

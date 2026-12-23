@@ -18,7 +18,7 @@ export type NewProjectDefaults = z.infer<typeof defaultsSchema>;
 export const DEFAULTS_KEY = 'new_project_defaults';
 
 export function newProjectDefaults(ctx: AppContext): NewProjectDefaults {
-  const stored = ctx.repos.settings.list().find((s) => s.key === DEFAULTS_KEY)?.value;
+  const stored = ctx.repos.settings.findByKey(DEFAULTS_KEY)?.value;
   return defaultsSchema.safeParse(stored ?? {}).data ?? defaultsSchema.parse({});
 }
 

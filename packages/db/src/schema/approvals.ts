@@ -22,5 +22,9 @@ export const approvals = sqliteTable(
     note: text(),
     expires_at: text(),
   },
-  (t) => [index('approvals_status').on(t.status)],
+  (t) => [
+    index('approvals_status').on(t.status),
+    index('approvals_run').on(t.run_id),
+    index('approvals_card').on(t.card_id),
+  ],
 );

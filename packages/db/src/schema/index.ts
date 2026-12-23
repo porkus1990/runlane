@@ -9,6 +9,7 @@ export * from './card-events.ts';
 export * from './cards.ts';
 export * from './columns.ts';
 export * from './connections.ts';
+export * from './event-marks.ts';
 export * from './jobs.ts';
 export * from './login-attempts.ts';
 export * from './notification-deliveries.ts';

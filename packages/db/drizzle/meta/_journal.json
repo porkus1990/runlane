@@ -57,6 +57,13 @@
       "when": 1798045465758,
       "tag": "0007_shared_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798047681080,
+      "tag": "0008_search_marks",
+      "breakpoints": true
     }
   ]
 }

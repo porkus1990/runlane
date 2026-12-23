@@ -17,6 +17,7 @@ export const RETENTION_KEYS = [
   'notification_deliveries',
   'sync_runs',
   'sync_conflicts',
+  'event_marks',
   'attachment_files',
   'attachment_rows',
 ] as const;
@@ -46,6 +47,7 @@ const empty = (): RetentionCounts => ({
   notification_deliveries: 0,
   sync_runs: 0,
   sync_conflicts: 0,
+  event_marks: 0,
   attachment_files: 0,
   attachment_rows: 0,
 });
@@ -84,6 +86,7 @@ export function createRetention(ctx: AppContext, options: RetentionOptions) {
       if (key === 'runs') counts.run_events += repo.countEventsOfExpiredRuns(before);
     }
     counts.sessions = repo.count('sessions', new Date(now()).toISOString());
+    counts.event_marks = ctx.repos.eventMarks.countExpired(new Date(now()).toISOString());
     for (const { statuses, before } of deliveryPeriods()) {
       counts.notification_deliveries += ctx.repos.notificationDeliveries.countExpired(
         statuses,
@@ -167,6 +170,14 @@ export function createRetention(ctx: AppContext, options: RetentionOptions) {
       await attempt('sessions', async () => {
         const at = new Date(now()).toISOString();
         deleted.sessions += await loop(() => repo.deleteBatch('sessions', at, batch), deadline);
+      });
+      // Expired marks of processed webhook and Stripe events.
+      await attempt('event_marks', async () => {
+        const at = new Date(now()).toISOString();
+        deleted.event_marks += await loop(
+          () => ctx.repos.eventMarks.deleteExpired(at, batch),
+          deadline,
+        );
       });
       await attempt('notification_deliveries', async () => {
         for (const { statuses, before } of deliveryPeriods()) {
