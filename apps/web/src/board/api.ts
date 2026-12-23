@@ -82,6 +82,9 @@ const refresh = (client: QueryClient) =>
     [['board'], ['card'], ['projects']].map((queryKey) => client.invalidateQueries({ queryKey })),
   );
 
+/** A change plus the values it is based on; the server refuses it if those are outdated. */
+export type CardPatch = CardUpdate & { expected?: Record<string, unknown> };
+
 export function useUpdateCard(ref: string) {
   const client = useQueryClient();
   return useMutation({
@@ -90,8 +93,8 @@ export function useUpdateCard(ref: string) {
     scope: { id: `card:${ref}` },
     // A short gap in the network (phone) must not cost the typed text.
     retry: (count, error) => count < 3 && error instanceof ApiRequestError && error.status === 0,
-    mutationFn: (patch: CardUpdate) => api(`/cards/${ref}`, { method: 'PATCH', body: patch }),
-    onMutate: (patch) => {
+    mutationFn: (patch: CardPatch) => api(`/cards/${ref}`, { method: 'PATCH', body: patch }),
+    onMutate: ({ expected: _expected, ...patch }) => {
       const card = client.getQueryData<CardDetail>(cardQuery(ref).queryKey)?.card;
       const before = card
         ? Object.fromEntries(Object.keys(patch).map((key) => [key, card[key as keyof ApiCard]]))

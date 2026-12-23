@@ -3,7 +3,7 @@
  * The typed text is only given up once the server confirmed it.
  */
 import { useEffect, useRef, useState } from 'react';
-import { readDraft, removeDraft, writeDraft } from '../lib/draft-store.ts';
+import { onDraftReset, readDraft, removeDraft, writeDraft } from '../lib/draft-store.ts';
 
 /** `base` is the value the text was typed on. A returned promise confirms or refuses the save. */
 export type SaveDraft = (next: string, base: string) => unknown;
@@ -69,6 +69,15 @@ export function useDraft(value: string, save: SaveDraft, storageKey?: string) {
     const flush = commitRef.current;
     return () => flush();
   }, []);
+
+  useEffect(() => {
+    if (!storageKey) return;
+    return onDraftReset(storageKey, (text) => {
+      const next = { base: text, draft: text, sent: null, failed: false };
+      latest.current = { ...latest.current, state: next };
+      setState(next);
+    });
+  }, [storageKey]);
 
   const set = (draft: string) => {
     const next = { ...latest.current.state, draft };

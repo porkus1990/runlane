@@ -230,5 +230,32 @@
     "unsaved": "Not saved yet",
     "save": "Save draft",
     "discard": "Discard draft"
+  },
+  "conflict": {
+    "title": "{{field}}: changed meanwhile",
+    "hint": "Somebody else (a person, an agent or the sync) changed this field. Nothing was overwritten.",
+    "mine": "Your version",
+    "theirs": "Current version",
+    "keepMine": "Save mine",
+    "keepTheirs": "Keep current",
+    "merge": "Merge",
+    "merged": "Merged text",
+    "saveMerged": "Save merged text",
+    "empty": "(empty)",
+    "fields": {
+      "title": "Title",
+      "body": "Description",
+      "acceptance": "Acceptance criteria",
+      "labels": "Labels",
+      "priority": "Priority",
+      "due_at": "Due",
+      "assignee": "Assignee",
+      "depends_on": "Dependencies",
+      "schedule": "Schedule",
+      "kind": "Type",
+      "custom_kind": "Type",
+      "fields": "Project details",
+      "archived": "Archive"
+    }
   }
 }

@@ -8,13 +8,22 @@ const valueOf = (control: Control) =>
     ? String(control.checked)
     : control.value;
 
-/** Search boxes hold nothing worth keeping; persisted fields survive on their own. */
-const tracked = (target: EventTarget | null): target is Control =>
-  (target instanceof HTMLInputElement ||
+/**
+ * Typed text, and any field of a form that waits for its button. A select or checkbox outside a
+ * form applies at once, search boxes hold nothing worth keeping, persisted fields survive.
+ */
+const tracked = (target: EventTarget | null): target is Control => {
+  const control =
+    target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement) &&
-  !(target instanceof HTMLInputElement && target.type === 'search') &&
-  !target.hasAttribute('data-persisted');
+    target instanceof HTMLSelectElement;
+  if (!control || target.type === 'search' || target.hasAttribute('data-persisted')) return false;
+  return (
+    !!target.closest('form') ||
+    target instanceof HTMLTextAreaElement ||
+    (target instanceof HTMLInputElement && !['checkbox', 'radio'].includes(target.type))
+  );
+};
 
 /** Returns a check: is there a changed, still shown field inside `root`? */
 export function useUnsavedInput(root: RefObject<HTMLElement | null>): () => boolean {

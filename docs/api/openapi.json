@@ -2856,7 +2856,7 @@
         "tags": [
           "cards"
         ],
-        "summary": "Change a card",
+        "summary": "Change a card. With `expected` (version and base values) an outdated change is refused with 409 `board.card_changed`",
         "description": "Rolle: Projektrolle Entwickler oder Leitung.",
         "x-runlane-class": "develop",
         "parameters": [
@@ -3129,6 +3129,30 @@
                   },
                   "archived": {
                     "type": "boolean"
+                  },
+                  "expected": {
+                    "type": "object",
+                    "properties": {
+                      "updated_at": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "title": {},
+                      "body": {},
+                      "kind": {},
+                      "custom_kind": {},
+                      "fields": {},
+                      "priority": {},
+                      "labels": {},
+                      "assignee": {},
+                      "agent_config": {},
+                      "acceptance": {},
+                      "depends_on": {},
+                      "schedule": {},
+                      "due_at": {},
+                      "archived": {}
+                    },
+                    "additionalProperties": false
                   }
                 }
               }

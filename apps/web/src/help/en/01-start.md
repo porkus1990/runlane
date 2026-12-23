@@ -63,3 +63,7 @@ In a card, splitting into tasks uses unchecked checklist items or a suggested se
 ## Unsaved input
 
 If saving fails, the text stays in the field, marked as not saved yet. Save it again or discard it. Comments are kept per card until they arrived, as long as the browser tab stays open.
+
+## Changes at the same time
+
+If another person, an agent or the sync changed the same field while you edited it, you see both versions and pick one or merge them. Changes of other fields go through without a question.

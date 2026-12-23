@@ -230,5 +230,32 @@
     "unsaved": "Noch nicht gespeichert",
     "save": "Entwurf speichern",
     "discard": "Entwurf verwerfen"
+  },
+  "conflict": {
+    "title": "{{field}}: gleichzeitig geändert",
+    "hint": "Jemand anderes (Person, Agent oder Abgleich) hat dieses Feld inzwischen geändert. Nichts wurde überschrieben.",
+    "mine": "Deine Fassung",
+    "theirs": "Aktueller Stand",
+    "keepMine": "Meine speichern",
+    "keepTheirs": "Aktuellen behalten",
+    "merge": "Zusammenführen",
+    "merged": "Zusammengeführter Text",
+    "saveMerged": "Zusammenführung speichern",
+    "empty": "(leer)",
+    "fields": {
+      "title": "Titel",
+      "body": "Beschreibung",
+      "acceptance": "Akzeptanzkriterien",
+      "labels": "Labels",
+      "priority": "Priorität",
+      "due_at": "Fällig",
+      "assignee": "Zuständig",
+      "depends_on": "Abhängigkeiten",
+      "schedule": "Zeitplan",
+      "kind": "Typ",
+      "custom_kind": "Typ",
+      "fields": "Projektangaben",
+      "archived": "Archiv"
+    }
   }
 }

@@ -46,6 +46,21 @@ export function removeDraft(key: string): void {
   }
 }
 
+type Reset = (text: string) => void;
+const listeners = new Map<string, Set<Reset>>();
+
+/** Lets a mounted field follow a decision taken elsewhere, e.g. in the conflict view. */
+export function onDraftReset(key: string, listener: Reset): () => void {
+  const set = listeners.get(key) ?? new Set<Reset>();
+  listeners.set(key, set.add(listener));
+  return () => void set.delete(listener);
+}
+
+export function resetDraft(key: string, text: string): void {
+  removeDraft(key);
+  listeners.get(key)?.forEach((listener) => listener(text));
+}
+
 /** On sign-out nothing typed may stay behind for the next user of this tab. */
 export function clearDrafts(): void {
   const store = storage();

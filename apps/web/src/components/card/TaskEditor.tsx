@@ -3,12 +3,14 @@ import { Split } from './Split.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { CardApprovals } from '../approvals/CardApprovals.tsx';
-import { useUpdateAgentConfig, useUpdateCard } from '../../board/api.ts';
+import { useUpdateAgentConfig } from '../../board/api.ts';
+import { useCardSave } from './useCardSave.ts';
+import { ConflictView } from './ConflictView.tsx';
 import type { BoardData, CardDetail } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
 import { cardRunsQuery } from '../../runs/api.ts';
-import { isFinalStatus, type CardUpdate } from '@runlane/shared';
+import { isFinalStatus } from '@runlane/shared';
 import { MarkdownEditor, MarkdownView } from '../MarkdownEditor.tsx';
 import { PluginSlot } from '../plugins/PluginSlot.tsx';
 import { AgentSettings } from './AgentSettings.tsx';
@@ -50,7 +52,7 @@ export function TaskEditor({
   const returning = useReviewReturn();
   const [tab, setTab] = useState(returning ? 1 : 0);
   const { waiting, question } = useQuestion(detail);
-  const update = useUpdateCard(card.ref);
+  const { save, error: saveError, conflicts, resolve } = useCardSave(card);
   const agent = useUpdateAgentConfig(card.ref);
   const runs = useQuery(cardRunsQuery(card.ref));
   const latest = runs.data?.runs.at(-1);
@@ -60,18 +62,12 @@ export function TaskEditor({
   // Lead and owner are not bound by the project limits (HS-5).
   const limits = rights.manage ? undefined : (board.project.defaults.limits ?? undefined);
   const mayPlan = rights.manage || board.project.defaults.limits?.allow_schedule !== false;
-  const save = (patch: CardUpdate) => {
-    const saved = update.mutateAsync(patch);
-    // Failures show in `update.error`; drafts listen to the promise and keep their text.
-    saved.catch(() => undefined);
-    return saved;
-  };
   const saveAgent = (patch: Record<string, unknown>) => {
     const saved = agent.mutateAsync(patch);
     saved.catch(() => undefined);
     return saved;
   };
-  const error = update.error ?? agent.error;
+  const error = saveError ?? agent.error;
   const scheduleKey = JSON.stringify(card.schedule);
   const cost = runs.data?.cost;
   const names = [t('drawer.overview'), t('runs:list.title'), t('drawer.activity')];
@@ -124,6 +120,9 @@ export function TaskEditor({
             </p>
           )}
           {runs.error && <Recovery error={runs.error} />}
+          {conflicts.map((conflict) => (
+            <ConflictView key={conflict.field} conflict={conflict} onResolve={resolve} />
+          ))}
           <div className="tk-layout">
             <div className="tk-main">
               {!readOnly && (waiting || question) && (
@@ -174,14 +173,14 @@ export function TaskEditor({
                         label={t('body')}
                         draftKey={card.id + ':body'}
                         value={card.body}
-                        onSave={(body) => save({ body })}
+                        onSave={(body, base) => save({ body }, { body: base })}
                         compact
                       />
                       <MarkdownEditor
                         label={t('acceptance')}
                         draftKey={card.id + ':acceptance'}
                         value={card.acceptance}
-                        onSave={(acceptance) => save({ acceptance })}
+                        onSave={(acceptance, base) => save({ acceptance }, { acceptance: base })}
                         compact
                         checklist
                       />
@@ -257,7 +256,18 @@ export function TaskEditor({
                         draftKey={card.id + ':due'}
                         type="datetime-local"
                         value={card.due_at ? toLocalInput(card.due_at) : ''}
-                        onSave={(value) => save({ due_at: fromLocalInput(value) })}
+                        onSave={(value, base) =>
+                          save(
+                            { due_at: fromLocalInput(value) },
+                            // The field drops seconds; an unchanged value stays exact.
+                            {
+                              due_at:
+                                card.due_at && toLocalInput(card.due_at) === base
+                                  ? card.due_at
+                                  : fromLocalInput(base),
+                            },
+                          )
+                        }
                       />
                       <Section title={t('agent.title')}>
                         <AgentSettings
@@ -274,7 +284,7 @@ export function TaskEditor({
                           <ScheduleFields
                             key={scheduleKey}
                             schedule={card.schedule}
-                            onSave={(schedule) => save({ schedule })}
+                            onSave={(schedule) => void save({ schedule }).catch(() => undefined)}
                           />
                         ) : (
                           <p className="text-sm text-muted">{t('schedule.leadOnly')}</p>
@@ -285,14 +295,16 @@ export function TaskEditor({
                         <Dependencies
                           detail={detail}
                           board={board}
-                          onSave={(depends_on) => save({ depends_on })}
+                          onSave={(depends_on) => void save({ depends_on }).catch(() => undefined)}
                           onOpen={onOpen}
                         />
                       </Section>
 
                       <Button
                         variant="secondary"
-                        onClick={() => save({ archived: !card.archived })}
+                        onClick={() =>
+                          void save({ archived: !card.archived }).catch(() => undefined)
+                        }
                       >
                         {card.archived ? t('restore') : t('archive')}
                       </Button>

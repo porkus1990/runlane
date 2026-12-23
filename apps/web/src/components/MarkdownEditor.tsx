@@ -203,6 +203,7 @@ export function MarkdownEditor({
             id={id}
             ref={area}
             autoFocus
+            data-persisted={draftKey ? true : undefined}
             rows={8}
             value={draft.value}
             onChange={(event) => draft.set(event.target.value)}

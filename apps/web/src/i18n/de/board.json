@@ -19,6 +19,7 @@
     "last_column": "Die letzte Spalte kann nicht gelöscht werden.",
     "column_not_empty": "In der Spalte liegen noch Karten.",
     "invalid_neighbor": "Das Board hat sich geändert. Bitte verschiebe die Karte noch einmal.",
+    "card_changed": "Die Karte wurde inzwischen geändert.",
     "card_archived": "Die Karte ist archiviert. Stelle sie zuerst wieder her.",
     "invalid_dependency": "Eine Karte kann nur auf andere Karten desselben Projekts warten.",
     "dependency_cycle": "So würden die Karten gegenseitig aufeinander warten.",

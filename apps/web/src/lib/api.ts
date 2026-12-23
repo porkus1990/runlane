@@ -5,14 +5,17 @@ import type { TFunction } from 'i18next';
 export class ApiRequestError extends Error {
   status: number;
   code: string;
+  /** Extra data of the refusal, e.g. the current card after a conflict. */
+  details: unknown;
 
-  constructor(status: number, code: string) {
+  constructor(status: number, code: string, details?: unknown) {
     const safeCode = /^[a-z][a-z0-9_-]{0,48}\.[a-z][a-z0-9_-]{0,48}$/.test(code)
       ? code
       : 'common.unknown';
     super(safeCode);
     this.status = status;
     this.code = safeCode;
+    this.details = details;
   }
 }
 
@@ -51,6 +54,7 @@ export async function api<T>(
     throw new ApiRequestError(
       response.status,
       parsed?.success ? parsed.data.error.code : 'common.unknown',
+      parsed?.success ? parsed.data.error.details : undefined,
     );
   }
   return data as T;

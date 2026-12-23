@@ -104,3 +104,37 @@ test('an error with loaded data shows a banner above the board, not an error pag
   await expect(page.getByRole('alert').first()).toBeVisible({ timeout: 15_000 });
   await expect(tile.first()).toBeVisible();
 });
+
+test('a change made meanwhile is shown next to yours and can be merged', async ({ page }) => {
+  const card = await seed(page, 'clash');
+  await page.goto('/projects/clash/' + card.ref);
+  const panel = await editBody(page, 'Mein Text');
+  // An agent or the sync changes the same field while the text is being typed.
+  await page.request.patch('/api/cards/' + card.ref, { data: { body: 'Text vom Agenten' } });
+  await panel.getByRole('tab', { name: 'Aktivität' }).focus();
+  const view = panel.getByRole('alert', { name: 'Beschreibung: gleichzeitig geändert' });
+  await expect(view.getByRole('figure', { name: 'Deine Fassung' })).toContainText('Mein Text');
+  await expect(view.getByRole('figure', { name: 'Aktueller Stand' })).toContainText(
+    'Text vom Agenten',
+  );
+  await view.getByRole('button', { name: 'Zusammenführen' }).click();
+  await view.getByLabel('Zusammengeführter Text').fill('Beides zusammen');
+  await view.getByRole('button', { name: 'Zusammenführung speichern' }).click();
+  await expect(view).toHaveCount(0);
+  await expect(panel.getByText('Noch nicht gespeichert')).toHaveCount(0);
+  const read = async () =>
+    (await (await page.request.get('/api/cards/' + card.ref)).json()).card.body;
+  await expect.poll(read).toBe('Beides zusammen');
+});
+
+test('a change of another field goes through without a question', async ({ page }) => {
+  const card = await seed(page, 'apart');
+  await page.goto('/projects/apart/' + card.ref);
+  const panel = await editBody(page, 'Mein Text');
+  await page.request.patch('/api/cards/' + card.ref, { data: { title: 'Neuer Titel' } });
+  await panel.getByRole('tab', { name: 'Aktivität' }).focus();
+  await expect
+    .poll(async () => (await (await page.request.get('/api/cards/' + card.ref)).json()).card)
+    .toMatchObject({ title: 'Neuer Titel', body: 'Mein Text' });
+  await expect(panel.locator('.conflict')).toHaveCount(0);
+});

@@ -62,3 +62,7 @@ Startet die Karte nicht, prüfe unter [System](/system) die Hinweise und unter [
 ## Ungespeicherte Eingaben
 
 Klappt das Speichern nicht, bleibt der Text im Feld mit dem Hinweis „Noch nicht gespeichert“. Speichere ihn erneut oder verwirf ihn. Kommentare bleiben je Karte erhalten, bis sie angekommen sind, solange der Browser-Tab offen ist.
+
+## Gleichzeitige Änderungen
+
+Hat ein anderer Mensch, ein Agent oder der Abgleich dasselbe Feld geändert, während du es bearbeitet hast, siehst du beide Fassungen und wählst eine oder führst sie zusammen. Änderungen an anderen Feldern gehen ohne Rückfrage durch.

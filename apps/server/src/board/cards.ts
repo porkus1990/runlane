@@ -25,7 +25,7 @@ import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { checkSchedule } from '../schedule/cron.ts';
 import { apiCard, findCard, sortFor, type ApiCard } from './common.ts';
-import type { Position } from './schemas.ts';
+import type { ExpectedCard, Position } from './schemas.ts';
 
 /** Why a card changed its column; automation must ignore `column_deleted`. */
 export type MoveReason = 'move' | 'column_deleted';
@@ -178,6 +178,39 @@ export function moveCard(
   return result;
 }
 
+/** Equal as data: key order of stored JSON does not matter. */
+function sameValue(a: unknown, b: unknown): boolean {
+  const sorted = (value: unknown) =>
+    JSON.stringify(value ?? null, (_key, entry: unknown) =>
+      entry && typeof entry === 'object' && !Array.isArray(entry)
+        ? Object.fromEntries(Object.entries(entry).sort(([x], [y]) => (x < y ? -1 : 1)))
+        : entry,
+    );
+  return sorted(a) === sorted(b);
+}
+
+/**
+ * Refuses a change whose base is outdated: a changed field must still hold the value the caller
+ * read. Without that value only the version tells, so any change since then counts.
+ */
+function assertUnchanged(
+  project: Project,
+  current: Card,
+  values: CardUpdate,
+  expected: ExpectedCard,
+): void {
+  const outdated = expected.updated_at !== undefined && expected.updated_at !== current.updated_at;
+  const fields = (Object.keys(values) as (keyof CardUpdate)[]).filter((key) => {
+    if (sameValue(current[key], values[key])) return false;
+    return expected[key] === undefined ? outdated : !sameValue(current[key], expected[key]);
+  });
+  if (fields.length)
+    throw new AppError(409, 'board.card_changed', 'Die Karte wurde inzwischen geändert.', {
+      fields,
+      card: apiCard(project, current),
+    });
+}
+
 /** Changes fields of a card; `archived` archives or restores it. The column changes via `moveCard`. */
 export function updateCard(
   ctx: AppContext,
@@ -185,6 +218,7 @@ export function updateCard(
   patch: CardUpdate,
   actor: Actor,
   source?: NonNullable<Card['external_ref']>,
+  expected?: ExpectedCard,
 ): ApiCard {
   const { card, project } = findCard(ctx, cardId);
   const changed = Object.entries(patch).filter(
@@ -218,6 +252,8 @@ export function updateCard(
   const fields = changed.map(([key]) => key).filter((key) => key !== 'archived');
   if (relink) fields.push('external_ref');
   const updated = transaction(ctx, (repos) => {
+    // Read and write in one transaction: nothing can slip in between check and change.
+    if (expected) assertUnchanged(project, repos.cards.get(card.id)!, values, expected);
     if (values.depends_on) {
       values.depends_on = checkDependencies(repos, project.id, card.id, values.depends_on);
     }

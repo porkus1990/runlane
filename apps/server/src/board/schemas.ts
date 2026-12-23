@@ -4,6 +4,7 @@ import {
   cardCreateSchema,
   cardKindSchema,
   cardPrioritySchema,
+  cardUpdateSchema,
   columnCreateSchema,
   columnRoleSchema,
   gitProviderSchema,
@@ -22,6 +23,20 @@ export const projectPatchSchema = projectUpdateSchema;
 
 export const columnAddSchema = columnCreateSchema.extend(positionSchema.shape);
 export const cardAddSchema = cardCreateSchema.extend(positionSchema.shape);
+
+/**
+ * What the caller read before changing a card: the version and, per changed field, the value the
+ * change is based on. Optional, so that older clients keep working without the check.
+ */
+const expectedSchema = z.strictObject({
+  updated_at: z.string().max(40).optional(),
+  // Stored values are only compared, never written, so they are not validated again.
+  ...(Object.fromEntries(
+    Object.keys(cardUpdateSchema.shape).map((key) => [key, z.unknown().optional()]),
+  ) as Record<keyof typeof cardUpdateSchema.shape, z.ZodOptional<z.ZodUnknown>>),
+});
+export type ExpectedCard = z.output<typeof expectedSchema>;
+export const cardPatchSchema = cardUpdateSchema.extend({ expected: expectedSchema.optional() });
 
 export const columnDeleteQuerySchema = z.object({ move_to: idSchema.optional() });
 

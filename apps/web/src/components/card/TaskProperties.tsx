@@ -63,7 +63,7 @@ export function TaskProperties({
 }: {
   card: ApiCard;
   board: BoardData;
-  save: (patch: CardUpdate) => unknown;
+  save: (patch: CardUpdate, base?: CardUpdate) => Promise<unknown>;
 }) {
   const { t } = useTranslation('card');
   const me = useQuery(meQuery).data;
@@ -241,7 +241,7 @@ export function TaskProperties({
               hideLabel
               label={t('kind')}
               value={toKindValue(card)}
-              onChange={(e) => save(fromKindValue(e.target.value))}
+              onChange={(e) => void save(fromKindValue(e.target.value)).catch(() => undefined)}
             >
               {CARD_KINDS.map((k) => (
                 <option key={k} value={k}>
@@ -276,7 +276,9 @@ export function TaskProperties({
               hideLabel
               label={t('priority')}
               value={card.priority}
-              onChange={(e) => save({ priority: e.target.value as CardPriority })}
+              onChange={(e) =>
+                void save({ priority: e.target.value as CardPriority }).catch(() => undefined)
+              }
             >
               {CARD_PRIORITIES.map((p) => (
                 <option key={p} value={p}>
@@ -301,7 +303,9 @@ export function TaskProperties({
               hideLabel
               label={t('assignee')}
               value={card.assignee ?? ''}
-              onChange={(e) => save({ assignee: e.target.value || null })}
+              onChange={(e) =>
+                void save({ assignee: e.target.value || null }).catch(() => undefined)
+              }
             >
               <option value="">{t('nobody')}</option>
               <option value="agent:default">{t('actor.agent')}</option>
@@ -329,7 +333,7 @@ export function TaskProperties({
               label={t('labels')}
               placeholder={t('labelsHint')}
               value={card.labels.join(', ')}
-              onSave={(value) => save({ labels: toList(value) })}
+              onSave={(value, base) => save({ labels: toList(value) }, { labels: toList(base) })}
             />
           )}
         </div>

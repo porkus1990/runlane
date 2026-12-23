@@ -5,7 +5,6 @@ import { z } from 'zod';
 import {
   agentConfigSchema,
   cardMoveSchema,
-  cardUpdateSchema,
   commentCreateSchema,
   type Project,
 } from '@runlane/shared';
@@ -19,6 +18,7 @@ import { decodeCursor, encodeCursor, pageQuerySchema, visibleProjects } from '..
 import {
   cardAddSchema,
   cardListQuerySchema,
+  cardPatchSchema,
   toArchived,
   type CardListQuery,
 } from '../board/schemas.ts';
@@ -133,7 +133,7 @@ const cards: FastifyPluginAsync = async (app) => {
   });
 
   app.patch<Id>('/api/cards/:id', async (request) => {
-    const patch = parse(cardUpdateSchema, request.body);
+    const { expected, ...patch } = parse(cardPatchSchema, request.body);
     if (patch.agent_config || patch.schedule !== undefined) {
       const { card, project } = findCard(ctx, request.params.id);
       assertWithinLimits(ctx, request, project, card, {
@@ -155,7 +155,9 @@ const cards: FastifyPluginAsync = async (app) => {
         patch.agent_config.approval_level,
       );
     }
-    return { card: updateCard(ctx, request.params.id, patch, actorOf(request)) };
+    return {
+      card: updateCard(ctx, request.params.id, patch, actorOf(request), undefined, expected),
+    };
   });
 
   /**

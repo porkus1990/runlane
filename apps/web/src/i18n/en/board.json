@@ -19,6 +19,7 @@
     "last_column": "You cannot delete the last column.",
     "column_not_empty": "This column still contains cards.",
     "invalid_neighbor": "The board changed. Move the card again.",
+    "card_changed": "The card was changed in the meantime.",
     "card_archived": "The card is archived. Restore it first.",
     "invalid_dependency": "A card can only wait for cards in the same project.",
     "dependency_cycle": "This would create a circular dependency.",

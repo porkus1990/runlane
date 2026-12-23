@@ -1091,3 +1091,51 @@ body:has(.tk-drawer[open]) {
   color: inherit;
   cursor: pointer;
 }
+
+.conflict {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--color-warning);
+  border-radius: 12px;
+  background: var(--attention);
+  color: var(--color-text);
+}
+.conflict h3 {
+  font-weight: 600;
+}
+.conflict-versions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+.conflict figure {
+  min-width: 0;
+  margin: 0;
+}
+.conflict figcaption {
+  font-size: 12px;
+  font-weight: 600;
+}
+.conflict pre,
+.conflict textarea {
+  width: 100%;
+  max-height: 30dvh;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

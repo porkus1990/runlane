@@ -14,7 +14,6 @@ import {
   cardEventSchema,
   cardMoveSchema,
   cardSchema,
-  cardUpdateSchema,
   columnSchema,
   columnUpdateSchema,
   commentCreateSchema,
@@ -36,6 +35,7 @@ import {
 import {
   cardAddSchema,
   cardListQuerySchema,
+  cardPatchSchema,
   columnAddSchema,
   positionSchema,
 } from '../board/schemas.ts';
@@ -140,8 +140,9 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
     response: one('card', cardSchema, 201),
   },
   'PATCH /api/cards/:id': {
-    summary: 'Change a card',
-    body: cardUpdateSchema,
+    summary:
+      'Change a card. With `expected` (version and base values) an outdated change is refused with 409 `board.card_changed`',
+    body: cardPatchSchema,
     response: one('card', cardSchema),
   },
   'POST /api/cards/:id/move': {

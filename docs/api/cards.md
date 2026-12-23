@@ -10,7 +10,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `GET /api/projects/:id/cards` | Projektmitglied | Karten eines Projekts |
 | `POST /api/projects/:id/cards` | Entwicklung, Leitung | Karte anlegen (201); Obergrenzen des Projekts gelten für Entwicklung |
 | `GET /api/cards/:id` | Projektmitglied | Karte mit Kommentaren, Verlauf, Abhängigkeiten |
-| `PATCH /api/cards/:id` | Entwicklung, Leitung | Karte ändern (nur genannte Felder) |
+| `PATCH /api/cards/:id` | Entwicklung, Leitung | Karte ändern (nur genannte Felder); optional `expected`, siehe unten |
 | `PATCH /api/cards/:id/agent-config` | Entwicklung, Leitung | Agent-Einstellungen der Karte zusammenführen; `null` entfernt eine Einstellung |
 | `POST /api/cards/:id/move` | Entwicklung, Leitung | Karte in eine Spalte verschieben (`column_id`, `after_id`, `before_id`) |
 | `GET /api/cards/:id/comments` | Projektmitglied | Kommentare |
@@ -31,6 +31,14 @@ Fehler: `auth.required` (401), `auth.forbidden` (403), `common.not_found` (404),
 curl -H "Authorization: Bearer rl_beispiel" -H "Content-Type: application/json" \
   -d '{"title":"Login-Fehler beheben","column_id":"01JF0000000000000000000001"}' \
   https://run.example.org/api/v1/projects/01JF0000000000000000000002/cards
+```
+
+## Gleichzeitige Änderungen
+
+`PATCH /api/cards/:id` nimmt optional `expected` an: `updated_at` (gelesene Version) und je geändertem Feld den gelesenen Wert. Hat sich eines dieser Felder inzwischen geändert, antwortet der Server mit 409 `board.card_changed` und ändert nichts; `details.fields` nennt die Felder, `details.card` den aktuellen Stand. Andere Felder dürfen sich geändert haben. Nur `updated_at` ohne Feldwerte lehnt jede Änderung an einem veralteten Stand ab. Ohne `expected` wird wie bisher ungeprüft geschrieben.
+
+```json
+{ "body": "Neu", "expected": { "updated_at": "2026-01-01T10:00:00.000Z", "body": "Alt" } }
 ```
 
 Siehe auch [Board](board.md).
