@@ -19,6 +19,7 @@ import type { Card, Project, ProjectRepo } from '@runlane/shared';
 import { agentEnv } from './env.ts';
 import { exec } from './process.ts';
 import { acquireWorktreeLock, releaseWorktreeLock, worktreeLocked } from './worktree-lock.ts';
+import { trimTrailingSlashes } from './trim-slashes.ts';
 
 export interface Workspace {
   workdir: string;
@@ -60,7 +61,7 @@ export function kebab(text: string, max = 40): string {
 }
 
 export function branchName(project: Project, card: Card): string {
-  const prefix = (project.defaults.branch_prefix ?? 'runlane').replace(/\/+$/, '');
+  const prefix = trimTrailingSlashes(project.defaults.branch_prefix ?? 'runlane');
   const title = kebab(card.title);
   return `${prefix}/${project.slug}-${card.number}${title ? `-${title}` : ''}`;
 }

@@ -11,6 +11,17 @@ export const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 const optional = <T extends z.ZodType>(schema: T) =>
   z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
 
+/** Comma-separated names or addresses with an optional prefix length. Checked entry by entry, so in linear time. */
+function isProxyList(value: string): boolean {
+  return value.split(',').every((part) => {
+    const entry = part.trim();
+    if (['loopback', 'linklocal', 'uniquelocal'].includes(entry)) return true;
+    const [address = '', prefix, ...rest] = entry.split('/');
+    if (rest.length || (prefix !== undefined && !/^\d{1,3}$/.test(prefix))) return false;
+    return /^[0-9A-Fa-f.:]+$/.test(address) && /[.:]/.test(address);
+  });
+}
+
 /**
  * Keys are the preferred names. The deprecated `WERKBANK_<X>` alias is resolved by `aliasEnv`
  * before parsing, so the checks below are the same for both spellings. Example: `RUNLANE_PORT=4400`
@@ -65,13 +76,7 @@ const envSchema = z.object({
    * `linklocal`, `uniquelocal`. A mere number of hops is not accepted: Fastify ignores it, because
    * it cannot tell a proxy from a client that reaches the server directly.
    */
-  RUNLANE_TRUST_PROXY: optional(
-    z
-      .string()
-      .regex(
-        /^(loopback|linklocal|uniquelocal|[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*(\/\d{1,3})?)(\s*,\s*(loopback|linklocal|uniquelocal|[0-9A-Fa-f.:]*[.:][0-9A-Fa-f.:]*(\/\d{1,3})?))*$/,
-      ),
-  ),
+  RUNLANE_TRUST_PROXY: optional(z.string().refine(isProxyList, { error: 'Invalid proxy list' })),
   RUNLANE_DATA: optional(z.string()),
   RUNLANE_MASTER_KEY: optional(z.string()),
   /** `1`: the master key must come from the environment or a secret file, never from `master.key` next to the data. */

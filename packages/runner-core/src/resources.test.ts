@@ -65,10 +65,10 @@ describe('wrapAgentCommand', () => {
       'sh',
       '-c',
       'runlane-agent',
-      ['claude', '-p', 'a b'],
+      ['4096', '10', 'claude', '-p', 'a b'],
     ]);
-    expect(script).toContain('ulimit -n 4096');
-    expect(script).toContain('exec nice -n 10 "$@"');
+    // Limits are parameters, never part of the script text.
+    expect(script).not.toMatch(/4096|10/);
     expect(wrapped.warnings).toEqual([]);
   });
 
@@ -85,7 +85,7 @@ describe('wrapAgentCommand', () => {
       },
     );
     expect(wrapped.command).toBe('sh');
-    expect(wrapped.args).toEqual(['-c', 'exec nice -n 5 "$@"', 'runlane-agent', 'codex', 'run']);
+    expect(wrapped.args.slice(2)).toEqual(['runlane-agent', '', '5', 'codex', 'run']);
   });
 
   test('without systemd-run the memory limit degrades with a warning, the rest stays', () => {
@@ -98,7 +98,7 @@ describe('wrapAgentCommand', () => {
       systemdScope: () => false,
     });
     expect(wrapped.command).toBe('sh');
-    expect(wrapped.args.join(' ')).toContain('nice -n 5');
+    expect(wrapped.args.join(' ')).toContain('runlane-agent  5');
     expect(wrapped.warnings).toHaveLength(1);
     expect(wrapped.warnings[0]).toContain('RUNLANE_AGENT_MEMORY_MAX_MB');
     expect(wrapped.warnings[0]).toContain('systemd-run');

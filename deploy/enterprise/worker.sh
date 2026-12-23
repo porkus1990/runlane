@@ -58,6 +58,8 @@ secret_file(){
   fi
   mode=$(stat -c '%a' "$file")
   [[ $mode == 600 || $mode == 400 ]] || die "The $what file must have mode 0600 or 0400"
+  # The worker runs as UID 1000 without capabilities; with these modes only the owner can read the file.
+  [[ $(stat -c '%u' "$file") == 1000 ]] || die "The $what file must belong to UID 1000 (chown 1000 $file)"
   readlink -f "$file"
 }
 token_file=$(secret_file "$RUNLANE_WORKER_TOKEN_FILE" 'worker token')

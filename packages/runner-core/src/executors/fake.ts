@@ -47,7 +47,7 @@ export const fakeScriptSchema = z.object({
 });
 export type FakeScript = z.input<typeof fakeScriptSchema>;
 
-const FENCE = /```(?:runlane|werkbank)-fake\s*\n([\s\S]*?)\n```/;
+const FENCE = /```(?:runlane|werkbank)-fake[ \t\r]*\n([\s\S]*?)\n```/;
 
 async function loadScript(ctx: RunContext, fixed?: FakeScript) {
   const fence = FENCE.exec(ctx.prompt)?.[1];

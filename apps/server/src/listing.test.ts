@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { SESSION_COOKIE } from './auth/session.ts';
 import { hashToken } from './auth/tokens.ts';
+import { runService } from './runs/service.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
 
 const SLUGS = ['alpha', 'bravo', 'charlie', 'delta'];
@@ -44,6 +45,8 @@ async function walk(url: string, key: 'runs' | 'cards', auth: object = { cookies
 beforeAll(async () => {
   app = await createTestApp();
   owner = await loginOwner(app);
+  // The synthetic open runs have no runner. A tick would give up tens of thousands of them, one by one.
+  runService(app.ctx).sweep = () => {};
   const sqlite = app.ctx.db.$client;
   const columnOf: Record<string, string> = {};
   for (const slug of SLUGS) {
@@ -127,8 +130,7 @@ beforeAll(async () => {
   });
   boundToken = { authorization: 'Bearer ' + (token.json().secret as string) };
 }, 120_000);
-// Closing flushes a large write-ahead log (WAL); under heavy parallel load this can take over a minute.
-afterAll(() => app.close(), 180_000);
+afterAll(() => app.close(), 30_000);
 // Walking whole lists takes seconds, much more while other suites run in parallel.
 vi.setConfig({ testTimeout: 120_000 });
 

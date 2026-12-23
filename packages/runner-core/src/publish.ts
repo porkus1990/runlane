@@ -24,6 +24,7 @@ import {
   type Workspace,
 } from './worktrees.ts';
 import { restrictionOf } from './mcp.ts';
+import { trimTrailingSlashes } from './trim-slashes.ts';
 
 export interface PublishOptions {
   /** Address of the web app, for the link to the card in the pull request. */
@@ -146,7 +147,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         return { ...outcome, result };
       }
       const link = options.serverUrl
-        ? `${options.serverUrl.replace(/\/+$/, '')}/projects/${project.slug}/${ref}`
+        ? `${trimTrailingSlashes(options.serverUrl)}/projects/${project.slug}/${ref}`
         : null;
       const reader = providerFor(
         repo,

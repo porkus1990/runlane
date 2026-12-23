@@ -67,6 +67,8 @@ if(mode==='create'){
 JS
 }
 umask 077
+# worker.sh wants files of UID 1000; other accounts (CI) hand them over with sudo.
+own(){ [[ $(id -u) == 1000 ]] || sudo chown 1000 "$1"; }
 info=$(check create)
 printf '%s' "$(sed -n 's/.*"secret":"\([^"]*\)".*/\1/p' <<<"$info")" > "$workdir/token"
 other=$(sed -n 's/.*"other":"\([^"]*\)".*/\1/p' <<<"$info")
@@ -76,7 +78,7 @@ worker="$(dirname "$0")/worker.sh"
 if RUNLANE_WORKER_TOKEN_FILE="$workdir/missing" "$worker" 2>/dev/null; then echo 'worker started without a token' >&2; exit 1; fi
 chmod 644 "$workdir/token"
 if RUNLANE_WORKER_TOKEN_FILE="$workdir/token" "$worker" 2>/dev/null; then echo 'worker accepted a readable token file' >&2; exit 1; fi
-chmod 600 "$workdir/token"
+chmod 600 "$workdir/token"; own "$workdir/token"
 RUNLANE_WORKER_TOKEN_FILE="$workdir/token" timeout 70 "$worker"
 check verify "$other" "$intended"
 # The token is used up after the run finished: a second worker with it must fail.
@@ -88,7 +90,7 @@ check reuse "$other" "$intended"
 # ---- Part 2: operating profile ------------------------------------------------------------------------------
 reap="$(dirname "$0")/worker-reap.sh"
 bogus_server=http://unreachable:4317      # never answers: the worker keeps retrying until a limit stops it
-printf '%s' rlw_check_not_a_real_token > "$workdir/token2"; chmod 600 "$workdir/token2"
+printf '%s' rlw_check_not_a_real_token > "$workdir/token2"; chmod 600 "$workdir/token2"; own "$workdir/token2"
 export RUNLANE_WORKER_TOKEN_FILE="$workdir/token2"
 fails=()
 expect_fail(){ # description, expected message pattern, command...
@@ -177,7 +179,7 @@ fi
 printf '%s' '{"synthetic":"credentials"}' > "$workdir/agent.json"; chmod 644 "$workdir/agent.json"
 expect_fail 'readable agent credentials must be refused' 'agent credentials' \
   env RUNLANE_SERVER=$bogus_server RUNLANE_WORKER_AGENT_AUTH_FILE="$workdir/agent.json" "$worker"
-chmod 600 "$workdir/agent.json"
+chmod 600 "$workdir/agent.json"; own "$workdir/agent.json"
 RUNLANE_SERVER=$bogus_server RUNLANE_WORKER_MAX_SECONDS=15 RUNLANE_WORKER_RUN_ID=check-agent RUNLANE_WORKER_AGENT_AUTH_FILE="$workdir/agent.json" "$worker" >"$workdir/agent.log" 2>&1 &
 agent_pid=$!
 if wait_container runlane-worker-check-agent; then

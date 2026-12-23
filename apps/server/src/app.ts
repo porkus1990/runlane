@@ -179,6 +179,13 @@ export async function buildApp({
     );
   });
   app.addHook('onClose', async () => httpMetrics.close());
+  // `forceCloseConnections: 'idle'` looks only once. A connection whose last answer goes out after that
+  // would keep the server open until the client hangs up.
+  app.addHook('preClose', async () => {
+    const timer = setInterval(() => app.server.closeIdleConnections(), 100);
+    app.server.once('close', () => clearInterval(timer));
+    timer.unref();
+  });
   app.addHook('onRequest', async (request) => guard(ctx, request));
   app.addHook('preHandler', async (request) => recheckAccess(ctx, request));
   // Only over https: browsers ignore it on http, and the header must not promise TLS that is absent.

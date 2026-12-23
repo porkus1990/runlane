@@ -75,6 +75,14 @@ export function resetScopeProbe(): void {
   scopeProbe = undefined;
 }
 
+/** Fixed text: limits, command and arguments only arrive as positional parameters. */
+const LIMIT_SCRIPT = [
+  'nofile=$1; nice=$2; shift 2',
+  'if [ -n "$nofile" ]; then ulimit -n "$nofile" || echo "runlane: ulimit -n failed" >&2; fi',
+  'if [ -n "$nice" ]; then exec nice -n "$nice" "$@"; fi',
+  'exec "$@"',
+].join('\n');
+
 export function wrapAgentCommand(
   command: string,
   args: string[],
@@ -95,15 +103,16 @@ export function wrapAgentCommand(
   let outerCommand = command;
   let outerArgs = args;
   if (limits.nice !== null || limits.nofile !== null) {
-    // Numbers are validated integers, so they are safe inside the script.
-    const script = [
-      limits.nofile === null
-        ? ''
-        : `ulimit -n ${limits.nofile} || echo "runlane: ulimit -n failed" >&2; `,
-      limits.nice === null ? 'exec "$@"' : `exec nice -n ${limits.nice} "$@"`,
-    ].join('');
     outerCommand = 'sh';
-    outerArgs = ['-c', script, 'runlane-agent', command, ...args];
+    outerArgs = [
+      '-c',
+      LIMIT_SCRIPT,
+      'runlane-agent',
+      limits.nofile === null ? '' : String(limits.nofile),
+      limits.nice === null ? '' : String(limits.nice),
+      command,
+      ...args,
+    ];
   }
 
   if (limits.memoryMaxMb !== null) {

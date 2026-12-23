@@ -1,4 +1,6 @@
 /** Orderly shutdown (HO-2): runs of the embedded runner, streams, time limit, second signal. */
+import { Agent, get } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -183,6 +185,36 @@ describe('streams', () => {
 });
 
 describe('configuration', () => {
+  test('a connection that becomes idle while closing does not hold up the server', async () => {
+    let release = () => {};
+    let arrived = () => {};
+    const inside = new Promise<void>((done) => (arrived = done));
+    app.server.removeAllListeners('request');
+    app.server.on('request', (_request, response) => {
+      // Headers go out before the shutdown starts, so the answer cannot say `Connection: close`.
+      response.writeHead(200, { 'content-length': '2' });
+      response.write('o');
+      release = () => response.end('k');
+      arrived();
+    });
+    await app.listen({ port: 0, host: '127.0.0.1' });
+    const { port } = app.server.address() as AddressInfo;
+    const agent = new Agent({ keepAlive: true });
+    const done = new Promise<void>((resolve) => {
+      get({ port, host: '127.0.0.1', path: '/slow', agent }, (answer) => {
+        answer.resume().on('end', resolve);
+      });
+    });
+    await inside;
+    const started = Date.now();
+    const closed = app.close();
+    setTimeout(release, 200);
+    await done;
+    await closed;
+    expect(Date.now() - started).toBeLessThan(2000);
+    agent.destroy();
+  });
+
   test('the shutdown limit defaults to 25 seconds and accepts 5 to 120', async () => {
     const { loadConfig } = await import('./config.ts');
     expect(loadConfig({}).shutdownTimeoutSeconds).toBe(25);
