@@ -88,11 +88,13 @@ export function announce(ctx: AppContext, type: ApprovalNotice['type'], approval
     project_id: project.id,
     data: { approval_id: approval.id, card_ref: notice.card_ref, status: approval.status },
   });
-  for (const listener of listeners.get(ctx) ?? []) {
-    try {
-      listener(notice);
-    } catch {
-      // A broken notification channel must not hold up the run.
+  ctx.events.defer(() => {
+    for (const listener of listeners.get(ctx) ?? []) {
+      try {
+        listener(notice);
+      } catch {
+        // A broken notification channel must not hold up the run.
+      }
     }
-  }
+  });
 }

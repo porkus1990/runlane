@@ -16,6 +16,7 @@ import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import { runService } from '../runs/service.ts';
+import { atomically } from '../runs/transitions.ts';
 import { assertFourEyes } from './four-eyes.ts';
 import { announce, approvalsOfChain, planApproved } from './store.ts';
 
@@ -231,37 +232,41 @@ export function createApprovalService(ctx: AppContext) {
           };
         }
       }
-      const decided = approvals.update(id, {
-        status: decision.decision,
-        request,
-        note: decision.note ? ctx.redactor.redact(decision.note) : null,
-        decided_by: actor,
-        decided_at: new Date().toISOString(),
-      })!;
-      ctx.repos.auditLog.create({
-        actor,
-        action: `approval.${decision.decision}`,
-        target: id,
-        details: {
-          run_id: approval.run_id,
-          title: str(request.title) || str(request.tool),
-          hash: str(request.hash),
-          changed: request !== approval.request,
-          started_by: four?.starters ?? [],
+      // Decision, end of the run and its follow-up are one step: a refused follow-up leaves
+      // the approval open (P4-1).
+      return atomically(ctx, () => {
+        const decided = approvals.update(id, {
+          status: decision.decision,
+          request,
+          note: decision.note ? ctx.redactor.redact(decision.note) : null,
           decided_by: actor,
-        },
-      });
-      if (four?.selfApproved) {
+          decided_at: new Date().toISOString(),
+        })!;
         ctx.repos.auditLog.create({
           actor,
-          action: 'approval.self_approved_no_peer',
+          action: `approval.${decision.decision}`,
           target: id,
-          details: { run_id: approval.run_id, started_by: four.starters },
+          details: {
+            run_id: approval.run_id,
+            title: str(request.title) || str(request.tool),
+            hash: str(request.hash),
+            changed: request !== approval.request,
+            started_by: four?.starters ?? [],
+            decided_by: actor,
+          },
         });
-      }
-      announce(ctx, 'decided', decided);
-      runs.decided(decided, actor);
-      return decided;
+        if (four?.selfApproved) {
+          ctx.repos.auditLog.create({
+            actor,
+            action: 'approval.self_approved_no_peer',
+            target: id,
+            details: { run_id: approval.run_id, started_by: four.starters },
+          });
+        }
+        announce(ctx, 'decided', decided);
+        runs.decided(decided, actor);
+        return decided;
+      });
     },
 
     /** Continues a run that was paused because its approval expired. */

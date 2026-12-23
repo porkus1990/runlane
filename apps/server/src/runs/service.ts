@@ -94,6 +94,13 @@ import {
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase, runRepo } from '../new-project/state.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
+import {
+  atomically,
+  continueOrReopen,
+  reopenApproval,
+  reopenQuestion,
+  voidedAnswers,
+} from './transitions.ts';
 import { automationState, dayKey, maxRunsPerCard, spentToday } from './settings.ts';
 import {
   announceParked,
@@ -498,7 +505,8 @@ export class RunService implements Dispatcher {
     );
     if (replayed) return run;
     this.#publish(run);
-    runnerHub(ctx).wake();
+    // Not inside a surrounding transaction: a runner could claim what is not committed yet.
+    ctx.events.defer(() => runnerHub(ctx).wake());
     return run;
   }
 
@@ -558,9 +566,12 @@ export class RunService implements Dispatcher {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
     }
     assertRunKnowledgeCurrent(this.#ctx, run.id);
+    const voided = voidedAnswers(this.#ctx, run.card_id);
     const thread = this.#ctx.repos.cardComments.listByCard(run.card_id);
     const latest = thread.findLast(
-      (c) => (c.kind === 'question' && c.author === runActor(run.id)) || c.kind === 'answer',
+      (c) =>
+        (c.kind === 'question' && c.author === runActor(run.id)) ||
+        (c.kind === 'answer' && !voided.has(c.id)),
     );
     if (latest?.kind === 'answer' || (input.question_id && input.question_id !== latest?.id)) {
       throw new AppError(409, 'runs.not_waiting', 'Diese Frage ist nicht mehr offen.');
@@ -584,7 +595,9 @@ export class RunService implements Dispatcher {
       }
     }
     const clean = this.#ctx.redactor.redact(text);
-    if (this.#openQuestion(run.id)) return this.#answerQuestion(run, clean, actor);
+    if (this.#openQuestion(run.id)) {
+      return atomically(this.#ctx, () => this.#answerQuestion(run, clean, actor));
+    }
     if (!runnerHub(this.#ctx).input(run.id, clean)) {
       throw new AppError(409, 'runs.runner_offline', 'Der Runner ist gerade nicht verbunden.');
     }
@@ -724,7 +737,7 @@ export class RunService implements Dispatcher {
     if (!this.#parked(run)) {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf ist nicht pausiert.');
     }
-    return this.#continueAfter(run, approval, actor);
+    return atomically(this.#ctx, () => this.#continueAfter(run, approval, actor));
   }
 
   /** `report_result`: kept on the run and merged with what the runner reports at the end. */
@@ -1556,7 +1569,9 @@ export class RunService implements Dispatcher {
         payload: clean.payload as JsonRecord,
       });
     });
-    for (const listener of this.#listeners.get(run.id) ?? []) listener(record);
+    this.#ctx.events.defer(() => {
+      for (const listener of this.#listeners.get(run.id) ?? []) listener(record);
+    });
   }
 
   /** `run.updated` on the global stream; the prompt is left out. */
@@ -1647,7 +1662,7 @@ export class RunService implements Dispatcher {
     if (move) this.#report(updated);
     // The hub frees the runner's slot after this call returns.
     setImmediate(() => runnerHub(this.#ctx).wake());
-    this.onRunEnded(updated);
+    this.#ctx.events.defer(() => this.onRunEnded(updated));
     return updated;
   }
 
@@ -1794,8 +1809,10 @@ export class RunService implements Dispatcher {
   #close(run: Run): void {
     const job = this.#ctx.repos.jobs.findByRun(run.id);
     if (job) this.#ctx.repos.jobs.delete(job.id);
-    resourceLocks(this.#ctx).releaseRun(run);
-    pluginHost(this.#ctx).close(run.id);
+    this.#ctx.events.defer(() => {
+      resourceLocks(this.#ctx).releaseRun(run);
+      pluginHost(this.#ctx).close(run.id);
+    });
   }
 
   /** The statuses since the last `ask_user` of a run, `null` if it never asked. */
@@ -1860,7 +1877,11 @@ export class RunService implements Dispatcher {
     this.#publish(run);
     const approval = this.#ctx.repos.approvals.get(approvalId)!;
     if (approval.status === 'approved' || approval.status === 'rejected') {
-      this.#decide(run, approval, approval.decided_by as Actor);
+      continueOrReopen(
+        this.#ctx,
+        () => this.#decide(run, approval, approval.decided_by as Actor),
+        (error) => reopenApproval(this.#ctx, this.get(run.id), approval, error),
+      );
     } else {
       setImmediate(() => runnerHub(this.#ctx).wake());
     }
@@ -1874,7 +1895,7 @@ export class RunService implements Dispatcher {
       approval.status === 'approved' &&
       newProjectPhase(this.#ctx, card) === 'plan'
     ) {
-      void this.#createProject(run, approval, actor);
+      this.#ctx.events.defer(() => void this.#createProject(run, approval, actor));
       return;
     }
     if (approval.status !== 'rejected' || approval.note) {
@@ -1906,7 +1927,7 @@ export class RunService implements Dispatcher {
     try {
       await createProject(this.#ctx, approval, actor);
       if (!isFinalStatus(this.get(run.id).status)) {
-        this.#continueAfter(this.get(run.id), approval, actor);
+        atomically(this.#ctx, () => this.#continueAfter(this.get(run.id), approval, actor));
       }
     } catch (error) {
       const reason = this.#ctx.redactor.redact((error as Error).message);
@@ -1926,7 +1947,12 @@ export class RunService implements Dispatcher {
       const approval = approvalsOfRun(this.#ctx, run.id).findLast(
         (a) => a.kind === 'create_repo' && a.status === 'approved',
       );
-      if (approval) this.#decide(run, approval, approval.decided_by as Actor);
+      if (!approval) continue;
+      continueOrReopen(
+        this.#ctx,
+        () => this.#decide(run, approval, approval.decided_by as Actor),
+        (error) => reopenApproval(this.#ctx, this.get(run.id), approval, error),
+      );
     }
   }
 
@@ -1951,13 +1977,18 @@ export class RunService implements Dispatcher {
   }
 
   /** Question and answer of a run, as far as there are any. */
-  #dialog(run: Run): { question: string; answer: string | null } {
+  #dialog(run: Run): { question: string; answer: string | null; answerId: string | null } {
     const comments = this.#ctx.repos.cardComments.listByCard(run.card_id);
     const at = comments.findLastIndex(
       (c) => c.kind === 'question' && c.author === runActor(run.id),
     );
-    const answer = comments.slice(at + 1).find((c) => c.kind === 'answer');
-    return { question: comments[at]?.body ?? '', answer: answer?.body ?? null };
+    const voided = voidedAnswers(this.#ctx, run.card_id);
+    const answer = comments.slice(at + 1).find((c) => c.kind === 'answer' && !voided.has(c.id));
+    return {
+      question: comments[at]?.body ?? '',
+      answer: answer?.body ?? null,
+      answerId: answer?.id ?? null,
+    };
   }
 
   #answerQuestion(run: Run, text: string, actor: Actor): Run {
@@ -1984,8 +2015,17 @@ export class RunService implements Dispatcher {
   #park(run: Run): void {
     this.#close(run);
     this.#publish(run);
-    if (this.#dialog(run).answer !== null) this.#continue(run);
-    else setImmediate(() => runnerHub(this.#ctx).wake());
+    const { answerId } = this.#dialog(run);
+    if (answerId === null) {
+      setImmediate(() => runnerHub(this.#ctx).wake());
+      return;
+    }
+    // The answer arrived before the end of the turn: nobody waits for this result.
+    continueOrReopen(
+      this.#ctx,
+      () => this.#continue(run),
+      (error) => reopenQuestion(this.#ctx, this.get(run.id), answerId, error),
+    );
   }
 
   /** Ends the asking run and queues the one that gets the answer. */
