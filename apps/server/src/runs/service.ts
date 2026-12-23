@@ -15,7 +15,7 @@ import {
 } from '../planning/context.ts';
 import { assignmentRequired, dispatchPlan } from '../planning/dispatch.ts';
 import { digest, stale } from '../planning/service.ts';
-import { buildPrompt, withPlanHandoffs } from '@runlane/prompts';
+import { withPlanHandoffs } from '@runlane/prompts';
 import { runHandoffsCurrent } from '../planning/handoffs.ts';
 import { LEGACY_RESTRICT_KEY, RESTRICT_KEY } from '@runlane/runner-core/mcp';
 import {
@@ -31,7 +31,6 @@ import {
   type ApprovalLevel,
   type Card,
   type JsonRecord,
-  type KnowledgeVersion,
   type Project,
   type Run,
   type RunEventRecord,
@@ -39,7 +38,6 @@ import {
   type RunResult,
   type RunStatus,
 } from '@runlane/shared';
-import type { WorkCard } from '@runlane/shared/workspace';
 import {
   announce,
   approvalLevel,
@@ -50,7 +48,6 @@ import {
   ttlHours,
   announce as announceApproval,
 } from '../approvals/store.ts';
-import { builtinToolsFor } from '@runlane/runner-core/restricted';
 import { addComment, createCard } from '../board/cards.ts';
 import { apiCard, cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
@@ -58,7 +55,7 @@ import { AppError, notFound } from '../errors.ts';
 import { issueRunToken } from '../mcp/access.ts';
 import { resourceLocks } from '../mcp/resources.ts';
 import { pluginHost } from '../plugins/host.ts';
-import { pluginRuntime, pluginService, type RunPlugins } from '../plugins/runtime.ts';
+import { type RunPlugins } from '../plugins/runtime.ts';
 import type {
   Assignment,
   Dispatcher,
@@ -70,27 +67,21 @@ import type {
 import { runnerHub } from '../runners/hub.ts';
 import { executionCurrent, runnerAuthorized, supportsNoShell } from '../runners/execution.ts';
 import {
-  costBalance,
   costBlocked,
   costPreview,
   reconcileCosts,
-  recordCost,
   rejectCost,
   reserveCost,
   mergeUsage,
   withEstimatedCost,
-  updateAttemptCost,
 } from './costs.ts';
-import { chooseModel, modelFits, type ModelChoice } from './model-auto.ts';
-import { appSelection, githubAppToken, isGithubApp } from '../git/github-app.ts';
-import { issueGitGrant, RUNNER_GIT_PATH } from '../git/runner-grant.ts';
-import { gitService } from '../git/service.ts';
+import { modelFits } from './model-auto.ts';
+import { appSelection, isGithubApp } from '../git/github-app.ts';
 import {
   createProject,
   createRepoRequest,
   finishProject,
   newProjectMarker,
-  newProjectPrompt,
 } from '../new-project/service.ts';
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase, runRepo } from '../new-project/state.ts';
@@ -113,7 +104,6 @@ import {
   PARKED_WARNING_MESSAGE,
   parkedDeadline,
 } from './parked.ts';
-import { isWorkerToken, WORKER_LABEL, workerRunId } from '../runners/worker-token.ts';
 import {
   CONFIG_REASONS,
   nextRetryDelay,
@@ -121,14 +111,12 @@ import {
   prepareRetryDelay,
   retriesBefore,
 } from './retry.ts';
-import { mayRelease, readKeyScope, recordRelease, type KeyCaller } from './key-scope.ts';
 import {
   CONNECTION_LOST,
   CONNECTION_RESTORED,
   graceMs,
   isConnectionLost,
   lateSuccessMarkers,
-  lossFingerprint,
   RUN_LOST,
   RUN_RECOVERED,
 } from './lost.ts';
@@ -164,6 +152,19 @@ import {
   shellLocked,
   renewLease,
 } from './state.ts';
+import {
+  runRepository,
+  fallbackExecutor,
+  buildRunPrompt,
+  pluginTools,
+  runPlugins,
+  preparePlugins,
+  pluginConfig,
+  jobSecrets,
+} from './content.ts';
+import { runnerMatches, chooseRunModel, queueReasons, codeCapacity } from './capacity.ts';
+import { issueCost, closeCost, bookFinishCost, applyCost } from './run-costs.ts';
+import { trackRunnerStop, recordRunnerEffects, markUncertain, replayable } from './effects.ts';
 
 /** The runner stops itself at the limit; the server waits this long before it does. */
 const RUNTIME_GRACE_MS = 120_000;
@@ -240,12 +241,21 @@ export class RunService implements Dispatcher {
     const project = repos.projects.get(card.project_id);
     if (!project) throw notFound();
     const executor =
-      card.agent_config.executor ?? project.defaults.executor ?? this.#fallback(null, card);
+      card.agent_config.executor ??
+      project.defaults.executor ??
+      fallbackExecutor(this.#ctx, null, card);
     const model =
       card.agent_config.model ?? project.defaults.model ?? repos.settings.getValue('default_model');
     const level = approvalLevel(card, project);
-    const prompt = this.#prompt(card, project, level, null, runKnowledgeEntries(this.#ctx, card));
-    const { cost, selection } = this.#modelChoice(
+    const prompt = buildRunPrompt(
+      this.#ctx,
+      card,
+      project,
+      level,
+      null,
+      runKnowledgeEntries(this.#ctx, card),
+    );
+    const { cost, selection } = chooseRunModel(
       this.#ctx,
       card,
       project,
@@ -304,7 +314,7 @@ export class RunService implements Dispatcher {
     if (openRunOf(this.#ctx, card.id)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
-    const repo = this.#repo(card);
+    const repo = runRepository(this.#ctx, card);
     if (
       card.kind === 'code' &&
       !repo &&
@@ -378,8 +388,9 @@ export class RunService implements Dispatcher {
       config.executor ??
       trigger?.executor ??
       project.defaults.executor ??
-      this.#fallback(parent, card);
-    const prompt = this.#prompt(
+      fallbackExecutor(this.#ctx, parent, card);
+    const prompt = buildRunPrompt(
+      this.#ctx,
       card,
       project,
       level,
@@ -425,9 +436,9 @@ export class RunService implements Dispatcher {
               },
             }
           : card;
-        if (dispatch && !this.#matches(runner!, { executor }, selected, currentProject!))
+        if (dispatch && !runnerMatches(this.#ctx, runner!, { executor }, selected, currentProject!))
           throw assignmentRequired();
-        const { selection, cost } = this.#modelChoice(
+        const { selection, cost } = chooseRunModel(
           { ...ctx, repos },
           selected,
           currentProject ?? project,
@@ -546,6 +557,22 @@ export class RunService implements Dispatcher {
     return run;
   }
 
+  /** The gateway configuration of a working run as `claim` made it. */
+  pluginConfig(run: Run): GatewayConfig | null {
+    return pluginConfig(this.#ctx, run);
+  }
+
+  /** Snapshot dispatch constraints once per workspace request. Return no project names,
+   * cost figures or runner identifiers to members of the project. */
+  queueReasons(projects: ReadonlyMap<string, Project>) {
+    return queueReasons(this.#ctx, projects);
+  }
+
+  /** Dry check for a manual code run. Queueing remains possible while runners are offline. */
+  codeCapacity(card: Card) {
+    return codeCapacity(this.#ctx, card);
+  }
+
   /** "Erneut": a fresh run after one that did not succeed. */
   retry(runId: string, actor: Actor): Run {
     const parent = getRun(this.#ctx, runId);
@@ -585,7 +612,7 @@ export class RunService implements Dispatcher {
     const run = getRun(this.#ctx, runId);
     if (run.status !== 'running')
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist nicht aktiv.');
-    this.#trackRunnerStop(run);
+    trackRunnerStop(this.#ctx, run);
     this.#journal.store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
     const stopped = this.#end(run, 'cancelled', 'interrupted', false);
     runnerHub(this.#ctx).cancel(run.id);
@@ -598,7 +625,7 @@ export class RunService implements Dispatcher {
     if (isFinalStatus(run.status)) {
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist schon beendet.');
     }
-    this.#trackRunnerStop(run);
+    trackRunnerStop(this.#ctx, run);
     this.#journal.store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
     const cancelled = this.#end(run, 'cancelled', 'cancelled');
     runnerHub(this.#ctx).cancel(run.id);
@@ -843,7 +870,7 @@ export class RunService implements Dispatcher {
             },
           }
         : card;
-      if (!this.#matches(runner, queued, selectedCard, project)) continue;
+      if (!runnerMatches(this.#ctx, runner, queued, selectedCard, project)) continue;
       if (
         !modelFits(
           ctx,
@@ -859,7 +886,7 @@ export class RunService implements Dispatcher {
           .list()
           .some(
             (host) =>
-              this.#matches(host, queued, selectedCard, project) &&
+              runnerMatches(this.#ctx, host, queued, selectedCard, project) &&
               modelFits(
                 ctx,
                 card,
@@ -897,7 +924,7 @@ export class RunService implements Dispatcher {
         ? (parent?.session_ref ?? queued.session_ref)
         : queued.session_ref;
       // Restricted runs start fresh so an earlier session cannot import its tool permissions.
-      if (profile === 'no_shell' || this.#pluginTools(card).length > 0) session_ref = null;
+      if (profile === 'no_shell' || pluginTools(this.#ctx, card).length > 0) session_ref = null;
       const home = parent?.runner_id;
       if (session_ref && home !== runner.id) {
         if (home && hub.isConnected(home)) continue;
@@ -1005,7 +1032,7 @@ export class RunService implements Dispatcher {
         this.#fail(run, 'shell_lock_unsupported');
         continue;
       }
-      const repo = this.#repo(card);
+      const repo = runRepository(this.#ctx, card);
       const queuedRepo = ctx.repos.jobs.findByRun(run.id)?.payload.repo_id;
       if (queuedRepo && repo?.id !== queuedRepo) {
         this.#fail(run, 'Repository hat sich geändert. Bitte neu starten.');
@@ -1023,7 +1050,7 @@ export class RunService implements Dispatcher {
       let plugins: RunPlugins;
       let secrets: Record<string, string>;
       try {
-        plugins = this.#plugins(run, card.id, this.#pluginTools(card), level);
+        plugins = runPlugins(this.#ctx, run, card.id, pluginTools(this.#ctx, card), level);
         const noShell = profile === 'no_shell' || plugins.secretive || planRestricted;
         if (
           noShell &&
@@ -1034,7 +1061,7 @@ export class RunService implements Dispatcher {
           this.#fail(run, 'shell_lock_unsupported');
           continue;
         }
-        secrets = await this.#secrets(run, repo, runner, noShell);
+        secrets = await jobSecrets(this.#ctx, run, repo, runner, noShell);
       } catch (error) {
         this.log(`Geheimnis für Lauf ${run.id} fehlt`, error);
         this.#fail(
@@ -1090,7 +1117,7 @@ export class RunService implements Dispatcher {
         this.#fail(run, error.code);
         continue;
       }
-      if (!this.#issueCost(run, currentProject, hold, plugins.config !== null)) {
+      if (!issueCost(this.#ctx, run, currentProject, hold, plugins.config !== null)) {
         this.#fail(run, 'costs.stale');
         continue;
       }
@@ -1113,7 +1140,7 @@ export class RunService implements Dispatcher {
       for (const message of plugins.skipped) {
         this.#journal.store(run, { type: 'log', payload: { level: 'warn', message } });
       }
-      if (plugins.config) this.#preparePlugins(run.id, plugins.config);
+      if (plugins.config) preparePlugins(this.#ctx, run.id, plugins.config);
       return {
         run,
         epoch: run.epoch,
@@ -1182,7 +1209,7 @@ export class RunService implements Dispatcher {
         ? withEstimatedCost(this.#ctx.repos, run, mergeUsage(run.usage, event.payload))
         : null;
     if (event.type === 'usage') {
-      this.#applyCost(run, 'runner:' + seq, 'usage', counted?.cost_usd);
+      applyCost(this.#ctx, this.#journal, run, 'runner:' + seq, 'usage', counted?.cost_usd);
     }
     if (this.#ctx.repos.runEvents.findBySeq(run.id, seq)) return;
     this.#journal.store(run, event, seq);
@@ -1222,7 +1249,7 @@ export class RunService implements Dispatcher {
       // because the money it names was spent.
       const given = this.#ctx.repos.runs.get(message.run_id);
       if (given?.runner_id === runnerId && isFinalStatus(given.status)) {
-        this.#bookFinishCost(given, message);
+        bookFinishCost(this.#ctx, this.#journal, given, message);
         this.#checkBudget();
       }
       return;
@@ -1230,7 +1257,12 @@ export class RunService implements Dispatcher {
     const merged = message.usage ? mergeUsage(run.usage, message.usage) : run.usage;
     // Tokens without a price: estimated, booked and shown as such (P4-8).
     const usage = withEstimatedCost(this.#ctx.repos, run, merged);
-    this.#bookFinishCost(run, usage?.cost_estimated ? { ...message, usage } : message);
+    bookFinishCost(
+      this.#ctx,
+      this.#journal,
+      run,
+      usage?.cost_estimated ? { ...message, usage } : message,
+    );
     const reported = run.result;
     let result = this.#ctx.redactor.redactDeep(message.result);
     // The agent's report wins over its last message; tests and pull request come from the runner.
@@ -1288,7 +1320,7 @@ export class RunService implements Dispatcher {
     const configuration = CONFIG_REASONS.has(message.exit_reason ?? '');
     const untouched = message.phase === 'prepare' || configuration;
     if (message.exit_reason === 'stop_unconfirmed' && run.executor !== 'fake' && !untouched) {
-      this.#recordRunnerEffects(updated);
+      recordRunnerEffects(this.#ctx, updated);
     }
     if (unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length) {
       this.#fail(updated, 'external_unknown');
@@ -1328,13 +1360,13 @@ export class RunService implements Dispatcher {
     // A usage limit with a shell locked away published nothing: the work is only local.
     const harmless = untouched || (limited && shellLocked(this.#ctx, updated));
     if (status !== 'succeeded' && run.executor !== 'fake' && !harmless)
-      this.#recordRunnerEffects(updated);
+      recordRunnerEffects(this.#ctx, updated);
     this.#journal.store(updated, {
       type: 'status',
       payload: { status, ...(exit_reason ? { reason: exit_reason } : {}) },
     });
     let delay: number | null = null;
-    if (status === 'failed' && this.#replayable(updated)) {
+    if (status === 'failed' && replayable(this.#ctx, updated)) {
       if (message.phase === 'prepare' && !configuration)
         delay = prepareRetryDelay(this.#ctx, updated, this.random);
       else if (limited && message.retry_at && (run.executor === 'fake' || harmless))
@@ -1420,7 +1452,7 @@ export class RunService implements Dispatcher {
       const run = ownRun(this.#ctx, runnerId, id);
       if (!run || isFinalStatus(run.status)) return true;
       if (executionCurrent(this.#ctx, run)) return false;
-      this.#trackRunnerStop(run);
+      trackRunnerStop(this.#ctx, run);
       this.#fail(run, 'execution.profile_changed');
       return true;
     });
@@ -1446,7 +1478,7 @@ export class RunService implements Dispatcher {
     for (const run of ctx.repos.runs.listByStatus(OPEN_STATUSES)) {
       if (ctx.repos.cards.get(run.card_id)?.project_id !== projectId || isParked(this.#ctx, run))
         continue;
-      this.#trackRunnerStop(run);
+      trackRunnerStop(this.#ctx, run);
       this.#fail(run, 'execution.profile_changed');
       runnerHub(ctx).cancel(run.id);
     }
@@ -1495,7 +1527,7 @@ export class RunService implements Dispatcher {
       if (isParked(this.#ctx, run)) continue;
       const job = this.#ctx.repos.jobs.findByRun(run.id);
       if (run.runner_id && job && !executionCurrent(this.#ctx, run)) {
-        this.#trackRunnerStop(run);
+        trackRunnerStop(this.#ctx, run);
         this.#fail(run, 'execution.profile_changed');
         hub.cancel(run.id);
         continue;
@@ -1543,128 +1575,6 @@ export class RunService implements Dispatcher {
       });
       if (cards.length) hub.retire(runner.id, cards.slice(0, 1000));
     }
-  }
-
-  #issueCost(
-    run: Run,
-    project: Project,
-    hold: ReturnType<typeof reserveCost>,
-    hasPlugins: boolean,
-  ): boolean {
-    const ctx = this.#ctx;
-    return ctx.db.transaction(
-      (tx) => {
-        const repos = createRepositories(tx);
-        const current = repos.projects.get(project.id);
-        const card = repos.cards.get(run.card_id);
-        if (
-          !current ||
-          current.archived ||
-          !card ||
-          card.archived ||
-          card.project_id !== project.id ||
-          repos.settings.getValue('automation_paused') ||
-          costBlocked(repos, run.executor) ||
-          Boolean(hold) !== Boolean(current.defaults.strict_budget)
-        )
-          return false;
-        if (!hold)
-          return (
-            card.agent_config.max_cost_usd === undefined ||
-            costPreview(repos, card, current, run.executor, run.model).reason !== 'insufficient'
-          );
-        const fresh = repos.costs.hold(run.id);
-        if (hasPlugins || fresh?.state !== 'held') return false;
-        const now = new Date();
-        const runner = run.runner_id && repos.runners.get(run.runner_id);
-        const planned = repos.plans.stepForCard(card.id);
-        let costCard = card;
-        if (planned) {
-          if (!runner) return false;
-          try {
-            costCard = dispatchPlan(
-              { ...ctx, repos },
-              card,
-              current,
-              runner,
-              undefined,
-              run.id,
-            ).costCard;
-          } catch (error) {
-            if (error instanceof AppError) return false;
-            throw error;
-          }
-        }
-        const quote = costPreview(
-          repos,
-          costCard,
-          current,
-          run.executor,
-          run.model,
-          undefined,
-          now,
-        );
-        if (
-          quote.price_version_id !== fresh.price_version_id ||
-          quote.ceiling_micros !== fresh.ceiling_micros ||
-          quote.reason === 'blocked'
-        )
-          return false;
-        for (const balance of [costBalance(repos, now), costBalance(repos, now, current)]) {
-          if (
-            balance.limit_micros !== null &&
-            balance.charged_micros + balance.held_micros > balance.limit_micros
-          )
-            return false;
-        }
-        repos.costs.updateHold(fresh, { state: 'issued' });
-        return true;
-      },
-      { behavior: 'immediate' },
-    );
-  }
-
-  #closeCost(attempt: string) {
-    const ctx = this.#ctx;
-    ctx.db.transaction(
-      (tx) => {
-        const repos = createRepositories(tx);
-        const hold = repos.costs.hold(attempt);
-        if (hold?.state === 'held') recordCost(repos, hold, 'server:unsent', 'void', 0, new Date());
-        else if (hold?.state === 'issued') repos.costs.updateHold(hold, { state: 'uncertain' });
-      },
-      { behavior: 'immediate' },
-    );
-  }
-
-  #bookFinishCost(run: Run, message: RunFinishedMessage): void {
-    const knownTotal = message.usage?.cost_usd;
-    if (
-      (message.status === 'succeeded' || message.exit_reason === 'budget_exceeded') &&
-      knownTotal !== undefined
-    ) {
-      this.#applyCost(run, 'runner:finished', 'final', knownTotal);
-    } else {
-      this.#applyCost(run, 'runner:finish-usage', 'usage', knownTotal);
-      this.#applyCost(run, 'runner:finished', 'final', undefined);
-    }
-  }
-
-  #applyCost(run: Run, eventId: string, kind: 'usage' | 'final', usd: number | undefined) {
-    const result = updateAttemptCost(this.#ctx, run.id, eventId, kind, usd);
-    if (!result) return;
-    if (result.warning)
-      this.#journal.store(run, {
-        type: 'log',
-        payload: { level: 'warn', message: 'costs.warning' },
-      });
-    if (result.incident)
-      this.#journal.store(run, {
-        type: 'log',
-        payload: { level: 'error', message: 'costs.incident' },
-      });
-    if ((result.incident || result.exhausted) && !isFinalStatus(run.status))
-      runnerHub(this.#ctx).cancel(run.id);
   }
 
   /**
@@ -1793,7 +1703,7 @@ export class RunService implements Dispatcher {
 
   /** Moves a run into a final state and drops its job. */
   #end(run: Run, status: RunStatus, exit_reason: string | null, move = true): Run {
-    this.#closeCost(run.id);
+    closeCost(this.#ctx, run.id);
     let from = run.status;
     // E.g. `finished: succeeded` while the last report was a question.
     if (!canTransition(from, status)) {
@@ -2181,66 +2091,6 @@ export class RunService implements Dispatcher {
     this.#end(run, 'failed', reason);
   }
 
-  /** Preserve a pending stop across server restarts and runner disconnects. */
-  #trackRunnerStop(run: Run): void {
-    if (run.executor !== 'fake' && run.runner_id && !isParked(this.#ctx, run)) {
-      this.#recordRunnerEffects(run, true);
-    }
-  }
-
-  #recordRunnerEffects(run: Run, awaitingReceipt = false): void {
-    this.#ctx.repos.cardEvents.create({
-      card_id: run.card_id,
-      actor: 'system',
-      type: 'external_started',
-      payload: {
-        run_id: run.id,
-        tool: 'runner.shell-or-git',
-        fingerprint: lossFingerprint(run.id),
-        ...(awaitingReceipt && { awaiting_receipt: true }),
-      },
-    });
-  }
-
-  /**
-   * Whether a run that ends without a final receipt may have had an effect outside this server.
-   * Git pushes, setup scripts and shell actions do not pass through the plugin gateway; only the
-   * built-in synthetic executor is known to have no provider side effects. Records the marker that
-   * asks for reconciliation.
-   */
-  #markUncertain(run: Run): boolean {
-    const hold = this.#ctx.repos.costs.hold(run.id);
-    const uncertain =
-      run.executor !== 'fake' || hold?.state === 'issued' || hold?.state === 'uncertain';
-    if (
-      uncertain &&
-      !this.#ctx.repos.cardEvents
-        .listByCard(run.card_id)
-        .some(
-          (event) =>
-            event.type === 'external_started' &&
-            event.payload.run_id === run.id &&
-            event.payload.tool === 'runner.shell-or-git',
-        )
-    ) {
-      this.#recordRunnerEffects(run);
-    }
-    return uncertain;
-  }
-
-  /**
-   * Whether an automatic restart is safe: never when an external service may have been changed.
-   * Also covers older runners that consumed an approval without sending a receipt.
-   */
-  #replayable(run: Run): boolean {
-    const history = this.#ctx.repos.cardEvents.listByCard(run.card_id);
-    return (
-      unresolved(history).length === 0 &&
-      !history.some((e) => e.type === 'external_started' && e.payload.run_id === run.id) &&
-      !approvalsOfChain(this.#ctx, run).some((a) => a.request.used_at)
-    );
-  }
-
   /**
    * Shutdown of the server (HO-2): runs of the given (embedded) runners end with this process.
    * A run that is safe to replay is closed as `cancelled` with `interrupted_by_shutdown` and
@@ -2254,7 +2104,7 @@ export class RunService implements Dispatcher {
       if (!run.runner_id || !runnerIds.includes(run.runner_id) || isParked(this.#ctx, run))
         continue;
       count++;
-      if (this.#markUncertain(run) || !this.#replayable(run)) {
+      if (markUncertain(this.#ctx, run) || !replayable(this.#ctx, run)) {
         this.#fail(run, 'external_unknown');
         continue;
       }
@@ -2312,10 +2162,10 @@ export class RunService implements Dispatcher {
     // of the same assignment still counts, afterwards everything of it is stale (HL-2).
     const run = lost;
     const pending = unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length > 0;
-    const uncertain = this.#markUncertain(run);
+    const uncertain = markUncertain(this.#ctx, run);
     const reason = uncertain || pending ? 'external_unknown' : 'runner_lost';
     const delay =
-      reason === 'runner_lost' && this.#replayable(run)
+      reason === 'runner_lost' && replayable(this.#ctx, run)
         ? nextRetryDelay(this.#ctx, { ...run, exit_reason: reason }, this.random)
         : null;
     this.#ctx.repos.cardEvents.create({
@@ -2349,420 +2199,6 @@ export class RunService implements Dispatcher {
     }
   }
 
-  /** Snapshot dispatch constraints once per workspace request. Return no project names,
-   * cost figures or runner identifiers to members of the project. */
-  queueReasons(projects: ReadonlyMap<string, Project>) {
-    const { repos } = this.#ctx;
-    const queued = repos.runs.listByStatus(['queued']);
-    const reasons = new Map<string, NonNullable<WorkCard['queueReason']>>();
-    if (!queued.length) return reasons;
-    const state = automationState(this.#ctx);
-    const active = repos.runs.listByStatus(ACTIVE_STATUSES).filter((r) => !isParked(this.#ctx, r));
-    const perProject = new Map<string, number>();
-    for (const run of active) {
-      const id = repos.cards.get(run.card_id)?.project_id;
-      if (id) perProject.set(id, (perProject.get(id) ?? 0) + 1);
-    }
-    const runners = repos.runners.list().filter((r) => r.status !== 'offline');
-    for (const run of queued) {
-      const card = repos.cards.get(run.card_id);
-      const project = card && projects.get(card.project_id);
-      if (!card || card.archived || !project) continue;
-      if (state.paused) reasons.set(card.id, 'paused');
-      else if (state.budget_exhausted) reasons.set(card.id, 'budget');
-      else {
-        const hosts = runners.filter((r) => this.#matches(r, run, card, project));
-        if (!hosts.length) reasons.set(card.id, 'offline');
-        else if (projectBudgetSpent(this.#ctx, project)) reasons.set(card.id, 'project_budget');
-        else if (
-          !hosts.some((r) => r.status === 'online') ||
-          active.length >= state.max_parallel ||
-          (perProject.get(project.id) ?? 0) >= (project.defaults.max_parallel_runs ?? 1) ||
-          repos.runs.listByCard(card.id).some((r) => runnerHub(this.#ctx).hasAssignedRun(r.id))
-        )
-          reasons.set(card.id, 'busy');
-      }
-    }
-    return reasons;
-  }
-
-  /** Dry check for a manual code run. Queueing remains possible while runners are offline. */
-  codeCapacity(card: Card) {
-    const project = this.#ctx.repos.projects.get(card.project_id)!;
-    const executor =
-      openRunOf(this.#ctx, card.id)?.executor ??
-      card.agent_config.executor ??
-      project.defaults.executor ??
-      this.#fallback(null, card);
-    const matching = this.#ctx.repos.runners
-      .list()
-      .filter((r) => this.#matches(r, { executor }, card, project));
-    const status = matching.some((r) => r.status === 'online')
-      ? 'online'
-      : matching.some((r) => r.status === 'busy')
-        ? 'busy'
-        : 'offline';
-    // Evaluate the candidate with the same project token, labels and executor restrictions
-    // as dispatch. An explicit assignment replaces just the runner id.
-    const eligible = this.#ctx.repos.runners
-      .list()
-      .filter((r) =>
-        this.#matches(
-          r,
-          { executor },
-          {
-            ...card,
-            agent_config: {
-              ...card.agent_config,
-              runner_selector: { ...card.agent_config.runner_selector, runner_id: r.id },
-            },
-          },
-          project,
-        ),
-      )
-      .map((r) => r.id);
-    const profile = executionProfileOf(project.defaults);
-    const reason = !profile
-      ? 'unknown_profile'
-      : profile === 'isolated'
-        ? 'vm_unavailable'
-        : profile === 'no_shell' && status === 'offline'
-          ? 'no_shell_runner'
-          : null;
-    return { executor, status, eligible, profile, reason };
-  }
-
-  #modelChoice(
-    ctx: AppContext,
-    card: Card,
-    project: Project,
-    executor: string,
-    model: string | null,
-    prompt: string,
-    units?: Parameters<typeof costPreview>[5],
-  ): ModelChoice {
-    const runners = ctx.repos.runners.list();
-    const hosts = runners.filter((runner) => this.#matches(runner, { executor }, card, project));
-    const selector = card.agent_config.runner_selector;
-    const selected =
-      selector?.runner_id ||
-      selector?.labels?.length ||
-      (executor !== 'agent-sdk' &&
-        (project.defaults.runner || ctx.repos.settings.getValue('default_runner')));
-    const profile = executionProfileOf(project.defaults);
-    const allowUnconnected =
-      !selected &&
-      (profile === 'trusted' || profile === 'no_shell') &&
-      // A runner paired to a different project cannot provide or suppress this project's default.
-      !runners.some(
-        (runner) =>
-          runner.capabilities.executors.includes(executor) &&
-          runnerAuthorized(ctx, runner, project, profile === 'no_shell'),
-      );
-    return chooseModel(
-      ctx,
-      card,
-      project,
-      executor,
-      model || null,
-      hosts,
-      allowUnconnected,
-      Buffer.byteLength(prompt),
-      units,
-    );
-  }
-
-  #matches(
-    runner: Runner,
-    run: Pick<Run, 'executor'> & { id?: string },
-    card: Card,
-    project: Project,
-  ): boolean {
-    const profile = executionProfileOf(project.defaults);
-    if (!profile || profile === 'isolated') return false;
-    const noShell = profile === 'no_shell';
-    if (!runnerAuthorized(this.#ctx, runner, project, noShell)) return false;
-    if (runner.kind === 'remote' && runner.token_id) {
-      const token = this.#ctx.repos.apiTokens.get(runner.token_id);
-      if (token && isWorkerToken(token)) {
-        // A one-time worker only gets work of its project, and the one run it was issued for (HW-1).
-        const bound = workerRunId(token);
-        if (!token.project_id || (bound && bound !== run.id)) return false;
-      } else if (runner.capabilities.labels.includes(WORKER_LABEL)) {
-        return false;
-      }
-    }
-    if (
-      noShell &&
-      (!RESTRICTABLE.includes(run.executor) || !supportsNoShell(runner, run.executor))
-    ) {
-      return false;
-    }
-    if (!runner.capabilities.executors.includes(run.executor)) return false;
-    // Runner selection is about machines; the cloud is chosen by its executor (D-253).
-    const selector = card.agent_config.runner_selector;
-    if (runner.kind === 'cloud' && !selector?.runner_id) return true;
-    // `agent-sdk` only exists in the server, whatever runner is the default.
-    const wanted =
-      selector?.runner_id ??
-      (run.executor === 'agent-sdk'
-        ? undefined
-        : (project.defaults.runner ?? this.#ctx.repos.settings.getValue('default_runner')));
-    // A selector with labels overrides the project's and workspace's default runner.
-    if (wanted && (selector?.runner_id || !selector?.labels?.length)) {
-      if (wanted !== runner.id && wanted !== runner.name) return false;
-    }
-    return !selector?.labels?.some((label) => !runner.capabilities.labels.includes(label));
-  }
-
-  /** Kept for the first call, and in the job to rebuild it after a restart of the server. */
-  #preparePlugins(runId: string, config: GatewayConfig): void {
-    const job = this.#ctx.repos.jobs.findByRun(runId)!;
-    this.#ctx.repos.jobs.update(job.id, {
-      payload: { ...job.payload, plugin_tools: config.tools },
-    });
-    pluginHost(this.#ctx).prepare(runId, config);
-  }
-
-  /** The gateway configuration of a working run as `claim` made it. */
-  pluginConfig(run: Run): GatewayConfig | null {
-    const payload = this.#ctx.repos.jobs.findByRun(run.id)?.payload;
-    const tools = payload?.plugin_tools;
-    if (!Array.isArray(tools)) return null;
-    if (!executionCurrent(this.#ctx, run)) return null;
-    const plugins = this.#plugins(run, run.card_id, tools as string[], levelOf(this.#ctx, run));
-    return plugins.secretive && payload?.execution_shell_locked !== true ? null : plugins.config;
-  }
-
-  /** The tools the card releases; a card of a plugin's kind without its own list gets the kind's. */
-  #pluginTools(card: Card): string[] {
-    const defaults = () =>
-      pluginService(this.#ctx)
-        .list()
-        .flatMap((view) => (view.enabled ? (view.description?.card_kinds ?? []) : []))
-        .find((kind) => kind.id === card.custom_kind)?.default_tools;
-    return card.agent_config.tools ?? (card.custom_kind ? defaults() : undefined) ?? [];
-  }
-
-  /** Plugin tools released for the card, behind the gateway (AP 3.2). */
-  #plugins(run: Run, cardId: string, tools: string[], level: ApprovalLevel): RunPlugins {
-    return pluginRuntime(this.#ctx).forRun({
-      runId: run.id,
-      cardId,
-      tools,
-      approvalLevel: level,
-    });
-  }
-
-  async #secrets(
-    run: Run,
-    repo: ReturnType<typeof runRepo>,
-    runner: Runner,
-    noShell: boolean,
-  ): Promise<Record<string, string>> {
-    const ctx = this.#ctx;
-    const secrets: Record<string, string> = {};
-    const actor = runActor(run.id);
-    const projectId = ctx.repos.cards.get(run.card_id)!.project_id;
-    const token = runner.token_id ? ctx.repos.apiTokens.get(runner.token_id) : undefined;
-    const caller: KeyCaller = {
-      runnerKind: runner.kind,
-      tokenProjectId: token?.project_id ?? null,
-      projectId,
-    };
-    // Only the secret this run needs is handed over, and each hand-over is audited (HW-3).
-    const release = (connectionId: string) => {
-      recordRelease(ctx, actor, run.id, connectionId, runner.id);
-    };
-    const appConnection =
-      repo?.provider === 'github' && repo.connection_id && isGithubApp(ctx, repo.connection_id)
-        ? repo.connection_id
-        : undefined;
-    // A connection limited to projects (HW-3) is not handed to a runner outside its reach.
-    const appAllowed =
-      !!appConnection &&
-      mayRelease(
-        readKeyScope(ctx.repos.connections.get(appConnection)?.config ?? {}),
-        caller,
-        () => true,
-      );
-    if (repo && appConnection && appAllowed) {
-      if (runner.kind === 'cloud')
-        throw new AppError(
-          409,
-          'github-app.runner',
-          'Wähle für dieses Repository einen eingebetteten oder gekoppelten Runner.',
-        );
-      secrets.RUNLANE_GIT_TOKEN = await githubAppToken(
-        ctx,
-        appConnection,
-        repo,
-        { actor, purpose: 'git.fetch' },
-        'fetch',
-      );
-      if (!noShell) {
-        secrets.RUNLANE_GIT_GRANT = issueGitGrant(ctx, run.id, repo);
-        secrets.RUNLANE_GIT_GRANT_PATH = RUNNER_GIT_PATH;
-      }
-      release(appConnection);
-    } else if (repo && !appConnection) {
-      // A legacy HTTPS token has write access. Reserve it for the trusted publishing path.
-      if (noShell && repo.provider !== 'local') {
-        throw new AppError(
-          422,
-          'execution.repository_credentials',
-          'Dieses Repository braucht einen lesenden GitHub-App-Zugang für Läufe ohne Shell.',
-        );
-      }
-      Object.assign(secrets, gitService(ctx).runSecrets(repo, run.id, caller, release));
-    }
-    const read = (id: string, purpose: string) => {
-      const value = this.#ctx.connections.getSecret(id, { actor, purpose });
-      release(id);
-      return value;
-    };
-    const anthropic = ['claude-code', 'agent-sdk'].includes(run.executor)
-      ? this.#providerKey('anthropic', caller)
-      : undefined;
-    if (anthropic) secrets.ANTHROPIC_API_KEY = read(anthropic, 'agent.run');
-    // https://learn.chatgpt.com/docs/non-interactive-mode — only for codex exec.
-    if (run.executor === 'codex-cli') {
-      const key = this.#providerKey('openai', caller);
-      if (key) secrets.CODEX_API_KEY = read(key, 'agent.run');
-    }
-    return secrets;
-  }
-
-  /**
-   * The provider connection for a run. By default only the embedded runner gets an Anthropic key:
-   * a runner on someone's own machine uses its own login, and a key would silently switch it to
-   * API billing. `config.use_for_runs` of the connection: `all` (every runner, a deliberate
-   * choice), `none`, or `projects` (listed projects; project-bound runners only), see `key-scope.ts`.
-   */
-  #providerKey(provider: 'anthropic' | 'openai', caller: KeyCaller): string | undefined {
-    const usable = this.#ctx.connections
-      .list(provider)
-      .filter((c) => c.secret_hint !== null && c.status !== 'error')
-      // Existing OpenAI connections must never switch a runner to paid API usage implicitly.
-      .filter((c) =>
-        mayRelease(readKeyScope(c.config), caller, (kind) =>
-          provider === 'openai' ? false : kind === 'embedded',
-        ),
-      );
-    return (usable.find((c) => c.status === 'ok') ?? usable[0])?.id;
-  }
-
-  #prompt(
-    card: Card,
-    project: Project,
-    level: ApprovalLevel,
-    parent: Run | null,
-    knowledge: KnowledgeVersion[],
-    feedback?: string,
-    answer?: EnqueueOptions['answer'],
-    approval?: Approval,
-  ): string {
-    const newProject = newProjectPrompt(this.#ctx, card);
-    if (approval?.kind === 'create_repo' && newProject?.phase === 'code') approval = undefined;
-    const profile = card.agent_config.profile;
-    const instructions = {
-      developer:
-        'Implementiere die Aufgabe in kleinen, nachvollziehbaren Schritten und prüfe das Ergebnis.',
-      reviewer:
-        'Erstelle einen Prüfbericht. Ordne konkrete Befunde nach Auswirkung und nenne Belege. Ändere keine Dateien.',
-      designer:
-        'Prüfe Informationshierarchie, Bedienbarkeit, Kontrast, Tastatursteuerung und mobile Darstellung.',
-      tester:
-        'Prüfe den Normalfall, Fehlerfälle und Randfälle. Dokumentiere reproduzierbare Ergebnisse und Testlücken.',
-      planner:
-        'Plane die Aufgabe und dokumentiere Abhängigkeiten und Abnahmekriterien. Ändere und veröffentliche keine Dateien.',
-    };
-    const continued = !!parent && CONTINUED.includes(parent.exit_reason ?? '');
-    const retried =
-      parent && !answer && !approval && ['failed', 'cancelled', 'timed_out'].includes(parent.status)
-        ? parent
-        : null;
-    return this.#ctx.redactor.redact(
-      buildPrompt({
-        ref: cardRef(project, card),
-        knowledge,
-        card: profile ? { ...card, body: instructions[profile] + '\n\n' + card.body } : card,
-        project: newProject ? { ...project, defaults: {}, rules: '' } : project,
-        repo: this.#repo(card),
-        ...(newProject ? { newProject } : {}),
-        // Actions and research without a repository (PLAN 6.6).
-        ...(newProject || this.#repo(card) || card.kind === 'code'
-          ? {}
-          : {
-              action: {
-                // A run that continues after the approved plan only carries it out.
-                planRequired: level !== 'none' && !(continued && planApproved(this.#ctx, parent!)),
-                web: level !== 'every_step' && builtinToolsFor(card, project).length > 0,
-              },
-            }),
-        comments: this.#ctx.repos.cardComments.listByCard(card.id),
-        ...(retried ? { previousAttempt: this.#previousAttempt(retried) } : {}),
-        ...(answer ? { answer } : {}),
-        ...(approval && approval.status !== 'pending'
-          ? {
-              approval: {
-                id: approval.id,
-                status: approval.status,
-                title: String(approval.request.title ?? approval.kind),
-                note: approval.note,
-                tool: typeof approval.request.tool === 'string' ? approval.request.tool : null,
-                text: typeof approval.request.text === 'string' ? approval.request.text : '',
-              },
-            }
-          : {}),
-        planPhase:
-          !newProject && level === 'plan' && !(continued && planApproved(this.#ctx, parent!)),
-        ...(feedback === undefined
-          ? {}
-          : { rework: { feedback, previousSummary: parent?.result?.summary ?? null } }),
-      }),
-    );
-  }
-
-  #previousAttempt(run: Run) {
-    const error = this.events(run.id)
-      .filter((e) => e.type === 'log' && e.payload.level === 'error')
-      .at(-1);
-    return {
-      reason: run.exit_reason,
-      summary: run.result?.summary ?? null,
-      files: run.result?.files_changed ?? [],
-      tests: run.result?.tests ?? null,
-      error: typeof error?.payload.message === 'string' ? error.payload.message : null,
-    };
-  }
-
-  /** Actions never work in a repository, so they get neither branch nor pull request (PLAN 6.6). */
-  /** `null`: the run works without a repository (PLAN 6.6, plan phase of a new project). */
-  #repo(card: Card): ReturnType<typeof runRepo> {
-    return card.kind === 'action' ? null : runRepo(this.#ctx, card);
-  }
-
-  /**
-   * A follow-up run stays with the executor of its parent. A new run without a repository goes to
-   * `agent-sdk` if the server can run it, that is with an API key (D-08).
-   */
-  #fallback(parent: Run | null, card: Card): string {
-    if (parent) return parent.executor;
-    const sdk =
-      (card.kind === 'action' || card.kind === 'research') &&
-      !this.#repo(card) &&
-      this.#providerKey('anthropic', {
-        runnerKind: 'embedded',
-        tokenProjectId: null,
-        projectId: card.project_id,
-      }) !== undefined &&
-      this.#ctx.repos.runners
-        .list()
-        .some((r) => r.kind === 'embedded' && r.capabilities.executors.includes('agent-sdk'));
-    return sdk ? 'agent-sdk' : 'claude-code';
-  }
-
   /**
    * Stops a running run whose usage exceeds the run, project or daily limits (HL-4): the run ends
    * as `failed` with the limit as reason, the card gets the event and the runner gets `cancel`.
@@ -2781,7 +2217,7 @@ export class RunService implements Dispatcher {
       spentTodayInProject(this.#ctx, project.id),
     );
     if (!hit) return;
-    this.#trackRunnerStop(run);
+    trackRunnerStop(this.#ctx, run);
     this.#journal.store(run, { type: 'log', payload: { level: 'error', message: hit.message } });
     this.#journal.store(run, { type: 'status', payload: { status: 'failed', reason: hit.reason } });
     this.#end(run, 'failed', hit.reason);
@@ -2806,7 +2242,7 @@ export class RunService implements Dispatcher {
       if (!card || !project) continue;
       const { max_runtime_min } = runLimits(this.#ctx, card, project);
       if (now < Date.parse(run.started_at) + max_runtime_min * 60_000 + RUNTIME_GRACE_MS) continue;
-      this.#trackRunnerStop(run);
+      trackRunnerStop(this.#ctx, run);
       this.#journal.store(run, {
         type: 'status',
         payload: { status: 'timed_out', reason: 'timed_out' },
