@@ -7,6 +7,8 @@
   "choose": "Select column",
   "options": "Project options",
   "errors": {
+    "unknown_repo": "This repository does not belong to the project.",
+    "repo_in_use": "You cannot switch the repository while a run is working on it.",
     "no_done": "Add a Done column without an automatic run trigger.",
     "slug_taken": "This project key is already in use.",
     "project_not_archived": "Archive the project before deleting it.",

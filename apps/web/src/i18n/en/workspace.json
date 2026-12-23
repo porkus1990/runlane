@@ -30,6 +30,7 @@
   "openCard": "Open card",
   "check": "Review result",
   "bothMissing": "Add a description and a repository.",
+  "selectTicketRepo": "Choose a repository for this ticket",
   "repoMissing": "Repository missing",
   "bodyMissing": "Add a description to this task.",
   "unstartedHint": "Check the requirements and try starting the run again.",

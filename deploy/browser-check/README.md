@@ -10,7 +10,7 @@ Dateien, die der Betreiber bereitstellt.
 pnpm --filter @werkbank/runner run browser-check \
   /absoluter/pfad/zu/profilen \
   "$PWD/test-results/plan/E03" \
-  01ARZ3NDEKTSV4RRFFQ69G5FAV lokal 76c5479d7796f2c2b1ff64adfb6862e56d3e4c27 versuch-01
+  01ARZ3NDEKTSV4RRFFQ69G5FAV lokal 914ed756f00857e93a396a2a985664ec889d50f2 versuch-01
 ```
 
 Der Aufruf benötigt Linux, `/usr/bin/chromium` mit aktiver Chromium-Sandbox
@@ -34,7 +34,7 @@ Für den Aufruf oben heißt das Profil `01ARZ3NDEKTSV4RRFFQ69G5FAV.lokal.json`.
 ```json
 {
   "enabled": true,
-  "commit": "76c5479d7796f2c2b1ff64adfb6862e56d3e4c27",
+  "commit": "914ed756f00857e93a396a2a985664ec889d50f2",
   "origin": "http://127.0.0.1:4318",
   "path": "/",
   "browser": "chromium",

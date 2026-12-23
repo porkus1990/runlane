@@ -4,7 +4,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export function createRepo(name: string): string {
-  const path = resolve('test-results/repos', name);
+  const path = resolve(process.env['E2E_OUTPUT'] ?? 'test-results', 'repos', name);
   rmSync(path, { recursive: true, force: true });
   mkdirSync(path, { recursive: true });
   const git = (...args: string[]) =>

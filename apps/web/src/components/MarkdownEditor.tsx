@@ -1,9 +1,83 @@
 import { Glyph } from './Glyph.tsx';
-import { useId, useRef, useState } from 'react';
+import { createContext, useContext, useId, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
-import Markdown from 'react-markdown';
+import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useDraft } from '../board/draft.ts';
+
+const Checklist = createContext<{ text: string; onCheck?: ((value: string) => void) | undefined }>({
+  text: '',
+});
+
+function CheckItem({
+  index,
+  checked,
+  children,
+  ...props
+}: ComponentProps<'li'> & { index: number; checked: boolean }) {
+  const { text, onCheck } = useContext(Checklist);
+  // Shown at once; the server value takes over when it changes.
+  const [state, setState] = useState({ base: checked, shown: checked });
+  if (state.base !== checked) setState({ base: checked, shown: checked });
+  return (
+    <li {...props} className="tk-check">
+      <input
+        id={'accept-' + index}
+        aria-labelledby={'criterion-' + index}
+        type="checkbox"
+        checked={state.shown}
+        onChange={() => {
+          setState((s) => ({ ...s, shown: !checked }));
+          onCheck?.(text.slice(0, index) + (checked ? ' ' : 'x') + text.slice(index + 1));
+        }}
+      />
+      <div
+        id={'criterion-' + index}
+        onClick={(event) => {
+          if (
+            (event.target as HTMLElement).closest('a,button,input,.tk-check') !==
+              event.currentTarget.parentElement ||
+            window.getSelection()?.toString()
+          )
+            return;
+          document.getElementById('accept-' + index)?.click();
+        }}
+      >
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function ListItem({ node, children, ...props }: ComponentProps<'li'> & ExtraProps) {
+  const { text, onCheck } = useContext(Checklist);
+  // Change the marker at the original Markdown offset. Nested lists,
+  // links, whitespace and duplicate labels stay intact.
+  const offset = node?.position?.start.offset;
+  const marker =
+    onCheck &&
+    offset !== undefined &&
+    props.className?.includes('task-list-item') &&
+    text.slice(offset).match(/^(?:[-+*]|\d+[.)])\s+\[([ xX])\]/);
+  if (!marker || offset === undefined) return <li {...props}>{children}</li>;
+  return (
+    <CheckItem {...props} index={offset + marker[0].length - 2} checked={marker[1] !== ' '}>
+      {children}
+    </CheckItem>
+  );
+}
+
+// Defined once: a new component type per render would rebuild the list and drop the focus.
+const COMPONENTS: Components = {
+  li: ListItem,
+  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+  // Remote images would tell their host who is reading the card.
+  img: ({ node: _node, src, alt }) => (
+    <a href={String(src ?? '')} target="_blank" rel="noreferrer">
+      {alt || String(src ?? '')}
+    </a>
+  ),
+};
 
 /** Rendered Markdown. Raw HTML is not rendered, so agent and imported texts are harmless. */
 export function MarkdownView({
@@ -11,64 +85,15 @@ export function MarkdownView({
   onCheck,
 }: {
   text: string;
-  onCheck?: (value: string) => void;
+  onCheck?: ((value: string) => void) | undefined;
 }) {
   return (
     <div className="markdown">
-      <Markdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          li: ({ node, children, ...props }) => {
-            // Change the marker at the original Markdown offset. Nested lists,
-            // links, whitespace and duplicate labels stay intact.
-            const offset = node?.position?.start.offset;
-            const marker =
-              onCheck &&
-              offset !== undefined &&
-              props.className?.includes('task-list-item') &&
-              text.slice(offset).match(/^(?:[-+*]|\d+[.)])\s+\[([ xX])\]/);
-            if (!marker || !onCheck || offset === undefined) return <li {...props}>{children}</li>;
-            const index = offset + marker[0].length - 2;
-            const checked = marker[1] !== ' ';
-            return (
-              <li {...props} className="tk-check">
-                <input
-                  id={'accept-' + index}
-                  aria-labelledby={'criterion-' + index}
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() =>
-                    onCheck(text.slice(0, index) + (checked ? ' ' : 'x') + text.slice(index + 1))
-                  }
-                />
-                <div
-                  id={'criterion-' + index}
-                  onClick={(event) => {
-                    if (
-                      (event.target as HTMLElement).closest('a,button,input,.tk-check') !==
-                        event.currentTarget.parentElement ||
-                      window.getSelection()?.toString()
-                    )
-                      return;
-                    document.getElementById('accept-' + index)?.click();
-                  }}
-                >
-                  {children}
-                </div>
-              </li>
-            );
-          },
-          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
-          // Remote images would tell their host who is reading the card.
-          img: ({ node: _node, src, alt }) => (
-            <a href={String(src ?? '')} target="_blank" rel="noreferrer">
-              {alt || String(src ?? '')}
-            </a>
-          ),
-        }}
-      >
-        {text}
-      </Markdown>
+      <Checklist value={{ text, onCheck }}>
+        <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+          {text}
+        </Markdown>
+      </Checklist>
     </div>
   );
 }

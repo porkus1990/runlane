@@ -26,7 +26,7 @@ Der Bildtest zählt jeden abweichenden Pixel. Es gibt keine Masken oder Toleranz
 
 ## Gesamtergebnis
 
-Die Prüfung des App-Stands `6f31512` enthält auch alle 22 Folgeansichten nach Abnahme, Nachbesserung und Änderungen an den neun Diensten. Alle 22 entsprachen dem Original pixelgenau. Es gab keinen offenen Bedienpfad. Für die automatisierten Prüfungen bestanden 30 Playwright-Tests, 74 Tests für Verbindungen, Plugins und Übersetzungen sowie die Typprüfung für Server, Web-App und Browser-Tests.
+Die Prüfung des App-Stands `5b31f68` enthält auch alle 22 Folgeansichten nach Abnahme, Nachbesserung und Änderungen an den neun Diensten. Alle 22 entsprachen dem Original pixelgenau. Es gab keinen offenen Bedienpfad. Für die automatisierten Prüfungen bestanden 30 Playwright-Tests, 74 Tests für Verbindungen, Plugins und Übersetzungen sowie die Typprüfung für Server, Web-App und Browser-Tests.
 
 Im [Protokoll der 134 Bildpaare](reference/live-checksums.csv) stimmen 101 Paare vollständig überein. 32 enthalten die oben beschriebenen Live-Anpassungen. Bei der Desktop-Ansicht `fix-1440` wichen sechs Pixel an zwei Symbolen ab. Die Wiederholung lieferte dort ein identisches Bild und bei `review-1440` vier abweichende Pixel. Die sechs pixelgleichen Fälle aus der Gruppe der 38 stimmten auch in dieser Kontrollmessung überein.
 

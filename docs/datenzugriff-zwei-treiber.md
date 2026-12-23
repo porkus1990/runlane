@@ -1,6 +1,6 @@
 # Datenzugriff für SQLite und PostgreSQL
 
-Stand ist der Arbeitsbaum auf `main` über `76c5479d7796f2c2b1ff64adfb6862e56d3e4c27`. A01 protokolliert die SQLite-Messung getrennt von historischen Werten. Der zweite A01-Versuch verzeichnet den lokalen Fixture-Test und die Bildprüfung als fehlgeschlagen. Für A12 ist die Abnahme weiterhin offen.
+Stand ist der Arbeitsbaum auf `main` über `914ed756f00857e93a396a2a985664ec889d50f2`. A01 protokolliert die SQLite-Messung getrennt von historischen Werten. Der zweite A01-Versuch verzeichnet den lokalen Fixture-Test und die Bildprüfung als fehlgeschlagen. Für A12 ist die Abnahme weiterhin offen.
 
 ## SQLite-Inventar
 

@@ -1,6 +1,6 @@
 # Runlane · Abnahme Solo und Team
 
-Arbeitsbranch feature/runlane-workspace · Basis 58e7e80 · Programm e276d6d · 0.1.0-alpha.2
+Arbeitsbranch feature/runlane-workspace · Basis 0985112 · Programm b47722b · 0.1.0-alpha.2
 
 **Lokale Alpha für vertrauenswürdige Projekte. Die vollständige visuelle Abnahme, der Praxistest mit fünf Personen und die Freigabe für den Produktivbetrieb sind offen.**
 

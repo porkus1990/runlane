@@ -14,7 +14,13 @@ import type {
   JsonRecord,
   Project,
 } from '@werkbank/shared';
-import { cardCreateSchema, cardMoveSchema, commentCreateSchema } from '@werkbank/shared';
+import {
+  cardRepository,
+  isFinalStatus,
+  cardCreateSchema,
+  cardMoveSchema,
+  commentCreateSchema,
+} from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { checkSchedule } from '../schedule/cron.ts';
@@ -91,6 +97,11 @@ export function storeCard(
 ): Card {
   const { after_id = null, before_id = null, ...rest } = input;
   const values = cardCreateSchema.parse(rest);
+  if (
+    values.agent_config.repo_id &&
+    repos.projectRepos.get(values.agent_config.repo_id)?.project_id !== project.id
+  )
+    throw new AppError(400, 'board.unknown_repo', 'Repository gehört nicht zum Projekt.');
   if (values.schedule) checkSchedule(values.schedule);
   columnOfProject(repos, values.column_id, project.id);
   const depends_on = checkDependencies(repos, project.id, null, values.depends_on);
@@ -184,6 +195,25 @@ export function updateCard(
   if (changed.length === 0 && !relink) return apiCard(project, card);
 
   const values = Object.fromEntries(changed) as CardUpdate;
+  const next = { ...card, ...values };
+  if (
+    values.agent_config?.repo_id &&
+    ctx.repos.projectRepos.get(values.agent_config.repo_id)?.project_id !== project.id
+  )
+    throw new AppError(400, 'board.unknown_repo', 'Repository gehört nicht zum Projekt.');
+  if (card.kind === 'code') {
+    const repos = ctx.repos.projectRepos.listByProject(project.id);
+    if (
+      cardRepository(card, repos)?.id !== cardRepository(next, repos)?.id &&
+      (card.pr?.state === 'open' ||
+        ctx.repos.runs.listByCard(card.id).some((r) => !isFinalStatus(r.status)))
+    )
+      throw new AppError(
+        409,
+        'board.repo_in_use',
+        'Repository ist durch einen Lauf oder offenen Pull Request belegt.',
+      );
+  }
   if (values.schedule) checkSchedule(values.schedule);
   const fields = changed.map(([key]) => key).filter((key) => key !== 'archived');
   if (relink) fields.push('external_ref');

@@ -5,5 +5,7 @@ packages:
 allowBuilds:
   esbuild: true
 overrides:
+  # GHSA-fchq-xxfc-3c5m: pulled in through the Agent SDK.
+  'hono@<4.13.26': ^4.13.26
   # GHSA-67mh-4wv8-2f99: drizzle-kit still pulls an old esbuild through @esbuild-kit.
   '@esbuild-kit/core-utils>esbuild': ^0.25.0

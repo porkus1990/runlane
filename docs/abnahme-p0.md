@@ -1,6 +1,6 @@
 # Runlane · Zwischenabnahme der ersten beiden Phasen
 
-Implementierung `a4457ce` auf `feature/runlane-workspace` · [Plan](umsetzungsplan.md) · [Vorlagen und Testbefehle](reference/README.md) · [Erstanalyse und frühere Messung](gesamtanalyse.md)
+Implementierung `ef38db4` auf `feature/runlane-workspace` · [Plan](umsetzungsplan.md) · [Vorlagen und Testbefehle](reference/README.md) · [Erstanalyse und frühere Messung](gesamtanalyse.md)
 
 **Die sieben Hauptansichten bestehen den Bildvergleich.** Für weitere Dialoge und Zwischenzustände liegen die Vorlagen vor. Die vollständige visuelle Abnahme und die Freigabe für produktive Schreibzugriffe stehen noch aus.
 
@@ -18,7 +18,7 @@ Jede Zahl nennt die Anzahl unterschiedlicher Bildpunkte. Messung mit Chromium 15
 | Posteingang | 14 | 0 | 48 | 0 | – |
 | Agenten | 137 | 0 | 54 | 0 | – |
 
-Zwei vollständige Durchläufe lieferten bytegleiche App-, Vorlagen- und Differenzbilder. Im Stand `306d8c6` wichen 107.881 Bildpunkte ab. Jetzt sind alle 29.085.750 Bildpunkte sowie Lage und Größe von 282 Bereichen im vollständigen Vergleich identisch. Bei der mobilen PR-Prüfung entfielen 45.610 abweichende Pixel und 0,55 CSS-Pixel Versatz. Die Vorschau berücksichtigt das Seitenverhältnis und bei passender Auflösung die physische Pixelgrenze.
+Zwei vollständige Durchläufe lieferten bytegleiche App-, Vorlagen- und Differenzbilder. Im Stand `3110d25` wichen 107.881 Bildpunkte ab. Jetzt sind alle 29.085.750 Bildpunkte sowie Lage und Größe von 282 Bereichen im vollständigen Vergleich identisch. Bei der mobilen PR-Prüfung entfielen 45.610 abweichende Pixel und 0,55 CSS-Pixel Versatz. Die Vorschau berücksichtigt das Seitenverhältnis und bei passender Auflösung die physische Pixelgrenze.
 
 Die Messung verwendet feste Beispieldaten. Die App rendert die Seiten selbst. Das Höhenprofil stammt als Testdatei aus dem Mockup. Für den Funktionstest liefert ein simulierter Pull Request zwei getrennt erzeugte Bilder. Bei einer defekten oder fehlenden Datei bleibt der Diff lesbar. Reale Daten, andere Schriftversionen, Auflösungen und Browser können andere Bilder ergeben. Teilweises Neuzeichnen in Chromium hatte noch einzelne Farbunterschiede an SVG-Kanten erzeugt. Deshalb zeichnet der Test beide Seiten vollständig neu und vergleicht stabil gerenderte Bilder ohne Toleranz.
 
@@ -47,7 +47,7 @@ Die Messung verwendet feste Beispieldaten. Die App rendert die Seiten selbst. Da
 - 704 automatisierte Tests bestanden. Fünf optionale Tests mit echten Diensten oder lokalem Terminal übersprungen. 77 Browsertests bestanden. 23 relevante Browsertests nach den letzten UI-Änderungen erneut bestanden. Wiederholungen sind nicht addiert.
 - TypeScript, ESLint, Prettier und Web-Build erfolgreich. Die Warnung über große JavaScript-Dateien bleibt bestehen.
 - Verschlüsseltes Testarchiv mit falschem Schlüssel abgewiesen, mit passendem Schlüssel erfolgreich wiederhergestellt. Eine weitere Probe startete eine leere Instanz mit Datenbank, Anhang, Testzugang und separat gesichertem Git-Repository. Ohne Anmeldung blieb der Zugriff gesperrt. Das ungeklärte Ereignis überstand den Neustart und der Lauf ließ sich erst nach Abgleich wiederholen. Im letzten Einzeltest waren Anmeldung nach 211 ms und abgeschlossener Testlauf nach 1.130 ms möglich. Diese Zeiten gelten nur für das kleine lokale Beispiel.
-- Zwei lokale Docker-Images mit Anwendungscode aus `306d8c6` und dem P0-Zwischenstand. Für beide Builds wurden die korrigierten Leserechte des Anwendungsbenutzers verwendet und die vorhandene CA-Liste temporär eingebunden. Die Zertifikatsprüfung blieb aktiv. Das Update lief mit synthetischen Daten ohne ausgehende Netzwerkverbindung. Die letzten visuellen Anpassungen wurden im Web-Build geprüft.
+- Zwei lokale Docker-Images mit Anwendungscode aus `3110d25` und dem P0-Zwischenstand. Für beide Builds wurden die korrigierten Leserechte des Anwendungsbenutzers verwendet und die vorhandene CA-Liste temporär eingebunden. Die Zertifikatsprüfung blieb aktiv. Das Update lief mit synthetischen Daten ohne ausgehende Netzwerkverbindung. Die letzten visuellen Anpassungen wurden im Web-Build geprüft.
 
 | Docker-Probe | Zeit bis zur Bereitschaft | Karten | Board-Abrufe | 95. Perzentil |
 |---|---:|---:|---:|---:|

@@ -3,7 +3,25 @@ import { delimiter, join } from 'node:path';
 import type { Executor } from './executor.ts';
 import { MAX_MODEL_NAME, MAX_MODELS, type ReportedCapabilities } from './protocol.ts';
 
-const TOOLS = ['git', 'gh', 'herdr', 'tmux', 'docker', 'flutter'];
+const TOOLS = [
+  'git',
+  'gh',
+  'herdr',
+  'tmux',
+  'docker',
+  'flutter',
+  'dart',
+  'php',
+  'composer',
+  'java',
+  'node',
+  'pnpm',
+  'npm',
+  'python3',
+  'uv',
+  'godot',
+  'adb',
+];
 
 // The fixture is the only executor that can bound the full cost before launch.
 export const STRICT_COST_FIXTURE = 'strict-cost-fixture-v1';

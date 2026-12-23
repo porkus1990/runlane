@@ -13,6 +13,7 @@ export const cardPrioritySchema = z.enum(CARD_PRIORITIES);
 export type CardPriority = z.infer<typeof cardPrioritySchema>;
 
 export const agentConfigSchema = z.object({
+  repo_id: idSchema.optional(),
   profile: z.enum(['developer', 'reviewer', 'designer', 'tester', 'planner']).optional(),
   review_after_success: z.enum(['same', 'claude-code', 'agent-sdk']).optional(),
   executor: z.string().optional(),

@@ -4,9 +4,8 @@
  * may get a first commit on its default branch.
  */
 import { z } from 'zod';
-import type { Card, ProjectRepo } from '@werkbank/shared';
+import { cardRepository, type Card, type ProjectRepo } from '@werkbank/shared';
 import type { AppContext } from '../context.ts';
-import { primaryRepo } from '../runs/ready.ts';
 
 const stateSchema = z.object({
   project_id: z.string(),
@@ -47,19 +46,19 @@ export function newProjectRepo(ctx: AppContext, cardId: string): ProjectRepo | n
 /** The repository a run of the card works on. */
 export function runRepo(ctx: AppContext, card: Card): ProjectRepo | null {
   if (card.kind === 'new_project') return newProjectRepo(ctx, card.id);
+  const repos = ctx.repos.projectRepos.listByProject(card.project_id);
+  if (card.kind === 'code' && card.agent_config.repo_id) return cardRepository(card, repos);
   const ref = card.external_ref;
   if (ref?.provider === 'github' && ref.type === 'issue') {
     const name = ref.id.split('#')[0]?.toLowerCase();
-    const linked = ctx.repos.projectRepos
-      .listByProject(card.project_id)
-      .find(
-        (repo) =>
-          repo.provider === 'github' &&
-          !!repo.connection_id &&
-          ctx.repos.connections.get(repo.connection_id)?.type === 'github_app' &&
-          `${repo.owner}/${repo.name}`.toLowerCase() === name,
-      );
+    const linked = repos.find(
+      (repo) =>
+        repo.provider === 'github' &&
+        !!repo.connection_id &&
+        ctx.repos.connections.get(repo.connection_id)?.type === 'github_app' &&
+        `${repo.owner}/${repo.name}`.toLowerCase() === name,
+    );
     if (linked) return linked;
   }
-  return primaryRepo(ctx, card.project_id);
+  return cardRepository(card, repos);
 }

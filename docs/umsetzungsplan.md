@@ -1,8 +1,8 @@
 # Runlane – Umsetzungsplan
 
-Ausgangsstand `306d8c6` · [Gesamtanalyse](gesamtanalyse.md) · [Arbeitsbereich](workspace.md) · [Unternehmensbetrieb](enterprise-plan.md)
+Ausgangsstand `3110d25` · [Gesamtanalyse](gesamtanalyse.md) · [Arbeitsbereich](workspace.md) · [Unternehmensbetrieb](enterprise-plan.md)
 
-**Zwischenstand `a4457ce`** · Die sieben Hauptansichten bestehen den Bildvergleich bei beiden Breiten. In den Paketen 01–08 sind Änderungen umgesetzt und lokal geprüft. Der [Abnahmebericht](abnahme-p0.md) trennt die Nachweise von den offenen Punkten. Die Häkchen beziehen sich auf das gesamte Abnahmekriterium eines Pakets.
+**Zwischenstand `ef38db4`** · Die sieben Hauptansichten bestehen den Bildvergleich bei beiden Breiten. In den Paketen 01–08 sind Änderungen umgesetzt und lokal geprüft. Der [Abnahmebericht](abnahme-p0.md) trennt die Nachweise von den offenen Punkten. Die Häkchen beziehen sich auf das gesamte Abnahmekriterium eines Pakets.
 
 Die Kontrollkästchen stehen für die noch ausstehende Abnahme. Für jeden Abschluss das Testprotokoll und den Commit beim Paket ergänzen. Die Rollen bezeichnen die vorgeschlagene Zuständigkeit. Die Zielwerte sind Vorschläge für den Pilotversuch.
 
@@ -10,7 +10,7 @@ Die Kontrollkästchen stehen für die noch ausstehende Abnahme. Für jeden Absch
 
 **P0   /   Oberfläche und Ausführung**
 
-Die sieben Hauptansichten sind im Stand 306d8c6 umgesetzt. Alle 14 Aufnahmen zeigen noch Pixelunterschiede. Zuerst klären wir den größten Unterschied in der mobilen PR-Ansicht. Parallel lassen sich Start und Wiederanlauf absichern.
+Die sieben Hauptansichten sind im Stand 3110d25 umgesetzt. Alle 14 Aufnahmen zeigen noch Pixelunterschiede. Zuerst klären wir den größten Unterschied in der mobilen PR-Ansicht. Parallel lassen sich Start und Wiederanlauf absichern.
 
 - [ ] **01 · Alle Entwürfe als Testfälle erfassen**
 

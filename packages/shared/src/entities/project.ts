@@ -23,6 +23,11 @@ export const projectDefaultsSchema = z.object({
   independent_approval: z.boolean().optional(),
   test_command: z.string().optional(),
   setup_command: z.string().optional(),
+  /** Programs a runner must have; a code run stops before the agent starts if one is missing. */
+  required_tools: z
+    .array(z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._+-]{0,39}$/))
+    .max(20)
+    .optional(),
   execution_profile: executionProfileSchema.optional(),
   untrusted_code: z.boolean().optional(),
   strict_budget: z.boolean().optional(),

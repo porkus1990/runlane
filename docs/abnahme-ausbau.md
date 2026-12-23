@@ -73,4 +73,4 @@ Der Docker-Neubau scheiterte am Speicherplatz. Mit der bisherigen Laufzeit und d
 3. **Betrieb**  Mit echten Testkonten Berechtigungen, Entzug, Versand, Warnungen und Wiederanlauf am vorgesehenen HTTPS-Server prüfen. Externe Dienste und Produktivdaten wurden in diesem Durchgang nicht verändert.
 4. **Praxistest**  Einen echten Modelllauf im freigegebenen Projekt und sechs Aufgaben mit fünf neuen Personen auswerten. Das lokale Pilotformular importiert und exportiert das Protokoll. Fehlende Ergebnisse bleiben offen. Ohne diese Daten ist keine Aussage über Kosten, Nacharbeit oder Erfolgsquote möglich.
 
-Der Vergleich bezieht sich auf den lokalen Ausbau seit `6bf9899`. Quellcode, Patch, Messwerte, Bildpaare und das leere Pilotformular sind gesondert abgelegt. Es erfolgte keine Veröffentlichung.
+Der Vergleich bezieht sich auf den lokalen Ausbau seit `8ed8918`. Quellcode, Patch, Messwerte, Bildpaare und das leere Pilotformular sind gesondert abgelegt. Es erfolgte keine Veröffentlichung.

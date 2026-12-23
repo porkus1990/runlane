@@ -1,4 +1,5 @@
 /** Whether a card may start (PLAN 7.1). */
+import { runRepo } from '../new-project/state.ts';
 import type { Card } from '@werkbank/shared';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
@@ -35,7 +36,7 @@ export function missingFields(ctx: AppContext, card: Card): string[] {
   const missing: string[] = [];
   if (card.title.trim() === '') missing.push('Titel');
   if (card.body.trim() === '') missing.push('Text');
-  if (card.kind === 'code' && !primaryRepo(ctx, card.project_id)) missing.push('Repository');
+  if (card.kind === 'code' && !runRepo(ctx, card)) missing.push('Repository');
   if (card.kind === 'new_project') missing.push(...missingForNewProject(ctx, card));
   return missing;
 }

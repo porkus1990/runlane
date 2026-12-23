@@ -1,9 +1,12 @@
-.PHONY: install dev test build lint typecheck e2e docker
+.PHONY: install hooks dev test build lint typecheck e2e e2e-parallel docker
 
 LOCK := flock /tmp/flutter-build.lock
 
-install:
+install: hooks
 	pnpm install
+
+hooks:
+	git config core.hooksPath .githooks
 
 dev:
 	pnpm dev
@@ -22,6 +25,9 @@ build:
 
 e2e:
 	$(LOCK) pnpm e2e
+
+e2e-parallel:
+	$(LOCK) scripts/e2e-parallel.sh
 
 docker:
 	$(LOCK) docker compose build

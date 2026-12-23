@@ -6,7 +6,7 @@ Diese Liste unterscheidet laufende Entwicklung, offene Arbeit und blockierte Abn
 
 | Paket | Stand | Umfang und offene Abnahme | Prüfpfad |
 |---|---|---|---|
-| A01 Arbeitsstand und Beweisliste einfrieren | in Arbeit | Lokale Referenz bei 76c5479, Mess- und Bildprotokolle vorhanden. Endstand separat nachweisen. | [solo-baseline.mjs](../scripts/solo-baseline.mjs) |
+| A01 Arbeitsstand und Beweisliste einfrieren | in Arbeit | Lokale Referenz bei 914ed75, Mess- und Bildprotokolle vorhanden. Endstand separat nachweisen. | [solo-baseline.mjs](../scripts/solo-baseline.mjs) |
 | A02 Reproduzierbare Solo-Pakete herstellen | in Arbeit | Archiv mit Abhängigkeitsliste, Versions- und Architekturprüfung. Reproduzierbarkeit auf den übrigen Zielsystemen fehlt. | [verify.test.mjs](../deploy/solo/verify.test.mjs) |
 | A03 Herausgeber und Aktualisierungen verifizieren | in Arbeit | Prüfpfad für Paket und Inventar vorhanden. Herausgeber, Schlüsselrotation und Plattformsignaturen ausstehend. | [verify.test.mjs](../deploy/solo/verify.test.mjs) |
 | A04 Linux als lokale Referenz installieren | in Arbeit | Linux x64 mit Eigentümerkonto, Neustart und Kopplung geprüft. Update und Rückkehr mit demselben lokalen Programm und simulierter Vorversion getestet. Signierter Vorgänger fehlt. | [smoke.mjs](../deploy/solo/smoke.mjs) |

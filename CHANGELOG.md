@@ -2,6 +2,12 @@
 
 [English](docs/en/changelog.md)
 
+## Unveröffentlicht
+
+- Eine Karte kann ihr Repository aus dem Projekt wählen. Der Runner meldet Werkzeuge, die er vermisst; verbindlich sind nur die Pflichtwerkzeuge des Projekts.
+- Checklisten behalten beim Abhaken den Tastaturfokus.
+- Browsertests laufen mit `make e2e-parallel` in drei Teilen gleichzeitig. Commits brauchen eine GitHub-noreply-Adresse.
+
 ## 0.1.0-alpha.3 · Lokaler Kandidat
 
 - Runner 0.5.0 und plattformspezifische Starter. Für GitHub App und Berechtigungsprüfungen alle Runner aktualisieren.

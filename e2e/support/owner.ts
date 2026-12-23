@@ -6,4 +6,4 @@ export const owner = {
 };
 
 /** Session of the owner, written by the setup project (`test-results` is not committed). */
-export const signedIn = 'test-results/.auth/owner.json';
+export const signedIn = `${process.env['E2E_OUTPUT'] ?? 'test-results'}/.auth/owner.json`;

@@ -33,7 +33,7 @@ import { addComment } from '../board/cards.ts';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { gitService } from '../git/service.ts';
-import { primaryRepo } from '../runs/ready.ts';
+import { runRepo } from '../new-project/state.ts';
 import { DEFAULT_MAX_COST_USD, DEFAULT_MAX_RUNTIME_MIN } from '../runs/settings.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { executionCurrent } from '../runners/execution.ts';
@@ -236,7 +236,7 @@ export class CloudRunner {
         continue;
       const card = repos.cards.get(run.card_id)!;
       const project = repos.projects.get(card.project_id)!;
-      const repo = primaryRepo(this.#ctx, project.id);
+      const repo = runRepo(this.#ctx, card);
       if (!repo) continue;
       let token: string | undefined;
       try {

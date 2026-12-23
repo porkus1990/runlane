@@ -16,6 +16,7 @@ import {
   type RunnerLimits,
 } from '@werkbank/shared';
 import { CLEANUP_INTERVAL_MS, removeEmptyRunDirs, removeIfEmpty, worktreeDays } from './cleanup.ts';
+import { assertRequiredTools, checkWorkspace } from './preflight.ts';
 import { detectCapabilities, READ_ONLY_FIELD } from './capabilities.ts';
 import { agentEnv, PUBLIC_RUN_VALUES } from './env.ts';
 import {
@@ -497,6 +498,8 @@ export class RunnerAgent {
       this.#emit(run, { type: 'status', payload: { status: 'preparing' } });
       const executor = this.#options.executors.find((e) => e.id === record.executor);
       if (!executor) throw new Error(`Executor „${record.executor}“ gibt es hier nicht.`);
+      if (this.#capabilities?.agent_auth?.[record.executor] === 'missing')
+        throw new Error('Anmeldung im Runner fehlt: ' + record.executor);
       const configured = executionProfileOf(assignment.project.defaults);
       if (!configured || configured === 'isolated' || assignment.execution_profile === 'isolated') {
         throw new Error('execution.vm_unavailable');
@@ -557,8 +560,37 @@ export class RunnerAgent {
         branch: workspace?.branch ?? null,
       });
 
+      const checksTools =
+        workspace &&
+        assignment.repo &&
+        assignment.card.kind === 'code' &&
+        !restriction &&
+        !readOnly &&
+        record.executor !== 'fake';
+      if (checksTools && assignment.repo) {
+        if (
+          assignment.card.agent_config.repo_id &&
+          assignment.card.agent_config.repo_id !== assignment.repo.id
+        )
+          throw new Error('Das Repository passt nicht zur Karte.');
+        const { tools, missing } = checkWorkspace(workdir);
+        this.#emit(run, {
+          type: 'log',
+          payload: {
+            level: 'info',
+            message: 'Repository ' + assignment.repo.name + ' · ' + tools.join(', '),
+          },
+        });
+        if (missing.length) {
+          this.#emit(run, {
+            type: 'log',
+            payload: { level: 'warn', message: 'Nicht im Runner gefunden: ' + missing.join(', ') },
+          });
+        }
+      }
       const setup = assignment.project.defaults.setup_command;
       if (workspace && setup && !readOnly && !restriction) await this.#setup(run, setup, workdir);
+      if (checksTools) assertRequiredTools(assignment.project.defaults.required_tools);
 
       let mcpConfigPath: string | null = null;
       if (assignment.mcp_config) {

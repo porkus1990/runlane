@@ -1,5 +1,6 @@
 import { useQuery, useIsMutating } from '@tanstack/react-query';
 import {
+  cardRepository,
   CARD_KINDS,
   CARD_PRIORITIES,
   isFinalStatus,
@@ -83,7 +84,7 @@ export function TaskProperties({
       ? t('drawer.codex')
       : t('agent.names.' + executor, { defaultValue: executor });
   const model = config.model ?? board.project.defaults.model;
-  const repo = board.repos.find((r) => r.primary) ?? board.repos[0];
+  const repo = cardRepository(card, board.repos);
   const plugins = useQuery({
     ...pluginsQuery,
     enabled: !board.permissions,
@@ -155,15 +156,49 @@ export function TaskProperties({
         {agent.error && <Recovery error={agent.error} />}
         {move.error && <Recovery error={move.error} />}
         <Property
+          className="tk-repo"
           label="Repository"
           icon="GitBranch"
           value={
             <>
               {repo?.provider === 'github' && <Mark name="github" color="#343332" size={16} />}
-              <span>{repo?.name ?? t('workspace:missing')}</span>
+              <span>
+                {repo?.name ??
+                  (board.repos.length ? t('workspace:select') : t('workspace:missing'))}
+              </span>
             </>
           }
-        />
+        >
+          {!locked &&
+            card.kind === 'code' &&
+            card.pr?.state !== 'open' &&
+            (board.repos.length > 1 || config.repo_id) && (
+              <Select
+                hideLabel
+                label="Repository"
+                disabled={saving || !runs}
+                value={config.repo_id ?? ''}
+                onChange={(e) => agent.mutate({ repo_id: e.target.value || null })}
+              >
+                {config.repo_id && !repo && (
+                  <option disabled value={config.repo_id}>
+                    {t('workspace:repoMissing')}
+                  </option>
+                )}
+                <option value="">
+                  {t('drawer.auto')} ·{' '}
+                  {cardRepository({ ...card, agent_config: {} }, board.repos)?.name ??
+                    t('workspace:missing')}
+                </option>
+                {board.repos.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.owner ? r.owner + '/' : ''}
+                    {r.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+        </Property>
         <hr />
         <Property
           label={t('column')}

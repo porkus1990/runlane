@@ -50,8 +50,13 @@ test('project drawer preserves the board, filters, focus and checklist Markdown'
   const saved = page.waitForResponse(
     (r) => r.request().method() === 'PATCH' && r.url().endsWith('/cards/OVERLAY-7') && r.ok(),
   );
-  await panel.getByRole('checkbox', { name: /Erster Schritt/ }).check();
+  const firstStep = panel.getByRole('checkbox', { name: /Erster Schritt/ });
+  await firstStep.focus();
+  await page.keyboard.press('Space');
   await saved;
+  await expect(firstStep).toBeChecked();
+  // The list keeps its elements, so the keyboard position survives saving.
+  await expect(firstStep).toBeFocused();
   await expect(panel.getByText('2 von 2')).toBeVisible();
   expect((await (await page.request.get('/api/cards/OVERLAY-7')).json()).card.acceptance).toBe(
     '- [x] **Erster Schritt**\n- [x] Zweiter Schritt',
@@ -97,4 +102,34 @@ test('workspace ticket URLs survive reload and close to the filtered board on a 
   await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(page).toHaveURL(/board\?project=slide$/);
   await expect(page.getByRole('link', { name: /Mobil testen/ })).toBeVisible();
+});
+
+test('ticket chooses a repository and preserves the override on reload', async ({ page }) => {
+  const create = async (path: string, data: object) => {
+    const response = await page.request.post('/api/projects' + path, { data });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const { columns } = await create('', { name: 'Routing', slug: 'routing' });
+  const { repo } = await create('/routing/repos', {
+    name: 'site',
+    provider: 'github',
+    owner: 'example',
+  });
+  await create('/routing/repos', { name: 'site-app', provider: 'github', owner: 'example' });
+  await create('/routing/cards', {
+    title: 'Mobile test',
+    body: 'Check site-app',
+    column_id: columns[0].id,
+  });
+  await page.goto('/board?project=routing&ticketProject=routing&ticket=ROUTING-1');
+  const panel = page.locator('dialog.tk-drawer .tk-repo');
+  await expect(panel.locator('.tk-value')).toContainText('site-app');
+  const select = panel.getByRole('combobox', { name: 'Repository' });
+  await select.selectOption(repo.id);
+  await expect(select).toHaveValue(repo.id);
+  await page.reload();
+  await expect(select).toHaveValue(repo.id);
+  await select.selectOption('');
+  await expect(panel.locator('.tk-value')).toContainText('site-app');
 });

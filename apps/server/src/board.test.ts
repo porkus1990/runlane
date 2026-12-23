@@ -1,3 +1,4 @@
+import { runRepo } from './new-project/state.ts';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { ServerEvent } from '@werkbank/shared';
@@ -310,4 +311,39 @@ describe('cards', () => {
     });
     expect(write.statusCode).toBe(403);
   });
+});
+
+test('ticket repositories resolve within the project and ambiguous references require a choice', async () => {
+  const { columns } = await createProject('food');
+  const add = async (name: string, slug = 'food') =>
+    (
+      await call('POST', '/api/projects/' + slug + '/repos', {
+        provider: 'github',
+        owner: 'o',
+        name,
+      })
+    ).body.repo;
+  const web = await add('food');
+  const appRepo = await add('food-app');
+  await createProject('other');
+  const foreign = await add('private', 'other');
+  const card = await createCard('food', columns[0].id, 'FOOD-41', {
+    body: '8 Commits auf FOOD-APP main.',
+  });
+  const ref = '/api/cards/' + card.ref;
+  const selected = () => runRepo(app.ctx, app.ctx.repos.cards.get(card.id)!)?.id;
+  expect(selected()).toBe(appRepo.id);
+  expect((await call('PATCH', ref + '/agent-config', { repo_id: foreign.id })).status).toBe(400);
+  expect((await call('PATCH', ref + '/agent-config', { repo_id: web.id })).status).toBe(200);
+  expect(selected()).toBe(web.id);
+  await call('PATCH', ref + '/agent-config', { repo_id: null });
+  expect(selected()).toBe(appRepo.id);
+  await call('PATCH', ref, { body: 'food und food-app' });
+  expect(selected()).toBeUndefined();
+  expect((await call('POST', ref + '/runs')).status).toBe(409);
+  await call('PATCH', ref + '/agent-config', { repo_id: appRepo.id });
+  expect(selected()).toBe(appRepo.id);
+  await call('DELETE', '/api/projects/food/repos/' + appRepo.id);
+  expect(selected()).toBeUndefined();
+  expect((await call('POST', ref + '/runs')).status).toBe(409);
 });

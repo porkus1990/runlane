@@ -8,7 +8,7 @@ import { signedIn } from './support/owner.ts';
 test.use({ storageState: signedIn });
 
 /** The projects root of the embedded runner, see playwright.config.ts. */
-const root = resolve('data/e2e-projects');
+const root = resolve(`${process.env['E2E_DATA'] ?? 'data/e2e'}-projects`);
 
 test.beforeAll(() => {
   const folder = join(root, 'importdemo');

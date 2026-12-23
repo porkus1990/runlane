@@ -39,6 +39,8 @@
   "commandsHint": "Laufen auf dem Runner mit dessen Rechten. Nur eintragen, was du selbst ausführen würdest.",
   "setupCommand": "Einrichtung vor dem Lauf",
   "testCommand": "Tests nach dem Lauf",
+  "requiredTools": "Pflichtwerkzeuge im Runner",
+  "requiredToolsHint": "Mit Komma getrennt. Fehlt eines davon, startet der Agent nicht. Leer lassen, wenn nichts Pflicht ist.",
   "saveCommands": "Befehle speichern",
   "saved": "Gespeichert.",
   "requireChecks": "Erfolgreiche GitHub-Checks für Abnahme und Merge voraussetzen",

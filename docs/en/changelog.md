@@ -2,6 +2,12 @@
 
 [Deutsch](../../CHANGELOG.md)
 
+## Unreleased
+
+- A card can pick its repository from the project. The runner reports tools it cannot find; only the required tools of the project are binding.
+- Checklists keep the keyboard focus when an item is ticked.
+- Browser tests run in three parallel parts with `make e2e-parallel`. Commits need a GitHub noreply address.
+
 ## 0.1.0-alpha.3 · Local candidate
 
 - Runner 0.5.0 and platform launchers. Update runners for GitHub App support and permission checks.

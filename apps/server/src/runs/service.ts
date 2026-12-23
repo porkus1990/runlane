@@ -275,6 +275,18 @@ export class RunService implements Dispatcher {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
     const repo = this.#repo(card);
+    if (
+      card.kind === 'code' &&
+      !repo &&
+      (card.agent_config.repo_id ||
+        ctx.repos.projectRepos.listByProject(card.project_id).length > 1)
+    )
+      throw new AppError(
+        409,
+        'runs.not_ready',
+        'Bitte ein eindeutiges Repository für diese Karte wählen.',
+        { missing: ['Repository'] },
+      );
     if (repo?.provider === 'github' && repo.connection_id && isGithubApp(ctx, repo.connection_id)) {
       appSelection(ctx, repo.connection_id, repo);
     }
@@ -410,6 +422,7 @@ export class RunService implements Dispatcher {
           payload: {
             approval_level: level,
             execution_profile: executionProfile,
+            ...(card.kind === 'code' && repo ? { repo_id: repo.id } : {}),
             ...(resumeSession && { resume_session: true }),
             ...(strictCostRequired ? { strict_cost_required: true } : {}),
           },
@@ -893,6 +906,11 @@ export class RunService implements Dispatcher {
         continue;
       }
       const repo = this.#repo(card);
+      const queuedRepo = ctx.repos.jobs.findByRun(run.id)?.payload.repo_id;
+      if (queuedRepo && repo?.id !== queuedRepo) {
+        this.#fail(run, 'Repository hat sich geändert. Bitte neu starten.');
+        continue;
+      }
       if (phase === 'code' && !repo) {
         this.#fail(run, 'new_project_repo_missing');
         continue;

@@ -39,14 +39,17 @@ function Commands({ project }: { project: Project }) {
   );
   const [setup, setSetup] = useState(project.defaults.setup_command ?? '');
   const [test, setTest] = useState(project.defaults.test_command ?? '');
+  const [tools, setTools] = useState((project.defaults.required_tools ?? []).join(', '));
   const save = useMutation({
     mutationFn: () => {
       const {
         setup_command: _setup,
         test_command: _test,
+        required_tools: _tools,
         daily_budget_micros: _daily,
         ...rest
       } = project.defaults;
+      const required = [...new Set(tools.split(/[\s,]+/).filter(Boolean))];
       const defaults = {
         ...rest,
         require_pr_checks: requireChecks,
@@ -58,6 +61,7 @@ function Commands({ project }: { project: Project }) {
         ...(daily !== '' ? { daily_budget_micros: usdMicros(Number(daily)) } : {}),
         ...(setup.trim() ? { setup_command: setup.trim() } : {}),
         ...(test.trim() ? { test_command: test.trim() } : {}),
+        ...(required.length ? { required_tools: required } : {}),
       };
       return api(`/projects/${project.id}`, { method: 'PATCH', body: { defaults } });
     },
@@ -121,6 +125,13 @@ function Commands({ project }: { project: Project }) {
       <p className="text-sm text-muted">{t('commandsHint')}</p>
       <Field label={t('setupCommand')} value={setup} onChange={(e) => setSetup(e.target.value)} />
       <Field label={t('testCommand')} value={test} onChange={(e) => setTest(e.target.value)} />
+      <Field
+        label={t('requiredTools')}
+        placeholder="node, pnpm"
+        value={tools}
+        onChange={(e) => setTools(e.target.value)}
+      />
+      <p className="text-sm text-muted">{t('requiredToolsHint')}</p>
       <label className="flex items-start gap-2">
         <input
           type="checkbox"

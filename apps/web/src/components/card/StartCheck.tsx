@@ -1,3 +1,4 @@
+import { cardRepository } from '@werkbank/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
@@ -39,7 +40,7 @@ export function StartCheck({
     select: (cards) => cards.byId.get(card.id)?.blocked,
   }).data;
   const code = card.kind === 'code';
-  const repo = board.repos.find((r) => r.primary) ?? board.repos[0];
+  const repo = cardRepository(card, board.repos);
   const steps = [
     {
       key: 'body',
@@ -52,8 +53,16 @@ export function StartCheck({
           {
             key: 'repo',
             ok: !!repo,
-            label: repo?.name ?? t('repoMissing'),
-            action: board.permissions ? (
+            label: repo?.name ?? (board.repos.length ? t('selectTicketRepo') : t('repoMissing')),
+            action: board.repos.length ? (
+              <button
+                onClick={() =>
+                  document.querySelector<HTMLSelectElement>('.tk-repo select')?.focus()
+                }
+              >
+                {t('select')}
+              </button>
+            ) : board.permissions ? (
               <span>{t('owner')}</span>
             ) : (
               <button onClick={() => setRepos(true)}>{t('connect')}</button>

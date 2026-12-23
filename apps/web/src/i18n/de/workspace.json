@@ -30,6 +30,7 @@
   "openCard": "Karte öffnen",
   "check": "Ergebnis prüfen",
   "bothMissing": "Beschreibung und Repository fehlen.",
+  "selectTicketRepo": "Repository für dieses Ticket auswählen",
   "repoMissing": "Repository fehlt",
   "bodyMissing": "Die Aufgabe braucht eine Beschreibung.",
   "unstartedHint": "Prüfe die Voraussetzungen und starte den Lauf erneut.",
