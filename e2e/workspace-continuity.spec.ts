@@ -3,7 +3,7 @@ import { signedIn } from './support/owner.ts';
 
 test.use({ storageState: signedIn, colorScheme: 'dark' });
 
-test('project tools and account actions stay in the light workspace', async ({ page }) => {
+test('project tools and account actions stay in the workspace theme', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const result = await page.request.post('/api/projects', {
     data: { name: 'Leseraum', slug: 'leseraum' },
@@ -15,7 +15,7 @@ test('project tools and account actions stay in the light workspace', async ({ p
   const menu = page.getByRole('dialog', { name: 'Mein Arbeitsbereich' });
   await menu.getByRole('link', { name: 'Projektboard · Leseraum' }).click();
   const main = page.getByRole('main');
-  await expect(main).toHaveCSS('color-scheme', 'light');
+  await expect(main).toHaveCSS('color-scheme', 'dark');
   await main.getByRole('link', { name: 'Projektwissen' }).click();
   await expect(page).toHaveURL(/\/projects\/leseraum\/knowledge$/);
   await main.getByRole('link', { name: 'Aufgabenplanung' }).click();
@@ -23,7 +23,7 @@ test('project tools and account actions stay in the light workspace', async ({ p
   await account.click();
   await menu.getByRole('button', { name: 'Neues Projekt' }).click();
   const form = page.getByRole('dialog', { name: 'Neues Projekt' });
-  await expect(form).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(form).toHaveCSS('background-color', 'rgb(35, 34, 30)');
   await expect(form).toHaveCSS('border-radius', '17px');
   await expect(form.getByLabel('Name', { exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -42,7 +42,7 @@ test('the mobile finder reaches secondary tools and settings deep links preserve
   await search.getByRole('link', { name: 'Systemdiagnose' }).click();
   await expect(page).toHaveURL(/\/system$/);
   await expect(page.getByRole('heading', { name: 'Systemdiagnose', exact: true })).toBeVisible();
-  await expect(page.getByRole('main')).toHaveCSS('color-scheme', 'light');
+  await expect(page.getByRole('main')).toHaveCSS('color-scheme', 'dark');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

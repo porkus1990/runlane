@@ -200,7 +200,7 @@ test('settings use the workspace palette and load advanced forms only on demand'
   await page.setViewportSize({ width: 1440, height: 940 });
   await page.goto('/settings');
   const account = page.locator('#settings-account section');
-  await expect(account).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(account).toHaveCSS('background-color', 'rgb(35, 34, 30)');
   await expect(page.getByRole('switch', { name: 'Automatik pausieren' })).toBeVisible();
   expect(calls).not.toContain('/api/models');
   await page.getByRole('button', { name: 'Agenten und Modelle', exact: true }).click();
