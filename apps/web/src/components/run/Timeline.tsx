@@ -35,7 +35,7 @@ function Item({ item }: { item: TimelineItem }) {
   switch (item.kind) {
     case 'message':
       return (
-        <div className={`rounded-control p-3 ${item.role === 'user' ? 'bg-[#fff0d6]' : 'bg-bg'}`}>
+        <div className={`rounded-control p-3 ${item.role === 'user' ? 'bg-brand-tint' : 'bg-bg'}`}>
           <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
             <Glyph name={item.role === 'user' ? 'User' : 'Bot'} size={15} />
             {t(`role.${item.role}`)} · {formatTime(item.at)}

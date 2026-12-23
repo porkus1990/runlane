@@ -120,7 +120,7 @@ export function TaskProperties({
           value={
             <>
               {executor === 'claude-code' || executor === 'agent-sdk' ? (
-                <Mark name="claude" color="#ce6848" size={17} />
+                <Mark name="claude" color="var(--logo-claude)" size={17} />
               ) : (
                 <Glyph name="SquareTerminal" size={16} />
               )}
@@ -166,7 +166,7 @@ export function TaskProperties({
           icon="GitBranch"
           value={
             <>
-              {repo?.provider === 'github' && <Mark name="github" color="#343332" size={16} />}
+              {repo?.provider === 'github' && <Mark name="github" color="var(--text)" size={16} />}
               <span>
                 {repo?.name ??
                   (board.repos.length ? t('workspace:select') : t('workspace:missing'))}

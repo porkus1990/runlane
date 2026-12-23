@@ -23,7 +23,7 @@
   letter-spacing: -0.047em;
   padding: 6px 10px;
   min-height: 48px;
-  background: white;
+  background: var(--surface);
   border-color: var(--line);
 }
 
@@ -107,7 +107,7 @@
   visibility: hidden;
 }
 .rl .agent-choice:focus-within {
-  outline: 2px solid #e59624;
+  outline: 2px solid var(--brand-line);
   outline-offset: 6px;
   border-radius: 3px;
 }
@@ -117,7 +117,7 @@
 }
 .rl .agent-choice:hover,
 .rl .task-edit-link:is(:hover, :focus-visible) {
-  color: #9a5b08;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
 }

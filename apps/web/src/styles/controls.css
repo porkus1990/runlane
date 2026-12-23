@@ -17,49 +17,49 @@
 .rl :is(.editor, .form-dialog) .btn,
 .form-button:is(.border, .bg-accent) {
   border-radius: 8px;
-  border: 1px solid #dedbd4;
-  background: white;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   padding: 8px 14px;
   min-height: 37px;
   font-size: 13px;
-  box-shadow: 0 1px 2px #30210c09;
+  box-shadow: 0 1px 2px var(--shadow-soft);
 }
 .rl :is(.editor, .form-dialog) .btn.primary,
 .form-button.bg-accent {
-  border-color: #f0a332;
-  color: #2e210d;
-  background: #ffb443;
+  border-color: var(--brand-line);
+  color: var(--on-brand);
+  background: var(--brand);
 }
 .form-button:enabled:hover,
 .rl :is(.editor, .form-dialog) .btn:hover {
-  background: #faf8f2;
-  border-color: #cbc3b4;
-  color: #21201e;
+  background: var(--surface-subtle);
+  border-color: var(--border-hover);
+  color: var(--text);
 }
 .form-button.bg-accent:enabled:hover,
 .rl :is(.editor, .form-dialog) .btn.primary:enabled:hover {
-  border-color: #e29b31;
-  background: #ffbf5d;
+  border-color: var(--brand-line);
+  background: var(--brand-hover);
   opacity: 1;
 }
 .rl :is(.editor, .form-dialog) :where(input, textarea, select):focus-visible {
-  outline: 2px solid #e59624;
+  outline: 2px solid var(--brand-line);
   outline-offset: 2px;
 }
 .rl :is(.editor, .form-dialog) :is(input[type='radio'], input[type='checkbox']) {
-  accent-color: #a45b03;
+  accent-color: var(--accent);
 }
 .rl :is(.editor, .form-dialog) .rounded-panel.bg-surface {
   border-radius: 14px;
   box-shadow:
-    0 2px 3px #44321204,
-    0 1px 2px #44321204;
+    0 2px 3px var(--shadow-soft),
+    0 1px 2px var(--shadow-soft);
 }
 .rl dialog.form-dialog {
   --form-padding: 26px;
   letter-spacing: -0.016em;
   line-height: 1.48;
-  box-shadow: 0 20px 80px #23190926;
+  box-shadow: 0 20px 80px var(--shadow-strong);
 }
 .rl .form-modal {
   border: 0;
@@ -67,7 +67,7 @@
   width: min(460px, 94%);
 }
 .form-dialog::backdrop {
-  background: #201c154d;
+  background: var(--overlay);
   backdrop-filter: blur(3px);
 }
 .form-heading {
@@ -117,8 +117,8 @@
   :is(input:not([type='checkbox'], [type='radio']), textarea, select).rounded-control {
   font-size: 14px;
   font-weight: 430;
-  background: #faf9f7;
-  border-color: #dad7cf;
+  background: var(--surface-subtle);
+  border-color: var(--border-strong);
   min-height: 44px;
 }
 .rl .confirm-message {
@@ -163,7 +163,7 @@
   width: auto;
 }
 .rl .board-tools-link:is(:hover, :focus-visible) {
-  color: #9a5b08;
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -226,8 +226,8 @@
   min-width: 0;
   max-width: 100%;
   min-height: 40px;
-  border: 1px solid #dad7cf;
-  background: #faf9f7;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-subtle);
   padding: 9px 11px;
   border-radius: 8px;
   margin-top: 6px;

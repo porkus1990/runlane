@@ -1,22 +1,7 @@
 @import 'tailwindcss';
+@import './tokens.css';
 
-/* Design tokens. Components use only these colour names (bg-surface, text-muted, …). */
-/* Editors and dialogs inherit the same light palette as the workspace shell. */
-:root,
-.rl {
-  color-scheme: light;
-  --bg: #fcfcfa;
-  --surface: #ffffff;
-  --surface-2: #f6f5f1;
-  --border: #e6e3dd;
-  --text: #21201e;
-  --muted: #66625a;
-  --accent: #9a5b08;
-  --accent-text: #ffffff;
-  --danger: #b3261e;
-  --success: #24713a;
-  --warning: #8a6100;
-}
+/* Colour values live in tokens.css. Components use only these names (bg-surface, text-muted, …). */
 
 @theme inline {
   --color-bg: var(--bg);
@@ -30,6 +15,8 @@
   --color-danger: var(--danger);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-brand-tint: var(--brand-tint);
+  --color-terminal: var(--terminal-bg);
   --radius-control: 0.5rem;
   --radius-panel: 0.75rem;
 }
@@ -92,7 +79,6 @@
 }
 
 :root {
-  --brand: #ffb443;
   --attention: color-mix(in srgb, var(--brand) 23%, var(--surface));
 }
 @layer components {
@@ -102,27 +88,27 @@
 }
 .brand {
   background: var(--brand);
-  color: #271c0c;
-  border-color: #eea63c;
+  color: var(--on-brand);
+  border-color: var(--brand-line);
 }
 .brand:hover {
-  background: #ffc36a;
+  background: var(--brand-hover);
 }
 .lane-dot {
-  background: #90948f;
+  background: var(--dot-gray);
 }
 .lane[data-role='todo'] .lane-dot,
 .lane[data-role='ready'] .lane-dot {
-  background: #5081c8;
+  background: var(--dot-blue);
 }
 .lane[data-role='running'] .lane-dot {
-  background: #31847e;
+  background: var(--dot-teal);
 }
 .lane[data-role='review'] .lane-dot {
-  background: #93734c;
+  background: var(--dot-brown);
 }
 .lane[data-role='done'] .lane-dot {
-  background: #468746;
+  background: var(--dot-green);
 }
 .lane[data-role='waiting'] {
   background: var(--attention);
@@ -131,7 +117,7 @@
   color: var(--accent);
 }
 .lane[data-role='waiting'] .lane-dot {
-  background: #dc8000;
+  background: var(--dot-amber);
 }
 .lane[data-role='waiting'] li > div {
   border-color: color-mix(in srgb, var(--brand) 60%, var(--border));

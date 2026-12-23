@@ -63,7 +63,7 @@ export function AgentIcon({ executor }: { executor: string }) {
   return (
     <span className="agenticon">
       {executor === 'claude-code' || executor === 'agent-sdk' ? (
-        <Mark name="claude" color="#d66f47" size={23} />
+        <Mark name="claude" color="var(--logo-claude)" size={23} />
       ) : (
         <span className="codex">
           <Glyph name="SquareTerminal" size={21} />

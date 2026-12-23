@@ -28,6 +28,9 @@ export default function WebTerminal({ runId }: { runId: string }) {
     const terminal = new Terminal({
       disableStdin: true,
       fontSize: 12,
+      theme: {
+        background: getComputedStyle(document.documentElement).getPropertyValue('--terminal-bg'),
+      },
       scrollback: 2_000,
       // Links written by the agent are not followed.
       linkHandler: { activate: () => {} },
@@ -118,7 +121,7 @@ export default function WebTerminal({ runId }: { runId: string }) {
         ref={box}
         role="region"
         aria-label={t('screen')}
-        className="h-96 min-w-0 overflow-hidden rounded-control bg-black p-1"
+        className="h-96 min-w-0 overflow-hidden rounded-control bg-terminal p-1"
       />
       {ready && state.held && (
         <>

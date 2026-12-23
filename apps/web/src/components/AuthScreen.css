@@ -1,17 +1,13 @@
 /* Login and first setup render outside the signed-in workspace. */
 .auth-screen {
-  --bg: white;
-  --surface: white;
-  --border: #dedbd4;
+  /* The sign-in card is its own page: inputs sit on the surface colour. */
+  --bg: var(--surface);
   --muted: var(--ws-muted);
-  --danger: #b3261e;
-  --accent: #9a5b08;
   display: grid;
   place-items: center;
   min-height: 100dvh;
   padding: 24px 16px;
-  color-scheme: light;
-  color: #21201e;
+  color: var(--text);
   background: var(--ws-page);
   font:
     14px/1.48 Inter,
@@ -56,12 +52,12 @@
   flex-direction: column;
   gap: 20px;
   padding: clamp(20px, 5vw, 32px);
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--ws-line);
   border-radius: 14px;
   box-shadow:
-    0 2px 3px #44321204,
-    0 1px 2px #44321204;
+    0 2px 3px var(--shadow-soft),
+    0 1px 2px var(--shadow-soft);
 }
 .auth-form h1 {
   font-size: 28px;
@@ -77,19 +73,19 @@
   justify-content: center;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid #f0a332;
+  border: 1px solid var(--brand-line);
   border-radius: 8px;
-  background: #ffb443;
-  color: #2e210d;
+  background: var(--brand);
+  color: var(--on-brand);
   font-weight: 570;
 }
 .auth-form button:hover:not(:disabled) {
-  background: #ffbf5d;
+  background: var(--brand-hover);
   opacity: 1;
 }
 .auth-sso {
   border-color: var(--border);
-  background: white;
+  background: var(--surface);
 }
 .auth-sso:hover {
   background: var(--ws-tint);
@@ -98,7 +94,7 @@
 .auth-notice {
   padding: 12px;
   border-radius: 8px;
-  background: #fff1ed;
+  background: var(--danger-bg);
 }
 .auth-notice {
   align-items: flex-start;

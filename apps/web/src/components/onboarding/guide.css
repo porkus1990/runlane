@@ -69,21 +69,21 @@ a.guide-step:not([aria-current]):hover {
   width: 23px;
   height: 23px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   font-size: 12px;
   border-radius: 50%;
   font-variant-numeric: tabular-nums;
 }
 /* TanStack labels an exact active link as "page", the default route uses "step". */
 .guide-step[aria-current] {
-  background: #ffeac6;
-  color: #603605;
+  background: var(--brand-tint-strong);
+  color: var(--accent-strong);
   font-weight: 630;
 }
 .guide-step[aria-current] > span {
   border-color: var(--gold);
   background: var(--gold);
-  color: #2e210d;
+  color: var(--on-brand);
 }
 .guide-panel {
   display: flex;
@@ -106,7 +106,7 @@ a.guide-step:not([aria-current]):hover {
   max-width: 100%;
 }
 .guide-account {
-  color: #197252;
+  color: var(--success);
   font-weight: 520;
 }
 .guide-meta {
@@ -156,23 +156,23 @@ a.guide-step:not([aria-current]):hover {
   min-height: 39px;
   padding: 8px 14px;
   border-radius: 8px;
-  border: 1px solid #dedbd4;
+  border: 1px solid var(--border-strong);
   font-weight: 570;
   font-size: 13px;
-  box-shadow: 0 1px 2px #30210c09;
+  box-shadow: 0 1px 2px var(--shadow-soft);
 }
 .guide-link:hover {
-  background: #faf8f2;
-  border-color: #cbc3b4;
+  background: var(--surface-subtle);
+  border-color: var(--border-hover);
 }
 .guide-link.primary {
   background: var(--gold);
-  border-color: #f0a332;
-  color: #2e210d;
+  border-color: var(--brand-line);
+  color: var(--on-brand);
 }
 .guide-link.primary:hover {
-  background: #ffbf5d;
-  border-color: #e29b31;
+  background: var(--brand-hover);
+  border-color: var(--brand-line);
 }
 @media (max-width: 900px) {
   .guide-page {

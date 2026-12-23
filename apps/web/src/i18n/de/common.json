@@ -41,5 +41,12 @@
     "newest": "Es werden nur die neuesten {{count}} Einträge angezeigt.",
     "more": "Mehr laden"
   },
-  "deletedUser": "Gelöschter Nutzer"
+  "deletedUser": "Gelöschter Nutzer",
+  "theme": {
+    "label": "Farbschema",
+    "system": "System",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "hint": "Gilt für diesen Browser. „System“ folgt der Einstellung des Geräts."
+  }
 }

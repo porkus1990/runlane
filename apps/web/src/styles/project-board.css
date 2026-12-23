@@ -16,7 +16,7 @@
   line-height: 1.25;
 }
 .project-board .lane {
-  background: #f1f0eb;
+  background: var(--surface-3);
   border-radius: 13px;
   min-height: min(408px, 100%);
 }
@@ -28,10 +28,10 @@
 }
 .project-board .lane li > div {
   border-radius: 10px;
-  box-shadow: 0 2px 3px #38261208;
+  box-shadow: 0 2px 3px var(--shadow);
 }
 .project-board .lane li > div:hover {
-  border-color: #cabfae;
+  border-color: var(--border-hover);
 }
 .project-board .lane li > div > span.font-semibold {
   letter-spacing: -0.02em;
@@ -48,7 +48,7 @@
   .project-board .tool {
     font-size: 13px;
     min-height: 38px;
-    box-shadow: 0 1px 2px #30210c09;
+    box-shadow: 0 1px 2px var(--shadow-soft);
   }
   .project-board input[type='search'] {
     height: 36px;
@@ -71,8 +71,8 @@
   width: 22px;
   height: 22px;
   border-radius: 6px;
-  color: #365fac;
-  background: #e6effe;
+  color: var(--info);
+  background: var(--info-bg);
 }
 .project-board .lane .column-add {
   cursor: pointer;
@@ -84,14 +84,14 @@
   min-height: 37px;
   font-size: 13px;
   font-weight: 570;
-  border: 1px dashed #dedbd4;
+  border: 1px dashed var(--border-strong);
   border-radius: 8px;
   padding: 8px;
   flex: none;
 }
 .project-board .lane .column-add:hover {
-  background: white;
-  border-color: #cbc3b4;
+  background: var(--surface);
+  border-color: var(--border-hover);
 }
 @media (max-width: 740px) {
   .project-board .lane .column-add {

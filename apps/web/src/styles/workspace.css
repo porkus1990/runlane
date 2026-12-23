@@ -5,37 +5,37 @@
   font-display: swap;
 }
 :root {
-  --ws-line: #e6e3dd;
-  --ws-tint: #f6f5f1;
-  --ws-page: #fcfcfa;
-  --ws-hero: #fffaf0;
-  --ws-hero-line: #efe4cf;
-  --ws-muted: #6a655d;
+  --ws-line: var(--border);
+  --ws-tint: var(--surface-2);
+  --ws-page: var(--bg);
+  --ws-hero: var(--brand-tint);
+  --ws-hero-line: var(--brand-line-soft);
+  --ws-muted: var(--muted);
 }
 .ws-panel {
   background: var(--surface);
   border: 1px solid var(--ws-line);
   box-shadow:
-    0 2px 3px #44321204,
-    0 1px 2px #44321204;
+    0 2px 3px var(--shadow-soft),
+    0 1px 2px var(--shadow-soft);
   border-radius: 14px;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
 .ws-badge.mint {
-  --tone: #197252;
+  --tone: var(--success);
 }
 .ws-badge.gold {
-  --tone: #a65b00;
+  --tone: var(--accent);
 }
 .ws-badge.red {
-  --tone: #b63828;
+  --tone: var(--danger);
 }
 .ws-badge.sky {
-  --tone: #365fac;
+  --tone: var(--info);
 }
 .ws-icon.iris {
-  --tone: #7251ab;
+  --tone: var(--purple);
 }
 .ws-icon,
 .ws-badge {
@@ -120,7 +120,7 @@
 .ws-tabs button[aria-pressed='true'] {
   color: var(--text);
   background: var(--surface);
-  box-shadow: 0 1px 3px #2419061c;
+  box-shadow: 0 1px 3px var(--shadow);
 }
 .ws-tabs button:hover {
   color: var(--text);

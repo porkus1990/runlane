@@ -119,5 +119,8 @@
     "plugins": "Gmail Kalender Calendar",
     "capabilities": "Konnektoren Connector Katalog K01 V01 Rechte Nachweis Prüfungen permissions evidence",
     "sync-sources": "sync synchronisation sources"
+  },
+  "appearance": {
+    "title": "Appearance and language"
   }
 }

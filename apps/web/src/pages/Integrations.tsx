@@ -31,14 +31,14 @@ const tools = [
   ['jira', 'Jira', 'code'],
 ] as const;
 const colors: Record<string, string> = {
-  github: '#222',
+  github: 'var(--text)',
   gmail: '#CE4435',
   googlecalendar: '#3471e8',
   linear: '#5b55c6',
-  sentry: '#49355a',
+  sentry: 'var(--logo-sentry)',
   n8n: '#df3c61',
   googledrive: '#218751',
-  notion: '#272727',
+  notion: 'var(--text)',
   jira: '#1767de',
 };
 function Catalog() {

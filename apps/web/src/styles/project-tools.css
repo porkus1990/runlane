@@ -105,7 +105,7 @@
   margin-left: auto;
 }
 .project-tool [role='alert'] {
-  background: #fff3f1;
+  background: var(--danger-bg);
   color: var(--danger);
 }
 .project-tool summary {
@@ -133,12 +133,12 @@
   line-height: 1.4;
   font-weight: 555;
   letter-spacing: -0.01em;
-  background: #fff0ce;
-  color: #88500a;
+  background: var(--brand-tint);
+  color: var(--accent);
 }
 .project-tool-badge[data-status='confirmed'] {
-  background: #e4f4eb;
-  color: #11734b;
+  background: var(--success-bg);
+  color: var(--success);
 }
 .project-tool-badge[data-status='archived'] {
   background: var(--warm);
@@ -160,8 +160,8 @@
   max-width: 100%;
   width: 100%;
   min-height: 39px;
-  border: 1px solid #dedbd4;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   border-radius: 8px;
   padding: 8px 11px;
   font-weight: 420;
@@ -174,8 +174,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid #dedbd4;
-  background: white;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
   border-radius: 9px;
   color: var(--muted);
   padding-inline: 12px;
@@ -247,7 +247,7 @@
 }
 .project-tool iframe {
   border-radius: 14px;
-  background: white;
+  background: var(--surface);
 }
 @media (max-width: 740px) {
   .project-tool .rounded-panel {
@@ -284,7 +284,7 @@
   place-items: center;
   width: 24px;
   height: 24px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 50%;
   font-weight: 570;
@@ -295,11 +295,11 @@
 }
 .import-stages [aria-current] span {
   background: var(--gold);
-  border-color: #f0a332;
+  border-color: var(--brand-line);
 }
 .import-stages [data-complete='true'] span {
-  background: #e4f4eb;
-  color: #11734b;
+  background: var(--success-bg);
+  color: var(--success);
   border-color: transparent;
 }
 .import-sources {
@@ -349,6 +349,6 @@
     padding-left: 10px;
   }
   .import-sources button[aria-pressed='true'] {
-    background: #fff3dc;
+    background: var(--brand-tint);
   }
 }

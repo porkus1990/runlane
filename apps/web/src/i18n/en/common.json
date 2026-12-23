@@ -41,5 +41,12 @@
     "newest": "Only the newest {{count}} entries are shown.",
     "more": "Load more"
   },
-  "deletedUser": "Deleted user"
+  "deletedUser": "Deleted user",
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "hint": "Applies to this browser. \"System\" follows the setting of your device."
+  }
 }

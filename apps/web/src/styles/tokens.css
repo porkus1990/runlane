@@ -1,0 +1,139 @@
+/*
+ * The only place with colour values. Every other stylesheet uses these names (no-hex-colors.test.ts).
+ * The theme is chosen by public/theme.js, which sets data-theme on <html> before the first paint.
+ */
+:root {
+  color-scheme: light;
+
+  /* Surfaces, from the page upwards. */
+  --bg: #fcfcfa;
+  --surface: #ffffff;
+  --surface-subtle: #faf9f6;
+  --surface-2: #f6f5f1;
+  --surface-3: #f2f1ed;
+  --hover: #00000008;
+
+  --border: #e6e3dd;
+  --border-strong: #dedbd4;
+  --border-hover: #cbc3b4;
+
+  --text: #21201e;
+  --text-2: #4d4942;
+  --muted: #66625a;
+  /* Decoration only (icons beside a label): below the contrast required for text. */
+  --faint: #8c887f;
+
+  /* Amber brand: filled controls, tinted surfaces, lines, and amber text (`accent`). */
+  --brand: #ffb443;
+  --brand-hover: #ffbf5d;
+  --on-brand: #2e210d;
+  --brand-line: #f0a332;
+  --brand-line-soft: #efe4cf;
+  --brand-tint: #fff3dc;
+  --brand-tint-strong: #ffeac6;
+  --focus: #bc6c11;
+  --accent: #9a5b08;
+  --accent-strong: #603605;
+  --accent-text: #ffffff;
+  --warning: #8a6100;
+
+  /* Status: text colour and tinted surface. */
+  --info: #365fac;
+  --info-bg: #e6effe;
+  --success: #197252;
+  --success-bg: #e4f4ea;
+  --danger: #b3261e;
+  --danger-bg: #fff1ed;
+  --purple: #7251ab;
+  --purple-bg: #f0eafe;
+
+  /* Small solid marks: lane dots, progress bars, checkboxes. */
+  --dot-gray: #90948f;
+  --dot-blue: #5081c8;
+  --dot-teal: #31847e;
+  --dot-brown: #93734c;
+  --dot-green: #258a67;
+  --dot-amber: #e08a0c;
+  --dot-red: #d94d3b;
+
+  --inverse-bg: #292822;
+  --inverse-bg-hover: #504c46;
+  --inverse-text: #ffffff;
+  --on-solid: #ffffff;
+
+  --shadow-soft: #44321206;
+  --shadow: #3326110d;
+  --shadow-strong: #23190926;
+  --overlay: #201c154d;
+
+  --terminal-bg: #141311;
+  --art-filter: none;
+  --logo-sentry: #49355a;
+  --logo-claude: #ce6848;
+}
+
+/* Warm neutral dark. Higher layers are lighter; shadows only separate floating panels. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #171614;
+  --surface: #201f1c;
+  --surface-subtle: #262421;
+  --surface-2: #2a2825;
+  --surface-3: #322f2b;
+  --hover: #ffffff0d;
+
+  --border: #35322d;
+  --border-strong: #454139;
+  --border-hover: #5d574c;
+
+  --text: #eceae4;
+  --text-2: #d0ccc3;
+  --muted: #aca79d;
+  --faint: #807b71;
+
+  --brand: #f5ae45;
+  --brand-hover: #ffc36a;
+  --on-brand: #2e210d;
+  --brand-line: #c78a34;
+  --brand-line-soft: #4d3f27;
+  --brand-tint: #32291a;
+  --brand-tint-strong: #43331a;
+  --focus: #f0a332;
+  --accent: #efb45c;
+  --accent-strong: #f8d495;
+  --accent-text: #2e210d;
+  --warning: #e2b650;
+
+  --info: #93b6f7;
+  --info-bg: #1e2940;
+  --success: #72cfa3;
+  --success-bg: #1a3025;
+  --danger: #ff9485;
+  --danger-bg: #3b221e;
+  --purple: #bea3ee;
+  --purple-bg: #2d2441;
+
+  --dot-gray: #8b8f8a;
+  --dot-blue: #6795dc;
+  --dot-teal: #46a39c;
+  --dot-brown: #b09068;
+  --dot-green: #3fa983;
+  --dot-amber: #eb9a22;
+  --dot-red: #e8695a;
+
+  --inverse-bg: #4a463e;
+  --inverse-bg-hover: #5a554b;
+  --inverse-text: #ffffff;
+  --on-solid: #0f1a15;
+
+  --shadow-soft: #00000033;
+  --shadow: #00000047;
+  --shadow-strong: #00000080;
+  --overlay: #000000a6;
+
+  --terminal-bg: #0f0e0d;
+  --art-filter: brightness(0.5) saturate(0.85);
+  --logo-sentry: #bfa5d6;
+  --logo-claude: #e08566;
+}

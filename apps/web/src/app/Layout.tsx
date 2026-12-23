@@ -3,6 +3,7 @@ import { Notice } from './notice.ts';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useMatches, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { Theme } from '../components/Theme.tsx';
 import { Language } from '../components/Language.tsx';
 import { SearchButton } from '../components/home/Finder.tsx';
 import { NewTask } from '../components/home/NewTask.tsx';
@@ -340,6 +341,7 @@ export function Layout() {
             )}
             <div className="account-controls editor">
               <Language />
+              <Theme />
               <button className="btn" onClick={() => logout.mutate()}>
                 {t('nav.logout')}
               </button>

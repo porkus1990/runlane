@@ -39,11 +39,11 @@
 }
 
 .rl .live-connector__verified {
-  color: #20734a;
+  color: var(--success);
 }
 
 .rl .live-connector__error {
-  color: #9c2525;
+  color: var(--danger);
 }
 
 .rl .live-connector__actions {

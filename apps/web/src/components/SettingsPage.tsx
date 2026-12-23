@@ -9,7 +9,7 @@ import { Glyph } from './Glyph.tsx';
 import '../styles/settings.css';
 
 const groups = {
-  people: ['account', 'team'],
+  people: ['account', 'appearance', 'team'],
   projects: ['new-project', 'schedule', 'cockpit-import', 'automation'],
   agents: ['models', 'runners', 'cloud'],
   services: [
@@ -33,6 +33,7 @@ const icons: Record<string, string> = {
   services: 'Blocks',
   operations: 'ShieldCheck',
   account: 'User',
+  appearance: 'Monitor',
   team: 'BadgeCheck',
   automation: 'SlidersHorizontal',
   'new-project': 'Folder',
@@ -80,7 +81,7 @@ function SettingsBlock({
   target: string;
 }) {
   const { id, group, visible, label, component: Section } = section;
-  const primary = ['account', 'team', 'automation'].includes(id);
+  const primary = ['account', 'appearance', 'team', 'automation'].includes(id);
   const expanded = visible && (filtered || target === 'settings-' + id);
   const [visited, setVisited] = useState(expanded);
   const title = (
