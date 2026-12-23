@@ -49,7 +49,7 @@ export function CommentForm({
   const { t } = useTranslation('card');
   const add = useAddComment(detail.card.ref);
   const action = useRunAction();
-  const { waiting } = useQuestion(detail);
+  const { waiting, question } = useQuestion(detail);
   // Only a waiting run takes an answer; everything else is a plain comment.
   const answering = !commentOnly && !!waiting;
   const [body, change] = useStoredText(detail.card.id + ':comment');
