@@ -75,7 +75,7 @@ import type { TerminalSink } from './terminal/control.ts';
 import { createTerminalStream, type TerminalStream } from './terminal/stream.ts';
 import { AuthError, type Connection } from './transport.ts';
 import { RUNNER_VERSION } from './version.ts';
-import { reviewHead, reviewPrompt } from './review.ts';
+import { REPORT_ONLY_FIELD, reviewHead, reviewPrompt } from './review.ts';
 import { Worktrees, type Workspace } from './worktrees.ts';
 
 export type Assignment = Message<WireToRunner, 'assign'>;
@@ -824,7 +824,8 @@ export class RunnerAgent {
     );
     let workspace: Workspace | null = null;
     const head = reviewHead(assignment.card.fields);
-    const readOnly = head !== null || isReadOnlyCard(assignment.card.fields);
+    const reportOnly = head !== null || assignment.card.fields[REPORT_ONLY_FIELD] === true;
+    const readOnly = reportOnly || isReadOnlyCard(assignment.card.fields);
     let outcome: RunOutcome;
     try {
       // The run's folder holds the outbox file, so it must exist before anything is reported.
@@ -963,7 +964,7 @@ export class RunnerAgent {
           .filter(Boolean)
           .join('\n\n'),
         readOnly,
-        ...(head ? { reportOnly: true } : {}),
+        ...(reportOnly ? { reportOnly } : {}),
         mcpConfigPath,
         env: agentEnv(process.env, assignment.secrets, noShell),
         model: record.model,

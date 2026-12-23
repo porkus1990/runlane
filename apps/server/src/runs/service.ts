@@ -95,6 +95,7 @@ import {
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase, runRepo } from '../new-project/state.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
+import { checkCriteria, deliverSuggestion, suggestCriteria } from './criteria.ts';
 import { deliverReview, REVIEW_OF, reviewRequest } from './review.ts';
 import { markRed, repairTests, testStop, type RepairSource } from './repair.ts';
 import {
@@ -803,6 +804,14 @@ export class RunService implements Dispatcher {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf ist nicht pausiert.');
     }
     return atomically(this.#ctx, () => this.#continueAfter(run, approval, actor));
+  }
+
+  /** A research run that only proposes acceptance criteria (P4-6). */
+  suggestCriteria(cardId: string, actor: Actor) {
+    const card = this.#ctx.repos.cards.get(cardId)!;
+    const wanted = card.agent_config.executor;
+    const executor = wanted && RESTRICTABLE.includes(wanted) ? wanted : 'claude-code';
+    return atomically(this.#ctx, () => suggestCriteria(this.#ctx, this, card, executor, actor));
   }
 
   /** `report_result`: kept on the run and merged with what the runner reports at the end. */
@@ -1869,6 +1878,8 @@ export class RunService implements Dispatcher {
       }
       followRun(this.#ctx, card.id, run.id, movement);
       deliverReview(this.#ctx, this, card, run);
+      checkCriteria(this.#ctx, card, run);
+      deliverSuggestion(this.#ctx, card, run);
       if (card.kind === 'code' && card.agent_config.review_after_success && !card.archived) {
         try {
           this.#requestReview(card, run);

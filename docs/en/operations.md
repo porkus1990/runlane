@@ -200,6 +200,8 @@ After "Cancel" the runner ends the agent and reports "cancelled" only once its p
 
 **Automatic review.** The review card gets the published head commit of the run with read tools only (no shell, no writing, no publishing), plus base, head, diffstat, diff (large: file `.runlane-review.diff`) and test output. Findings (blocker, major, minor) appear as a comment and a `review_result` event in the reviewed card. With `defaults.review_rework: true` (off by default) a blocker or major finding starts exactly one rework. Without a published commit, or with an executor other than `claude-code`, only the report is reviewed.
 
+**Acceptance criteria.** Every list item (otherwise every line) of the acceptance criteria is one criterion. The agent reports status and evidence for each; unmet or unanswered ones appear as a comment and in the `criteria_result` event. The card text is never changed. `POST /api/cards/:id/criteria/suggest` starts a read-only research run whose proposal (`criteria_suggested`) a person takes over.
+
 ## Waiting runs
 
 A run that waits for an answer (`needs_input`) or an approval (`awaiting_approval`) uses no runner but keeps its card busy. After `RUNLANE_PARKED_DAYS` days (default 14, `0` = never) the server ends it as `cancelled` with reason `parked_expired`: an open approval is closed as `expired`, the card gets a note, the audit entry `run.parked_expired` is written and the "run failed" notification is sent. The card is free afterwards and can be started again. One day before, a single note appears on the card and a notification ("Waiting run expires soon") is sent. The period starts when the run began to wait; it lives in the database and survives a restart. The check runs on the server's existing 10-second tick.

@@ -18,6 +18,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `GET /api/cards/:id/events` | Projektmitglied | Verlauf der Karte |
 | `GET /api/cards/:id/runs` | Projektmitglied | Läufe der Karte |
 | `POST /api/cards/:id/runs` | Entwicklung, Leitung | Lauf starten (201) |
+| `POST /api/cards/:id/criteria/suggest` | Entwicklung, Leitung | Akzeptanzkriterien vorschlagen lassen (201 `{ card_id, run_id }`; 409 `runs.criteria_pending`, `runs.no_backlog`) |
 | `GET /api/projects/:id/columns` | Projektmitglied | Spalten eines Projekts |
 | `POST /api/projects/:id/columns` | Leitung | Spalte anlegen (201) |
 | `PATCH /api/columns/:id` | Leitung | Spalte ändern |

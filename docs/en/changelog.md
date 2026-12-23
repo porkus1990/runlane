@@ -9,6 +9,7 @@
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.
 - Overview: cards that only wait are listed apart from "needs you"; the API reports per project whether cards may be created.
 - “Needs you” (formerly Inbox) lists only questions, approvals, failures, blocked starts and finished reviews. Waiting cards sit collapsed below and are not counted.
+- The agent answers every acceptance criterion (met, not met, unclear); open ones are named clearly and nothing is ticked off automatically. `POST /api/cards/:id/criteria/suggest` asks for a proposal of criteria.
 - The automatic review sees the code: it checks out the head commit of the reviewed run read-only, gets diff and test output and writes its findings into the original card; `defaults.review_rework` optionally starts one rework. Update runners.
 - Red tests or red CI start an automatic rework (project setting `defaults.repair_rounds`, 0 to 5, default 2); after that the card is marked as red. Rework asked for by a person no longer counts against the daily limit of the card.
 - A retry tells the agent about the previous attempt (reason, summary, files, test output); mirrored GitHub/GitLab comments are part of the prompt as foreign text.

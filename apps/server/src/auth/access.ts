@@ -111,6 +111,7 @@ const develop = new Set([
   'PATCH /api/cards/:id/agent-config',
   'POST /api/cards/:id/move',
   'POST /api/cards/:id/runs',
+  'POST /api/cards/:id/criteria/suggest',
   'POST /api/runs/:id/cancel',
   'POST /api/runs/:id/retry',
   'POST /api/runs/:id/rework',

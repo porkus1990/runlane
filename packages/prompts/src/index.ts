@@ -239,6 +239,29 @@ function outsideComments({ comments }: PromptInput): string {
   );
 }
 
+/** The single criteria of the acceptance text: its list items, otherwise its lines. */
+export function acceptanceCriteria(acceptance: string): string[] {
+  const lines = acceptance
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const item = /^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]?\]\s*)?/;
+  const items = lines.filter((l) => item.test(l));
+  return (items.length ? items : lines)
+    .map((l) => l.replace(item, '').trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .slice(0, 100);
+}
+
+function criteriaRequest({ card }: PromptInput): string {
+  const criteria = acceptanceCriteria(card.acceptance);
+  if (!criteria.length) return '';
+  return section(
+    'Nachweis der Akzeptanzkriterien',
+    `Gib in \`report_result\` unter \`criteria\` zu jedem Kriterium an: \`index\` (Nummer unten), \`status\` (met, not_met oder unclear) und \`evidence\` (woran man es sieht). Behaupte nichts, was du nicht geprüft hast.\n\n${criteria.map((c, i) => `${i + 1}. ${c}`).join('\n')}`,
+  );
+}
+
 export function buildPrompt(input: PromptInput): string {
   const { ref, card, project, comments, rework, answer } = input;
   const history = comments
@@ -281,6 +304,7 @@ export function buildPrompt(input: PromptInput): string {
         )
       : section(`Aufgabe: ${card.title}`, card.body || '(keine Beschreibung)'),
     section('Akzeptanzkriterien', card.acceptance),
+    criteriaRequest(input),
     section('Kommentare', history),
     outsideComments(input),
     section('Projektregeln', project.rules),

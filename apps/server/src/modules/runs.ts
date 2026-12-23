@@ -216,6 +216,12 @@ const runs: FastifyPluginAsync = async (app) => {
   );
 
   /** Starts a run by hand, independent of the column. */
+  app.post<Id>('/api/cards/:id/criteria/suggest', async (request, reply) => {
+    findCard(ctx, request.params.id);
+    const created = service.suggestCriteria(request.params.id, actorOf(request));
+    return reply.status(201).send(created);
+  });
+
   app.post<Id>('/api/cards/:id/runs', async (request, reply) => {
     const { card } = findCard(ctx, request.params.id);
     const { missing, waiting } = prerequisites(ctx, card);

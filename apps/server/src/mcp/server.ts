@@ -10,7 +10,7 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { callHash } from '@runlane/mcp-gateway';
-import { reviewFindingSchema } from '@runlane/shared';
+import { criterionResultSchema, reviewFindingSchema } from '@runlane/shared';
 import { FOREIGN_NOTICE, isForeignCard, isForeignComment } from '@runlane/prompts';
 import {
   approvalKindSchema,
@@ -218,6 +218,16 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
           .max(100)
           .optional()
           .describe('Nur für Prüfaufträge: die Befunde, leer wenn es keine gibt.'),
+        criteria: z
+          .array(criterionResultSchema)
+          .max(100)
+          .optional()
+          .describe('Zu jedem Akzeptanzkriterium der Karte: Nummer, Status und Nachweis.'),
+        suggested_criteria: z
+          .array(z.string().max(2000))
+          .max(30)
+          .optional()
+          .describe('Nur wenn der Auftrag Vorschläge für Akzeptanzkriterien verlangt.'),
         tests: z
           .object({
             command: z.string().max(1000),
@@ -230,6 +240,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
     guarded((result) => {
       noOpenQuestion();
       const { tests, open_points, files_changed, summary, completed, missing, findings } = result;
+      const { criteria, suggested_criteria } = result;
       if (!completed && !missing) {
         return failure('Bei `completed: false` gehört in `missing`, was fehlt.');
       }
@@ -240,6 +251,8 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
         ...(open_points && { open_points }),
         ...(files_changed && { files_changed }),
         ...(findings && { findings }),
+        ...(criteria && { criteria }),
+        ...(suggested_criteria && { suggested_criteria }),
         ...(tests && {
           tests: {
             command: tests.command,

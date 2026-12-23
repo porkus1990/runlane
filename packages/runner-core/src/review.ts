@@ -13,6 +13,9 @@ export const REVIEW_TOOLS = ['Read', 'Glob', 'Grep'] as const;
 const INLINE_DIFF = 30_000;
 const MAX_DIFF = 2_000_000;
 
+/** A read-only run whose only result is what it reports. */
+export const REPORT_ONLY_FIELD = 'runlane_report_only';
+
 /** Head commit to review, `null` for every other run. */
 export function reviewHead(fields: Record<string, unknown>): string | null {
   const head = (fields[REVIEW_FIELD] as { head?: unknown } | undefined)?.head;

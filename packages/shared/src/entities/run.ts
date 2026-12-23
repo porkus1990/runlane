@@ -27,6 +27,15 @@ export const reviewFindingSchema = z.object({
 });
 export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
 
+export const criterionResultSchema = z.object({
+  /** Position of the criterion in the card, starting at 1; alternatively its `text`. */
+  index: z.number().int().positive().optional(),
+  text: z.string().max(2000).optional(),
+  status: z.enum(['met', 'not_met', 'unclear']),
+  evidence: z.string().max(2000).optional(),
+});
+export type CriterionResult = z.infer<typeof criterionResultSchema>;
+
 export const runResultSchema = z.object({
   summary: z.string(),
   /** The agent's own verdict (`report_result`): was the task carried out? */
@@ -46,6 +55,10 @@ export const runResultSchema = z.object({
   open_points: z.array(z.string()).optional(),
   /** Result of a review run (P4-5). */
   findings: z.array(reviewFindingSchema).max(100).optional(),
+  /** Answers to the card's acceptance criteria (P4-6). */
+  criteria: z.array(criterionResultSchema).max(100).optional(),
+  /** Result of a run that only proposes criteria. */
+  suggested_criteria: z.array(z.string().max(2000)).max(30).optional(),
 });
 export type RunResult = z.infer<typeof runResultSchema>;
 

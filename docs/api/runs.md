@@ -12,6 +12,7 @@ Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steh
 | `GET /api/runs/:id` | | `{ run, card: { id, ref, title } }` |
 | `GET /api/cards/:id/runs` | | `{ runs, waiting_for: ["DEMO-1"] }` (ältester zuerst; `waiting_for`: offene Abhängigkeiten eines Auslösers) |
 | `POST /api/cards/:id/runs` | | 201 `{ run }`: von Hand starten, unabhängig von der Spalte |
+| `POST /api/cards/:id/criteria/suggest` | | 201 `{ card_id, run_id }`: nur lesender Lauf, der Kriterien vorschlägt; nichts wird gespeichert |
 | `POST /api/runs/:id/cancel` | | `{ run }` (sofort `cancelled`) |
 | `POST /api/runs/:id/retry` | | 201 `{ run }`: neuer Versuch mit neuer Sitzung, nur nach `failed`, `cancelled`, `timed_out` |
 | `POST /api/runs/:id/rework` | `{ feedback }` | 201 `{ run }`: Nachbessern auf demselben Branch und derselben Sitzung, nur nach beendetem Lauf |
