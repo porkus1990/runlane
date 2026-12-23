@@ -13,6 +13,8 @@ let card: string;
 let other: string;
 const account = { email: 'member@example.org', password: 'test-password-for-test' };
 async function login() {
+  // The owner-assigned password is temporary; these tests are about project access, not that flow.
+  app.ctx.repos.users.update(member, { must_change_password: false });
   const result = await app.inject({ method: 'POST', url: '/api/auth/login', payload: account });
   expect(result.statusCode).toBe(200);
   return { [SESSION_COOKIE]: result.cookies[0]!.value };
@@ -27,7 +29,7 @@ async function grant(role: string | null) {
   expect(result.statusCode).toBe(204);
 }
 beforeEach(async () => {
-  app = await createTestApp({ WERKBANK_METRICS_TOKEN: 'x'.repeat(32) });
+  app = await createTestApp({ RUNLANE_METRICS_TOKEN: 'x'.repeat(32) });
   owner = await loginOwner(app);
   const created = await app.inject({
     url: '/api/team',
@@ -278,15 +280,15 @@ test('project event stream filters other projects and closes on revocation', asy
   expect((await reader.read()).done).toBe(true);
 });
 test('OIDC rejects incomplete settings and password fallback in mandatory mode', async () => {
-  expect(() => loadConfig({ WERKBANK_OIDC_REQUIRED: '1' })).toThrow();
+  expect(() => loadConfig({ RUNLANE_OIDC_REQUIRED: '1' })).toThrow();
   const secured = await createTestApp({
-    WERKBANK_PUBLIC_URL: 'https://run.example.org',
-    WERKBANK_OIDC_REQUIRED: '1',
-    WERKBANK_OIDC_CLIENT_ID: 'test',
-    WERKBANK_OIDC_CLIENT_SECRET: 'fixture',
-    WERKBANK_OIDC_OWNER_SUB: 'system',
-    WERKBANK_OIDC_ISSUER: 'https://id.example.org',
-    WERKBANK_OIDC_MFA_ACR: 'strong',
+    RUNLANE_PUBLIC_URL: 'https://run.example.org',
+    RUNLANE_OIDC_REQUIRED: '1',
+    RUNLANE_OIDC_CLIENT_ID: 'test',
+    RUNLANE_OIDC_CLIENT_SECRET: 'fixture',
+    RUNLANE_OIDC_OWNER_SUB: 'system',
+    RUNLANE_OIDC_ISSUER: 'https://id.example.org',
+    RUNLANE_OIDC_MFA_ACR: 'strong',
   });
   try {
     expect(

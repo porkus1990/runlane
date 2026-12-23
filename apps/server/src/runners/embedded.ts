@@ -6,8 +6,9 @@ import {
   createPublishStep,
   RunnerAgent,
   type RunnerOptions,
-} from '@werkbank/runner-core';
+} from '@runlane/runner-core';
 import { createAgentSdkExecutor } from '../executors/agent-sdk.ts';
+import { readEnv } from '../env.ts';
 import { runnerHub } from './hub.ts';
 
 export async function startEmbeddedRunner(
@@ -24,7 +25,7 @@ export async function startEmbeddedRunner(
     },
     executors: [
       ...createExecutors({
-        fake: process.env.WERKBANK_FAKE_EXECUTOR === '1',
+        fake: readEnv(process.env, 'FAKE_EXECUTOR') === '1',
         dataDir: app.ctx.config.dataDir,
       }),
       // In the server process (PLAN 6.4): the SDK brings a native program, so it is not part of the

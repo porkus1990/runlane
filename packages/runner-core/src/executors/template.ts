@@ -89,7 +89,7 @@ export const templateSchema = z.strictObject({
    * For a CLI that runs without a sandbox and without asking: its runs only start if this variable
    * of the runner is `1`.
    */
-  opt_in: z.strictObject({ env: z.string().regex(/^WERKBANK_[A-Z0-9_]+$/) }).optional(),
+  opt_in: z.strictObject({ env: z.string().regex(/^(RUNLANE|WERKBANK)_[A-Z0-9_]+$/) }).optional(),
   /**
    * A nested list is a group that is left out if one of its placeholders is empty. Placeholders:
    * `{{prompt}}`, `{{workdir}}`, `{{git_dir}}`, `{{git_common_dir}}`; `{{model_args}}`,

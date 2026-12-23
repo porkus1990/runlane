@@ -1,5 +1,5 @@
 /** Filters of the board page; applied in the browser to the loaded cards. */
-import type { CardKind, CardPriority, ColumnRole } from '@werkbank/shared';
+import type { CardKind, CardPriority, ColumnRole } from '@runlane/shared';
 import type { BoardCard } from './types.ts';
 
 export interface Filters {

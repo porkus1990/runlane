@@ -17,9 +17,9 @@ const GH =
 export function blockedCommand(command: string): string | null {
   const joined = command.replace(/\\\r?\n/g, ' ');
   if (PUSH.test(joined)) {
-    return 'Werkbank: git push ist gesperrt. Nur committen; der Runner pusht und öffnet den PR.';
+    return 'Runlane: git push ist gesperrt. Nur committen; der Runner pusht und öffnet den PR.';
   }
-  if (GH.test(joined)) return 'Werkbank: die GitHub-CLI (gh) ist gesperrt.';
+  if (GH.test(joined)) return 'Runlane: die GitHub-CLI (gh) ist gesperrt.';
   return null;
 }
 
@@ -31,7 +31,7 @@ export async function runGuard(): Promise<void> {
     command = (JSON.parse(input) as { tool_input?: { command?: unknown } }).tool_input?.command;
   } catch {
     // Unreadable input: block rather than let an unchecked command through.
-    process.stderr.write('Werkbank: Befehl konnte nicht geprüft werden.\n');
+    process.stderr.write('Runlane: Befehl konnte nicht geprüft werden.\n');
     process.exitCode = 2;
     return;
   }

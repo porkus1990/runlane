@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isFinalStatus } from '@werkbank/shared';
+import { isFinalStatus } from '@runlane/shared';
 import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { RunActions } from '../components/run/RunActions.tsx';
@@ -11,6 +11,8 @@ import { RunFacts, RunResult } from '../components/run/RunDetails.tsx';
 import { StatusBadge } from '../components/run/StatusBadge.tsx';
 import { Timeline } from '../components/run/Timeline.tsx';
 import { errorText } from '../lib/api.ts';
+import { formatDateTime } from '../i18n/format.ts';
+import { resolvePermissions } from '../lib/permissions.ts';
 import { runnersQuery, runQuery, useAutomation, useLiveRuns } from '../runs/api.ts';
 import { useRunEvents } from '../runs/stream.ts';
 import { buildTimeline, terminalHint } from '../runs/timeline.ts';
@@ -24,7 +26,8 @@ function RunView({ id }: { id: string }) {
   const navigate = useNavigate();
   const client = useQueryClient();
   const detail = useQuery(runQuery(id));
-  const admin = detail.data !== undefined && !detail.data.permissions;
+  // Unknown rights (still loading, field missing) allow nothing.
+  const { admin, edit } = resolvePermissions(detail.data?.permissions);
   const runners = useQuery({ ...runnersQuery, enabled: admin });
   const automation = useAutomation(admin);
   const { events, live } = useRunEvents(id);
@@ -51,7 +54,6 @@ function RunView({ id }: { id: string }) {
         {t('common:loading')}
       </p>
     );
-  const edit = detail.data.permissions?.edit ?? true;
   const { run, card, knowledge, context_stale } = detail.data;
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
   const question = items.findLast((i) => i.kind === 'message' && i.role === 'assistant');
@@ -84,6 +86,11 @@ function RunView({ id }: { id: string }) {
         )}
         {run.status === 'queued' && automation.data?.budget_exhausted && (
           <p className="text-sm text-warning">{t('budgetExhausted')}</p>
+        )}
+        {run.status === 'queued' && run.not_before && Date.parse(run.not_before) > Date.now() && (
+          <p className="text-sm text-muted">
+            {t('retryAt', { time: formatDateTime(run.not_before) })}
+          </p>
         )}
       </header>
 

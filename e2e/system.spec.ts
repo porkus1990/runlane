@@ -15,7 +15,7 @@ test('diagnostics show the installed system and export only the previewed report
   await expect(report).not.toContainText('"agents"');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Bericht herunterladen' }).click();
-  expect((await download).suggestedFilename()).toBe('werkbank-diagnostics.json');
+  expect((await download).suggestedFilename()).toBe('runlane-diagnostics.json');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 

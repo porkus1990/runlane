@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { BoardCard } from '../../board/types.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
+import { CardOriginTile } from '../sync/CardOrigin.tsx';
 
 const CHECK_STYLES = {
   none: 'text-muted',
@@ -20,7 +21,15 @@ const CHECK_STYLES = {
 } as const;
 
 /** The content of a card; also used as the copy that follows the pointer while dragging. */
-export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean }) {
+export function CardFace({
+  card,
+  blocked,
+  canManage = false,
+}: {
+  card: BoardCard;
+  blocked: boolean;
+  canManage?: boolean;
+}) {
   const { t } = useTranslation('board');
   const work = useQuery({
     ...workspaceQuery,
@@ -59,6 +68,9 @@ export function CardFace({ card, blocked }: { card: BoardCard; blocked: boolean 
       <span className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
         {card.title}
       </span>
+      {card.external_ref?.provider === 'sync' && (
+        <CardOriginTile card={card} canManage={canManage} />
+      )}
       {work?.blocked ? (
         <span className="self-start ws-badge red">{t('workspace:unstarted')}</span>
       ) : (
@@ -84,6 +96,7 @@ export const CARD_CLASS =
 
 export const CardTile = memo(function CardTile({
   canEdit,
+  canManage = false,
   card,
   blocked,
   onOpen,
@@ -91,6 +104,7 @@ export const CardTile = memo(function CardTile({
   card: BoardCard;
   blocked: boolean;
   canEdit: boolean;
+  canManage?: boolean;
   onOpen: (ref: string) => void;
 }) {
   const { t } = useTranslation();
@@ -121,7 +135,7 @@ export const CardTile = memo(function CardTile({
           } else listeners?.['onKeyDown']?.(event);
         }}
       >
-        <CardFace card={card} blocked={blocked} />
+        <CardFace card={card} blocked={blocked} canManage={canManage} />
       </div>
       {canEdit && (
         <button

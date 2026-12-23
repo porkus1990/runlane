@@ -3,7 +3,16 @@
  * is the next occurrence, so a missed one is still there after a restart. `tick` brings the jobs in
  * line with the cards and then handles the due ones.
  */
-import type { Card, Column, Job, Schedule } from '@werkbank/shared';
+import type { ErrLog } from '../log.ts';
+import {
+  DEFAULT_MAX_OPEN_CHILDREN,
+  DEFAULT_SCHEDULE_OVERLAP,
+  isFinalStatus,
+  type Card,
+  type Column,
+  type Job,
+  type Schedule,
+} from '@runlane/shared';
 import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
@@ -23,7 +32,7 @@ export function catchUp(ctx: AppContext): boolean {
 
 export class Scheduler {
   #ctx: AppContext;
-  log: (message: string) => void = () => {};
+  log: ErrLog = () => {};
 
   constructor(ctx: AppContext) {
     this.#ctx = ctx;
@@ -36,7 +45,7 @@ export class Scheduler {
       try {
         this.#fire(job, now);
       } catch (error) {
-        this.log(`Zeitplan fehlgeschlagen: ${this.#ctx.redactor.redact((error as Error).message)}`);
+        this.log('Zeitplan fehlgeschlagen', error);
       }
     }
   }
@@ -52,7 +61,7 @@ export class Scheduler {
     );
     const wanted = new Map(
       repos.cards
-        .search({ archived: false })
+        .listScheduled()
         .filter((card) => card.schedule && !archived.has(card.project_id))
         .map((card) => [card.id, card.schedule!]),
     );
@@ -73,7 +82,7 @@ export class Scheduler {
         });
       } catch (error) {
         // Stored before validation existed, or written directly: one card must not stop the rest.
-        this.log(`Zeitplan der Karte ${card_id} ist ungültig: ${(error as Error).message}`);
+        this.log(`Zeitplan der Karte ${card_id} ist ungültig`, error);
       }
     }
   }
@@ -95,7 +104,57 @@ export class Scheduler {
     else repos.jobs.delete(job.id);
     if (!occurrence || occurrence.getTime() < Date.parse(job.run_at)) return;
     if (this.#skip(card, occurrence, now, schedule.tz)) return;
+    const blocked = this.#overlap(card, schedule);
+    if (blocked) {
+      this.#skipped(card, occurrence, blocked.reason, blocked.open);
+      return;
+    }
     this.#startChild(card, schedule, occurrence);
+  }
+
+  /** Why the occurrence must not start another child (HL-3), or null. Missing fields mean `skip` and 3. */
+  #overlap(template: Card, schedule: CronSchedule): { reason: string; open: number } | null {
+    const policy = schedule.overlap ?? DEFAULT_SCHEDULE_OVERLAP;
+    const limit = schedule.max_open_children ?? DEFAULT_MAX_OPEN_CHILDREN;
+    const runs = this.#openChildRuns(template);
+    const open = runs.length;
+    if (policy === 'skip' && open > 0) return { reason: 'child_open', open };
+    if (policy === 'queue' && runs.some((run) => run.status === 'queued')) {
+      return { reason: 'child_waiting', open };
+    }
+    if (open >= limit) return { reason: 'max_open_children', open };
+    return null;
+  }
+
+  /** Open runs (queued, working, parked) of the non-archived children this template created. */
+  #openChildRuns(template: Card) {
+    const { repos } = this.#ctx;
+    const prefix = repos.projects.get(template.project_id)!.slug.toUpperCase() + '-';
+    const numbers = new Set<number>();
+    for (const event of repos.cardEvents.listByCard(template.id)) {
+      const ref = event.type === 'schedule_child' ? event.payload['ref'] : undefined;
+      if (typeof ref === 'string' && ref.startsWith(prefix))
+        numbers.add(Number(ref.slice(prefix.length)));
+    }
+    const runs = [];
+    for (const number of numbers) {
+      const child = repos.cards.findByNumber(template.project_id, number);
+      if (!child || child.archived) continue;
+      const run = repos.runs.listByCard(child.id).find((r) => !isFinalStatus(r.status));
+      if (run) runs.push(run);
+    }
+    return runs;
+  }
+
+  /** No project text in the entry: only the reason and counts. */
+  #skipped(card: Card, occurrence: Date, reason: string, open: number): void {
+    this.#event(card, 'schedule_skipped', { occurrence: occurrence.toISOString(), reason, open });
+    this.#ctx.repos.auditLog.create({
+      actor: 'system',
+      action: 'schedule.skipped',
+      target: card.id,
+      details: { reason, open },
+    });
   }
 
   #skip(card: Card, occurrence: Date, now: Date, tz: string): boolean {

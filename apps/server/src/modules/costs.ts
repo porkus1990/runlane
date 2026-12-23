@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto';
-import { createRepositories, newId } from '@werkbank/db';
+import { createRepositories, newId } from '@runlane/db';
 import {
   costPreviewInputSchema,
   idSchema,
   microsSchema,
   priceVersionInputSchema,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { actorOf } from '../auth/guard.ts';

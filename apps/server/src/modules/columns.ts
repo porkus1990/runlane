@@ -1,6 +1,6 @@
 /** Board columns (PLAN 5.2); the trigger is stored here and executed by the run service. */
 import type { FastifyPluginAsync } from 'fastify';
-import { columnUpdateSchema, type Column } from '@werkbank/shared';
+import { columnUpdateSchema, type Column } from '@runlane/shared';
 import { actorOf, assertOwnerChange } from '../auth/guard.ts';
 import { moveCard } from '../board/cards.ts';
 import { findColumn, findProject, sortFor } from '../board/common.ts';

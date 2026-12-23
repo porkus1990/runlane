@@ -133,7 +133,7 @@ function codexArgs(servers: Servers): McpSetup {
         set(`${key}.env_http_headers.${JSON.stringify(header)}`, variable);
       }
     }
-    // Without this `codex exec` rejects every MCP call; approvals are the job of the Werkbank proxy.
+    // Without this `codex exec` rejects every MCP call; approvals are the job of the Runlane proxy.
     set(`${key}.default_tools_approval_mode`, 'approve');
   }
   return { args, env, cleanup: nothing };

@@ -3,7 +3,7 @@ export const gmailManifestFixture = {
   id: 'gmail',
   name: 'Gmail',
   version: '1.0.0',
-  werkbank: '>=1.0 <2',
+  runlane: '>=1.0 <2',
   connections: [
     {
       type: 'google',

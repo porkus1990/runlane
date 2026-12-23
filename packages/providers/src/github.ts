@@ -14,8 +14,11 @@
  * https://docs.github.com/en/webhooks/webhook-events-and-payloads
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { fetchWithRetry, rateLimitWaitMs, type RetryOptions } from './retry.ts';
 import {
   ProviderError,
+  type IssueSyncOptions,
+  type IssueSyncPage,
   type CheckInfo,
   type CheckState,
   type GitProvider,
@@ -29,6 +32,7 @@ import {
 } from './types.ts';
 
 const API = 'https://api.github.com';
+// Version header: https://docs.github.com/en/rest/about-the-rest-api/api-versions
 const API_VERSION = '2022-11-28';
 const MAX_PAGES = 20;
 
@@ -36,6 +40,8 @@ export interface GithubOptions {
   token: string;
   webhookSecret?: string;
   fetcher?: typeof fetch;
+  /** Retry behaviour; tests inject sleep/random/now. */
+  retry?: RetryOptions;
 }
 
 const NAME = /^[A-Za-z0-9_.-]+$/;
@@ -180,33 +186,44 @@ function runState(status: string | null, conclusion: string | null): CheckState 
 export function createGithubProvider(options: GithubOptions): GitProvider {
   const fetcher = options.fetcher ?? fetch;
 
-  async function send(method: string, url: string, body?: unknown): Promise<Response> {
+  async function send(
+    method: string,
+    url: string,
+    body?: unknown,
+    extra: Record<string, string> = {},
+  ): Promise<Response> {
     let response: Response;
     try {
-      response = await fetcher(url, {
+      response = await fetchWithRetry(
         method,
-        headers: {
-          Accept: 'application/vnd.github+json',
-          Authorization: `Bearer ${options.token}`,
-          'User-Agent': 'werkbank',
-          'X-GitHub-Api-Version': API_VERSION,
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        signal: AbortSignal.timeout(20_000),
-      });
+        () =>
+          fetcher(url, {
+            method,
+            headers: {
+              Accept: 'application/vnd.github+json',
+              Authorization: `Bearer ${options.token}`,
+              'User-Agent': 'runlane',
+              'X-GitHub-Api-Version': API_VERSION,
+              ...extra,
+              ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            signal: AbortSignal.timeout(20_000),
+          }),
+        options.retry,
+      );
     } catch {
       // The error text of the HTTP client is not passed on.
       throw new ProviderError('network', 'GitHub ist nicht erreichbar.');
     }
     if (response.ok) return response;
     const { status } = response;
-    const limited =
-      status === 429 ||
-      (status === 403 &&
-        (response.headers.get('x-ratelimit-remaining') === '0' ||
-          response.headers.has('retry-after')));
-    if (limited) throw new ProviderError('rate_limited', 'GitHub-Limit erreicht.', status);
+    // A conditional request that found nothing new; only the caller that asked can handle it.
+    if (status === 304 && 'If-None-Match' in extra) return response;
+    const wait = rateLimitWaitMs(response, options.retry?.now?.());
+    if (wait !== null) {
+      throw new ProviderError('rate_limited', 'GitHub-Limit erreicht.', status, wait);
+    }
     const detail = await errorText(response);
     const code =
       status === 401
@@ -236,17 +253,32 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
     return (await send(method, `${API}${path}`, body)).json() as Promise<T>;
   }
 
-  /** Follows the `Link` header, but only within the API. */
-  async function pages<T>(path: string, pick: (data: unknown) => T[]): Promise<T[]> {
+  const nextLink = (response: Response): string | null => {
+    const next = /<([^>]+)>;\s*rel="next"/.exec(response.headers.get('link') ?? '')?.[1];
+    return next?.startsWith(`${API}/`) ? next : null;
+  };
+
+  /**
+   * Follows the `Link` header, but only within the API. A list longer than `MAX_PAGES` is an
+   * error, never silently cut (issues use `syncIssues`, which can continue).
+   */
+  async function pages<T>(
+    path: string,
+    pick: (data: unknown) => T[],
+    { allowTruncated = false } = {},
+  ): Promise<T[]> {
     const items: T[] = [];
     let url: string | null = `${API}${path}${path.includes('?') ? '&' : '?'}per_page=100`;
     for (let page = 0; url && page < MAX_PAGES; page++) {
       const response: Response = await send('GET', url);
       items.push(...pick(await response.json()));
-      const next: string | undefined = /<([^>]+)>;\s*rel="next"/.exec(
-        response.headers.get('link') ?? '',
-      )?.[1];
-      url = next?.startsWith(`${API}/`) ? next : null;
+      url = nextLink(response);
+    }
+    if (url && !allowTruncated) {
+      throw new ProviderError(
+        'rejected',
+        `GitHub: Die Liste hat mehr als ${MAX_PAGES} Seiten und wird nicht vollständig geladen.`,
+      );
     }
     return items;
   }
@@ -277,6 +309,62 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
     }
   }
 
+  /**
+   * Issues, conditional and resumable. Oldest first, so that a pass cut at `MAX_PAGES` continues
+   * at `nextPage` without skipping new issues. Pull requests are filtered out.
+   * `since`: https://docs.github.com/en/rest/issues/issues#list-repository-issues
+   * ETag: https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests-if-appropriate
+   */
+  async function syncIssues(
+    repo: RepoRef,
+    { state = 'open', since, page = 1, etag, maxPages = MAX_PAGES }: IssueSyncOptions = {},
+  ): Promise<IssueSyncPage> {
+    const query = new URLSearchParams({
+      state,
+      sort: 'created',
+      direction: 'asc',
+      per_page: '100',
+    });
+    if (since) query.set('since', since);
+    let url = `${API}${repoPath(repo)}/issues?${query}&page=${page}`;
+    const raw: RawIssue[] = [];
+    let firstEtag: string | null = null;
+    let nextPage: number | null = null;
+    for (let n = 0; ; n++) {
+      const first = n === 0 && page === 1;
+      const conditional: Record<string, string> = first && etag ? { 'If-None-Match': etag } : {};
+      const response = await send('GET', url, undefined, conditional);
+      if (response.status === 304) {
+        return {
+          issues: [],
+          notModified: true,
+          etag: etag ?? null,
+          truncated: false,
+          nextPage: null,
+          loaded: 0,
+        };
+      }
+      if (first) firstEtag = response.headers.get('etag');
+      raw.push(...((await response.json()) as RawIssue[]));
+      const next = nextLink(response);
+      if (!next) break;
+      if (n + 1 >= maxPages) {
+        nextPage = page + n + 1;
+        break;
+      }
+      url = next;
+    }
+    return {
+      // The issues endpoint also returns pull requests.
+      issues: raw.filter((i) => !i.pull_request).map(toIssue),
+      notModified: false,
+      etag: firstEtag,
+      truncated: nextPage !== null,
+      nextPage,
+      loaded: raw.length,
+    };
+  }
+
   const findPullRequest = async (repo: RepoRef, head: string) => {
     const query = new URLSearchParams({ state: 'open', head: `${repo.owner}:${head}` });
     const found = await call<RawPr[]>('GET', `${repoPath(repo)}/pulls?${query}`);
@@ -287,7 +375,10 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
     id: 'github',
 
     async listRepos({ owner, includeArchived = false } = {}) {
-      const all = (await pages('/user/repos?sort=pushed', list<RawRepo>)).map(toRepo);
+      // A picker for the owner: a very long list may stay incomplete (DECISIONS E-xx).
+      const all = (
+        await pages('/user/repos?sort=pushed', list<RawRepo>, { allowTruncated: true })
+      ).map(toRepo);
       return all.filter(
         (r) =>
           (includeArchived || !r.archived) &&
@@ -316,10 +407,16 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
     },
 
     async listIssues(repo, { state = 'open' } = {}) {
-      const issues = await pages(`${repoPath(repo)}/issues?state=${state}`, list<RawIssue>);
-      // The issues endpoint also returns pull requests.
-      return issues.filter((i) => !i.pull_request).map(toIssue);
+      const all: IssueInfo[] = [];
+      for (let page = 1; ;) {
+        const result = await syncIssues(repo, { state, page });
+        all.push(...result.issues);
+        if (!result.truncated || result.nextPage === null) return all;
+        page = result.nextPage;
+      }
     },
+
+    syncIssues,
 
     async listOpenPullRequests(repo) {
       return (await pages(`${repoPath(repo)}/pulls?state=open`, list<RawPr>)).map(toPr);

@@ -10,6 +10,6 @@ let dummy: Promise<string> | undefined;
 
 /** Spends the same time as a real check, so unknown e-mail addresses cannot be detected. */
 export async function verifyDummy(password: string): Promise<void> {
-  dummy ??= hash('werkbank-dummy-password');
+  dummy ??= hash('runlane-dummy-password');
   await verify(await dummy, password);
 }

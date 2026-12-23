@@ -1,5 +1,5 @@
 /** In-memory `Dispatcher` for tests; also a small reference for the rules of the interface. */
-import { isFinalStatus, type Runner, type RunStatus } from '@werkbank/shared';
+import { isFinalStatus, type Runner, type RunStatus } from '@runlane/shared';
 import type {
   Assignment,
   Dispatcher,

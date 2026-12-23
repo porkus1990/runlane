@@ -4,7 +4,7 @@
  * exist runs right after the gap, one that exists twice runs once.
  */
 import { Cron } from 'croner';
-import type { Schedule } from '@werkbank/shared';
+import type { Schedule } from '@runlane/shared';
 import { AppError } from '../errors.ts';
 
 export type CronSchedule = Extract<Schedule, { cron: string }>;

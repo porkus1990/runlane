@@ -345,7 +345,7 @@ body:has(.tk-drawer[open]) {
 .rl .tk-section-heading button {
   display: grid;
   place-items: center;
-  color: #79756b;
+  color: var(--muted);
   border-radius: 6px;
   min-width: 27px;
   min-height: 27px;
@@ -617,7 +617,7 @@ body:has(.tk-drawer[open]) {
   opacity: 0;
 }
 .tk-choice:has(select:disabled) {
-  opacity: 0.6;
+  opacity: 0.65;
 }
 .tk-choice .tk-avatar {
   height: 21px;

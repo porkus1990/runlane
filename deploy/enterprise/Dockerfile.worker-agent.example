@@ -1,0 +1,36 @@
+# syntax=docker/dockerfile:1
+# Example: worker image with an agent CLI (Claude Code). The base worker image deliberately contains no agent
+# CLI. This file only installs the vendor's package at build time from the vendor's registry entry; no binary
+# is shipped in this repository, and the operator accepts the vendor's terms.
+#
+#   docker build --target worker -t runlane-worker .
+#   docker build -f deploy/enterprise/Dockerfile.worker-agent.example \
+#     --build-arg CLAUDE_CODE_VERSION=<exact version, e.g. from `npm view @anthropic-ai/claude-code version`> \
+#     -t runlane-worker-claude deploy/enterprise
+#
+# Install method: npm package `@anthropic-ai/claude-code` (Node.js 18 or later; global install, no sudo),
+# https://code.claude.com/docs/en/setup#install-with-npm . The package installs the native binary through a
+# per-platform optional dependency, so install scripts must stay enabled. Pin the version; review it before use.
+#
+# Credentials never go into the image. worker.sh mounts them read-only from a file with mode 0600
+# (RUNLANE_WORKER_AGENT_AUTH_FILE); the entrypoint copies them into the tmpfs home. Network access is only
+# through the allowlist proxy, see docker-compose.worker-egress.yml and allowlist.example.txt.
+ARG WORKER_IMAGE=runlane-worker
+ARG NODE_IMAGE=node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
+
+FROM ${NODE_IMAGE} AS agent
+ARG CLAUDE_CODE_VERSION
+RUN test -n "$CLAUDE_CODE_VERSION" || { echo 'Set --build-arg CLAUDE_CODE_VERSION=<exact version>' >&2; exit 1; }
+RUN npm install --global --prefix /opt/agent "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
+  && /opt/agent/bin/claude --version
+
+FROM ${WORKER_IMAGE}
+USER root
+COPY --from=agent /opt/agent /opt/agent
+COPY worker-agent-entrypoint.example.sh /usr/local/bin/runlane-agent-entrypoint
+USER node
+# No auto-update (the image is immutable, /opt is read-only) and no optional vendor traffic, so the proxy
+# allowlist can stay small: https://code.claude.com/docs/en/network-config#network-access-requirements
+ENV PATH=/opt/agent/bin:$PATH DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+# Same arguments as the `worker` target of the repository Dockerfile (keep in sync), with the wrapper in front.
+ENTRYPOINT ["/usr/bin/tini","--","/usr/local/bin/runlane-agent-entrypoint","node","/app/runner.mjs","runner","--data","/work/state","--max-parallel","1","--label","worker"]

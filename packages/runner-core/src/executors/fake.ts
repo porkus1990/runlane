@@ -1,13 +1,14 @@
 /**
  * Deterministic executor for tests (PLAN 6.4). The script is JSON, taken from (in this order) the
- * constructor, a fenced ```werkbank-fake block in the prompt, or the file in `WERKBANK_FAKE_SCRIPT`.
+ * constructor, a fenced ```werkbank-fake block in the prompt, or the file in `RUNLANE_FAKE_SCRIPT`.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
-import { PENDING_MARKER } from '@werkbank/mcp-gateway/approvals';
-import { USD_MICROS, runEventDataSchema, runResultSchema, runUsageSchema } from '@werkbank/shared';
+import { PENDING_MARKER } from '@runlane/mcp-gateway/approvals';
+import { USD_MICROS, runEventDataSchema, runResultSchema, runUsageSchema } from '@runlane/shared';
 import { AsyncQueue } from '../async-queue.ts';
+import { readEnv } from '../env-alias.ts';
 import type { Executor, RunContext, RunHandle, RunOutcome } from '../executor.ts';
 
 const stepSchema = z.union([
@@ -46,11 +47,11 @@ export const fakeScriptSchema = z.object({
 });
 export type FakeScript = z.input<typeof fakeScriptSchema>;
 
-const FENCE = /```werkbank-fake\s*\n([\s\S]*?)\n```/;
+const FENCE = /```(?:runlane|werkbank)-fake\s*\n([\s\S]*?)\n```/;
 
 async function loadScript(ctx: RunContext, fixed?: FakeScript) {
   const fence = FENCE.exec(ctx.prompt)?.[1];
-  const file = ctx.env.WERKBANK_FAKE_SCRIPT ?? process.env.WERKBANK_FAKE_SCRIPT;
+  const file = readEnv(ctx.env, 'FAKE_SCRIPT') ?? readEnv(process.env, 'FAKE_SCRIPT');
   const raw: unknown =
     fixed ?? (fence ? JSON.parse(fence) : file ? JSON.parse(await readFile(file, 'utf8')) : {});
   return fakeScriptSchema.parse(raw);

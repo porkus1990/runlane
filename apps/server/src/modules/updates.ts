@@ -1,13 +1,14 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { compareVersions, httpsAddress, readFeed, selectRelease } from '../updates/feed.ts';
+import { readEnv } from '../env.ts';
 import { VERSION } from '../version.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 const updates: FastifyPluginAsync = async (app) => {
-  const configured = process.env['WERKBANK_UPDATE_CHANNEL'];
+  const configured = readEnv(process.env, 'UPDATE_CHANNEL');
   const channel = configured === 'stable' || configured === 'alpha' ? configured : 'off';
-  const source = httpsAddress(process.env['WERKBANK_UPDATE_SOURCE'] ?? '');
+  const source = httpsAddress(readEnv(process.env, 'UPDATE_SOURCE') ?? '');
   let state: 'disabled' | 'unconfigured' | 'current' | 'available' | 'unknown' | 'failed' =
     channel === 'off' ? 'disabled' : source ? 'unknown' : 'unconfigured';
   let latest: string | null = null;

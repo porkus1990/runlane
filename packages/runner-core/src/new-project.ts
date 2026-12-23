@@ -9,13 +9,17 @@ import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { z } from 'zod';
-import type { JsonRecord, RunEventData } from '@werkbank/shared';
+import type { JsonRecord, RunEventData } from '@runlane/shared';
+import { readEnv } from './env-alias.ts';
 import { agentEnv } from './env.ts';
+import { preferExisting } from './legacy-path.ts';
 import { exec } from './process.ts';
 import { authEnv, gitEnv, type Workspace } from './worktrees.ts';
 
-/** Read and removed by the runner, like `werkbank_restrict`. */
-export const NEW_PROJECT_KEY = 'werkbank_new_project';
+/** Read and removed by the runner, like `runlane_restrict`. */
+export const NEW_PROJECT_KEY = 'runlane_new_project';
+/** Key of the Werkbank era (sent as well, for older runners). */
+export const LEGACY_NEW_PROJECT_KEY = 'werkbank_new_project';
 
 /** Names and addresses end up in paths and hook arguments. */
 export const PROJECT_NAME_PATTERN = /^(?!.*\.git$)[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -33,7 +37,9 @@ const markerSchema = z.object({
 export type NewProjectMarker = z.infer<typeof markerSchema>;
 
 export function newProjectOf(config: JsonRecord | null): NewProjectMarker | undefined {
-  const found = markerSchema.safeParse(config?.[NEW_PROJECT_KEY]);
+  const found = markerSchema.safeParse(
+    config?.[NEW_PROJECT_KEY] ?? config?.[LEGACY_NEW_PROJECT_KEY],
+  );
   return found.success ? found.data : undefined;
 }
 
@@ -62,7 +68,13 @@ const home = (path: string) =>
   path === '~' || path.startsWith('~/') ? join(homedir(), path.slice(1)) : path;
 
 export function defaultHooksFile(env = process.env): string {
-  return env.WERKBANK_HOOKS_FILE ?? join(homedir(), '.config', 'werkbank', 'hooks.json');
+  return (
+    readEnv(env, 'HOOKS_FILE') ??
+    preferExisting(
+      join(homedir(), '.config', 'runlane', 'hooks.json'),
+      join(homedir(), '.config', 'werkbank', 'hooks.json'),
+    )
+  );
 }
 
 export function loadHooks(file = defaultHooksFile()): LoadedHooks {
@@ -150,6 +162,10 @@ export async function followUp(input: FollowUpInput): Promise<string[]> {
         cwd: homedir(),
         env: {
           ...agentEnv(process.env),
+          RUNLANE_PROJECT_NAME: marker.name,
+          RUNLANE_PROJECT_PATH: path ?? '',
+          RUNLANE_REPO_URL: marker.repo_url,
+          // Deprecated names, still set for existing hook scripts (E-01).
           WERKBANK_PROJECT_NAME: marker.name,
           WERKBANK_PROJECT_PATH: path ?? '',
           WERKBANK_REPO_URL: marker.repo_url,

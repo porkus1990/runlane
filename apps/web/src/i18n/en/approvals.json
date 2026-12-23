@@ -53,6 +53,8 @@
     "changed": "The request does not match the display. Reload the page.",
     "not_expired": "This approval has not expired.",
     "locked": "This action is blocked and cannot be approved.",
-    "independent": "A different person must approve this action."
-  }
+    "independent": "A different person must approve this action.",
+    "four_eyes_required": "Four eyes: another authorised person must approve, not the person who started the run."
+  },
+  "fourEyesBlocked": "Four eyes: you started this run. Another authorised person must approve it. You can still reject."
 }

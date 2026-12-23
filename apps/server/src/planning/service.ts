@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { ZodError } from 'zod';
-import { createRepositories, type Repositories } from '@werkbank/db';
+import { createRepositories, type Repositories } from '@runlane/db';
 import type {
   CardCreate,
   PlanDraft,
@@ -9,8 +9,8 @@ import type {
   PlanStep,
   Project,
   ProjectPlan,
-} from '@werkbank/shared';
-import { READ_ONLY_FIELD } from '@werkbank/runner-core';
+} from '@runlane/shared';
+import { READ_ONLY_FIELD } from '@runlane/runner-core';
 import { storeCard } from '../board/cards.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';

@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { isFinalStatus } from '@werkbank/shared';
-import { attention, packWork } from '@werkbank/shared/workspace';
+import { isFinalStatus } from '@runlane/shared';
+import { attention, packWork } from '@runlane/shared/workspace';
 import { z } from 'zod';
 import { parse } from '../errors.ts';
 import { visible } from '../auth/access.ts';

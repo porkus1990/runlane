@@ -5,10 +5,10 @@ import { codexLogin } from '../connections/codex-login.ts';
 import { createTestApp } from '../testing/app.ts';
 import { readAgents } from './agents.ts';
 
-vi.mock('@werkbank/runner-core', { spy: true });
+vi.mock('@runlane/runner-core', { spy: true });
 vi.mock('../connections/claude-login.ts', () => ({ claudeLogin: vi.fn() }));
 vi.mock('../connections/codex-login.ts', () => ({ codexLogin: vi.fn() }));
-import { onPath } from '@werkbank/runner-core';
+import { onPath } from '@runlane/runner-core';
 
 let app: FastifyInstance;
 const now = new Date('2026-01-02T12:00:00.000Z');

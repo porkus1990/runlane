@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { Project, PublicConnection } from '@werkbank/shared';
+import type { Project, PublicConnection } from '@runlane/shared';
 import { Dialog } from '../components/Dialog.tsx';
 import { api, ApiRequestError, errorText } from '../lib/api.ts';
 import { isPractice } from '../lib/practice.ts';

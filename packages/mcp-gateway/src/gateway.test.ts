@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterAll, describe, expect, test } from 'vitest';
-import type { ApprovalLevel } from '@werkbank/shared';
+import type { ApprovalLevel } from '@runlane/shared';
 import type { ApprovalRequest, ApprovalRequester } from './approvals.ts';
 import type { CallRecord } from './call-log.ts';
 import type { GatewayConfig } from './config.ts';
@@ -14,7 +14,7 @@ import { hardLock } from './locks.ts';
 import { describeTool, needsApproval } from './policy.ts';
 
 const template = fileURLToPath(new URL('../../../plugins/_template', import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), 'werkbank-gateway-'));
+const tmp = mkdtempSync(join(tmpdir(), 'runlane-gateway-'));
 const open: { close(): Promise<void> }[] = [];
 afterAll(async () => {
   for (const item of open) await item.close();
@@ -212,7 +212,7 @@ describe('gateway', () => {
     );
     const result = await client.callTool({ name: 'template_publish', arguments: { text: 'a' } });
     expect(result.isError).toBe(true);
-    expect(text(result)).toContain('WERKBANK_APPROVAL_PENDING');
+    expect(text(result)).toContain('RUNLANE_APPROVAL_PENDING');
   });
 
   test('freigabe_ausfuehren runs the stored call, not one of the agent', async () => {

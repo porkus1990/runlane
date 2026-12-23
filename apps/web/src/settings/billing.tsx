@@ -2,7 +2,7 @@ import { PriceVersions } from '../components/PriceVersions.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery, useMutation } from '@tanstack/react-query';
-import { USD_MICROS } from '@werkbank/shared';
+import { USD_MICROS } from '@runlane/shared';
 import { api, errorText } from '../lib/api.ts';
 import { projectsQuery } from '../board/api.ts';
 import { defineSection } from '../app/section.ts';

@@ -7,7 +7,7 @@
  * of a few keys.
  */
 import { z } from 'zod';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 
 export const TERMINAL_KEYS = {
   up: '\x1b[A',

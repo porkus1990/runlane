@@ -1,9 +1,12 @@
 import { z } from 'zod';
-import { defineTool, type PluginServerOptions } from '@werkbank/plugin-sdk';
+import { defineTool, type PluginServerOptions } from '@runlane/plugin-sdk';
+import { exampleConnector } from './example-connector.ts';
 
 export const plugin: PluginServerOptions = {
   name: 'template',
   version: '0.1.0',
+  /** Sync connectors by the name in `runlane.plugin.json` ("sync"). */
+  connectors: { 'example-board': exampleConnector },
   tools: [
     defineTool({
       name: 'template.hello',

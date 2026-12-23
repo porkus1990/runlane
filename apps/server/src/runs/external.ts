@@ -1,4 +1,4 @@
-import { isFinalStatus, type Actor, type CardEvent } from '@werkbank/shared';
+import { isFinalStatus, type Actor, type CardEvent } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';

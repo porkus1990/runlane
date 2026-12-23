@@ -6,14 +6,14 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createFakeProvider, type FakeGitProvider } from '@werkbank/providers';
+import { createFakeProvider, type FakeGitProvider } from '@runlane/providers';
 import {
   createFakeExecutor,
   createPublishStep,
   type FakeScript,
   type RunnerAgent,
-} from '@werkbank/runner-core';
-import { createSandbox, git, type Sandbox } from '@werkbank/runner-core/testing/git';
+} from '@runlane/runner-core';
+import { createSandbox, git, type Sandbox } from '@runlane/runner-core/testing/git';
 import { gitService } from '../git/service.ts';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
@@ -42,7 +42,7 @@ beforeEach(async () => {
   box = createSandbox();
   agent = null;
   created = [];
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.ready();
   cookies = await loginOwner(app);
   provider = createFakeProvider();
@@ -81,7 +81,7 @@ async function setup(script: FakeScript, fields: object = {}) {
   const { card } = await api('POST', '/api/projects/ideen/cards', {
     column_id: column('backlog'),
     title: 'Neue App',
-    body: `Eine App.\n\n\`\`\`werkbank-fake\n${JSON.stringify(script)}\n\`\`\``,
+    body: `Eine App.\n\n\`\`\`runlane-fake\n${JSON.stringify(script)}\n\`\`\``,
     kind: 'new_project',
     fields: { name: 'sandbox-app', ...fields },
     // The gate comes regardless of the level.

@@ -9,6 +9,9 @@ export const userSchema = z.object({
   name: z.string().min(1),
   password_hash: z.string(),
   role: z.enum(USER_ROLES),
+  must_change_password: z.boolean(),
+  /** Set when the account was anonymised (HD-2); such accounts cannot log in. */
+  deleted_at: z.string().nullable(),
   passkeys: z.array(z.record(z.string(), z.unknown())),
 });
 export type User = z.infer<typeof userSchema>;

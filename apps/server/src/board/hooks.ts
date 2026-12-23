@@ -1,6 +1,6 @@
 /** Server-side subscriptions to board events, e.g. for column triggers (PLAN 7.1). */
 import type { FastifyInstance } from 'fastify';
-import type { Actor } from '@werkbank/shared';
+import type { Actor } from '@runlane/shared';
 import type { ApiCard } from './common.ts';
 
 export interface CardEntered {

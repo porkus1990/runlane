@@ -7,7 +7,7 @@ Vorschauadresse, Anmeldedaten und erwarteten Oberflächenzustände kommen aus
 Dateien, die der Betreiber bereitstellt.
 
 ```sh
-pnpm --filter @werkbank/runner run browser-check \
+pnpm --filter @runlane/runner run browser-check \
   /absoluter/pfad/zu/profilen \
   "$PWD/test-results/plan/E03" \
   01ARZ3NDEKTSV4RRFFQ69G5FAV lokal 914ed756f00857e93a396a2a985664ec889d50f2 versuch-01

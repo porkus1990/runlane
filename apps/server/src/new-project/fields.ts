@@ -1,7 +1,7 @@
 /** The form fields of a "new project" card (PLAN 10.2) with the workspace defaults. */
 import { z } from 'zod';
-import { PROJECT_NAME_PATTERN } from '@werkbank/runner-core';
-import type { Card, Connection } from '@werkbank/shared';
+import { PROJECT_NAME_PATTERN } from '@runlane/runner-core';
+import type { Card, Connection } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 
 const HOSTED = ['github', 'gitea', 'gitlab'];

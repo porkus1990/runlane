@@ -1,18 +1,19 @@
 /**
  * Real runs against the installed and logged-in `claude` (model haiku, a few cents). Not in CI:
- * `WERKBANK_REAL_CLAUDE=1 pnpm exec vitest run claude-code.real`
+ * `RUNLANE_REAL_CLAUDE=1 pnpm exec vitest run claude-code.real`
  */
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type { RunEventData } from '@werkbank/shared';
+import type { RunEventData } from '@runlane/shared';
+import { readEnv } from '../env-alias.ts';
 import { agentEnv } from '../env.ts';
 import type { RunContext } from '../executor.ts';
 import { exec } from '../process.ts';
 import { createClaudeCodeExecutor } from './claude-code.ts';
 
-describe.skipIf(process.env.WERKBANK_REAL_CLAUDE !== '1')('claude (real)', () => {
+describe.skipIf(readEnv(process.env, 'REAL_CLAUDE') !== '1')('claude (real)', () => {
   const executor = createClaudeCodeExecutor();
   let dir: string;
   let work: string;

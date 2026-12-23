@@ -8,7 +8,7 @@ import type {
   ColumnRole,
   Project,
   ProjectRepo,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 
 export type ApiCard = Card & { ref: string };
 
@@ -27,6 +27,8 @@ export type BoardCard = Pick<
   | 'ref'
 > & {
   body?: string;
+  /** Set for cards the sync created. */
+  external_ref?: ApiCard['external_ref'];
   schedule: boolean | ApiCard['schedule'];
   pr: Pick<NonNullable<ApiCard['pr']>, 'number' | 'checks'> | null;
 };
@@ -37,7 +39,8 @@ export type ProjectSummary = Project & {
 };
 
 export interface BoardData {
-  permissions?: { edit: boolean; manage: boolean; review: boolean };
+  /** Always sent by the server; a client treats a missing field as no rights (`lib/permissions.ts`). */
+  permissions: { edit: boolean; manage: boolean; review: boolean; admin: boolean };
   project: Project;
   columns: Column[];
   repos: ProjectRepo[];

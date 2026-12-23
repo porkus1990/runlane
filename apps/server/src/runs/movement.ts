@@ -1,5 +1,5 @@
 /** Cards follow their runs (PLAN 7.2). */
-import type { ColumnRole, ProjectDefaults } from '@werkbank/shared';
+import type { ColumnRole, ProjectDefaults } from '@runlane/shared';
 import { moveCard } from '../board/cards.ts';
 import type { AppContext } from '../context.ts';
 

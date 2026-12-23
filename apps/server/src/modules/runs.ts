@@ -1,26 +1,34 @@
 /** Run API, live streams, automation switches and the background work of the run service. */
+import { warnLog } from '../log.ts';
 import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { idSchema, runStatusSchema, type RunEventRecord } from '@werkbank/shared';
+import { idSchema, runStatusSchema, type RunEventRecord } from '@runlane/shared';
 import { actorOf, currentAuth } from '../auth/guard.ts';
 import { onCardEntered } from '../board/hooks.ts';
 import { cardRef, findCard } from '../board/common.ts';
+import { decodeCursor, encodeCursor, pageQuerySchema, visibleProjects } from '../board/listing.ts';
 import { AppError, parse } from '../errors.ts';
 import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { prerequisites, openDependencies, recordBlockedStart } from '../runs/ready.ts';
 import { runService, runSummary } from '../runs/service.ts';
-import { automationPatchSchema, automationState, RUNS_PER_CARD_KEY } from '../runs/settings.ts';
+import {
+  automationPatchSchema,
+  automationState,
+  MAX_TOKENS_KEY,
+  MAX_TURNS_KEY,
+  RUNS_PER_CARD_KEY,
+} from '../runs/settings.ts';
 import { resolveExternal } from '../runs/external.ts';
 import { Triggers } from '../runs/triggers.ts';
 
 const TICK_MS = 10_000;
 const HEARTBEAT_MS = 25_000;
 
-const listSchema = z.object({
+const listSchema = pageQuerySchema.extend({
   view: z.enum(['board', 'active']).optional(),
-  offset: z.coerce.number().int().min(0).max(1e8).default(0),
+  offset: z.coerce.number().int().min(0).max(1e8).optional(),
   q: z.string().trim().max(200).optional(),
   card_id: idSchema.optional(),
   project_id: idSchema.optional(),
@@ -29,7 +37,6 @@ const listSchema = z.object({
     (value) => (value === undefined ? [] : [value].flat()),
     z.array(runStatusSchema),
   ),
-  limit: z.coerce.number().int().min(1).max(500).default(50),
 });
 const eventsSchema = z.object({
   after: z.coerce.number().int().min(-1).default(-1),
@@ -51,7 +58,7 @@ const runs: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const service = runService(ctx);
   const triggers = new Triggers(ctx, service);
-  service.log = triggers.log = (message) => app.log.warn(message);
+  service.log = triggers.log = warnLog(app.log);
   runnerHub(ctx).setDispatcher(service);
 
   onCardEntered(app, (entered) => triggers.entered(entered));
@@ -80,22 +87,24 @@ const runs: FastifyPluginAsync = async (app) => {
     for (const close of streams) close();
   });
 
+  /** Filters, visibility and paging run in SQL; `next_cursor` is `null` after the last page. */
   app.get('/api/runs', async (request) => {
-    const { card_id, project_id, status, limit, q, view, offset } = parse(
-      listSchema,
-      request.query,
-    );
+    const query = parse(listSchema, request.query);
+    const { card_id, project_id, status, limit, cursor, q, view, offset = 0 } = query;
     if (view === 'board') {
       if (!project_id || !visible(ctx, request.auth, project_id)) return { runs: [], next: null };
       const rows = ctx.repos.runs.latestByProject(project_id, offset, 501);
       return { runs: rows.slice(0, 500), next: rows.length > 500 ? offset + 500 : null };
     }
-    const slugs = new Map(ctx.repos.projects.list().map((p) => [p.id, p]));
-    if (!q) {
+    const activity = (run: { id: string; status: string }) =>
+      run.status === 'running' ? { activity: ctx.repos.runEvents.activity(run.id) } : {};
+    // Offset paging for the workspace pages (`view=active` or `offset`).
+    if (!q && !cursor && (view === 'active' || query.offset !== undefined)) {
+      const slugs = new Map(ctx.repos.projects.list().map((p) => [p.id, p]));
       const ids = [...slugs.keys()].filter(
         (id) => (!project_id || project_id === id) && visible(ctx, request.auth, id),
       );
-      const rows = ctx.repos.runs.page(ids, {
+      const rows = ctx.repos.runs.pageWithCards(ids, {
         statuses: status,
         cardId: card_id,
         limit: limit + 1,
@@ -104,49 +113,31 @@ const runs: FastifyPluginAsync = async (app) => {
       return {
         runs: rows.slice(0, limit).map(({ run, card }) => ({
           ...runSummary(run),
-          ...(run.status === 'running' ? { activity: ctx.repos.runEvents.activity(run.id) } : {}),
+          ...activity(run),
           card: { id: card.id, ref: cardRef(slugs.get(card.project_id)!, card), title: card.title },
         })),
         ...(view === 'active' ? { next: rows.length > limit ? offset + limit : null } : {}),
       };
     }
-    const cards = new Map(ctx.repos.cards.search({}).map((card) => [card.id, card]));
-    const matches = q ? ctx.repos.runEvents.matchingMessages(q) : null;
-    const found = ctx.repos.runs
-      .list()
-      .reverse()
-      .filter((run) => {
-        const card = cards.get(run.card_id)!;
-        return (
-          visible(ctx, request.auth, card.project_id) &&
-          (!q ||
-            matches?.has(run.id) ||
-            [
-              cardRef(slugs.get(card.project_id)!, card),
-              card.title,
-              run.executor,
-              run.model,
-              run.result?.summary,
-              run.status,
-            ]
-              .join(' ')
-              .toLowerCase()
-              .includes(q.toLowerCase())) &&
-          (!card_id || run.card_id === card_id) &&
-          (!project_id || card.project_id === project_id) &&
-          (status.length === 0 || status.includes(run.status))
-        );
-      })
-      .slice(0, limit);
+    // Cursor paging (HA-1), also the search.
+    const [after_id] = cursor ? decodeCursor(cursor, 1) : [];
+    const { rows, more } = ctx.repos.runs.page({
+      card_id,
+      project_id,
+      status,
+      q: q || undefined,
+      visible_projects: visibleProjects(ctx, request.auth),
+      after_id,
+      limit,
+    });
+    const last = rows.at(-1);
     return {
-      runs: found.map((run) => {
-        const card = cards.get(run.card_id)!;
-        return {
-          ...runSummary(run),
-          ...(run.status === 'running' ? { activity: ctx.repos.runEvents.activity(run.id) } : {}),
-          card: { id: card.id, ref: cardRef(slugs.get(card.project_id)!, card), title: card.title },
-        };
-      }),
+      runs: rows.map(({ run, card, slug }) => ({
+        ...run,
+        ...activity(run),
+        card: { id: card.id, ref: cardRef({ slug }, card), title: card.title },
+      })),
+      next_cursor: more && last ? encodeCursor([last.run.id]) : null,
     };
   });
 
@@ -306,6 +297,7 @@ const runs: FastifyPluginAsync = async (app) => {
     const send = (event: RunEventRecord) =>
       response.write(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
     // Reading and subscribing happen in the same tick: nothing is missed or sent twice.
+    // Access is checked again before every write: the account may lose it while the stream runs.
     if (active()) for (const event of service.events(run.id, after)) send(event);
     const unsubscribe = service.subscribe(run.id, (event) => {
       if (active()) send(event);
@@ -313,11 +305,17 @@ const runs: FastifyPluginAsync = async (app) => {
     const heartbeat = setInterval(() => {
       if (active()) response.write(': ping\n\n');
     }, HEARTBEAT_MS);
-    streams.add(close);
+    // A server shutdown ends the stream with a closing event; losing access just ends it.
+    const closeForShutdown = () => {
+      if (response.writableEnded) return;
+      response.write('event: shutdown\ndata: {}\n\n');
+      response.end();
+    };
+    streams.add(closeForShutdown);
     const release = ctx.live.watch(request.auth!, ctx, close);
     response.on('close', () => {
       release();
-      streams.delete(close);
+      streams.delete(closeForShutdown);
       clearInterval(heartbeat);
       unsubscribe();
     });
@@ -336,6 +334,12 @@ const runs: FastifyPluginAsync = async (app) => {
     if (patch.max_parallel !== undefined) settings.setValue('max_parallel', patch.max_parallel);
     if (patch.max_runs_per_card_per_day !== undefined) {
       settings.setValue(RUNS_PER_CARD_KEY, patch.max_runs_per_card_per_day);
+    }
+    if (patch.max_turns_per_run !== undefined) {
+      settings.setValue(MAX_TURNS_KEY, patch.max_turns_per_run);
+    }
+    if (patch.max_tokens_per_run !== undefined) {
+      settings.setValue(MAX_TOKENS_KEY, patch.max_tokens_per_run);
     }
     ctx.repos.auditLog.create({
       actor: actorOf(request),

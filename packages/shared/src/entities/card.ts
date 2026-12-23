@@ -28,6 +28,9 @@ export const agentConfigSchema = z.object({
   approval_level: approvalLevelSchema.optional(),
   max_runtime_min: z.number().int().positive().optional(),
   max_cost_usd: z.number().positive().optional(),
+  /** Per-run caps (HL-4); never above the project or instance cap. */
+  max_turns: z.number().int().positive().optional(),
+  max_tokens: z.number().int().positive().optional(),
   /** Plugin tools released for this card, e.g. `gmail.send`. */
   tools: z.array(z.string()).optional(),
   runner_selector: z
@@ -36,6 +39,12 @@ export const agentConfigSchema = z.object({
 });
 export type AgentConfig = z.infer<typeof agentConfigSchema>;
 
+/** What a recurring schedule does while an earlier child card is still open (HL-3). */
+export const scheduleOverlapSchema = z.enum(['skip', 'queue', 'allow']);
+export type ScheduleOverlap = z.infer<typeof scheduleOverlapSchema>;
+export const DEFAULT_SCHEDULE_OVERLAP: ScheduleOverlap = 'skip';
+export const DEFAULT_MAX_OPEN_CHILDREN = 3;
+
 /** PLAN 7.3: either a single point in time or a cron expression. */
 export const scheduleSchema = z.union([
   z.strictObject({ at: z.iso.datetime({ offset: true }) }),
@@ -43,6 +52,10 @@ export const scheduleSchema = z.union([
     cron: z.string().min(1),
     tz: z.string().min(1),
     until: z.iso.datetime({ offset: true }).nullable(),
+    /** Optional so stored schedules stay valid; missing means `skip`. */
+    overlap: scheduleOverlapSchema.optional(),
+    /** Optional; missing means 3. */
+    max_open_children: z.number().int().min(1).max(20).optional(),
   }),
 ]);
 export type Schedule = z.infer<typeof scheduleSchema>;

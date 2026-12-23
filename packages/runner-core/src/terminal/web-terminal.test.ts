@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { createRedactor } from '@werkbank/shared';
+import { createRedactor } from '@runlane/shared';
 import { safeInput, terminalControlSchema } from './control.ts';
 import { createTerminalStream, redactTerminal } from './stream.ts';
 

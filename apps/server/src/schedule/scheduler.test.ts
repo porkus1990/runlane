@@ -1,7 +1,7 @@
 /** Cards, jobs and time: the clock is faked, the server is real. */
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Card, Column } from '@werkbank/shared';
+import type { Card, Column } from '@runlane/shared';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 import { checkSchedule, latestRun, nextRuns } from './cron.ts';
 import { SCHEDULE_JOB, scheduler } from './scheduler.ts';
@@ -15,7 +15,7 @@ const at = (iso: string) => vi.setSystemTime(new Date(iso));
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   at('2026-12-12T09:00:00Z');
-  app = await createTestApp({ WERKBANK_SESSION_HOURS: '720' });
+  app = await createTestApp({ WERKBANK_SESSION_HOURS: '720', RUNLANE_SESSION_IDLE_MINUTES: '0' });
   await app.ready();
   cookies = await loginOwner(app);
   columns = (await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' })).columns;
@@ -104,6 +104,10 @@ describe('recurring', () => {
     const template = await create({ schedule: weekly, labels: ['bericht'] });
     await tick('2026-12-14T07:00:30Z');
     await tick('2026-12-14T07:01:00Z');
+    // The first child is done; otherwise the default policy would skip the next occurrence.
+    for (const run of app.ctx.repos.runs.listByCard(cards()[1]!.id)) {
+      app.ctx.repos.runs.update(run.id, { status: 'succeeded' });
+    }
     await tick('2026-12-21T07:00:30Z');
 
     expect(cards().map((c) => c.title)).toEqual([
@@ -174,6 +178,106 @@ describe('recurring', () => {
     expect(jobs()).toMatchObject([{ run_at: '2027-03-28T06:00:00.000Z' }]);
     await tick('2027-10-30T06:00:30Z');
     expect(jobs()).toMatchObject([{ run_at: '2027-10-31T07:00:00.000Z' }]);
+  });
+});
+
+describe('overlap policy (HL-3)', () => {
+  const daily = { cron: '0 8 * * *', tz: 'Europe/Berlin', until: null };
+  const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}T07:00:30Z`;
+  const children = () => cards().slice(1);
+  const skipped = (id: string) =>
+    app.ctx.repos.cardEvents.listByCard(id).filter((e) => e.type === 'schedule_skipped');
+  const finish = (card: Card) => {
+    for (const run of app.ctx.repos.runs.listByCard(card.id)) {
+      app.ctx.repos.runs.update(run.id, { status: 'succeeded' });
+    }
+  };
+
+  test('default: a hanging child is not stacked, the skip is recorded without project text', async () => {
+    const template = await create({ schedule: daily });
+    await tick(day(13));
+    await tick(day(14));
+    await tick(day(15));
+    expect(children()).toHaveLength(1);
+    const events = skipped(template.id);
+    expect(events).toHaveLength(2);
+    expect(events[0]!.payload).toMatchObject({ reason: 'child_open', open: 1 });
+    expect(JSON.stringify(events[0]!.payload)).not.toContain('Bericht');
+    expect(app.ctx.repos.auditLog.list().map((a) => a.action)).toContain('schedule.skipped');
+    // The next occurrence is still computed normally.
+    expect(jobs()).toMatchObject([{ run_at: '2026-12-16T07:00:00.000Z' }]);
+
+    finish(children()[0]!);
+    await tick(day(16));
+    expect(children()).toHaveLength(2);
+  });
+
+  test('a stored schedule without the fields behaves like skip with a limit of 3', async () => {
+    const template = await create({ schedule: daily });
+    expect(app.ctx.repos.cards.get(template.id)!.schedule).toEqual(daily);
+    await tick(day(13));
+    await tick(day(14));
+    expect(children()).toHaveLength(1);
+  });
+
+  test('allow: stacks, but never beyond max_open_children', async () => {
+    const template = await create({
+      schedule: { ...daily, overlap: 'allow', max_open_children: 2 },
+    });
+    await tick(day(13));
+    await tick(day(14));
+    await tick(day(15));
+    expect(children()).toHaveLength(2);
+    expect(skipped(template.id)[0]!.payload).toMatchObject({ reason: 'max_open_children' });
+  });
+
+  test('allow without max_open_children is capped at 3', async () => {
+    await create({ schedule: { ...daily, overlap: 'allow' } });
+    for (let n = 13; n <= 17; n++) await tick(day(n));
+    expect(children()).toHaveLength(3);
+  });
+
+  test('queue: one more child may wait next to a working one, not two', async () => {
+    const template = await create({ schedule: { ...daily, overlap: 'queue' } });
+    await tick(day(13));
+    const [first] = children();
+    // The first child is working, not waiting.
+    for (const run of app.ctx.repos.runs.listByCard(first!.id)) {
+      app.ctx.repos.runs.update(run.id, { status: 'running' });
+    }
+    await tick(day(14));
+    expect(children()).toHaveLength(2);
+    await tick(day(15));
+    expect(children()).toHaveLength(2);
+    expect(skipped(template.id)[0]!.payload).toMatchObject({ reason: 'child_waiting' });
+  });
+
+  test('a parked child (needs_input) still blocks', async () => {
+    await create({ schedule: daily });
+    await tick(day(13));
+    for (const run of app.ctx.repos.runs.listByCard(children()[0]!.id)) {
+      app.ctx.repos.runs.update(run.id, { status: 'needs_input' });
+    }
+    await tick(day(14));
+    expect(children()).toHaveLength(1);
+  });
+
+  test('a one-off schedule is unchanged', async () => {
+    const card = await create({ schedule: { at: '2026-12-14T08:00:00+01:00' } });
+    await tick('2026-12-14T07:00:30Z');
+    expect(columnOf(card.id)).toBe('Umsetzung');
+    expect(skipped(card.id)).toEqual([]);
+  });
+
+  test('the fields are validated', async () => {
+    for (const extra of [{ overlap: 'x' }, { max_open_children: 0 }, { max_open_children: 21 }]) {
+      await api(
+        'POST',
+        '/api/projects/demo/cards',
+        { column_id: column('Bereit'), title: 'x', schedule: { ...daily, ...extra } },
+        400,
+      );
+    }
   });
 });
 

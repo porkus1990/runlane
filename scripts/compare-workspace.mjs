@@ -16,7 +16,7 @@ const browserPath = process.env.CHROMIUM_PATH;
 const reviewMedia = process.argv.includes('--review-media-en');
 const locale = reviewMedia ? 'en-US' : 'de-DE';
 const googlePlugins = ['gmail', 'google-calendar'].map((id) =>
-  JSON.parse(fs.readFileSync(resolve('plugins', id, 'werkbank.plugin.json'), 'utf8')),
+  JSON.parse(fs.readFileSync(resolve('plugins', id, 'runlane.plugin.json'), 'utf8')),
 );
 const googleScopes = googlePlugins.flatMap(({ connections }) =>
   connections.flatMap(({ scopes }) => scopes),

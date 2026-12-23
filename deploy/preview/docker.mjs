@@ -84,11 +84,11 @@ export function localDocker(allow, command = docker) {
       '--label',
       'runlane.role=' + role,
       '-e',
-      'WERKBANK_BACKUP=0',
+      'RUNLANE_BACKUP=0',
       '-e',
-      'WERKBANK_HOST=127.0.0.1',
+      'RUNLANE_HOST=127.0.0.1',
       '-e',
-      'WERKBANK_EMBEDDED_RUNNER=0',
+      'RUNLANE_EMBEDDED_RUNNER=0',
       image,
     ]);
     if (!containerId.test(id)) throw new Error('preview.ambiguous_create');

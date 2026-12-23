@@ -1,37 +1,44 @@
-/** Command line of `werkbank runner`. */
+/** Command line of `runlane runner`. */
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { DISPLAYS, type Display } from '@werkbank/runner-core/executor';
+import { readEnv, readSecretEnv } from '@runlane/runner-core/env-alias';
+import { preferExisting } from '@runlane/runner-core/legacy-path';
+import { DISPLAYS, type Display } from '@runlane/runner-core/executor';
 
 const isDisplay = (value: string): value is Display =>
   (DISPLAYS as readonly string[]).includes(value);
 
-export const USAGE = `Verwendung: werkbank runner --server <url> [--token <token>]
+/** `~/.runlane-runner`, or the folder of the Werkbank era if only that one exists. */
+export const defaultRunnerData = (home: string): string =>
+  preferExisting(join(home, '.runlane-runner'), join(home, '.werkbank-runner'));
 
-  --server <url>          Adresse des Runlane-Servers (oder WERKBANK_SERVER)
-  --token <token>         API-Token mit dem Recht „runner“ (besser: WERKBANK_RUNNER_TOKEN,
+export const USAGE = `Verwendung: runlane runner --server <url> [--token <token>]
+
+  --server <url>          Adresse des Runlane-Servers (oder RUNLANE_SERVER)
+  --token <token>         API-Token mit dem Recht „runner“ (besser: RUNLANE_RUNNER_TOKEN,
                           damit es nicht in der Prozessliste steht)
   --token-file <datei>    liest das Token aus einer Datei oder mit - von stdin
-  --data <ordner>         Repos und Worktrees (Standard ~/.werkbank-runner)
+  --data <ordner>         Repos und Worktrees (Standard ~/.runlane-runner;
+                          ein vorhandenes ~/.werkbank-runner wird weiterverwendet)
   --max-parallel <n>      gleichzeitige Läufe (Standard 2)
   --resource <name=n>     begrenzte Ressource, mehrfach möglich (z. B. flutter-build=1)
   --display <art>         sichtbare Ausführung: herdr, tmux oder web-terminal (Standard
-                          headless, auch WERKBANK_DISPLAY)
+                          headless, auch RUNLANE_DISPLAY)
   --label <name>          Kennzeichen für die Runner-Auswahl, mehrfach möglich
   --help
   --version
 
-werkbank runner install --server <url> [--data …] [--max-parallel …] [--resource …]
+runlane runner install --server <url> [--data …] [--max-parallel …] [--resource …]
                         [--label …] [--no-start] [--re-pair | --manual-token]
                           richtet den Runner als systemd-Benutzerdienst ein (Linux, WSL).
                           Kopplung über einen kurzen Gerätecode. --re-pair erneuert den Zugang.
                           --manual-token fragt ein bestehendes Token verdeckt ab.
 
-werkbank runner unpair   widerruft den Zugang und stoppt den Dienst.
+runlane runner unpair    widerruft den Zugang und stoppt den Dienst.
 
-WERKBANK_SINGLE_RUN=1   nach dem ersten bestätigten Auftrag beenden
-WERKBANK_PROJECTS_ROOT  Ordner, dessen Repositories importiert werden können`;
+RUNLANE_SINGLE_RUN=1   nach dem ersten bestätigten Auftrag beenden
+RUNLANE_PROJECTS_ROOT  Ordner, dessen Repositories importiert werden können`;
 
 export interface RunnerCliOptions {
   server: string;
@@ -76,17 +83,17 @@ export function parseCli(
   const { values, positionals } = parsed;
   if (values.help) return null;
   if (positionals.length !== 1 || positionals[0] !== 'runner') return null;
-  const server = values.server ?? env.WERKBANK_SERVER;
-  const token = values.token ?? env.WERKBANK_RUNNER_TOKEN;
+  const server = values.server ?? readEnv(env, 'SERVER');
+  const token = values.token ?? readSecretEnv(env, 'RUNNER_TOKEN');
   if (!server) throw new Error('--server fehlt.');
-  if (!token) throw new Error('--token fehlt (oder WERKBANK_RUNNER_TOKEN).');
+  if (!token) throw new Error('--token fehlt (oder RUNLANE_RUNNER_TOKEN).');
   const resources: Record<string, number> = {};
   for (const entry of values.resource ?? []) {
     const [name, count] = entry.split('=');
     if (!name || !count) throw new Error('--resource erwartet name=anzahl.');
     resources[name] = positive(count, '--resource');
   }
-  const display = values.display ?? env.WERKBANK_DISPLAY ?? 'headless';
+  const display = values.display ?? readEnv(env, 'DISPLAY') ?? 'headless';
   if (!isDisplay(display)) {
     throw new Error('--display erwartet headless, herdr, tmux oder web-terminal.');
   }
@@ -94,9 +101,7 @@ export function parseCli(
     display,
     server,
     token,
-    dataDir: resolve(
-      values.data ?? env.WERKBANK_RUNNER_DATA ?? join(homedir(), '.werkbank-runner'),
-    ),
+    dataDir: resolve(values.data ?? readEnv(env, 'RUNNER_DATA') ?? defaultRunnerData(homedir())),
     maxParallel: positive(values['max-parallel'] ?? '2', '--max-parallel'),
     resources,
     labels: values.label ?? [],

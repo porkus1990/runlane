@@ -77,7 +77,7 @@ const fetcher: typeof fetch = async (input, init) => {
 };
 
 beforeAll(async () => {
-  app = await createTestApp({ WERKBANK_GRAPH_ENABLED: '1' }, undefined, fetcher);
+  app = await createTestApp({ RUNLANE_GRAPH_ENABLED: '1' }, undefined, fetcher);
   cookies = await loginOwner(app);
 }, 60_000);
 beforeEach(() => {

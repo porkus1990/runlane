@@ -23,7 +23,7 @@ export function caller(api: string, headers: Record<string, string>, fetcher: ty
       method,
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'werkbank',
+        'User-Agent': 'runlane',
         ...headers,
         ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
       },

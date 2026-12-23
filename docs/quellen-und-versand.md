@@ -51,7 +51,7 @@ node deploy/enterprise/check-alerts.mjs test /var/lib/runlane/alerts.jsonl
 node deploy/enterprise/check-alerts.mjs check /var/lib/runlane/alerts.jsonl
 ```
 
-Der erste Befehl erzeugt eine Testmeldung und versendet sie bei konfiguriertem Ziel. Der zweite benötigt die private Serveradresse in `WERKBANK_PUBLIC_URL` und das Geheimnis `WERKBANK_METRICS_TOKEN`. Das Verzeichnis muss dem Überwachungskonto gehören. Aufrufe über einen Timer planen. Solange ein Problem anhält, kann jeder Aufruf eine Warnung auslösen. Rückgabewert 2 meldet aktive Warnungen, ein Fehler bei der Übermittlung führt zu einem Fehlerstatus. Bei fehlender Bestätigung zuerst den Empfang prüfen.
+Der erste Befehl erzeugt eine Testmeldung und versendet sie bei konfiguriertem Ziel. Der zweite benötigt die private Serveradresse in `RUNLANE_PUBLIC_URL` und das Geheimnis `RUNLANE_METRICS_TOKEN`. Das Verzeichnis muss dem Überwachungskonto gehören. Aufrufe über einen Timer planen. Solange ein Problem anhält, kann jeder Aufruf eine Warnung auslösen. Rückgabewert 2 meldet aktive Warnungen, ein Fehler bei der Übermittlung führt zu einem Fehlerstatus. Bei fehlender Bestätigung zuerst den Empfang prüfen.
 
 ## Nachweise
 

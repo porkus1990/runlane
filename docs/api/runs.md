@@ -8,7 +8,7 @@ Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steh
 
 | Methode und Pfad | Body / Query | Antwort |
 |---|---|---|
-| `GET /api/runs` | `card_id?`, `project_id?`, `status?` (mehrfach), `limit?` (50, max. 500) | `{ runs: (RunSummary & { card: { id, ref, title } })[] }`, neueste zuerst |
+| `GET /api/runs` | `card_id?`, `project_id?`, `status?` (mehrfach), `q?`, `limit?` (50, max. 200), `cursor?` | `{ runs: (RunSummary & { card: { id, ref, title } })[], next_cursor }`, neueste zuerst |
 | `GET /api/runs/:id` | | `{ run, card: { id, ref, title } }` |
 | `GET /api/cards/:id/runs` | | `{ runs, waiting_for: ["DEMO-1"] }` (ältester zuerst; `waiting_for`: offene Abhängigkeiten eines Auslösers) |
 | `POST /api/cards/:id/runs` | | 201 `{ run }`: von Hand starten, unabhängig von der Spalte |
@@ -24,6 +24,18 @@ Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steh
 Fehler (409, Präfix `runs.`): `active` (Karte hat schon einen Lauf), `daily_limit`, `not_ready` (`details.missing`),
 `blocked_by` (`details.waiting`), `not_active`, `not_finished`, `not_waiting`, `runner_offline`; dazu
 `board.card_archived`.
+
+## Listen: Filter, Rechte, Seiten
+
+`GET /api/runs` filtert, prüft Projektrechte und sortiert in SQL. Eingeschränkte Konten sehen nur Läufe ihrer
+Projekte (Mitgliedschaft), projektgebundene Tokens nur Läufe ihres Projekts; ein fremdes Projekt erscheint nie, auch
+nicht über Suche oder Cursor. Der Antwortaufbau bleibt `{ runs }`; neu ist `next_cursor` (`null` nach der letzten
+Seite). Für die nächste Seite denselben Aufruf mit `cursor=<next_cursor>` wiederholen. Der Cursor ist undurchsichtig;
+ein ungültiger liefert 400 `board.invalid_cursor`. Eine Gesamtzahl gibt es bewusst nicht (nicht billig).
+
+`q` (höchstens 200 Zeichen) sucht als Teilstring in Kennung, Kartentitel, Ausführer, Modell, Status, Ergebnis-
+Zusammenfassung und Nachrichten des Laufs. Die Groß-/Kleinschreibung wird nur für ASCII-Zeichen ignoriert; `%` und `_`
+gelten wörtlich. Die Seitengröße ist höchstens 200 (vorher 500); die Oberfläche liest bei Bedarf mehrere Seiten.
 
 ## Ereignisse eines Laufs
 

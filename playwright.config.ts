@@ -14,6 +14,9 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: `http://localhost:${port}`,
+    // Specs call the API with `page.request` (no browser, so no Origin); the server demands one
+    // for cookie-authenticated writes.
+    extraHTTPHeaders: { origin: `http://localhost:${port}` },
     locale: 'de-DE',
     trace: 'retain-on-failure',
   },
@@ -33,19 +36,21 @@ export default defineConfig({
     wait: { stdout: /Runlane läuft/ },
     reuseExistingServer: false,
     env: {
-      WERKBANK_PORT: String(port),
-      WERKBANK_DATA: data,
-      WERKBANK_SETUP_TOKEN: 'e2e-setup-token-not-secret',
-      WERKBANK_LOG_LEVEL: 'warn',
+      RUNLANE_PORT: String(port),
+      RUNLANE_DATA: data,
+      RUNLANE_SETUP_TOKEN: 'e2e-setup-token-not-secret',
+      RUNLANE_LOG_LEVEL: 'warn',
       // Empty values keep a local .env from creating the owner before the setup test.
-      WERKBANK_OWNER_EMAIL: '',
-      WERKBANK_HOST: '127.0.0.1',
-      WERKBANK_PUBLIC_URL: '',
+      RUNLANE_OWNER_EMAIL: '',
+      RUNLANE_HOST: '127.0.0.1',
+      RUNLANE_PUBLIC_URL: '',
       // Scripted executor: run specs, and approvals that steer runs through the card text.
-      WERKBANK_EMBEDDED_RUNNER: '1',
-      WERKBANK_FAKE_EXECUTOR: '1',
+      RUNLANE_EMBEDDED_RUNNER: '1',
+      RUNLANE_FAKE_EXECUTOR: '1',
+      // Registers the fake sync connector with invented boards (apps/server/src/modules/sync-e2e-fake.ts).
+      RUNLANE_E2E_FAKE_SYNC: '1',
       // The import spec scans this folder and lets the fake agent analyse it.
-      WERKBANK_PROJECTS_ROOT: `${data}-projects`,
+      RUNLANE_PROJECTS_ROOT: `${data}-projects`,
     },
   },
 });

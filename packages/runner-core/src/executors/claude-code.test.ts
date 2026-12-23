@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { runEventDataSchema, runUsageSchema, type RunEventData } from '@werkbank/shared';
+import { runEventDataSchema, runUsageSchema, type RunEventData } from '@runlane/shared';
 import type { RunContext } from '../executor.ts';
 import { exec } from '../process.ts';
 import { blockedCommand } from './claude-code-guard.ts';

@@ -2,7 +2,7 @@
 # Run from the repository root. Flags: docker build/run/exec/image inspect/rm --help.
 set -eu
 
-image=werkbank:wer-21
+image=runlane:wer-21
 flock /tmp/flutter-build.lock docker build -t "$image" .
 id=$(docker image inspect --format '{{.Id}}' "$image")
 docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Size}} Bytes' "$id"
@@ -26,7 +26,7 @@ docker exec "$container" node -e '
 # Check the actual HTTP response, including the database probe in modules/health.ts.
 docker exec "$container" node --input-type=module -e '
   import { setTimeout as sleep } from "node:timers/promises";
-  const url = "http://127.0.0.1:" + process.env.WERKBANK_PORT + "/health";
+  const url = "http://127.0.0.1:" + (process.env.RUNLANE_PORT||process.env.WERKBANK_PORT) + "/health";
   for (let attempt = 0; attempt < 30; attempt++) {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(2000) });

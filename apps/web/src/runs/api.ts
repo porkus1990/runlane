@@ -1,8 +1,9 @@
 /** Queries and actions of runs (docs/api/runs.md). Changes of others arrive via SSE. */
 import { useEffect, useRef } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CostPreview, ExecutionProfile, PlanReference, Run, Runner } from '@werkbank/shared';
+import type { CostPreview, ExecutionProfile, PlanReference, Run, Runner } from '@runlane/shared';
 import { api } from '../lib/api.ts';
+import type { ProjectPermissions } from '../lib/permissions.ts';
 import { useServerEvent } from '../lib/events.ts';
 
 /** Lists and action responses leave the prompt out. */
@@ -23,6 +24,8 @@ export interface Automation {
   budget_exhausted: boolean;
   max_parallel: number;
   max_runs_per_card_per_day: number;
+  max_turns_per_run: number | null;
+  max_tokens_per_run: number | null;
 }
 
 export const cardRunsQuery = (cardRef: string) =>
@@ -53,7 +56,7 @@ export const runQuery = (id: string) =>
         card: CardRef;
         knowledge?: PlanReference[];
         context_stale?: boolean;
-        permissions?: { edit: boolean };
+        permissions: ProjectPermissions;
       }>(`/runs/${id}`),
   });
 
@@ -70,7 +73,7 @@ export const projectRunsQuery = (projectId: string) =>
       let offset: number | null = 0;
       do {
         const page: { runs: BoardRun[]; next?: number | null } = await api(
-          '/runs?project_id=' + projectId + '&view=board&limit=500&offset=' + offset,
+          '/runs?project_id=' + projectId + '&view=board&offset=' + offset,
           { signal },
         );
         for (const run of page.runs) latest[run.card_id] ??= run;

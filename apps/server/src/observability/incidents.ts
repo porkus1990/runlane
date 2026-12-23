@@ -1,5 +1,5 @@
-import { createRepositories } from '@werkbank/db';
-import { idSchema } from '@werkbank/shared';
+import { createRepositories } from '@runlane/db';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { storeCard } from '../board/cards.ts';
 import { apiCard } from '../board/common.ts';

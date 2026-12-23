@@ -10,3 +10,4 @@ packages/db/drizzle
 *.md
 # Versioned input, keep the approved mockup byte-for-byte.
 docs/reference/Runlane.html
+docs/api/openapi*.json

@@ -3,6 +3,7 @@ import { createContext, useContext, useId, useRef, useState, type ComponentProps
 import { useTranslation } from 'react-i18next';
 import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { safeUrl } from '../lib/safe-url.ts';
 import { useDraft } from '../board/draft.ts';
 
 const Checklist = createContext<{ text: string; onCheck?: ((value: string) => void) | undefined }>({
@@ -90,7 +91,7 @@ export function MarkdownView({
   return (
     <div className="markdown">
       <Checklist value={{ text, onCheck }}>
-        <Markdown remarkPlugins={[remarkGfm]} components={COMPONENTS}>
+        <Markdown remarkPlugins={[remarkGfm]} urlTransform={safeUrl} components={COMPONENTS}>
           {text}
         </Markdown>
       </Checklist>
@@ -190,7 +191,7 @@ export function MarkdownEditor({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => format(tool.before, tool.after)}
               >
-                {tool.icon}
+                <span aria-hidden="true">{tool.icon}</span>
               </button>
             ))}
           </div>

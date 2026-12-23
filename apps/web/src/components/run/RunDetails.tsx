@@ -1,5 +1,5 @@
 /** Figures and result of a run: cost, tokens, tests, pull request, changed files. */
-import type { Run } from '@werkbank/shared';
+import type { Run } from '@runlane/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatCost, formatDuration, formatNumber, totalTokens } from '../../runs/format.ts';

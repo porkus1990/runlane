@@ -9,15 +9,16 @@
  * Its push URL is disabled so that an agent cannot push from a worktree; whoever pushes later
  * passes `Workspace.remoteUrl` explicitly.
  */
-import { existsSync, utimesSync } from 'node:fs';
+import { existsSync, rmdirSync, utimesSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHostedProvider, githubCloneUrl, isBelow } from '@werkbank/providers';
-import type { Card, Project, ProjectRepo } from '@werkbank/shared';
+import { createHostedProvider, githubCloneUrl, isBelow } from '@runlane/providers';
+import type { Card, Project, ProjectRepo } from '@runlane/shared';
 import { agentEnv } from './env.ts';
 import { exec } from './process.ts';
+import { acquireWorktreeLock, releaseWorktreeLock, worktreeLocked } from './worktree-lock.ts';
 
 export interface Workspace {
   workdir: string;
@@ -35,6 +36,8 @@ export interface PrepareInput {
   card: Card;
   attempt: number;
   runnerId: string;
+  /** Run that takes the worktree; recorded in its lock file. */
+  runId?: string | undefined;
   /** Token for private HTTPS remotes; only used for fetching, never stored. */
   token?: string | undefined;
   /** Address of the Gitea or GitLab server the token belongs to. */
@@ -57,7 +60,7 @@ export function kebab(text: string, max = 40): string {
 }
 
 export function branchName(project: Project, card: Card): string {
-  const prefix = (project.defaults.branch_prefix ?? 'werkbank').replace(/\/+$/, '');
+  const prefix = (project.defaults.branch_prefix ?? 'runlane').replace(/\/+$/, '');
   const title = kebab(card.title);
   return `${prefix}/${project.slug}-${card.number}${title ? `-${title}` : ''}`;
 }
@@ -67,6 +70,31 @@ function component(value: string): string {
   const safe = value.replace(/[^A-Za-z0-9._-]/g, '-');
   if (safe === '' || safe === '.' || safe === '..') return '_';
   return safe;
+}
+
+/** Folder name of the worktree of one attempt, below `<data>/worktrees`. */
+export function worktreeName(slug: string, cardNumber: number, attempt: number): string {
+  return `${component(slug.toUpperCase())}-${cardNumber}-${attempt}`;
+}
+
+/** Path of the bare mirror of a repository below the data folder (see `Worktrees.mirrorPath`). */
+export function mirrorPathIn(
+  dataDir: string,
+  repo: Pick<ProjectRepo, 'provider' | 'owner' | 'name'>,
+): string {
+  const owner = repo.owner.split('/').map(component);
+  return join(resolve(dataDir), 'repos', repo.provider, ...owner, `${component(repo.name)}.git`);
+}
+
+export interface FinishedWorktree {
+  workdir: string;
+  mirror: string;
+  mtimeMs: number;
+}
+
+export interface IdleMirror {
+  mirror: string;
+  mtimeMs: number;
 }
 
 export class Worktrees {
@@ -101,8 +129,7 @@ export class Worktrees {
   }
 
   mirrorPath(repo: ProjectRepo): string {
-    const owner = repo.owner.split('/').map(component);
-    return join(this.#dataDir, 'repos', repo.provider, ...owner, `${component(repo.name)}.git`);
+    return mirrorPathIn(this.#dataDir, repo);
   }
 
   async prepare(input: PrepareInput): Promise<Workspace> {
@@ -124,11 +151,22 @@ export class Worktrees {
     const remoteUrl = await this.#remoteUrl(input);
     const auth = authEnv(remoteUrl, tokenFor(repo, remoteUrl, input.token, input.baseUrl));
     if (!(await isEmptyRemote(remoteUrl, auth, signal))) return null;
-    const name = `${component(project.slug.toUpperCase())}-${card.number}-${attempt}`;
+    const name = worktreeName(project.slug, card.number, attempt);
     const workdir = join(this.#dataDir, 'worktrees', name);
-    if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+    this.#lock(workdir, input.runId);
+    try {
+      if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+      await this.#git(this.#dataDir, [
+        'init',
+        '--quiet',
+        `--initial-branch=${repo.default_branch}`,
+        workdir,
+      ]);
+    } catch (error) {
+      this.#unlock(workdir);
+      throw error;
+    }
     const branch = repo.default_branch;
-    await this.#git(this.#dataDir, ['init', '--quiet', `--initial-branch=${branch}`, workdir]);
     this.#inUse.add(workdir);
     return {
       workdir,
@@ -143,6 +181,7 @@ export class Worktrees {
   /** Call when the run is over; the folder stays until `remove` or `removeStale`. */
   release(workdir: string): void {
     this.#inUse.delete(workdir);
+    this.#unlock(workdir);
     // The age for `removeStale` counts from the end of the last run.
     try {
       const now = new Date();
@@ -162,10 +201,29 @@ export class Worktrees {
     before: number,
     onError: (workdir: string, error: Error) => void = () => {},
   ): Promise<string[]> {
+    const removed: string[] = [];
+    for (const item of await this.listFinished(onError)) {
+      if (item.mtimeMs >= before) continue;
+      try {
+        if (await this.removeFinished(item, before)) removed.push(item.workdir);
+      } catch (error) {
+        onError(item.workdir, error as Error);
+      }
+    }
+    return removed;
+  }
+
+  /**
+   * Worktrees of this runner that no run uses right now and whose branch keeps their commits
+   * (HL-9). The list comes from mirrors the agent can write to: only real folders of our own.
+   */
+  async listFinished(
+    onError: (path: string, error: Error) => void = () => {},
+  ): Promise<FinishedWorktree[]> {
     const data = await realpath(this.#dataDir).catch(() => null);
     if (!data) return [];
     this.#dataDir = data;
-    const removed: string[] = [];
+    const found: FinishedWorktree[] = [];
     for (const mirror of await mirrorsBelow(join(data, 'repos'))) {
       await this.#locked(mirror, async () => {
         await this.#git(mirror, ['worktree', 'prune']);
@@ -173,24 +231,116 @@ export class Worktrees {
         for (const block of list.split('\n\n')) {
           const lines = block.split('\n');
           const workdir = lines[0]!.slice('worktree '.length);
-          // The list comes from a mirror the agent can write to: only real folders of our own.
           if (dirname(workdir) !== join(data, 'worktrees')) continue;
           try {
             if ((await realpath(workdir)) !== workdir) continue;
-            if ((await stat(workdir)).mtimeMs >= before) continue;
             // A detached HEAD has no branch that would keep its commits.
             if (!lines.some((line) => line.startsWith('branch '))) continue;
-            if (this.#inUse.has(workdir)) continue;
-            await this.#keepChanges(workdir, 'vor dem Aufräumen');
-            await this.#git(mirror, ['worktree', 'remove', '--force', workdir]);
-            removed.push(workdir);
+            if (this.#inUse.has(workdir) || worktreeLocked(data, basename(workdir))) continue;
+            found.push({ workdir, mirror, mtimeMs: (await stat(workdir)).mtimeMs });
           } catch (error) {
             onError(workdir, error as Error);
           }
         }
       }).catch((error: Error) => onError(mirror, error));
     }
-    return removed;
+    return found;
+  }
+
+  /**
+   * Removes one worktree of `listFinished`; open changes are committed to its branch first. Asks
+   * again whether it is still unused (and, with `notNewerThan`, still as old). Returns whether it
+   * was removed.
+   */
+  async removeFinished(item: FinishedWorktree, notNewerThan = Infinity): Promise<boolean> {
+    return this.#locked(item.mirror, async () => {
+      const { workdir } = item;
+      if (this.#inUse.has(workdir) || worktreeLocked(this.#dataDir, basename(workdir))) {
+        return false;
+      }
+      if ((await stat(workdir)).mtimeMs >= notNewerThan) return false;
+      await this.#keepChanges(workdir, 'vor dem Aufräumen');
+      await this.#git(item.mirror, ['worktree', 'remove', '--force', workdir]);
+      return true;
+    });
+  }
+
+  /**
+   * Mirrors without any worktree whose branches are all contained in a remote branch, so that
+   * nothing is lost by removing them (HL-9). `mtimeMs` is the time of the last use.
+   */
+  async listIdleMirrors(): Promise<IdleMirror[]> {
+    const data = await realpath(this.#dataDir).catch(() => null);
+    if (!data) return [];
+    this.#dataDir = data;
+    const found: IdleMirror[] = [];
+    for (const mirror of await mirrorsBelow(join(data, 'repos'))) {
+      await this.#locked(mirror, async () => {
+        if (await this.#mirrorIdle(mirror)) {
+          found.push({ mirror, mtimeMs: (await stat(mirror)).mtimeMs });
+        }
+      }).catch(() => {});
+    }
+    return found;
+  }
+
+  async #mirrorIdle(mirror: string): Promise<boolean> {
+    await this.#git(mirror, ['worktree', 'prune']);
+    const list = await this.#git(mirror, ['worktree', 'list', '--porcelain']);
+    // The first entry is the bare repository itself.
+    if (list.split('\n\n').filter((block) => block.trim()).length > 1) return false;
+    const heads = await this.#git(mirror, ['for-each-ref', '--format=%(objectname)', 'refs/heads']);
+    for (const sha of heads.split('\n').filter(Boolean)) {
+      const contained = await this.#git(mirror, [
+        'for-each-ref',
+        '--format=%(refname)',
+        '--contains',
+        sha,
+        'refs/remotes',
+      ]);
+      if (!contained) return false;
+    }
+    return true;
+  }
+
+  /** Removes an idle mirror (`listIdleMirrors`) unless it was used again meanwhile. */
+  async removeMirror(item: IdleMirror, notNewerThan = Infinity): Promise<boolean> {
+    const base = join(this.#dataDir, 'repos');
+    if (!item.mirror.startsWith(base + sep)) return false;
+    return this.#locked(item.mirror, async () => {
+      if ((await stat(item.mirror)).mtimeMs >= notNewerThan) return false;
+      if (!(await this.#mirrorIdle(item.mirror))) return false;
+      await rm(item.mirror, { recursive: true, force: true });
+      // Empty owner folders go with it, but never `repos` itself.
+      for (
+        let dir = dirname(item.mirror);
+        dir !== base && dir.startsWith(base + sep);
+        dir = dirname(dir)
+      ) {
+        try {
+          rmdirSync(dir);
+        } catch {
+          break;
+        }
+      }
+      return true;
+    });
+  }
+
+  /** `git pack-refs` and `git gc --auto` for every mirror; returns how many were maintained. */
+  async maintain(onError: (path: string, error: Error) => void = () => {}): Promise<number> {
+    const data = await realpath(this.#dataDir).catch(() => null);
+    if (!data) return 0;
+    this.#dataDir = data;
+    let done = 0;
+    for (const mirror of await mirrorsBelow(join(data, 'repos'))) {
+      await this.#locked(mirror, async () => {
+        await this.#git(mirror, ['pack-refs', '--all']);
+        await this.#git(mirror, ['gc', '--auto', '--quiet']);
+        done++;
+      }).catch((error: Error) => onError(mirror, error));
+    }
+    return done;
   }
 
   /** Deletes a worktree (after merge or close); the branch stays in the mirror. */
@@ -215,8 +365,11 @@ export class Worktrees {
       await this.#git(mirror, ['remote', 'add', 'origin', remoteUrl]);
     }
     await this.#git(mirror, ['remote', 'set-url', 'origin', remoteUrl]);
-    await this.#git(mirror, ['config', 'remote.origin.pushurl', 'disabled://werkbank']);
+    await this.#git(mirror, ['config', 'remote.origin.pushurl', 'disabled://runlane']);
     await fetchIntoMirror(mirror, remoteUrl, auth, signal);
+    // The age of an unused mirror counts from here (HL-9).
+    const now = new Date();
+    utimesSync(mirror, now, now);
     await this.#git(mirror, ['worktree', 'prune']);
 
     const base = `refs/remotes/origin/${repo.default_branch}`;
@@ -232,14 +385,37 @@ export class Worktrees {
     const workdir = join(
       this.#dataDir,
       'worktrees',
-      `${component(project.slug.toUpperCase())}-${card.number}-${attempt}`,
+      worktreeName(project.slug, card.number, attempt),
     );
     await mkdir(join(this.#dataDir, 'worktrees'), { recursive: true });
+    // Fails cleanly if another run (maybe of another runner process) holds this worktree.
+    this.#lock(workdir, input.runId);
+    try {
+      return await this.#checkout(mirror, input, workdir, branch, base, remoteUrl);
+    } catch (error) {
+      this.#unlock(workdir);
+      throw error;
+    }
+  }
+
+  async #checkout(
+    mirror: string,
+    input: PrepareInput,
+    workdir: string,
+    branch: string,
+    base: string,
+    remoteUrl: string,
+  ): Promise<Workspace> {
+    const { repo, attempt } = input;
 
     // A branch can only be checked out once: retire the worktree of an earlier attempt.
     const holder = await this.#worktreeOf(mirror, branch);
     if (holder) {
-      if (this.#inUse.has(holder)) throw new Error(`Branch „${branch}“ wird gerade benutzt.`);
+      // The lock of `workdir` itself was taken by this very call.
+      const locked = holder !== workdir && worktreeLocked(this.#dataDir, basename(holder));
+      if (this.#inUse.has(holder) || locked) {
+        throw new Error(`Branch „${branch}“ wird gerade benutzt.`);
+      }
       this.#assertOwn(holder);
       await this.#keepChanges(holder, `vor Versuch ${attempt}`);
       await this.#git(mirror, ['worktree', 'remove', '--force', holder]);
@@ -262,6 +438,14 @@ export class Worktrees {
     }
     this.#inUse.add(workdir);
     return { workdir, branch, mirror, remoteUrl, defaultBranch: repo.default_branch };
+  }
+
+  #lock(workdir: string, runId: string | undefined): void {
+    acquireWorktreeLock(this.#dataDir, basename(workdir), runId ?? null);
+  }
+
+  #unlock(workdir: string): void {
+    releaseWorktreeLock(this.#dataDir, basename(workdir));
   }
 
   async #remoteUrl({ repo, runnerId, baseUrl }: PrepareInput): Promise<string> {
@@ -319,14 +503,14 @@ export class Worktrees {
       workdir,
       [
         '-c',
-        'user.name=Werkbank',
+        'user.name=Runlane',
         '-c',
-        'user.email=werkbank@localhost',
+        'user.email=runlane@localhost',
         'commit',
         '--quiet',
         '--no-verify',
         '-m',
-        `Werkbank: offene Änderungen ${when}`,
+        `Runlane: offene Änderungen ${when}`,
       ],
       { env },
     );
@@ -454,13 +638,13 @@ function withConfig<T extends Record<string, string | undefined>>(env: T): T {
 
 /**
  * The runner's environment without variables that would redirect git to another repository and
- * without Werkbank secrets.
+ * without Runlane secrets.
  */
 export function gitEnv(extra: Record<string, string> = {}): Record<string, string | undefined> {
   const env: Record<string, string | undefined> = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
-      /^(WERKBANK_|GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|NAMESPACE|CONFIG_))/.test(
+      /^(WERKBANK_|RUNLANE_|GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|COMMON_DIR|NAMESPACE|CONFIG_))/.test(
         key,
       )
     ) {
@@ -502,7 +686,7 @@ export function authEnv(url: string, token: string | undefined): Record<string, 
  * that no `url.insteadOf`, proxy, TLS setting or hook in the mirror can redirect or observe them.
  */
 export async function withCleanRepo<T>(task: (dir: string) => Promise<T>): Promise<T> {
-  const dir = await mkdtemp(join(tmpdir(), 'wb-git-'));
+  const dir = await mkdtemp(join(tmpdir(), 'rl-git-'));
   try {
     const made = await exec('git', ['init', '--bare', '--quiet'], { cwd: dir, env: gitEnv() });
     if (made.code !== 0) throw new Error(`git init fehlgeschlagen: ${made.stderr.trim()}`);

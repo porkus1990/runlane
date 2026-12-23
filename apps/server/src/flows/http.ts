@@ -1,6 +1,6 @@
 import { selectedEndpoint, selectedTypes } from '../connections/selected.ts';
 import { createHash } from 'node:crypto';
-import type { Actor } from '@werkbank/shared';
+import type { Actor } from '@runlane/shared';
 import { DRIVE_SCOPE } from '../connections/google.ts';
 import { workspaceConfig } from '../connections/workspace.ts';
 import type { AppContext } from '../context.ts';

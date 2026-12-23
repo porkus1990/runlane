@@ -29,7 +29,7 @@ test('a mail is approved with one tap after a change', async ({ page }) => {
   const { card } = await post('/projects/mail/cards', {
     column_id: columns[0].id,
     title: 'Max schreiben',
-    body: '```werkbank-fake\n' + JSON.stringify(script) + '\n```',
+    body: '```runlane-fake\n' + JSON.stringify(script) + '\n```',
     kind: 'action',
     agent_config: { executor: 'fake' },
   });

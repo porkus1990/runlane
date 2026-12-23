@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { PLUGIN_SOURCES, type JsonRecord } from '@werkbank/shared';
+import { PLUGIN_SOURCES, type JsonRecord } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 
 export const plugins = sqliteTable('plugins', {

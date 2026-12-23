@@ -2,9 +2,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { approvalQuery, openApprovalsQuery, useLiveApprovals } from '../approvals/api.ts';
+import {
+  APPROVAL_LIMIT,
+  approvalQuery,
+  openApprovalsQuery,
+  useLiveApprovals,
+} from '../approvals/api.ts';
 import { ApprovalItem } from '../components/approvals/ApprovalItem.tsx';
 import { Glyph } from '../components/Glyph.tsx';
+import { LimitNotice } from '../components/LimitNotice.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { errorText } from '../lib/api.ts';
 import '../styles/operations.css';
@@ -32,6 +38,7 @@ function Approvals() {
           {errorText(t, error)}
         </p>
       )}
+      <LimitNotice count={APPROVAL_LIMIT} show={(open.data?.length ?? 0) >= APPROVAL_LIMIT} />
       {linked.data && <ApprovalItem key={linked.data.id} approval={linked.data} link />}
       {others.map((approval) => (
         <ApprovalItem key={approval.id} approval={approval} link />

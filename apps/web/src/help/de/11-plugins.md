@@ -1,6 +1,6 @@
 # Plugins schreiben
 
-Ein Plugin ist ein Ordner mit `werkbank.plugin.json` und meist einem MCP-Server. Damit bekommen Agents neue Werkzeuge. Die vollständige Anleitung steht in `docs/PLUGINS.md` im Repository.
+Ein Plugin ist ein Ordner mit `runlane.plugin.json` und meist einem MCP-Server. Damit bekommen Agents neue Werkzeuge. Die vollständige Anleitung steht in `docs/PLUGINS.md` im Repository.
 
 ## Loslegen
 

@@ -1,5 +1,5 @@
 import type { WebSocket } from '@fastify/websocket';
-import { MAX_MESSAGE_BYTES, type Connection } from '@werkbank/runner-core';
+import { MAX_MESSAGE_BYTES, type Connection } from '@runlane/runner-core';
 
 /** Wraps an accepted WebSocket; oversized messages close it. */
 export function socketConnection(socket: WebSocket): Connection {

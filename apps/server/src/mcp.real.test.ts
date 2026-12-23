@@ -2,23 +2,24 @@
  * The real, logged-in `claude` (model haiku, a few cents) against a real server: it asks through
  * `ask_user`, the answer resumes the session and it ends with `report_result`. No repository, so
  * it works in an empty folder. Not in CI:
- * `WERKBANK_REAL_CLAUDE=1 pnpm exec vitest run mcp.real`
+ * `RUNLANE_REAL_CLAUDE=1 pnpm exec vitest run mcp.real` (old name WERKBANK_REAL_CLAUDE still works)
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { type RunnerAgent } from '@werkbank/runner-core';
-import { createClaudeCodeExecutor } from '@werkbank/runner-core/executors/claude-code';
+import { type RunnerAgent } from '@runlane/runner-core';
+import { createClaudeCodeExecutor } from '@runlane/runner-core/executors/claude-code';
+import { readEnv } from './env.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
 
-test.skipIf(process.env.WERKBANK_REAL_CLAUDE !== '1')(
+test.skipIf(readEnv(process.env, 'REAL_CLAUDE') !== '1')(
   'claude asks, is resumed with the answer and reports the result',
   { timeout: 240_000 },
   async () => {
     const data = await mkdtemp(join(tmpdir(), 'wb-mcp-real-'));
-    const app = await createTestApp({ WERKBANK_DATA: data });
+    const app = await createTestApp({ RUNLANE_DATA: data });
     let runner: RunnerAgent | undefined;
     try {
       await app.listen({ port: 0, host: '127.0.0.1' });
@@ -32,7 +33,7 @@ test.skipIf(process.env.WERKBANK_REAL_CLAUDE !== '1')(
       });
       const { card } = await post('/api/projects/demo/cards', {
         column_id: columns[0].id,
-        title: 'Test der Werkbank-Werkzeuge',
+        title: 'Test der Runlane-Werkzeuge',
         body:
           'Dies ist ein Test in einem leeren Ordner. Ändere keine Dateien. Frage zuerst mit ' +
           'ask_user nach meiner Lieblingsfarbe. Sobald du die Antwort hast, rufe report_result ' +

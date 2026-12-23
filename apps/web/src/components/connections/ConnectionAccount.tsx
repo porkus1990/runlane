@@ -1,11 +1,12 @@
 import { useConfirm } from '../Confirmation.tsx';
-import { BOUNDED_SOURCES } from '@werkbank/shared';
+import { BOUNDED_SOURCES } from '@runlane/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import { Button } from '../Button.tsx';
 import { Field } from '../Field.tsx';
+import { RunScope } from './RunScope.tsx';
 import { formatDateTime } from '../../i18n/format.ts';
 import { api, errorText } from '../../lib/api.ts';
 
@@ -27,6 +28,8 @@ export const workspaceProviderTypes = [
   'jira',
 ] as const;
 export const selectedSources = BOUNDED_SOURCES;
+/** Secrets of these providers can be handed to runners, so their scope is configurable (HW-3). */
+const runnerSecrets = ['github', 'gitea', 'gitlab', 'anthropic', 'openai'];
 const accountProfiles = [
   ...selectedSources,
   'github',
@@ -222,6 +225,13 @@ export function ConnectionAccount({
         </p>
       )}
       <ConnectionDetails connection={connection} />
+      {runnerSecrets.includes(connection.type) && (
+        <RunScope
+          key={JSON.stringify(connection.config)}
+          connection={connection}
+          onSaved={invalidate}
+        />
+      )}
       {error && <p role="alert">{errorText(t, error)}</p>}
       {replacing && (
         <form

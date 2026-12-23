@@ -4,7 +4,7 @@ import { lstat, readFile, readdir, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { REVISION, VERSION } from '../version.ts';
-import { DATABASE_FILE, MANIFEST_FILE, readManifest } from '../backup/files.ts';
+import { backupDatabaseName, DATABASE_FILE, MANIFEST_FILE, readManifest } from '../backup/files.ts';
 import type { AppContext } from '../context.ts';
 import { systemSnapshotSchema, utcTimestamp, type SystemSnapshot } from './schema.ts';
 
@@ -111,7 +111,7 @@ async function backups(
       if (!entry.isDirectory()) throw new Error();
       const [metadata, db] = await Promise.all([
         lstat(join(path, MANIFEST_FILE)),
-        lstat(join(path, DATABASE_FILE)),
+        lstat(join(path, backupDatabaseName(path) ?? DATABASE_FILE)),
       ]);
       if (!metadata.isFile() || metadata.size > 64 * 1024 || !db.isFile()) throw new Error();
       const backup = backupManifest.parse(readManifest(path));

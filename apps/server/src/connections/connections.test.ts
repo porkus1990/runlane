@@ -169,7 +169,11 @@ describe('secrets', () => {
 
   test('the API needs a session, a token is not enough', async () => {
     expect((await app.inject('/api/connections')).statusCode).toBe(401);
-    const token = await request('POST', '/api/api-tokens', { name: 't', scopes: ['api:write'] });
+    const token = await request('POST', '/api/api-tokens', {
+      name: 't',
+      scopes: ['api:write'],
+      confirm_global_write: true,
+    });
     const response = await app.inject({
       url: '/api/connections',
       headers: { authorization: `Bearer ${token.json().secret}` },

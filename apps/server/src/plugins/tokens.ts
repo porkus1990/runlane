@@ -5,7 +5,7 @@
 import { includesDocuments } from '../connections/google.ts';
 import { revision } from '../flows/http.ts';
 import { randomBytes } from 'node:crypto';
-import { isFinalStatus } from '@werkbank/shared';
+import { isFinalStatus } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 
 export const TOKEN_PATH = '/api/plugin-token';

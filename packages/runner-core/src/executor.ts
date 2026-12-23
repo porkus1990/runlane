@@ -2,7 +2,7 @@
  * Executor interface (PLAN 6.2). A new agent CLI is one file in `executors/` plus one entry in
  * `executors/index.ts`; the runner does everything else (workspace, events, limits, protocol).
  */
-import type { RunEventData, RunResult, RunUsage } from '@werkbank/shared';
+import type { RunEventData, RunResult, RunUsage } from '@runlane/shared';
 import type { Restriction } from './mcp.ts';
 import type { TerminalControl, TerminalSink } from './terminal/control.ts';
 
@@ -40,7 +40,7 @@ export interface RunContext {
   /** JSON file for e.g. `--mcp-config`; lives outside the worktree and is deleted after the run. */
   mcpConfigPath: string | null;
   /**
-   * Complete environment for the agent process: the runner's environment without Werkbank and git
+   * Complete environment for the agent process: the runner's environment without Runlane and git
    * hosting credentials, plus the secrets released for this run. Pass it as `env` when spawning.
    */
   env: Record<string, string>;
@@ -62,6 +62,12 @@ export interface RunContext {
    * for none. Only executors with `restrictsTools` get such runs.
    */
   builtinTools?: readonly string[];
+  /**
+   * Call with the pid of the agent's process group right after spawning it (the process must be
+   * its own group leader). The runner records it so that a later start can end a group that
+   * outlived a crashed runner (HL-1). Executors without own process may ignore it.
+   */
+  onSpawn?: (pid: number) => void;
   /** Short name of the card (`SLUG-42`), e.g. for the terminal window. */
   label?: string;
   /** Takes the screen of the `web-terminal` display. */

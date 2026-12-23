@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { planAcceptSchema, type PlanHandoffEvidence, type PlanStep } from '@werkbank/shared';
+import { planAcceptSchema, type PlanHandoffEvidence, type PlanStep } from '@runlane/shared';
 import { Button } from '../components/Button.tsx';
 
 export function HandoffForm({

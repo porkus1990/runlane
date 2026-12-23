@@ -8,10 +8,26 @@ export const noticeCodes = [
   'backup_missing',
   'backup_stale',
   'backup_invalid',
+  'backup_failed',
   'runner_offline',
   'cli_missing',
   'login_unknown',
   'login_required',
+  'issue_sync_truncated',
+  'issue_sync_paused',
+  'sync_failing',
+  'sync_conflicts_open',
+  'sync_webhook_rejected',
+  'tokens_unlimited',
+  'tokens_global_write',
+  'tokens_global_runner',
+  'tokens_expiring',
+  'secrets_all_runners',
+  'plugin_sources_open',
+  'oidc_owner_unbound',
+  'retention_missing',
+  'notifications_failed',
+  'members_without_access',
   'partial',
 ] as const;
 
@@ -85,12 +101,25 @@ const runs24h = z
   })
   .nullable();
 
+/** API tokens that need attention (HS-4); counts only, never names or values. */
+export const tokensSnapshotSchema = z.strictObject({
+  unlimited: count,
+  globalWrite: count,
+  globalRunner: count,
+  expiringSoon: count,
+});
+
 export const diagnosticsSchema = z.strictObject({
   schema: z.literal(1),
   checkedAt: utcTimestamp,
   system: systemSnapshotSchema,
   agents: agentsSnapshotSchema,
   runs24h,
+  tokens: tokensSnapshotSchema,
+  /** Notifications that did not arrive in the last 24 hours (HA-4); a count, never content. */
+  notificationsFailed24h: count.optional(),
+  /** Active members without any project membership (HD-4); a count, never names. */
+  membersWithoutAccess: count.optional(),
   notices,
 });
 
@@ -109,6 +138,7 @@ export const diagnosticsExportSchema = z.strictObject({
 });
 
 export type SystemSnapshot = z.infer<typeof systemSnapshotSchema>;
+export type TokensSnapshot = z.infer<typeof tokensSnapshotSchema>;
 export type AgentSnapshot = z.infer<typeof agentSnapshotSchema>;
 export type Diagnostics = z.infer<typeof diagnosticsSchema>;
 export type DiagnosticsExport = z.infer<typeof diagnosticsExportSchema>;

@@ -1,5 +1,5 @@
 /**
- * `/api/mcp`: the Werkbank MCP server over streamable HTTP (AP 2.4), and `/api/mcp/plugins`: the
+ * `/api/mcp`: the Runlane MCP server over streamable HTTP (AP 2.4), and `/api/mcp/plugins`: the
  * plugin gateway of the run (AP 6.7a). Neither uses the login of the API: the only credential is
  * the run token of `mcp/access.ts`, and it is worth nothing elsewhere.
  */
@@ -7,8 +7,8 @@ import { reserveExternal } from '../runs/external.ts';
 import { Readable } from 'node:stream';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
-import type { Gateway } from '@werkbank/mcp-gateway';
-import type { Run } from '@werkbank/shared';
+import type { Gateway } from '@runlane/mcp-gateway';
+import type { Run } from '@runlane/shared';
 import { createApprovalService } from '../approvals/service.ts';
 import { errorBody } from '../errors.ts';
 import { runOfToken } from '../mcp/access.ts';
@@ -22,9 +22,9 @@ const mcp: FastifyPluginAsync = async (app) => {
   const host = pluginHost(ctx);
   const runs = runService(ctx);
   const approvals = createApprovalService(ctx);
-  const onerror = (error: Error) => app.log.warn(`MCP: ${ctx.redactor.redact(error.message)}`);
+  const onerror = (error: Error) => app.log.warn({ err: error }, 'MCP-Fehler');
   const gateways = new Map<string, Gateway>();
-  const werkbank = createMcpHandler(
+  const runlane = createMcpHandler(
     ({ authInfo }) => createRunServer(ctx, ctx.repos.runs.get(authInfo!.clientId)!),
     { onerror },
   );
@@ -33,7 +33,7 @@ const mcp: FastifyPluginAsync = async (app) => {
   });
   app.addHook('preClose', async () => {
     for (const abort of open) abort.abort();
-    await werkbank.close();
+    await runlane.close();
     await plugins.close();
     await host.closeAll();
   });
@@ -95,7 +95,7 @@ const mcp: FastifyPluginAsync = async (app) => {
         if (!run) {
           return reply.status(401).send(errorBody('auth.required', 'Bitte anmelden.'));
         }
-        if (url === MCP_PATH) return serve(werkbank, run, token, request, reply);
+        if (url === MCP_PATH) return serve(runlane, run, token, request, reply);
         const gateway = gatewayFor(run);
         if (!gateway)
           return reply.status(404).send(errorBody('common.not_found', 'Nicht gefunden.'));

@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { isFinalStatus } from '@werkbank/shared';
+import { isFinalStatus } from '@runlane/shared';
 import type { ApiCard } from '../../board/types.ts';
 import { api, ApiRequestError } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';

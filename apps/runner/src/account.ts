@@ -120,7 +120,7 @@ function readableOnWindows(path: string) {
   };
   return (
     allowed(() => readdirSync(path)) ||
-    ['werkbank.db', 'master.key', 'solo-launch.json'].some((name) =>
+    ['runlane.db', 'werkbank.db', 'master.key', 'solo-launch.json'].some((name) =>
       allowed(() => closeSync(openSync(resolve(path, name), 'r'))),
     )
   );

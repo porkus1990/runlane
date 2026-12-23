@@ -4,6 +4,8 @@ export interface PluginDescription {
   name: string;
   version: string;
   digest: string;
+  code_digest: string | null;
+  resolved_location: string | null;
   tools: {
     id: string;
     effect: 'read' | 'internal' | 'external';
@@ -21,7 +23,7 @@ export interface PluginView {
   location: string | null;
   installed: boolean;
   enabled: boolean;
-  problem: { code: 'invalid' | 'changed'; message: string } | null;
+  problem: { code: 'invalid' | 'changed' | 'code_changed' | 'blocked'; message: string } | null;
   plugin_id: string;
   description: PluginDescription | null;
 }

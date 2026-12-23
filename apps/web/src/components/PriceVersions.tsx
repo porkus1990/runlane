@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { priceVersionInputSchema, USD_MICROS, type PriceVersionInput } from '@werkbank/shared';
+import { priceVersionInputSchema, USD_MICROS, type PriceVersionInput } from '@runlane/shared';
 import { api, errorText } from '../lib/api.ts';
 import { formatDateTime } from '../i18n/format.ts';
 import { Field } from './Field.tsx';

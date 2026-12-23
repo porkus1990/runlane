@@ -1,5 +1,5 @@
 import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { APPROVAL_KINDS, APPROVAL_STATUSES, type JsonRecord } from '@werkbank/shared';
+import { APPROVAL_KINDS, APPROVAL_STATUSES, type JsonRecord } from '@runlane/shared';
 import { cards } from './cards.ts';
 import { baseColumns } from './common.ts';
 import { runs } from './runs.ts';

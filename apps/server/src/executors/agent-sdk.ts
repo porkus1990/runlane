@@ -12,14 +12,14 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import { AsyncQueue } from '@werkbank/runner-core/async-queue';
-import type { Executor, RunContext, RunHandle, RunOutcome } from '@werkbank/runner-core';
-import { claudeEnv, costFile, DENIED, readCost } from '@werkbank/runner-core/executors/claude-code';
+import { AsyncQueue } from '@runlane/runner-core/async-queue';
+import type { Executor, RunContext, RunHandle, RunOutcome } from '@runlane/runner-core';
+import { claudeEnv, costFile, DENIED, readCost } from '@runlane/runner-core/executors/claude-code';
 import {
   ClaudeStreamParser,
   failureReason,
-} from '@werkbank/runner-core/executors/claude-code-stream';
-import type { RunEventData } from '@werkbank/shared';
+} from '@runlane/runner-core/executors/claude-code-stream';
+import type { RunEventData } from '@runlane/shared';
 
 export type AgentQuery = (params: {
   prompt: string;
@@ -33,7 +33,7 @@ export interface AgentSdkOptions {
 }
 
 const SYSTEM_PROMPT =
-  'Du bist der Agent der Werkbank und erledigst die Aufgabe einer Karte. Du arbeitest nur mit den bereitgestellten Werkzeugen und antwortest auf Deutsch.';
+  'Du bist der Agent von Runlane und erledigst die Aufgabe einer Karte. Du arbeitest nur mit den bereitgestellten Werkzeugen und antwortest auf Deutsch.';
 
 /** Everything that would authenticate differently than with the API key. */
 const OTHER_CREDENTIALS = /^(ANTHROPIC_AUTH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_USE_.*)$/;

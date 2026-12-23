@@ -1,7 +1,7 @@
 /** Daily automatic backup, seven are kept (D-77). */
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { DatabaseHandle } from '@werkbank/db';
+import type { DatabaseHandle } from '@runlane/db';
 import { createBackup } from './create.ts';
 import { listBackups, type BackupEntry } from './files.ts';
 

@@ -2,7 +2,7 @@ import { isPractice } from '../lib/practice.ts';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import { api, errorText } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
 import { Dialog } from '../components/Dialog.tsx';

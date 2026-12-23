@@ -2,7 +2,7 @@
   "id": "gemini-cli",
   "label": "Gemini CLI",
   "command": "gemini",
-  "opt_in": { "env": "WERKBANK_GEMINI_YOLO" },
+  "opt_in": { "env": "RUNLANE_GEMINI_YOLO" },
   "args": [
     "--output-format",
     "stream-json",

@@ -1,4 +1,4 @@
-/** `werkbank.plugin.json` (PLAN 9.2). */
+/** `runlane.plugin.json` (PLAN 9.2); the old name `werkbank.plugin.json` is still read (HR-2). */
 import { z } from 'zod';
 import { approvalLevelSchema } from './common.ts';
 
@@ -26,12 +26,35 @@ const mcpServerSchema = z.union([
   }),
 ]);
 
-export const pluginManifestSchema = z.object({
+/** Same list as `CONNECTOR_CAPABILITIES` in `@runlane/sync-sdk` (shared must not depend on it). */
+export const SYNC_CONNECTOR_CAPABILITIES = [
+  'pull',
+  'push',
+  'comments',
+  'webhook',
+  'delete',
+] as const;
+
+/** One connector a plugin offers (capability `sync`, SY-9); the connector reports the same data itself. */
+export const pluginConnectorSchema = z.strictObject({
+  /** Stable machine name, same pattern as `ConnectorDescription.name`. */
+  name: z.string().regex(/^[a-z][a-z0-9-]{1,63}$/),
+  version: z.string().regex(/^\d+\.\d+\.\d+$/),
+  capabilities: z
+    .array(z.enum(SYNC_CONNECTOR_CAPABILITIES))
+    .min(1)
+    .max(SYNC_CONNECTOR_CAPABILITIES.length),
+});
+export type PluginConnector = z.infer<typeof pluginConnectorSchema>;
+
+const manifestObjectSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9-]*$/),
   name: z.string().min(1),
   version: z.string().regex(/^\d+\.\d+\.\d+/),
-  /** Compatible Werkbank versions, e.g. `>=1.0 <2`. */
-  werkbank: z.string().min(1),
+  /** Compatible Runlane versions, e.g. `>=1.0 <2`. */
+  runlane: z.string().min(1).optional(),
+  /** Deprecated name of `runlane` (read as an alias, never written). */
+  werkbank: z.string().min(1).optional(),
   connections: z
     .array(
       z.object({
@@ -78,10 +101,27 @@ export const pluginManifestSchema = z.object({
     )
     .default([]),
   permissions: z.array(z.string()).default([]),
+  /** Capability `sync`: sync connectors this plugin provides (needs the permission `sync`). */
+  sync: z.strictObject({ connectors: z.array(pluginConnectorSchema).min(1).max(10) }).optional(),
   /** Only trusted (built-in) plugins may register server hooks. */
   trusted: z.boolean().default(false),
 });
+
+/**
+ * Manifest as read from disk: `runlane` wins over the deprecated `werkbank` field; the parsed value
+ * only has `runlane`. Exactly one of both must be present.
+ */
+export const pluginManifestSchema = manifestObjectSchema
+  .refine((m) => m.runlane !== undefined || m.werkbank !== undefined, {
+    message: 'Das Feld „runlane“ (Versionsbereich) fehlt.',
+    path: ['runlane'],
+  })
+  .transform(({ runlane, werkbank, ...rest }) => ({ ...rest, runlane: (runlane ?? werkbank)! }));
 export type PluginManifest = z.infer<typeof pluginManifestSchema>;
+/** True if the raw manifest still uses the deprecated `werkbank` range field. */
+export function usesLegacyRangeField(raw: unknown): boolean {
+  return typeof raw === 'object' && raw !== null && 'werkbank' in raw && !('runlane' in raw);
+}
 
 /** Unknown tools count as `external` (PLAN 9.2). */
 export function toolEffect(manifest: PluginManifest, tool: string): ToolEffect {

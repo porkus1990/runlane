@@ -11,6 +11,23 @@ export const projectSlugSchema = z
 export const executionProfileSchema = z.enum(['trusted', 'isolated', 'no_shell']);
 export type ExecutionProfile = z.infer<typeof executionProfileSchema>;
 
+const limitName = z.string().min(1).max(100);
+
+/**
+ * Upper bounds that lead and owner set for what developers may configure per card (HS-5). Every
+ * field is optional; a missing field adds no limit, so projects without `limits` behave as before.
+ */
+export const projectLimitsSchema = z.object({
+  max_cost_usd: z.number().positive().optional(),
+  max_runtime_min: z.number().int().positive().optional(),
+  allowed_executors: z.array(limitName).max(50).optional(),
+  allowed_models: z.array(limitName).max(100).optional(),
+  allowed_tools: z.array(limitName).max(200).optional(),
+  allow_schedule: z.boolean().optional(),
+  allowed_runner_labels: z.array(limitName).max(100).optional(),
+});
+export type ProjectLimits = z.infer<typeof projectLimitsSchema>;
+
 export const projectDefaultsSchema = z.object({
   runner: z.string().optional(),
   executor: z.string().optional(),
@@ -44,6 +61,16 @@ export const projectDefaultsSchema = z.object({
     })
     .optional(),
   max_parallel_runs: z.number().int().positive().optional(),
+  /** Daily budget of this project in USD (HL-4); missing means no project budget. */
+  daily_budget_usd: z.number().nonnegative().optional(),
+  /** Upper bounds for the per-run limits of the cards (HL-4). */
+  max_cost_usd: z.number().positive().optional(),
+  max_turns: z.number().int().positive().optional(),
+  max_tokens: z.number().int().positive().optional(),
+  /** Upper bounds for developers (HS-5); leads and owners are not bound by them. */
+  limits: projectLimitsSchema.optional(),
+  /** Four eyes (HS-12): who started a run may not approve or merge it; missing means off. */
+  four_eyes: z.boolean().optional(),
   /** Overrides the standard card movement (PLAN 7.2), e.g. `{ "failed": "todo" }`. */
   card_movement: z
     .partialRecord(z.enum(['started', 'waiting', 'pr_opened', 'done', 'failed']), columnRoleSchema)

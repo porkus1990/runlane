@@ -1,6 +1,6 @@
 /**
  * Short-lived access tokens (e.g. Google) do not travel in the MCP config, which the agent can read.
- * The config only holds a marker with a one-time ticket; the gateway redeems it at the Werkbank
+ * The config only holds a marker with a one-time ticket; the gateway redeems it at the Runlane
  * server when it starts the plugin, so the ticket in the file is already spent.
  */
 const PREFIX = 'werkbank-token:';

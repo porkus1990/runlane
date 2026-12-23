@@ -8,15 +8,21 @@
  * - `scopes: [...]`: API tokens need one of these (default: `api:read`/`api:write` by method)
  */
 import type { FastifyRequest } from 'fastify';
-import type { ApiScope, ApiToken, PublicUser, Session } from '@werkbank/shared';
+import type { ApiScope, ApiToken, PublicUser, Session } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { restricted, authorizeProject } from './access.ts';
-import { SESSION_COOKIE } from './session.ts';
+import { isTrustedOrigin } from './origin.ts';
+import { idleDeadline, readSessionCookie, touchSession } from './session.ts';
+import { auditTokenUse } from './token-audit.ts';
+import { enforceTokenRate } from './token-rate.ts';
 import { hashToken } from './tokens.ts';
 
 export type Auth =
   { kind: 'session'; sessionId: string; user: PublicUser } | { kind: 'token'; token: ApiToken };
+
+/** All a member with `must_change_password` may call until the password is changed. */
+const PASSWORD_CHANGE_ONLY = new Set(['/api/auth/password', '/api/auth/logout', '/api/auth/me']);
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -25,7 +31,7 @@ function bearer(request: FastifyRequest): string | null {
   return header?.startsWith('Bearer ') ? header.slice('Bearer '.length) : null;
 }
 
-function authenticate(ctx: AppContext, request: FastifyRequest): Auth | null {
+export function authenticate(ctx: AppContext, request: FastifyRequest): Auth | null {
   const now = new Date().toISOString();
   const token = bearer(request);
   if (token !== null) {
@@ -34,17 +40,25 @@ function authenticate(ctx: AppContext, request: FastifyRequest): Auth | null {
     ctx.repos.apiTokens.update(found.id, { last_used_at: now });
     return { kind: 'token', token: found };
   }
-  const cookie = request.cookies[SESSION_COOKIE];
+  const cookie = readSessionCookie(ctx, request.cookies);
   if (!cookie) return null;
-  return sessionAuth(ctx, ctx.repos.sessions.findByTokenHash(hashToken(cookie)));
+  return sessionAuth(ctx, ctx.repos.sessions.findByTokenHash(hashToken(cookie)), true);
 }
 
 function unexpired(expiresAt: string | null): boolean {
   return expiresAt === null || Date.parse(expiresAt) > Date.now();
 }
 
-function sessionAuth(ctx: AppContext, session: Session | undefined): Auth | null {
+/** `touch` records the activity; without it an idle session is only refused. */
+function sessionAuth(ctx: AppContext, session: Session | undefined, touch: boolean): Auth | null {
   if (!session || !unexpired(session.expires_at)) return null;
+  const now = Date.now();
+  if (touch) {
+    if (touchSession(ctx, session, now)) return null;
+  } else {
+    const deadline = idleDeadline(ctx, session);
+    if (deadline !== null && deadline <= now) return null;
+  }
   const user = ctx.repos.users.get(session.user_id);
   if (!user || ctx.repos.access.identity(user.id)?.disabled) return null;
   const { password_hash: _hash, passkeys: _passkeys, ...publicUser } = user;
@@ -53,19 +67,25 @@ function sessionAuth(ctx: AppContext, session: Session | undefined): Auth | null
 
 /** Re-read credentials and account state without updating token usage. */
 export function currentAuth(ctx: AppContext, auth: Auth): Auth | null {
-  if (auth.kind === 'session') return sessionAuth(ctx, ctx.repos.sessions.get(auth.sessionId));
+  if (auth.kind === 'session')
+    return sessionAuth(ctx, ctx.repos.sessions.get(auth.sessionId), false);
   const token = ctx.repos.apiTokens.get(auth.token.id);
   if (!token || token.hash !== auth.token.hash || !unexpired(token.expires_at)) return null;
   return { kind: 'token', token };
 }
 
-/** Rejects state-changing browser requests from foreign pages (CSRF). */
+/**
+ * Rejects state-changing browser requests from foreign pages (CSRF) and WebSocket upgrades.
+ * The origin must match `publicUrl` or `RUNLANE_ALLOWED_ORIGINS` (see `origin.ts`). A request with
+ * a session cookie and no `Origin` header is refused too; calls with an `Authorization` header
+ * (API, runner and run tokens) do not depend on cookies and are exempt.
+ */
 function checkOrigin(ctx: AppContext, request: FastifyRequest): void {
   const { origin, upgrade, host } = request.headers;
   if (SAFE_METHODS.has(request.method) && !upgrade) return;
-  if (!origin || bearer(request) !== null) return;
-  const sameHost = URL.canParse(origin) && new URL(origin).host === host;
-  if (!sameHost && origin !== new URL(ctx.config.publicUrl).origin) {
+  if (bearer(request) !== null) return;
+  if (origin === undefined && readSessionCookie(ctx, request.cookies) === undefined) return;
+  if (!isTrustedOrigin(ctx.config, origin, host)) {
     throw new AppError(403, 'auth.bad_origin', 'Anfrage von fremder Herkunft abgelehnt.');
   }
 }
@@ -75,7 +95,13 @@ export function guard(ctx: AppContext, request: FastifyRequest): void {
   if (!request.routeOptions.url?.startsWith('/api/')) return;
   checkOrigin(ctx, request);
   if (request.routeOptions.config.public) return;
-  request.auth = authorize(ctx, request, authenticate(ctx, request));
+  const auth = authorize(ctx, request, authenticate(ctx, request));
+  // Counted and audited once per request, not again by `recheckAccess`.
+  if (auth.kind === 'token') {
+    enforceTokenRate(ctx, auth.token.id);
+    auditTokenUse(ctx, auth.token, request.method, request.routeOptions.url ?? '');
+  }
+  request.auth = auth;
 }
 
 /** The account may have changed while the body was read or the route ran pre-validation. */
@@ -86,6 +112,17 @@ export function recheckAccess(ctx: AppContext, request: FastifyRequest): void {
 function authorize(ctx: AppContext, request: FastifyRequest, auth: Auth | null): Auth {
   if (!auth) throw new AppError(401, 'auth.required', 'Bitte anmelden.');
   const config = request.routeOptions.config;
+  if (
+    auth.kind === 'session' &&
+    auth.user.must_change_password &&
+    !PASSWORD_CHANGE_ONLY.has(request.routeOptions.url ?? '')
+  ) {
+    throw new AppError(
+      403,
+      'auth.password_change_required',
+      'Das Passwort muss zuerst geändert werden.',
+    );
+  }
   if (restricted(auth)) authorizeProject(ctx, request, auth);
   else if (config.ownerOnly && (auth.kind !== 'session' || auth.user.role !== 'owner')) {
     throw new AppError(403, 'auth.forbidden', 'Keine Berechtigung.');

@@ -1,4 +1,5 @@
 /** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
+import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { actorOf, recheckAccess } from '../auth/guard.ts';
@@ -31,11 +32,16 @@ function json(text: string): unknown {
 
 const git: FastifyPluginAsync = async (app) => {
   const service = gitService(app.ctx);
-  service.setLog((message) => app.log.warn(app.ctx.redactor.redact(message)));
+  service.setLog(warnLog(app.log));
   const sync = (filter = {}) =>
     void service.sync(filter).catch((error: Error) => {
-      app.log.warn(`PR-Abgleich fehlgeschlagen: ${app.ctx.redactor.redact(error.message)}`);
+      app.log.warn({ err: error }, 'PR-Abgleich fehlgeschlagen');
     });
+
+  service.onWebhookSync = (filters) => {
+    for (const filter of filters) sync(filter);
+  };
+  app.addHook('onClose', async () => service.close());
 
   // The signature covers the raw bytes. The parser is local to this module.
   app.removeAllContentTypeParsers();
@@ -48,12 +54,12 @@ const git: FastifyPluginAsync = async (app) => {
       bodyLimit: 10 * 1024 * 1024,
     },
     async (request, reply) => {
-      const filters = service.webhook(request.params.provider, request.params.id, {
+      const { filters, coalesced } = service.webhook(request.params.provider, request.params.id, {
         headers: request.headers,
         body: Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0),
       });
       for (const filter of filters) sync(filter);
-      return reply.status(202).send({ accepted: filters.length > 0 });
+      return reply.status(202).send({ accepted: filters.length > 0 || coalesced });
     },
   );
 
@@ -210,7 +216,7 @@ const git: FastifyPluginAsync = async (app) => {
           try {
             service.recordRunResult(run.card_id, run.id, run.result);
           } catch (error) {
-            app.log.warn(`PR nicht übernommen: ${(error as Error).message}`);
+            app.log.warn({ err: error }, 'PR nicht übernommen');
           }
         });
       },

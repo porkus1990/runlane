@@ -1,5 +1,5 @@
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import type { PriceVersionInput } from '@werkbank/shared';
+import type { PriceVersionInput } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 
 export const priceVersions = sqliteTable(

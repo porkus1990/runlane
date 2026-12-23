@@ -1,10 +1,10 @@
 # Prometheus und Grafana für Runlane
 
-Die Installation behält ihren bisherigen privaten Metrikpfad `GET /metrics` mit `WERKBANK_METRICS_TOKEN`. Für ein Projekt erhält Prometheus einen getrennten Scrape-Job mit `metrics_path: /metrics`, dem Parameter `project` (Projekt-ULID) und `authorization.credentials_file` für das projektgebundene Scrape-Token. Verwende TLS und getrennte Tokens. Als Scrape-Intervall ist eine Minute vorgesehen. Prometheus sollte die von Runlane gelieferten Labels `runlane_project` und `service` beibehalten. Hinterlege für den Scrape-Job das zusätzliche Label `runlane_diagnostics_url` mit der internen Dashboard-Adresse `https://RUNLANE-HOST/system`.
+Die Installation behält ihren bisherigen privaten Metrikpfad `GET /metrics` mit `RUNLANE_METRICS_TOKEN`. Für ein Projekt erhält Prometheus einen getrennten Scrape-Job mit `metrics_path: /metrics`, dem Parameter `project` (Projekt-ULID) und `authorization.credentials_file` für das projektgebundene Scrape-Token. Verwende TLS und getrennte Tokens. Als Scrape-Intervall ist eine Minute vorgesehen. Prometheus sollte die von Runlane gelieferten Labels `runlane_project` und `service` beibehalten. Hinterlege für den Scrape-Job das zusätzliche Label `runlane_diagnostics_url` mit der internen Dashboard-Adresse `https://RUNLANE-HOST/system`.
 
 ## Aktivierung und Rollen
 
-Ohne `WERKBANK_OBSERVABILITY_TARGETS` werden keine Projekte für Monitoring freigeschaltet. Die Variable enthält eine JSON-Liste mit genau einem Eintrag je aktivem Projekt. Die Variablenwerte gehören in die private Dienstkonfiguration und die Tokens sollten zufällig erzeugt und mit mindestens 32 Zeichen gesetzt werden. Folgende Struktur ist ein Einrichtungsbeispiel mit Platzhaltern.
+Ohne `RUNLANE_OBSERVABILITY_TARGETS` werden keine Projekte für Monitoring freigeschaltet. Die Variable enthält eine JSON-Liste mit genau einem Eintrag je aktivem Projekt. Die Variablenwerte gehören in die private Dienstkonfiguration und die Tokens sollten zufällig erzeugt und mit mindestens 32 Zeichen gesetzt werden. Folgende Struktur ist ein Einrichtungsbeispiel mit Platzhaltern.
 
 ```json
 [

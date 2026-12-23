@@ -1,10 +1,10 @@
 {
-  "name": "@werkbank/runner",
+  "name": "@runlane/runner",
   "version": "0.5.1",
   "private": true,
   "type": "module",
   "bin": {
-    "werkbank": "./src/bin.ts"
+    "runlane": "./src/bin.ts"
   },
   "scripts": {
     "start": "node src/bin.ts runner",
@@ -13,7 +13,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@werkbank/runner-core": "workspace:*"
+    "@runlane/runner-core": "workspace:*"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

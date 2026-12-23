@@ -3,14 +3,18 @@
  * headline, the card reference and the card title; requests, questions, results and errors stay in
  * the app.
  */
-import { isFinalStatus, type Run, type ServerEvent } from '@werkbank/shared';
+import type { DeliveryChannel, DeliveryEventKind, DeliveryRow } from '@runlane/db';
+import type { ErrLog } from '../log.ts';
+import { isFinalStatus, type Run, type ServerEvent } from '@runlane/shared';
 import { CONTINUED, onApproval } from '../approvals/store.ts';
+import { onParked, PARKED_EXPIRED } from '../runs/parked.ts';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { sendMail, sendNtfy, sendPush, SendError, type Message } from './channels.ts';
+import { createDeliveryQueue, type Refs } from './delivery.ts';
 import { readDevices, readSettings, type NotifyEvent } from './settings.ts';
 
-export type Channel = 'push' | 'ntfy' | 'email';
+export type Channel = DeliveryChannel;
 
 export interface Result {
   channel: Channel;
@@ -20,53 +24,118 @@ export interface Result {
 
 const HEADLINES = {
   approval: 'Freigabe nötig',
+  expiring: 'Wartender Lauf läuft bald ab',
   question: 'Rückfrage wartet',
   done: 'Lauf fertig',
   failed: 'Lauf fehlgeschlagen',
 };
 
-type Kind = keyof typeof HEADLINES;
+type Kind = Exclude<DeliveryEventKind, 'alert'>;
 
-export function createNotifier(ctx: AppContext, log: (message: string) => void) {
-  const { fetcher, lookup } = ctx;
+/** Operator alerts: fixed texts selected by a code, so the delivery log needs no text. */
+export const ALERTS = {
+  backup_failed: {
+    title: 'Sicherung fehlgeschlagen',
+    body: 'Die automatische Sicherung ist fehlgeschlagen.',
+  },
+  backup_hook_failed: {
+    title: 'Sicherungs-Hook fehlgeschlagen',
+    body: 'Die Kopie der Sicherung ans Ziel ist fehlgeschlagen.',
+  },
+  sync_failing: {
+    title: 'Abgleich fehlgeschlagen',
+    body: 'Ein Abgleich mit einem anderen System schlägt dauerhaft fehl. Details stehen in den Einstellungen.',
+  },
+} as const;
+export type AlertCode = keyof typeof ALERTS;
+
+export interface NotifierOptions {
+  now?: () => number;
+  random?: () => number;
+}
+
+export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOptions = {}) {
+  const { fetcher, pushFetcher, lookup } = ctx;
   const running = new Set<Promise<unknown>>();
   const seen = new Set<string>();
 
-  async function deliver(message: Message): Promise<Result[]> {
+  /** The channels that are switched on right now. */
+  function active(): Channel[] {
     const { ntfy, email } = readSettings(ctx);
-    const channels: [Channel, boolean, () => Promise<void>][] = [
-      ['push', readDevices(ctx).length > 0, () => sendPush(ctx, fetcher, lookup, message)],
-      ['ntfy', ntfy.enabled, () => sendNtfy(ctx, fetcher, ntfy, message)],
-      ['email', email.enabled, () => sendMail(ctx, email, message)],
+    return [
+      ...(readDevices(ctx).length > 0 ? (['push'] as const) : []),
+      ...(ntfy.enabled ? (['ntfy'] as const) : []),
+      ...(email.enabled ? (['email'] as const) : []),
     ];
+  }
+
+  async function transport(channel: Channel, message: Message): Promise<void> {
+    const { ntfy, email } = readSettings(ctx);
+    // Switched off since the message was queued: nothing is sent behind the owner's back.
+    if (!active().includes(channel))
+      throw new SendError('Der Kanal ist ausgeschaltet.', 'not_configured');
+    if (channel === 'push') return sendPush(ctx, pushFetcher, lookup, message);
+    if (channel === 'ntfy') return sendNtfy(ctx, fetcher, ntfy, message);
+    return sendMail(ctx, email, message);
+  }
+
+  /** Direct send without log (test message): the answer shows the reason to the owner. */
+  async function deliver(message: Message): Promise<Result[]> {
     return Promise.all(
-      channels
-        .filter(([, active]) => active)
-        .map(async ([channel, , send]): Promise<Result> => {
-          try {
-            await send();
-            return { channel, ok: true };
-          } catch (error) {
-            const reason = error instanceof SendError ? error.message : 'Unbekannter Fehler.';
-            log(`Benachrichtigung über ${channel} nicht zugestellt: ${reason}`);
-            return { channel, ok: false, error: reason };
-          }
-        }),
+      active().map(async (channel): Promise<Result> => {
+        try {
+          await transport(channel, message);
+          return { channel, ok: true };
+        } catch (error) {
+          const reason = error instanceof SendError ? error.message : 'Unbekannter Fehler.';
+          log(
+            `Benachrichtigung über ${channel} nicht zugestellt (${error instanceof SendError ? error.code : 'internal'}).`,
+          );
+          return { channel, ok: false, error: reason };
+        }
+      }),
     );
   }
 
+  /** Rebuilds the text of a logged delivery from its references (the log stores none). */
+  function render(row: DeliveryRow): Message | null {
+    if (row.event_kind === 'alert') {
+      const alert = ALERTS[row.alert_code as AlertCode] as (typeof ALERTS)[AlertCode] | undefined;
+      return alert
+        ? { title: `Runlane: ${alert.title}`, body: alert.body, path: '/settings' }
+        : null;
+    }
+    const card = row.card_id ? ctx.repos.cards.get(row.card_id) : undefined;
+    const project = card ? ctx.repos.projects.get(card.project_id) : undefined;
+    if (!card || !project) return null;
+    const path = row.approval_id
+      ? `/approvals/${row.approval_id}`
+      : row.run_id
+        ? `/runs/${row.run_id}`
+        : '/settings';
+    return message(row.event_kind, cardRef(project, card), card.title, path);
+  }
+
+  function message(kind: Kind, ref: string, title: string, path: string): Message {
+    const text = ctx.redactor.redact(title).replace(/\s+/g, ' ').trim();
+    const short = text.length > 100 ? `${text.slice(0, 99)}…` : text;
+    return { title: `Runlane: ${HEADLINES[kind]}`, body: `${ref}: ${short}`, path };
+  }
+
+  const queue = createDeliveryQueue(ctx, { render, send: transport }, { ...options, log });
+
   function track(work: Promise<unknown>): void {
     const tracked = work
-      .catch(() => log('Benachrichtigung nicht zugestellt.'))
+      .catch((error: unknown) => log('Benachrichtigung nicht zugestellt', error))
       .finally(() => running.delete(tracked));
     running.add(tracked);
   }
 
-  function notify(event: NotifyEvent, kind: Kind, ref: string, title: string, path: string): void {
+  /** Logs one delivery per active channel and starts sending; the message is built per attempt. */
+  function notify(event: NotifyEvent, kind: DeliveryEventKind, refs: Refs): void {
     if (!readSettings(ctx).events[event]) return;
-    const text = ctx.redactor.redact(title).replace(/\s+/g, ' ').trim();
-    const short = text.length > 100 ? `${text.slice(0, 99)}…` : text;
-    track(deliver({ title: `Runlane: ${HEADLINES[kind]}`, body: `${ref}: ${short}`, path }));
+    queue.enqueue(kind, active(), refs);
+    track(queue.processDue());
   }
 
   function runChanged(run: Run): void {
@@ -78,27 +147,38 @@ export function createNotifier(ctx: AppContext, log: (message: string) => void) 
     setImmediate(() => {
       const card = ctx.repos.cards.get(run.card_id);
       if (!card) return;
-      const ref = cardRef(ctx.repos.projects.get(card.project_id)!, card);
-      const path = `/runs/${run.id}`;
+      const refs = { card_id: card.id, run_id: run.id };
       if (run.status === 'needs_input') {
-        notify('waiting', 'question', ref, card.title, path);
+        notify('waiting', 'question', refs);
       } else if (run.status === 'succeeded') {
         // An answered question or decided approval only continues the work.
         if (!CONTINUED.includes(run.exit_reason ?? '')) {
-          notify('done', 'done', ref, card.title, path);
+          notify('done', 'done', refs);
         }
+      } else if (run.status === 'cancelled' && run.exit_reason === PARKED_EXPIRED) {
+        // Expired while waiting (HL-5): reported like a failed run.
+        notify('failed', 'failed', refs);
       } else if (run.status === 'failed' || run.status === 'timed_out') {
         const retried = ctx.repos.runs
           .listByCard(card.id)
           .some((other) => other.parent_run_id === run.id);
-        if (!retried) notify('failed', 'failed', ref, card.title, path);
+        if (!retried) notify('failed', 'failed', refs);
       }
     });
   }
 
   const stopApprovals = onApproval(ctx, (notice) => {
     if (notice.type !== 'requested') return;
-    notify('waiting', 'approval', notice.card_ref, notice.card_title, notice.path);
+    notify('waiting', 'approval', {
+      card_id: notice.approval.card_id,
+      run_id: notice.approval.run_id,
+      approval_id: notice.approval.id,
+    });
+  });
+  // The expiry itself is reported by `runChanged`; only the warning is sent from here.
+  const stopParked = onParked(ctx, (notice) => {
+    if (notice.type !== 'warning') return;
+    notify('waiting', 'expiring', { card_id: notice.run.card_id, run_id: notice.run.id });
   });
   const stopRuns = ctx.events.subscribe({
     send: (event: ServerEvent) => {
@@ -115,6 +195,18 @@ export function createNotifier(ctx: AppContext, log: (message: string) => void) 
         body: 'Benachrichtigungen funktionieren.',
         path: '/settings',
       }),
+    /** Operator alert (e.g. a failed backup); fixed text by code, sent when "failed" events are on. */
+    alert(code: AlertCode): void {
+      notify('failed', 'alert', { alert_code: code });
+    },
+    /** Sends what is due now; the timer calls this, a new instance after a restart continues. */
+    processDue: () => queue.processDue(),
+    /** Owner action: queue a failed or dead delivery again. */
+    retry(id: string): boolean {
+      const requeued = queue.retry(id);
+      if (requeued) track(queue.processDue());
+      return requeued;
+    },
     /** Resolves when everything noticed so far has been sent. */
     async idle(): Promise<void> {
       await new Promise((resolve) => setImmediate(resolve));
@@ -122,6 +214,7 @@ export function createNotifier(ctx: AppContext, log: (message: string) => void) 
     },
     stop(): void {
       stopApprovals();
+      stopParked();
       stopRuns();
     },
   };

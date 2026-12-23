@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { actorOf, recheckAccess } from '../auth/guard.ts';
 import { projectRole } from '../auth/access.ts';

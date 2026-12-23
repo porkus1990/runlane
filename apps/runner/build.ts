@@ -3,10 +3,10 @@ import { chmodSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { RUNNER_VERSION } from '@werkbank/runner-core/version';
+import { RUNNER_VERSION } from '@runlane/runner-core/version';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const outfile = resolve(process.argv[2] ?? `${root}dist/werkbank-runner.mjs`);
+const outfile = resolve(process.argv[2] ?? `${root}dist/runlane-runner.mjs`);
 
 await build({
   entryPoints: [`${root}src/bin.ts`],

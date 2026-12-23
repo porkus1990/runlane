@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createFakeExecutor, type FakeScript, type RunnerAgent } from '@werkbank/runner-core';
-import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
-import type { Card, Column, Run } from '@werkbank/shared';
+import { createFakeExecutor, type FakeScript, type RunnerAgent } from '@runlane/runner-core';
+import { createSandbox, type Sandbox } from '@runlane/runner-core/testing/git';
+import type { Card, Column, Run } from '@runlane/shared';
 import { hashToken, randomToken } from './auth/tokens.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { resolveExternal, unresolved, reserveExternal } from './runs/external.ts';
@@ -22,7 +22,7 @@ let columns: Column[];
 beforeEach(async () => {
   box = createSandbox();
   agent = null;
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.ready();
   cookies = await loginOwner(app);
   const created = await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' });
@@ -61,7 +61,7 @@ async function card(script: FakeScript, patch: object = {}): Promise<Card> {
   const { card } = await api('POST', '/api/projects/demo/cards', {
     column_id: column('Bereit'),
     title: 'Aufgabe',
-    body: `Tu was.\n\n\`\`\`werkbank-fake\n${JSON.stringify(script)}\n\`\`\``,
+    body: `Tu was.\n\n\`\`\`runlane-fake\n${JSON.stringify(script)}\n\`\`\``,
     agent_config: { executor: 'fake' },
     ...patch,
   });
@@ -600,7 +600,7 @@ describe('lost runners', () => {
     expect(runsOf(c.id).map((r) => r.status)).toEqual(['failed']);
     expect((await api('GET', '/api/cards/' + c.id)).external_pending).toEqual([]);
   });
-  test('an expired lease fails the run and queues it once more', async () => {
+  test('an expired lease fails the run and queues it again after a backoff', async () => {
     const service = runService(app.ctx);
     const host = fakeHost();
     const c = await card({});
@@ -613,10 +613,12 @@ describe('lost runners', () => {
       ['failed', 'runner_lost'],
       ['queued', null],
     ]);
+    // The retry waits for its backoff (HL-7); it is claimed once that time has passed.
+    expect(await service.claim(host)).toBeNull();
+    app.ctx.repos.runs.update(runsOf(c.id)[1]!.id, { not_before: '2000-01-01T00:00:00.000Z' });
     await service.claim(host);
     await service.runnerLost(host.id);
-    expect(runsOf(c.id).map((r) => r.status)).toEqual(['failed', 'failed']);
-    expect(comments(c.id)).toContain('Lauf 2 ist fehlgeschlagen: runner_lost');
+    expect(runsOf(c.id).map((r) => r.status)).toEqual(['failed', 'failed', 'queued']);
     expect(runnerHub(app.ctx).isConnected(host.id)).toBe(false);
   });
 

@@ -1,6 +1,6 @@
 /** Local types of `GET/PUT /api/models` (apps/server/src/runs/model-auto.ts). */
 import { queryOptions } from '@tanstack/react-query';
-import type { CardKind } from '@werkbank/shared';
+import type { CardKind } from '@runlane/shared';
 import { api } from '../../lib/api.ts';
 
 export const TIERS = ['small', 'default', 'strong'] as const;

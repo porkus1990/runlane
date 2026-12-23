@@ -3,7 +3,7 @@
   "intro": "Connect Runlane to your Google account using your own OAuth client for plugins such as Gmail. Remove the connection or replace the client secret under Connections.",
   "redirect": {
     "label": "Redirect URL",
-    "hint": "Enter this exact address in Google's Authorized redirect URIs. Google allows HTTPS and http://localhost and rejects IP addresses. The address comes from WERKBANK_PUBLIC_URL.",
+    "hint": "Enter this exact address in Google's Authorized redirect URIs. Google allows HTTPS and http://localhost and rejects IP addresses. The address comes from RUNLANE_PUBLIC_URL.",
     "copy": "Copy",
     "copied": "Copied"
   },

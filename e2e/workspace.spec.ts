@@ -203,6 +203,10 @@ test('integrations use live providers, preserve unchecked status and open the co
     await expect(page.getByRole('article')).toHaveCount(4);
     await page.getByRole('button', { name: /GitHub ·/ }).click();
     const github = page.getByRole('dialog', { name: 'GitHub', exact: true });
+    // Other specs share the server: with accounts present the form for another one is folded.
+    const another = github.getByText('Weiteres Konto hinzufügen', { exact: true });
+    await expect(another.or(github.locator('input[type=password]')).first()).toBeVisible();
+    if (await another.isVisible()) await another.click();
     await expect(github.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
     await expect(github.locator('input[type=password]')).toBeVisible();
     await page.keyboard.press('Escape');

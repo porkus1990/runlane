@@ -37,7 +37,7 @@ const rawPr = {
   state: 'closed',
   merged_at: '2026-12-12T10:00:00Z',
   title: 'T',
-  head: { ref: 'werkbank/x', sha: 'abc' },
+  head: { ref: 'runlane/x', sha: 'abc' },
   base: { ref: 'main' },
 };
 
@@ -80,7 +80,7 @@ describe('github', () => {
       'POST /repos/octo/demo/pulls': [422, { message: 'Validation Failed' }],
       'GET /repos/octo/demo/pulls': [200, [{ ...rawPr, state: 'open', merged_at: null }]],
     });
-    const pr = { head: 'werkbank/x', base: 'main', title: 'T', body: '' };
+    const pr = { head: 'runlane/x', base: 'main', title: 'T', body: '' };
     expect(await provider.openPullRequest(repo, pr)).toMatchObject({ number: 7, state: 'open' });
   });
 

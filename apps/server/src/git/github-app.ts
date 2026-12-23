@@ -1,6 +1,6 @@
 import { createPrivateKey, sign } from 'node:crypto';
-import type { RepoRef } from '@werkbank/providers';
-import type { Actor } from '@werkbank/shared';
+import type { RepoRef } from '@runlane/providers';
+import type { Actor } from '@runlane/shared';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';

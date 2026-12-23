@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   index,
   integer,
@@ -6,7 +7,7 @@ import {
   uniqueIndex,
   type AnySQLiteColumn,
 } from 'drizzle-orm/sqlite-core';
-import { RUN_STATUSES, type RunResult, type RunUsage } from '@werkbank/shared';
+import { RUN_STATUSES, type RunResult, type RunUsage } from '@runlane/shared';
 import { cards } from './cards.ts';
 import { baseColumns } from './common.ts';
 import { runners } from './runners.ts';
@@ -32,10 +33,18 @@ export const runs = sqliteTable(
     usage: text({ mode: 'json' }).$type<RunUsage>(),
     result: text({ mode: 'json' }).$type<RunResult>(),
     session_ref: text(),
+    /** Fencing token (HL-2): +1 per assignment and when the server gives the run up. */
+    epoch: integer().notNull().default(0),
+    /** Earliest time (ISO) the queue may assign the run: backoff of an automatic retry (HL-7). */
+    not_before: text(),
     parent_run_id: text().references((): AnySQLiteColumn => runs.id, { onDelete: 'set null' }),
   },
   (t) => [
     uniqueIndex('runs_card_attempt').on(t.card_id, t.attempt),
     index('runs_status').on(t.status),
+    // Queue lookup of `claim` (HL-6): only waiting runs are in the index.
+    index('runs_queue')
+      .on(t.created_at, t.id, t.not_before, t.card_id)
+      .where(sql`${t.status} = 'queued'`),
   ],
 );

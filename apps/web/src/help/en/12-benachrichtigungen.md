@@ -1,6 +1,6 @@
 # Notifications
 
-In [Settings](/settings) → Notifications, choose when to receive a message. The message includes the card reference and title. Links use `WERKBANK_PUBLIC_URL`. Use a reachable address for the devices you notify.
+In [Settings](/settings) → Notifications, choose when to receive a message. The message includes the card reference and title. Links use `RUNLANE_PUBLIC_URL`. Use a reachable address for the devices you notify.
 
 - **Push.** Enable it on each device. Push needs HTTPS or localhost. On iPhone and iPad, add Runlane to the Home Screen first.
 - **ntfy.** Configure a server, topic and token if required. Anyone who knows a topic on a public server can read its notifications.

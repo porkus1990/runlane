@@ -51,7 +51,7 @@ Der angemeldete Arbeitsbereich mit Beispieldaten. Öffne das Board, um Aufgaben 
 
 **Mit Beispieldaten ausprobieren** Öffne in der laufenden App über das Kontomenü **Arbeitsbereich mit Beispieldaten öffnen** oder rufe `/practice/` direkt auf. Du kannst Aufträge vorbereiten, Rückfragen beantworten und Änderungen prüfen. Ein Neuladen setzt die Übung zurück. [Vergleich mit der Vorlage](docs/abnahme-praxis.md).
 
-Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `WERKBANK_*` und den Compose-Dienst `werkbank`.
+Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `RUNLANE_*` und den Compose-Dienst `runlane`.
 
 ## Lokal starten
 
@@ -63,7 +63,7 @@ Für diese Variante brauchst du Docker mit Compose ab 2.20. Führe im Projektord
 
 ```sh
 docker compose up -d --build
-docker compose logs werkbank
+docker compose logs runlane
 ```
 
 1. Öffne den Einrichtungslink aus dem lokalen Log und erstelle dein Besitzerkonto. Behandle den Link vertraulich.
@@ -82,6 +82,10 @@ Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalte
 | Recherche | Zwei Ansätze anhand verfügbarer Quellen vergleichen | Ohne Shell, mit den erlaubten Werkzeugen |
 | Aktion | Mit dem Gmail-Plugin einen Entwurf erstellen | Ohne Shell, mit konfigurierten Werkzeugen und Freigaben |
 
+## Betrieb im Unternehmen
+
+Alpha 2 ist für einen kontrollierten Pilot gedacht (eine Instanz je Vertrauensbereich), hat aber **kein unabhängiges Audit** durchlaufen. Stand und bekannte Grenzen nennt [Stand und bekannte Grenzen](docs/enterprise.md#stand-und-bekannte-grenzen); vor dem Pilot die [Betriebs-Checkliste](docs/betriebs-checkliste.md) abarbeiten. Unterlagen für eine Prüfung: [Architektur](docs/pruefung/architektur.md) und die [Vorlage für das Abnahmeprotokoll](docs/pruefung/abnahmeprotokoll-vorlage.md).
+
 ## Weiterführende Informationen
 
 - [Installation, Remote-Runner und Backups](docs/betrieb.md)
@@ -92,6 +96,7 @@ Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalte
 - [Funktionsstand und Nachweise](docs/alpha-status.md)
 - [Abnahme Solo und Team](docs/abnahme-solo-team.md)
 - [Fehlerhilfe](docs/fehlerhilfe.md) und [Upgrade mit Rückweg](docs/upgrade.md)
+- [Umbenennung und Übergang](docs/umbenennung.md) (Werkbank → Runlane)
 - [Änderungen](CHANGELOG.md)
 
 Runlane steht unter der [MIT-Lizenz](LICENSE).

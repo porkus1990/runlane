@@ -138,7 +138,7 @@ async function addCard(projectId: string) {
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'runlane-discord-'));
-  app = await createTestApp({ WERKBANK_DATA: dir, WERKBANK_BACKUP: '0' }, undefined, fetcher);
+  app = await createTestApp({ RUNLANE_DATA: dir, RUNLANE_BACKUP: '0' }, undefined, fetcher);
   cookies = await loginOwner(app);
   project = (await request('/api/projects', { name: 'Fixture', slug: 'fixture' }, 201)).project.id;
 }, 90_000);

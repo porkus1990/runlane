@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import { defineSection } from '../app/section.ts';
 import { projectsQuery } from '../board/api.ts';
 import { Field } from '../components/Field.tsx';

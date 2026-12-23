@@ -261,7 +261,7 @@ body:has(.rl) {
   .sidebody small,
   .eyebrow {
     display: block;
-    color: #777269;
+    color: var(--muted);
     text-transform: uppercase;
     letter-spacing: 0.105em;
     font-size: 10.8px;

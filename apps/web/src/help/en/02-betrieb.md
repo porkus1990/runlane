@@ -6,10 +6,10 @@ From the checkout, run:
 
 ```bash
 docker compose up -d --build
-docker compose logs werkbank
+docker compose logs runlane
 ```
 
-Open the setup link in the server log and create the owner account. The default local address is `http://localhost:4317`. For a custom host port use `WERKBANK_HOST_PORT=8099 docker compose up -d`. The app image does not include agent CLIs. Connect a [runner](/help/runner) with a signed-in [Claude](/help/claude) or [Codex](/help/codex).
+Open the setup link in the server log and create the owner account. The default local address is `http://localhost:4317`. For a custom host port use `RUNLANE_HOST_PORT=8099 docker compose up -d`. The app image does not include agent CLIs. Connect a [runner](/help/runner) with a signed-in [Claude](/help/claude) or [Codex](/help/codex).
 
 ## Local without Docker
 
@@ -17,9 +17,9 @@ Install Node 22.18 or later and the pnpm version listed in the repository. Run `
 
 ## Remote and mobile access
 
-For the VPS Compose configuration, point your DNS at the server, make ports 80 and 443 available to Caddy, and set `WERKBANK_DOMAIN` in the Compose environment. Use `docker compose -f docker-compose.vps.yml up -d --build` and fetch the initial setup link with `docker compose -f docker-compose.vps.yml logs werkbank`.
+For the VPS Compose configuration, point your DNS at the server, make ports 80 and 443 available to Caddy, and set `RUNLANE_DOMAIN` in the Compose environment. Use `docker compose -f docker-compose.vps.yml up -d --build` and fetch the initial setup link with `docker compose -f docker-compose.vps.yml logs runlane`.
 
-For private access over Tailscale, `tailscale serve --bg 4317` uses the default local port. Set `WERKBANK_PUBLIC_URL` to the displayed HTTPS address and restart the service. When the public URL is HTTPS, sign in through it so secure cookies work.
+For private access over Tailscale, `tailscale serve --bg 4317` uses the default local port. Set `RUNLANE_PUBLIC_URL` to the displayed HTTPS address and restart the service. When the public URL is HTTPS, sign in through it so secure cookies work.
 
 ## Backups and updates
 

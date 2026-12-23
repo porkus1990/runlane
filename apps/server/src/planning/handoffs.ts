@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { Repositories } from '@werkbank/db';
-import type { PlanHandoffEvidence, PlanHandoffInput, Run } from '@werkbank/shared';
+import type { Repositories } from '@runlane/db';
+import type { PlanHandoffEvidence, PlanHandoffInput, Run } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { assertRunKnowledgeCurrent } from './context.ts';

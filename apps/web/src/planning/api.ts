@@ -7,7 +7,7 @@ import type {
   PlanQuote,
   PlanRevision,
   ProjectPlan,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { api } from '../lib/api.ts';
 
 export interface PlanningPermissions {

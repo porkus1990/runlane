@@ -1,7 +1,7 @@
 /** Coalesce bursts while keeping unrelated boards and open cards warm. */
 import { useQueryClient, type QueryClient, type QueryFilters } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import type { ServerEvent } from '@werkbank/shared';
+import type { ServerEvent } from '@runlane/shared';
 import { useServerEvent } from '../lib/events.ts';
 import type { BoardData, CardDetail } from './types.ts';
 

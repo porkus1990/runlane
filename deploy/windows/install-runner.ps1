@@ -48,9 +48,12 @@ $logonFile = Join-Path $adminState 'logon.dat'
 $projects = Join-Path $state 'projects'
 $marker = Join-Path $root 'account.json'
 $installedNode = Join-Path $root 'node.exe'
-$installedProgram = Join-Path $root 'werkbank-runner.mjs'
-$credentialFile = Join-Path $state '.config\werkbank-runner\credential'
-$runnerData = Join-Path $state '.werkbank-runner'
+$installedProgram = Join-Path $root 'runlane-runner.mjs'
+$credentialFile = Join-Path $state '.config\runlane-runner\credential'
+# Same rule as the runner: keep the data folder from before the rename if only that one exists.
+$runnerData = Join-Path $state '.runlane-runner'
+$legacyData = Join-Path $state '.werkbank-runner'
+if (-not (Test-Path -LiteralPath $runnerData) -and (Test-Path -LiteralPath $legacyData)) { $runnerData = $legacyData }
 
 foreach ($path in @($root, $state, $projects, $marker, $installedNode, $installedProgram, $adminState, $logonFile)) {
     if ((Test-Path -LiteralPath $path) -and ((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -166,6 +169,13 @@ try {
     Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger -Settings $settings `
         -User $user -Password $password -RunLevel Limited -Force | Out-Null
     Start-ScheduledTask -TaskName $task
+    # Earlier per-user runner tasks would run with your own rights next to the isolated runner.
+    foreach ($legacyTask in @('Werkbank-Runner', 'Runlane-Runner')) {
+        if (Get-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue) {
+            Stop-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue
+            Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false
+        }
+    }
     Write-Host 'Runner task started. Check the connection on the Runners page.'
 } catch {
     if ($previous) {

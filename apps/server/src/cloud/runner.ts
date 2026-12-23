@@ -1,22 +1,24 @@
 /**
- * The executor `cloud-github` (AP 5.4, D-250): a runner inside the server that starts the Werkbank
+ * The executor `cloud-github` (AP 5.4, D-250): a runner inside the server that starts the Runlane
  * workflow of the repository instead of a local agent. It speaks the runner protocol, so queue,
  * limits, budget, cancel and card movement work as for every other run.
  *
- * The GitHub run of a Werkbank run is remembered as `runs.workdir` (its web address), so a restart
+ * The GitHub run of a Runlane run is remembered as `runs.workdir` (its web address), so a restart
  * of the server picks it up again.
  */
-import { createGithubProvider, ProviderError, type RepoRef } from '@werkbank/providers';
+import type { ErrLog } from '../log.ts';
+import { createGithubProvider, ProviderError, type RepoRef } from '@runlane/providers';
 import {
   branchName,
   connectionPair,
+  gitSecret,
   HEARTBEAT_INTERVAL_MS,
   type Connection,
   type Message,
   type WireToRunner,
   type WireToServer,
-} from '@werkbank/runner-core';
-import { restrictionOf } from '@werkbank/runner-core/mcp';
+} from '@runlane/runner-core';
+import { restrictionOf } from '@runlane/runner-core/mcp';
 import {
   executionProfileOf,
   isFinalStatus,
@@ -28,7 +30,7 @@ import {
   type RunEventData,
   type RunResult,
   type RunUsage,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { addComment } from '../board/cards.ts';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
@@ -37,7 +39,13 @@ import { runRepo } from '../new-project/state.ts';
 import { DEFAULT_MAX_COST_USD, DEFAULT_MAX_RUNTIME_MIN } from '../runs/settings.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { executionCurrent } from '../runners/execution.ts';
-import { actionsApi, WORKFLOW_FILE, type ActionsApi, type WorkflowJob } from './actions-api.ts';
+import {
+  actionsApi,
+  LEGACY_WORKFLOW_FILE,
+  WORKFLOW_FILE,
+  type ActionsApi,
+  type WorkflowJob,
+} from './actions-api.ts';
 
 export const CLOUD_EXECUTOR = 'cloud-github';
 export const POLL_MS = 15_000;
@@ -61,7 +69,7 @@ interface Job {
   repo: ProjectRepo | null;
   prompt: string;
   token: string | undefined;
-  /** The run must not have a shell (`werkbank_restrict: no_shell`). */
+  /** The run must not have a shell (`runlane_restrict: no_shell`). */
   noShell: boolean;
   limits: { max_runtime_min: number; max_cost_usd: number | null };
   /** Next event number of the protocol. */
@@ -91,7 +99,7 @@ export class CloudRunner {
   #jobs = new Map<string, Job>();
   #heartbeat: NodeJS.Timeout | null = null;
   #stopped = true;
-  log: (message: string) => void = () => {};
+  log: ErrLog = () => {};
 
   constructor(ctx: AppContext) {
     this.#ctx = ctx;
@@ -206,7 +214,7 @@ export class CloudRunner {
       project,
       repo,
       prompt,
-      token: secrets.WERKBANK_GIT_TOKEN,
+      token: gitSecret(secrets, 'TOKEN'),
       limits,
       seq: 0,
       githubRunId: null,
@@ -240,9 +248,16 @@ export class CloudRunner {
       if (!repo) continue;
       let token: string | undefined;
       try {
-        token = gitService(this.#ctx).runSecrets(repo, run.id).WERKBANK_GIT_TOKEN;
+        token = gitSecret(
+          gitService(this.#ctx).runSecrets(repo, run.id, {
+            runnerKind: 'cloud',
+            tokenProjectId: null,
+            projectId: project.id,
+          }),
+          'TOKEN',
+        );
       } catch (error) {
-        this.log(`Cloud-Lauf ${run.id}: ${(error as Error).message}`);
+        this.log(`Cloud-Lauf ${run.id}`, error);
         continue;
       }
       const last = repos.runEvents.listByRun(run.id, -1).at(-1)?.seq ?? 0;
@@ -327,7 +342,7 @@ export class CloudRunner {
       const early = await this.#dispatch(job, repo, api);
       if (early) return early;
     } else {
-      this.#info(job, 'Werkbank wurde neu gestartet, der Lauf bei GitHub wird weiter beobachtet.');
+      this.#info(job, 'Runlane wurde neu gestartet, der Lauf bei GitHub wird weiter beobachtet.');
     }
     return this.#watch(job, repo, api, fetcher);
   }
@@ -341,7 +356,8 @@ export class CloudRunner {
       );
     }
     if (run.model && !MODEL.test(run.model)) throw new Error('Ungültiger Modellname.');
-    if (!(await api.hasWorkflow(repo))) {
+    const workflowFile = await api.findWorkflow(repo);
+    if (!workflowFile) {
       throw new Error(
         `Im Repository fehlt .github/workflows/${WORKFLOW_FILE} (Anleitung: Einstellungen, Cloud-Ausführung).`,
       );
@@ -350,13 +366,16 @@ export class CloudRunner {
     if (job.card.agent_config.tools?.length) {
       this.#info(job, 'Plugin-Werkzeuge gibt es bei Cloud-Läufen nicht.', 'warn');
     }
-    // The workflow only pushes to werkbank/*.
-    job.branch = card.branch?.startsWith('werkbank/')
-      ? card.branch
-      : branchName(
-          { ...project, defaults: { ...project.defaults, branch_prefix: 'werkbank' } },
-          card,
-        );
+    // A workflow installed before the rename only pushes to werkbank/*; the current one takes both.
+    const prefix = workflowFile === LEGACY_WORKFLOW_FILE ? 'werkbank' : 'runlane';
+    job.branch =
+      card.branch?.startsWith(`${prefix}/`) ||
+      (prefix === 'runlane' && card.branch?.startsWith('werkbank/'))
+        ? card.branch
+        : branchName(
+            { ...project, defaults: { ...project.defaults, branch_prefix: prefix } },
+            card,
+          );
     if (job.cancelled) return { status: 'cancelled' };
 
     const budget = job.limits.max_cost_usd ?? DEFAULT_MAX_COST_USD;
@@ -372,13 +391,15 @@ export class CloudRunner {
       max_budget_usd: String(budget),
       timeout_minutes: String(Math.ceil(job.limits.max_runtime_min)),
     };
-    const started = await api.dispatch(repo, repo.default_branch, inputs).catch((error: Error) => {
-      if (!job.noShell || !/unexpected inputs/i.test(error.message)) throw error;
-      throw new Error(
-        `Dieser Lauf darf keine Shell bekommen, aber .github/workflows/${WORKFLOW_FILE} ist zu alt dafür. ` +
-          'Bitte die aktuelle Vorlage aus den Einstellungen (Cloud-Ausführung) übernehmen.',
-      );
-    });
+    const started = await api
+      .dispatch(repo, repo.default_branch, inputs, workflowFile)
+      .catch((error: Error) => {
+        if (!job.noShell || !/unexpected inputs/i.test(error.message)) throw error;
+        throw new Error(
+          `Dieser Lauf darf keine Shell bekommen, aber .github/workflows/${workflowFile} ist zu alt dafür. ` +
+            'Bitte die aktuelle Vorlage aus den Einstellungen (Cloud-Ausführung) übernehmen.',
+        );
+      });
     job.githubRunId = started.workflow_run_id;
     this.#send({
       type: 'workspace',
@@ -519,7 +540,7 @@ export class CloudRunner {
         head: branch,
         base: repo.default_branch,
         title: `${ref}: ${job.card.title}`,
-        body: `${result.summary}\n\nCloses ${ref}\n\n[Karte in Werkbank](${link})`,
+        body: `${result.summary}\n\nCloses ${ref}\n\n[Karte in Runlane](${link})`,
       });
       return { status: 'succeeded', result: { ...result, pr_url: pr.url }, usage };
     } catch (error) {
@@ -533,7 +554,7 @@ export class CloudRunner {
     }
   }
 
-  /** The `WERKBANK_RESULT:` line of the agent's job; missing if the job never got that far. */
+  /** The `RUNLANE_RESULT:` line (or `WERKBANK_RESULT:` of a workflow from before the rename) of the agent's job; missing if the job never got that far. */
   async #report(
     job: Job,
     repo: ProjectRepo,
@@ -544,7 +565,9 @@ export class CloudRunner {
     if (!agent) return null;
     try {
       const log = await api.jobLog(repo, agent.id);
-      const encoded = [...log.matchAll(/WERKBANK_RESULT:([A-Za-z0-9+/]+=*)/g)].at(-1)?.[1];
+      const encoded = [...log.matchAll(/(?:RUNLANE|WERKBANK)_RESULT:([A-Za-z0-9+/]+=*)/g)].at(
+        -1,
+      )?.[1];
       return encoded ? parseReport(Buffer.from(encoded, 'base64').toString('utf8')) : null;
     } catch (error) {
       this.#info(job, `Ergebnis nicht lesbar: ${(error as Error).message}`, 'warn');

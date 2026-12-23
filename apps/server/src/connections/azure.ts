@@ -1,4 +1,4 @@
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { AppError } from '../errors.ts';
 

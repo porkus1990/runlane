@@ -10,12 +10,13 @@ test('ntfy is configured, saved and the service worker is served', async ({ page
   const section = page.locator('form', { has: page.getByText('Wobei benachrichtigen?') });
   await section.getByLabel('Über ntfy senden').check();
   await section.getByLabel('ntfy-Server').fill('http://localhost:1');
-  await section.getByLabel('Thema').fill('werkbank-e2e');
+  await section.getByLabel('Thema').fill('runlane-e2e');
   await section.getByRole('button', { name: 'Benachrichtigungen speichern' }).click();
   await expect(section.getByText('Gespeichert.', { exact: true })).toBeVisible();
 
+  // A loopback target is refused by the outbound address guard (reported as not allowed).
   await section.getByRole('button', { name: 'Testnachricht senden' }).click();
-  await expect(section.getByText('Der Server ist nicht erreichbar.')).toBeVisible();
+  await expect(section.getByText('Das Ziel ist nicht zulässig.')).toBeVisible();
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );

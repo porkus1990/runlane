@@ -45,7 +45,7 @@ export async function api<T>(
   if (!response.ok) {
     // Load validation only for error bodies. A missing chunk (e.g. after a
     // deployment) must not hide a 401 or turn it into a successful request.
-    const parsed = await import('@werkbank/shared/api')
+    const parsed = await import('@runlane/shared/api')
       .then(({ apiErrorSchema }) => apiErrorSchema.safeParse(data))
       .catch(() => undefined);
     throw new ApiRequestError(

@@ -1,5 +1,5 @@
-import { newId } from '@werkbank/db';
-import { idSchema } from '@werkbank/shared';
+import { newId } from '@runlane/db';
+import { idSchema } from '@runlane/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { actorOf, recheckAccess } from '../auth/guard.ts';

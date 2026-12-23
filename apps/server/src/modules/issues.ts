@@ -1,4 +1,5 @@
 /** Issue mirroring (PLAN 10.3): polling, the GitHub webhook and "sync now". */
+import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { findProject } from '../board/common.ts';
 import { gitService } from '../git/service.ts';
@@ -9,16 +10,23 @@ export const ISSUE_POLL_MS = 5 * 60_000;
 const issues: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const service = issueSyncService(ctx);
-  service.log = (message) => app.log.warn(message);
+  service.log = warnLog(app.log);
   const sync = (filter: SyncFilter = {}) =>
     void service.sync(filter).catch((error: Error) => {
-      app.log.warn(`Issue-Abgleich fehlgeschlagen: ${ctx.redactor.redact(error.message)}`);
+      app.log.warn({ err: error }, 'Issue-Abgleich fehlgeschlagen');
     });
   gitService(ctx).onIssueEvent = (repo) => sync({ repo });
 
-  app.post<{ Params: { id: string } }>('/api/projects/:id/issues/sync', async (request) =>
-    service.sync({ projectId: findProject(ctx, request.params.id).id }),
-  );
+  // Deprecated (SY-6): the generic sync (`/api/projects/:id/sync-links/:link/run`) replaces it. With the engine
+  // (`RUNLANE_ISSUE_SYNC_ENGINE=1`) the route runs the project's `git-issues` links and answers in the old form.
+  // Deprecated (SY-6): the generic sync (`/api/projects/:id/sync-links/:link/run`) replaces it. With the engine
+  // (`RUNLANE_ISSUE_SYNC_ENGINE=1`) the service runs the project's `git-issues` links and answers in the old form.
+  app.post<{ Params: { id: string } }>('/api/projects/:id/issues/sync', async (request, reply) => {
+    const project = findProject(ctx, request.params.id);
+    reply.header('Deprecation', 'true');
+    reply.header('Link', `</api/v1/projects/${project.id}/sync-links>; rel="successor-version"`);
+    return service.sync({ projectId: project.id });
+  });
 
   let timer: NodeJS.Timeout | undefined;
   let unsubscribe = () => {};
@@ -32,11 +40,14 @@ const issues: FastifyPluginAsync = async (app) => {
         queueMicrotask(() => sync({ projectId }));
       },
     });
+    // With the engine its own schedule polls (every five minutes per source).
+    if (ctx.config.issueSyncEngine) return;
     timer = setInterval(() => sync(), ISSUE_POLL_MS);
     timer.unref();
   });
   app.addHook('onClose', async () => {
     clearInterval(timer);
+    service.close();
     unsubscribe();
   });
 };

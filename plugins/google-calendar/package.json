@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/plugin-google-calendar",
+  "name": "@runlane/plugin-google-calendar",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@werkbank/plugin-sdk": "workspace:*",
+    "@runlane/plugin-sdk": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

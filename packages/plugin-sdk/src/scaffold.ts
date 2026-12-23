@@ -18,9 +18,9 @@ export function createPlugin(pluginsDir: string, id: string): string {
     const path = join(target, file);
     writeFileSync(path, readFileSync(path, 'utf8').replace(from, to));
   };
-  rewrite('package.json', /@werkbank\/plugin-template/g, `@werkbank/plugin-${id}`);
-  rewrite('werkbank.plugin.json', /template/g, id);
-  rewrite('werkbank.plugin.json', /"Vorlage"/g, `"${id}"`);
+  rewrite('package.json', /@runlane\/plugin-template/g, `@runlane/plugin-${id}`);
+  rewrite('runlane.plugin.json', /template/g, id);
+  rewrite('runlane.plugin.json', /"Vorlage"/g, `"${id}"`);
   rewrite('src/tools.ts', /template/g, id);
   return target;
 }

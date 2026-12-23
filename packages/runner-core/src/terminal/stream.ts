@@ -4,7 +4,7 @@
  * between two chunks is still seen whole. A secret that the program itself breaks up with other
  * visible characters (boxes, indentation) is not recognised.
  */
-import { REDACTED, type Redactor } from '@werkbank/shared';
+import { REDACTED, type Redactor } from '@runlane/shared';
 
 // CSI, OSC, DCS/PM/APC, then every other escape.
 const ESCAPE =

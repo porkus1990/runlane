@@ -16,10 +16,13 @@
   "contacts": "Connects to",
   "env": "Receives these environment variables",
   "connections": "Uses these connections",
-  "permissions": "Declared permissions",
+  "permissions": "Requested by the plugin, not technically enforced",
+  "codeDigest": "Code checksum",
+  "folder": "Folder",
+  "confirmChange": "Confirm change",
   "tools": "Tools",
   "none": "None",
-  "warning": "The plugin runs with your user's permissions. The plugin declares these permissions and Runlane does not enforce them. Enable only plugins you trust.",
+  "warning": "The plugin runs as a program with this server's permissions, without a container and without file or network restrictions. The requested permissions are information from the plugin and are not technically enforced. The plugin sees only a few environment variables and gets its own working directory. Enable only plugins you trust.",
   "accept": "I reviewed the information and trust this plugin.",
   "effect": {
     "read": "Reads",
@@ -44,13 +47,26 @@
   },
   "problem": {
     "invalid": "Error:",
-    "changed": "Review required:"
+    "changed": "Review required:",
+    "code_changed": "Confirm change: the code changed since it was approved, so the plugin does not start.",
+    "blocked": "Blocked:"
+  },
+  "sources": {
+    "title": "Allowed plugin sources",
+    "open": "No restriction is set: plugins can be installed from any source. Decide where they may come from.",
+    "restrict": "Restrict sources",
+    "npm": "npm packages (one per line: package name, @scope/* or *)",
+    "git": "Git hosts (one per line, e.g. github.com or *.example.org)",
+    "local": "Allow local folders",
+    "save": "Save",
+    "saved": "Saved."
   },
   "errors": {
     "invalid_location": "Invalid location.",
     "fetch_failed": "The plugin could not be loaded.",
     "invalid_manifest": "The manifest is invalid or incompatible with this version of Runlane.",
     "duplicate": "A plugin with this ID already exists.",
+    "source_not_allowed": "This source is not allowed by the allowed plugin sources.",
     "confirmation_outdated": "The plugin changed. Review its information again."
   }
 }

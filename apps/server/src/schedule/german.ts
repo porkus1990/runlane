@@ -3,7 +3,7 @@
  * Every word has to be understood: a sentence with a part that is not covered ("außer feiertags")
  * is rejected instead of silently losing that part.
  */
-import type { Schedule } from '@werkbank/shared';
+import type { Schedule } from '@runlane/shared';
 import { AppError } from '../errors.ts';
 import { wallTime, zonedTime, type WallTime } from './cron.ts';
 

@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
-import { RUN_EVENT_TYPES, type JsonRecord } from '@werkbank/shared';
+import { RUN_EVENT_TYPES, type JsonRecord } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 import { runs } from './runs.ts';
 

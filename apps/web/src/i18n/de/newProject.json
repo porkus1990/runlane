@@ -20,5 +20,5 @@
   "templateRepoHint": "besitzer/name",
   "path": "Ort auf dem Runner",
   "pathHint": "Unter projects_root des Runners; leer: Projektname",
-  "hooksHint": "Projektordner und Nachlauf-Skripte stellst du auf jedem Runner selbst ein, in ~/.config/werkbank/hooks.json (oder WERKBANK_HOOKS_FILE). Der Server kann sie nicht setzen."
+  "hooksHint": "Projektordner und Nachlauf-Skripte stellst du auf jedem Runner selbst ein, in ~/.config/runlane/hooks.json (oder RUNLANE_HOOKS_FILE). Der Server kann sie nicht setzen."
 }

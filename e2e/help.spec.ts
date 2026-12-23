@@ -21,6 +21,8 @@ for (const [device, size] of [
     await page.setViewportSize(size);
     await page.goto('/help');
     const links = page.getByRole('navigation', { name: 'Hilfethemen' }).getByRole('link');
+    // The page is loaded lazily: wait for the list before reading it.
+    await expect(links.nth(5)).toBeVisible();
     const names = await links.allInnerTexts();
     expect(names.length).toBeGreaterThan(5);
     for (const name of names) {

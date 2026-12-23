@@ -69,7 +69,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
   smtpPort = (smtp.address() as AddressInfo).port;
   app = await createTestApp(
-    { WERKBANK_PUBLIC_URL: 'https://werkbank.example.org' },
+    { RUNLANE_PUBLIC_URL: 'https://runlane.example.org' },
     undefined,
     fetcher,
     lookup,
@@ -89,7 +89,7 @@ const settings = (patch: object = {}) => ({
   email: { ...off, host: '', port: 587, security: 'starttls', user: '', from: '', to: '' },
   ...patch,
 });
-const ntfyOn = { enabled: true, url: 'https://ntfy.example.org', topic: 'werkbank-x' };
+const ntfyOn = { enabled: true, url: 'https://ntfy.example.org', topic: 'runlane-x' };
 
 const ecdh = createECDH('prime256v1');
 ecdh.generateKeys();
@@ -149,7 +149,11 @@ describe('outgoing addresses', () => {
 
 describe('settings', () => {
   test('only a browser session may see or change them', async () => {
-    const token = await call('POST', '/api/api-tokens', { name: 't', scopes: ['api:write'] });
+    const token = await call('POST', '/api/api-tokens', {
+      name: 't',
+      scopes: ['api:write'],
+      confirm_global_write: true,
+    });
     const response = await app.inject({
       method: 'PUT',
       url: '/api/notifications',
@@ -215,7 +219,7 @@ describe('sending', () => {
           port: smtpPort,
           security: 'none',
           user: 'me',
-          from: 'werkbank@example.org',
+          from: 'runlane@example.org',
           to: 'owner@example.org',
         },
       }),
@@ -237,10 +241,10 @@ describe('sending', () => {
     expect(ntfy.headers['Authorization']).toBe('Bearer tk_secretsecretsecret');
     expect(ntfy.redirect).toBe('error');
     expect(ntfyMessages()[0]).toMatchObject({
-      topic: 'werkbank-x',
-      click: 'https://werkbank.example.org/settings',
+      topic: 'runlane-x',
+      click: 'https://runlane.example.org/settings',
     });
-    expect(mails.at(-1)).toContain('https://werkbank.example.org/settings');
+    expect(mails.at(-1)).toContain('https://runlane.example.org/settings');
   });
 
   test('an approval request links to the approval and names only the card', async () => {
@@ -255,7 +259,7 @@ describe('sending', () => {
     await notifierOf(app.ctx).idle();
     const [message] = ntfyMessages();
     expect(message.title).toBe('Runlane: Freigabe nötig');
-    expect(message.click).toBe(`https://werkbank.example.org/approvals/${approval.id}`);
+    expect(message.click).toBe(`https://runlane.example.org/approvals/${approval.id}`);
     expect(message.message).toContain('Mail an Max');
     expect(JSON.stringify(message)).not.toMatch(/ghp_a|geheimer|gmail\.send/);
     expect(ntfyMessages()).toHaveLength(1);
@@ -287,6 +291,8 @@ describe('sending', () => {
     publish({ status: 'succeeded', exit_reason: 'answered' });
     publish({ status: 'cancelled' });
     expect(await titles()).toEqual([]);
+    publish({ status: 'cancelled', exit_reason: 'parked_expired' });
+    expect(await titles()).toEqual(['Runlane: Lauf fehlgeschlagen']);
     await call(
       'PUT',
       '/api/notifications',

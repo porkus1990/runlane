@@ -5,11 +5,12 @@ import { storedSentryTarget } from './sentry.ts';
  * Connections and their secrets, available as `app.ctx.connections`. Other parts of the server
  * (GitHub adapter, run service) get a secret with `getSecret` and never touch the vault directly.
  */
-import type { DatabaseHandle, Repositories } from '@werkbank/db';
-import { parseBaseUrl } from '@werkbank/providers';
-import type { Actor, Connection, PublicConnection, Redactor } from '@werkbank/shared';
-import { GRAPH_CONNECTION_TYPE } from '@werkbank/shared';
+import type { DatabaseHandle, Repositories } from '@runlane/db';
+import { parseBaseUrl } from '@runlane/providers';
+import type { Actor, Connection, PublicConnection, Redactor } from '@runlane/shared';
+import { GRAPH_CONNECTION_TYPE } from '@runlane/shared';
 import { AppError, notFound } from '../errors.ts';
+import { MAX_SCOPE_PROJECTS } from '../runs/key-scope.ts';
 import { maskSecret } from '../vault/mask.ts';
 import type { Vault } from '../vault/vault.ts';
 import { checkModels } from './check-models.ts';
@@ -98,7 +99,8 @@ function cleanHosted({ base_url, repository, ...rest }: Record<string, unknown>)
 /** Values that belong to the server are dropped from user input. */
 function cleanConfig(type: string, input: Record<string, unknown>): Record<string, unknown> {
   if (workspaceTypes.includes(type)) return workspaceConfig(type, input);
-  const { last_check: _lastCheck, ...config } = input;
+  const { last_check: _lastCheck, ...raw } = input;
+  const config = cleanRunScope(raw);
   if (type === 'google') {
     const clientId = config['client_id'];
     return { client_id: typeof clientId === 'string' ? clientId.trim() : '' };
@@ -122,6 +124,42 @@ function cleanConfig(type: string, input: Record<string, unknown>): Record<strin
   };
 }
 
+const RUN_SCOPES = ['all', 'none', 'projects'];
+
+/** `use_for_runs` and `run_projects` (HW-3): known values only, a bounded list of project ids. */
+function cleanRunScope(input: Record<string, unknown>): Record<string, unknown> {
+  const { use_for_runs: use, run_projects: projects, ...rest } = input;
+  if (use === undefined && projects === undefined) return rest;
+  if (use !== undefined && (typeof use !== 'string' || !RUN_SCOPES.includes(use))) {
+    throw new AppError(
+      400,
+      'connections.invalid_run_scope',
+      'Die Reichweite für Läufe ist ungültig.',
+    );
+  }
+  if (use !== 'projects') return use === undefined ? rest : { ...rest, use_for_runs: use };
+  const list: unknown = projects;
+  if (
+    !Array.isArray(list) ||
+    list.length > MAX_SCOPE_PROJECTS ||
+    list.some((id) => typeof id !== 'string' || id.length < 1 || id.length > 64)
+  ) {
+    throw new AppError(
+      400,
+      'connections.invalid_run_scope',
+      'Die Reichweite für Läufe ist ungültig.',
+    );
+  }
+  return { ...rest, use_for_runs: use, run_projects: [...new Set(list as string[])] };
+}
+
+/** Changing only who may use the secret does not invalidate the last check. */
+function onlyRunScope(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const strip = ({ use_for_runs: _u, run_projects: _p, last_check: _l, ...rest }: typeof a) => rest;
+  const sorted = (o: Record<string, unknown>) => JSON.stringify(Object.entries(o).sort());
+  return sorted(strip(a)) === sorted(strip(b));
+}
+
 function assertStorable(type: string, secret: string | undefined): void {
   if (type === GRAPH_CONNECTION_TYPE) throw notFound();
   if (type === 'stripe' && secret !== undefined) stripeSecret(secret);
@@ -130,7 +168,7 @@ function assertStorable(type: string, secret: string | undefined): void {
     throw new AppError(
       400,
       'connections.claude_token',
-      'Abo-Token von claude.ai speichert Werkbank nicht. Nutze einen API-Schlüssel oder melde Claude Code auf dem Runner an.',
+      'Abo-Token von claude.ai speichert Runlane nicht. Nutze einen API-Schlüssel oder melde Claude Code auf dem Runner an.',
     );
   }
 }
@@ -317,7 +355,9 @@ export function createConnectionService({
         );
       }
       // A new token or other settings make the last check meaningless.
-      const stale = secret !== undefined || config !== undefined;
+      const stale =
+        secret !== undefined ||
+        (config !== undefined && !onlyRunScope(cleanConfig(current.type, config), current.config));
       const updated = db.transaction(() => {
         let secret_ref = current.secret_ref;
         if (secret !== undefined) {

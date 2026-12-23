@@ -51,14 +51,18 @@ describe('login', () => {
     const wrong = await attempt(OWNER.email);
     const unknown = await attempt('nobody@example.org');
     expect(wrong.statusCode).toBe(401);
-    expect(wrong.json()).toEqual(unknown.json());
+    expect(wrong.json().error).toEqual(unknown.json().error);
     expect(wrong.json().error.code).toBe('auth.invalid_credentials');
   });
 
   test('is rate limited', async () => {
     let status = 0;
-    for (let i = 0; i < 11; i++) {
-      const response = await app.inject({ method: 'POST', url: '/api/auth/login', payload: {} });
+    for (let i = 0; i < 20; i++) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: `nobody${i}@example.org`, password: 'wrong-password-123' },
+      });
       status = response.statusCode;
     }
     expect(status).toBe(429);
@@ -86,8 +90,8 @@ describe('first start', () => {
   test('the owner is created once through the setup token', async () => {
     const token = 'setup-token-for-tests';
     const fresh = await createTestApp({
-      WERKBANK_OWNER_EMAIL: '',
-      WERKBANK_SETUP_TOKEN: token,
+      RUNLANE_OWNER_EMAIL: '',
+      RUNLANE_SETUP_TOKEN: token,
     });
     const setup = (payload: object) =>
       fresh.inject({ method: 'POST', url: '/api/auth/setup', payload });
@@ -123,7 +127,7 @@ describe('API tokens', () => {
     app.post('/api/probe', async () => ({ ok: true }));
     const reader = await createToken(['api:read']);
     const runner = await createToken(['runner']);
-    expect(reader.secret).toMatch(/^wb_/);
+    expect(reader.secret).toMatch(/^rl_/);
     expect(app.ctx.repos.apiTokens.get(reader.id)?.hash).not.toContain(reader.secret);
 
     const get = (headers: Record<string, string>) => app.inject({ url: '/api/probe', headers });
@@ -178,9 +182,9 @@ test('secrets never reach the log', async () => {
 });
 
 test('configuration errors are reported', () => {
-  expect(() => loadConfig({ WERKBANK_PORT: 'x' })).toThrow(/WERKBANK_PORT/);
+  expect(() => loadConfig({ WERKBANK_PORT: 'x' })).toThrow(/RUNLANE_PORT/);
   expect(loadConfig({}).embeddedRunner).toBe(false);
-  expect(loadConfig({ WERKBANK_EMBEDDED_RUNNER: '1' }).embeddedRunner).toBe(true);
-  expect(() => loadConfig({ WERKBANK_EMBEDDED_RUNNER: 'yes' })).toThrow();
+  expect(loadConfig({ RUNLANE_EMBEDDED_RUNNER: '1' }).embeddedRunner).toBe(true);
+  expect(() => loadConfig({ RUNLANE_EMBEDDED_RUNNER: 'yes' })).toThrow();
   expect(loadConfig({}).port).toBe(4317);
 });

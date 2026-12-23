@@ -4,9 +4,13 @@
  */
 import { isAbsolute } from 'node:path';
 import { z } from 'zod';
-import { createRepositories, sortKeyBetween } from '@werkbank/db';
-import { callHash } from '@werkbank/mcp-gateway';
-import { NEW_PROJECT_KEY, type NewProjectMarker } from '@werkbank/runner-core';
+import { createRepositories, sortKeyBetween } from '@runlane/db';
+import { callHash } from '@runlane/mcp-gateway';
+import {
+  LEGACY_NEW_PROJECT_KEY,
+  NEW_PROJECT_KEY,
+  type NewProjectMarker,
+} from '@runlane/runner-core';
 import {
   DEFAULT_COLUMNS,
   type Actor,
@@ -14,8 +18,8 @@ import {
   type Card,
   type JsonRecord,
   type Project,
-} from '@werkbank/shared';
-import type { PromptInput } from '@werkbank/prompts';
+} from '@runlane/shared';
+import type { PromptInput } from '@runlane/prompts';
 import { addComment, createCard } from '../board/cards.ts';
 import type { AppContext } from '../context.ts';
 import { gitService } from '../git/service.ts';
@@ -196,7 +200,7 @@ export function newProjectMarker(ctx: AppContext, card: Card): JsonRecord {
     path: state.path,
     empty: !state.from_template && !state.done,
   };
-  return { [NEW_PROJECT_KEY]: marker };
+  return { [NEW_PROJECT_KEY]: marker, [LEGACY_NEW_PROJECT_KEY]: marker };
 }
 
 export function newProjectPrompt(ctx: AppContext, card: Card): PromptInput['newProject'] {

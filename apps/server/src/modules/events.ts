@@ -1,5 +1,5 @@
 /** Live updates as server-sent events. Every event is a `message` with a `ServerEvent` as data. */
-import { visible } from '../auth/access.ts';
+import { projectFor, visible } from '../auth/access.ts';
 import { currentAuth } from '../auth/guard.ts';
 import type { FastifyPluginAsync } from 'fastify';
 
@@ -26,10 +26,24 @@ const events: FastifyPluginAsync = async (app) => {
     }, HEARTBEAT_MS);
     const unsubscribe = app.ctx.events.subscribe({
       send: (event) => {
-        if (visible(app.ctx, active(), event.project_id))
-          response.write(`data: ${JSON.stringify(event)}\n\n`);
+        // Access is checked again for every event: the account may have lost it meanwhile.
+        const auth = active();
+        if (!auth || !visible(app.ctx, auth, event.project_id)) return;
+        const data = event.data as { project?: { id: string; defaults: object } } | null;
+        const shown = data?.project
+          ? {
+              ...event,
+              data: { ...data, project: projectFor(app.ctx, auth, data.project) },
+            }
+          : event;
+        response.write(`data: ${JSON.stringify(shown)}\n\n`);
       },
-      close: () => response.end(),
+      close: () => {
+        // Final event so that clients reconnect to the next instance instead of reporting an error.
+        if (response.writableEnded) return;
+        response.write('event: shutdown\ndata: {}\n\n');
+        response.end();
+      },
     });
     const release = app.ctx.live.watch(request.auth!, app.ctx, () => response.end());
     response.on('close', () => {

@@ -50,6 +50,13 @@
       "when": 1797955550996,
       "tag": "0006_plan_handoffs",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798045465758,
+      "tag": "0007_shared_schema",
+      "breakpoints": true
     }
   ]
 }

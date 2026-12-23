@@ -4,12 +4,13 @@ import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
-import Fastify, { type FastifyInstance } from 'fastify';
-import { createRepositories, type DatabaseHandle } from '@werkbank/db';
-import { createRedactor } from '@werkbank/shared';
+import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
+import { createRepositories, type DatabaseHandle } from '@runlane/db';
+import { createRedactor } from '@runlane/shared';
 import { SESSION_COOKIE } from './auth/session.ts';
 import { LiveAccess } from './auth/live.ts';
 import { guard, recheckAccess } from './auth/guard.ts';
+import { createHttpMetrics } from './metrics/http.ts';
 import { ensureOwner } from './auth/owner.ts';
 import type { Config } from './config.ts';
 import { createConnectionService } from './connections/service.ts';
@@ -17,10 +18,35 @@ import type { AppContext } from './context.ts';
 import { errorBody, errorHandler } from './errors.ts';
 import { EventHub } from './events.ts';
 import { registerModules } from './modules/index.ts';
+import { markDeprecated, rewriteVersionedUrl } from './api-version.ts';
+import type { RouteEntry } from './openapi/build.ts';
+import { genReqId } from './request-id.ts';
+import { createLoginGuard } from './auth/login-guard.ts';
+import { createAuthPending } from './auth/pending.ts';
+import { warnMissingProxyConfig } from './auth/proxy-warning.ts';
+import { createPinnedFetch } from '@runlane/providers';
 import { systemLookup, type Lookup } from './notify/safe-url.ts';
 import './types.ts';
 import { openKeySource } from './vault/keys.ts';
 import { createVault } from './vault/vault.ts';
+
+/** Browser features the web app does not use (checked: no camera, microphone, location, payment). */
+const PERMISSIONS_POLICY = [
+  'camera',
+  'microphone',
+  'geolocation',
+  'payment',
+  'usb',
+  'serial',
+  'bluetooth',
+  'midi',
+  'display-capture',
+  'accelerometer',
+  'gyroscope',
+  'magnetometer',
+]
+  .map((feature) => `${feature}=()`)
+  .join(', ');
 
 export interface AppOptions {
   config: Config;
@@ -31,15 +57,23 @@ export interface AppOptions {
   fetcher?: typeof fetch;
   /** DNS lookup for checking outgoing addresses; tests pass a fake. */
   lookup?: Lookup;
+  /** Called for every registered route; tests use it to enumerate the routes (see route-matrix.test.ts). */
+  onRoute?: (route: RouteOptions) => void;
 }
 
 export async function buildApp({
   config,
   db,
   logStream,
-  fetcher = fetch,
+  fetcher: injectedFetcher,
   lookup = systemLookup,
+  onRoute,
 }: AppOptions): Promise<FastifyInstance> {
+  // Production: every outgoing call is bound to the address that was checked (HS-7). Git servers
+  // and ntfy may be internal (D-200); push services must be public.
+  const fetcher = injectedFetcher ?? createPinnedFetch({ allowInternal: true, resolve: lookup });
+  const pushFetcher =
+    injectedFetcher ?? createPinnedFetch({ allowInternal: false, resolve: lookup });
   const redactor = createRedactor();
   if (config.oidc) redactor.addSecret(config.oidc.secret);
   if (config.metricsToken) redactor.addSecret(config.metricsToken);
@@ -63,10 +97,29 @@ export async function buildApp({
       hooks: { streamWrite: redactor.redact },
       ...(logStream ? { stream: logStream } : {}),
     },
-    forceCloseConnections: true,
+    // The id is chosen by `genReqId` (validated), never taken blindly from the header.
+    requestIdHeader: false,
+    // `/api/v1/...` is routed as `/api/...` (api-version.ts); the guard sees one route table.
+    rewriteUrl: (req) => rewriteVersionedUrl(req.url ?? ''),
+    genReqId,
+    // Idle keep-alive connections are closed on shutdown; streams get a closing event first and
+    // anything still open after the shutdown limit is cut by `lifecycle.ts`.
+    forceCloseConnections: 'idle',
     // Rate limits count per client, not per proxy.
     trustProxy: config.trustProxy,
   });
+
+  const routeTable: RouteEntry[] = [];
+  app.decorate('routeTable', routeTable);
+  app.addHook('onRoute', (route) => {
+    for (const method of [route.method].flat())
+      routeTable.push({
+        method,
+        url: route.url,
+        config: (route.config ?? {}) as RouteEntry['config'],
+      });
+  });
+  if (onRoute) app.addHook('onRoute', onRoute);
 
   const repos = createRepositories(db);
   const keys = openKeySource({
@@ -75,6 +128,11 @@ export async function buildApp({
     hasSecrets: repos.secrets.list().length > 0,
     warn: (message) => app.log.warn(message),
   });
+  if (keys.kind === 'file' && !config.requireExternalKey) {
+    app.log.warn(
+      'Der Tresor-Schlüssel liegt neben der Datenbank (master.key). Für Betrieb mit höherem Schutzbedarf RUNLANE_MASTER_KEY oder RUNLANE_MASTER_KEY_FILE setzen und RUNLANE_REQUIRE_EXTERNAL_KEY=1 verwenden.',
+    );
+  }
   for (const { key } of keys.keys()) redactor.addSecret(key.toString('base64'));
   const vault = createVault(repos, keys, redactor);
 
@@ -83,9 +141,12 @@ export async function buildApp({
     db,
     repos,
     live: new LiveAccess(),
+    loginGuard: createLoginGuard(repos, keys.keys()[0]!.key),
+    authPending: createAuthPending(repos, keys.keys()[0]!.key),
     events: new EventHub(),
     redactor,
     fetcher,
+    pushFetcher,
     lookup,
     connections: createConnectionService({
       db,
@@ -103,17 +164,42 @@ export async function buildApp({
 
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+  warnMissingProxyConfig(app, config.trustProxy);
   await app.register(websocket);
 
+  const httpMetrics = createHttpMetrics();
+  app.decorate('httpMetrics', httpMetrics);
+  app.addHook('onResponse', async (request, reply) => {
+    // The route pattern (never the concrete path) keeps the label set small and free of ids.
+    httpMetrics.observe(
+      request.method,
+      request.routeOptions?.url,
+      reply.statusCode,
+      reply.elapsedTime / 1000,
+    );
+  });
+  app.addHook('onClose', async () => httpMetrics.close());
   app.addHook('onRequest', async (request) => guard(ctx, request));
   app.addHook('preHandler', async (request) => recheckAccess(ctx, request));
-  app.addHook('onSend', async (_request, reply) => {
+  // Only over https: browsers ignore it on http, and the header must not promise TLS that is absent.
+  const hsts = config.publicUrl.startsWith('https:');
+  app.addHook('onSend', async (request, reply) => {
+    reply.header('X-Request-Id', request.id);
+    markDeprecated(request, reply);
+    // `style-src 'unsafe-inline'` stays on purpose (DECISIONS E-14): @xterm/xterm creates <style>
+    // elements at runtime, which a nonce cannot cover without patching the library. Scripts stay
+    // strict ('self' only), so style injection cannot turn into script execution.
     if (!reply.hasHeader('Content-Security-Policy'))
       reply.header(
         'Content-Security-Policy',
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; frame-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
       );
     reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('Cross-Origin-Opener-Policy', 'same-origin');
+    reply.header('Cross-Origin-Resource-Policy', 'same-origin');
+    // No feature of the web app needs these; the plugin frame is sandboxed and gets none either.
+    reply.header('Permissions-Policy', PERMISSIONS_POLICY);
+    if (hsts) reply.header('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     if (!reply.hasHeader('X-Frame-Options')) reply.header('X-Frame-Options', 'DENY');
     reply.header('Referrer-Policy', 'no-referrer');
   });
@@ -156,7 +242,9 @@ export async function buildApp({
     if (hasWeb && isPage && request.headers.accept?.includes('text/html')) {
       return reply.sendFile('index.html');
     }
-    return reply.status(404).send(errorBody('common.not_found', 'Nicht gefunden.'));
+    return reply
+      .status(404)
+      .send(errorBody('common.not_found', 'Nicht gefunden.', undefined, request.id));
   });
 
   await ensureOwner(ctx, app.log);

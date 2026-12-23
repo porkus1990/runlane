@@ -16,6 +16,8 @@ export function Dialog({
   titleIcon,
   heading,
   footer,
+  role,
+  describedBy,
   children,
 }: {
   title: string;
@@ -28,6 +30,10 @@ export function Dialog({
   /** Extra content next to the title. */
   heading?: ReactNode;
   footer?: ReactNode;
+  /** `alertdialog` for confirmations of destructive actions. */
+  role?: 'alertdialog';
+  /** Id of the element that describes the dialog. */
+  describedBy?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -50,8 +56,10 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
+      role={role}
       aria-labelledby={accessibleTitle ? undefined : titleId}
       aria-label={accessibleTitle}
+      aria-describedby={describedBy}
       tabIndex={-1}
       // A second Escape without any other input closes a dialog natively, without `cancel`.
       onKeyDown={(event) => {

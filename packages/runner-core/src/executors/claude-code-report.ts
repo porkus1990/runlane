@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
 const MAX_TEXT = 32 * 1024;
 
 export const DENY_MESSAGE =
-  'Werkbank: Niemand kann diese Rückfrage beantworten, der Aufruf ist abgelehnt.';
+  'Runlane: Niemand kann diese Rückfrage beantworten, der Aufruf ist abgelehnt.';
 
 async function report(eventsFile: string): Promise<void> {
   let input = '';
@@ -38,7 +38,7 @@ async function report(eventsFile: string): Promise<void> {
 // A failing report must not block the agent (only exit code 2 would).
 export async function runReport(eventsFile: string): Promise<void> {
   await report(eventsFile).catch((error: unknown) => {
-    process.stderr.write(`Werkbank: Ereignis nicht gemeldet: ${String(error)}\n`);
+    process.stderr.write(`Runlane: Ereignis nicht gemeldet: ${String(error)}\n`);
     process.exitCode = 1;
   });
 }

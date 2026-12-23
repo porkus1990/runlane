@@ -1,5 +1,5 @@
 import { index, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { COMMENT_KINDS } from '@werkbank/shared';
+import { COMMENT_KINDS } from '@runlane/shared';
 import { cards } from './cards.ts';
 import { baseColumns } from './common.ts';
 

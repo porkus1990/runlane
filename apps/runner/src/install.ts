@@ -1,5 +1,5 @@
 /**
- * `werkbank runner install`: a systemd user unit for Linux and WSL (PLAN 13, AP 6.2).
+ * `runlane runner install`: a systemd user unit for Linux and WSL (PLAN 13, AP 6.2).
  * Unit syntax: systemd.service(5), systemd.exec(5), systemd.syntax(7).
  */
 import { execFileSync } from 'node:child_process';
@@ -18,8 +18,10 @@ import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { websocketUrl } from '@werkbank/runner-core/transport';
-import { parseCli } from './cli.ts';
+import { readEnv, readSecretEnv } from '@runlane/runner-core/env-alias';
+import { preferExisting } from '@runlane/runner-core/legacy-path';
+import { websocketUrl } from '@runlane/runner-core/transport';
+import { defaultRunnerData, parseCli } from './cli.ts';
 import { assertPrivatePath, below, runnerAccount } from './account.ts';
 import { readCredential, readPending, writePrivate } from './credentials.ts';
 import {
@@ -30,7 +32,17 @@ import {
   type Credential,
 } from './pairing.ts';
 
-export const UNIT_NAME = 'werkbank-runner.service';
+export const UNIT_NAME = 'runlane-runner.service';
+/** Unit of the Werkbank era; replaced by `UNIT_NAME` on the next install (HR-2). */
+export const LEGACY_UNIT_NAME = 'werkbank-runner.service';
+const LEGACY_CONFIG_FILES = [
+  'token',
+  'env',
+  'server',
+  'credential',
+  'credential-previous',
+  'pairing-pending',
+];
 
 export interface InstallDeps {
   env: Record<string, string | undefined>;
@@ -63,7 +75,7 @@ export function renderUnit(options: {
   envFile: string;
   managed?: boolean;
 }): string {
-  return `# Von „werkbank runner install“ erzeugt; wird beim nächsten Aufruf überschrieben.
+  return `# Von „runlane runner install“ erzeugt; wird beim nächsten Aufruf überschrieben.
 [Unit]
 Description=Runlane Runner
 # Gibt nach fünf schnellen Abbrüchen auf (z. B. Token abgelehnt).
@@ -74,7 +86,7 @@ StartLimitBurst=5
 ExecStart=${options.command.map(word).join(' ')}
 # git, gh, claude und andere Werkzeuge: der PATH der Installation.
 Environment=${quote(`PATH=${options.path}`)}
-# Optional, eigene Variablen (z. B. CLAUDE_CONFIG_DIR, WERKBANK_GIT_TOKEN).
+# Optional, eigene Variablen (z. B. CLAUDE_CONFIG_DIR, RUNLANE_GIT_TOKEN).
 EnvironmentFile=-${options.envFile.replace(/%/g, '%%')}
 ${options.managed ? 'NoNewPrivileges=true\nUMask=0077\nLimitCORE=0\n' : ''}Restart=on-failure
 RestartSec=30
@@ -130,12 +142,13 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     throw new Error('Auf macOS die Runner-Einrichtung aus dem Solo-Paket öffnen.');
   if (argv.some((a) => a === '--token' || a.startsWith('--token='))) {
     throw new Error(
-      '--token gibt es bei „install“ nicht (Prozessliste). WERKBANK_RUNNER_TOKEN setzen oder eingeben.',
+      '--token gibt es bei „install“ nicht (Prozessliste). RUNLANE_RUNNER_TOKEN setzen oder eingeben.',
     );
   }
   const start = !argv.includes('--no-start');
   const rePair = argv.includes('--re-pair');
-  const manual = argv.includes('--manual-token') || !!env.WERKBANK_RUNNER_TOKEN;
+  const envToken = readSecretEnv(env, 'RUNNER_TOKEN')?.trim();
+  const manual = argv.includes('--manual-token') || !!envToken;
   if (rePair && manual) throw new Error('--re-pair und --manual-token schließen sich aus.');
   const verified = desktop ? (deps.checkAccount ?? runnerAccount)(deps.home) : undefined;
   const home = verified?.home ?? deps.home;
@@ -148,15 +161,15 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
       ),
     ],
     {
-      WERKBANK_SERVER: env.WERKBANK_SERVER,
-      WERKBANK_RUNNER_DATA:
-        (desktop ? undefined : env.WERKBANK_RUNNER_DATA) ?? join(home, '.werkbank-runner'),
-      WERKBANK_RUNNER_TOKEN: 'unused',
+      RUNLANE_SERVER: readEnv(env, 'SERVER'),
+      RUNLANE_RUNNER_DATA:
+        (desktop ? undefined : readEnv(env, 'RUNNER_DATA')) ?? defaultRunnerData(home),
+      RUNLANE_RUNNER_TOKEN: 'unused',
     },
   );
   if (!options) {
     log(
-      'Verwendung: werkbank runner install --server <url> [--no-start] [--re-pair | --manual-token]',
+      'Verwendung: runlane runner install --server <url> [--no-start] [--re-pair | --manual-token]',
     );
     return;
   }
@@ -167,7 +180,8 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     return !desktop && value && isAbsolute(value) ? value : join(home, fallback);
   };
   const config = xdg('XDG_CONFIG_HOME', '.config');
-  const configDir = join(config, 'werkbank-runner');
+  const configDir = join(config, 'runlane-runner');
+  const legacyConfigDir = join(config, 'werkbank-runner');
   const tokenFile = join(configDir, 'token');
   const credentialFile = join(configDir, 'credential');
   const pendingFile = join(configDir, 'pairing-pending');
@@ -175,8 +189,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   const serverFile = join(configDir, 'server');
   const unitDir = join(config, 'systemd', 'user');
   const unitFile = join(unitDir, UNIT_NAME);
-
-  const managed = !manual && (rePair || existsSync(credentialFile) || !existsSync(tokenFile));
+  const legacyUnitFile = join(unitDir, LEGACY_UNIT_NAME);
   const server = secureOrigin(options.server);
   const account = verified ?? (deps.checkAccount ?? runnerAccount)(home);
   if (
@@ -188,9 +201,22 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   assertPrivatePath(account.home, options.dataDir, { mayBeAbsent: true });
   mkdirSync(options.dataDir, { mode: 0o700, recursive: true });
   assertPrivatePath(account.home, configDir, { mayBeAbsent: true });
+  // Access of the Werkbank era is taken over once, into a new folder only: a later `unpair` must not
+  // be undone by copying the old files again. The old folder stays as it is.
+  const takeOver = !existsSync(configDir) && existsSync(legacyConfigDir);
   mkdirSync(configDir, { recursive: true, mode: 0o700 });
+  if (takeOver) {
+    assertPrivatePath(account.home, legacyConfigDir);
+    for (const name of LEGACY_CONFIG_FILES) {
+      const from = join(legacyConfigDir, name);
+      if (!existsSync(from)) continue;
+      copyFileSync(from, join(configDir, name));
+      chmodSync(join(configDir, name), 0o600);
+    }
+  }
   if (!desktop) assertPrivatePath(account.home, unitDir, { mayBeAbsent: true });
-  let token = env.WERKBANK_RUNNER_TOKEN?.trim();
+  const managed = !manual && (rePair || existsSync(credentialFile) || !existsSync(tokenFile));
+  let token = envToken;
   let credential: Credential | null = null;
   if (managed) {
     credential = readCredential(credentialFile);
@@ -215,10 +241,10 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
 
   let program = resolve(deps.program);
   if (!desktop && program.endsWith('.mjs')) {
-    const target = join(xdg('XDG_DATA_HOME', '.local/share'), 'werkbank-runner');
+    const target = join(xdg('XDG_DATA_HOME', '.local/share'), 'runlane-runner');
     assertPrivatePath(home, target, { mayBeAbsent: true });
     mkdirSync(target, { recursive: true });
-    const copy = join(target, 'werkbank-runner.mjs');
+    const copy = join(target, 'runlane-runner.mjs');
     if (copy !== program) {
       copyFileSync(program, `${copy}.tmp`);
       renameSync(`${copy}.tmp`, copy);
@@ -302,6 +328,7 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
   }
   if (desktop) return;
   log(`Dienst: ${unitFile}`);
+  const hadLegacyUnit = existsSync(legacyUnitFile);
 
   if (!start) {
     log('Starten: systemctl --user daemon-reload');
@@ -309,6 +336,16 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
     return;
   }
   try {
+    // Two runners with the same token would fight over the work: the old service goes.
+    if (hadLegacyUnit) {
+      try {
+        deps.systemctl(['disable', '--now', LEGACY_UNIT_NAME]);
+      } catch {
+        // Already stopped or never enabled.
+      }
+      rmSync(legacyUnitFile, { force: true });
+      log(`Alter Dienst ${LEGACY_UNIT_NAME} entfernt.`);
+    }
     deps.systemctl(['daemon-reload']);
     deps.systemctl(['enable', UNIT_NAME]);
     // `restart` also picks up a new program or new options on a second install.
@@ -324,10 +361,14 @@ export async function runInstall(argv: string[], deps = defaultDeps()): Promise<
 
 export async function runUnpair(deps = defaultDeps()): Promise<void> {
   const config = deps.env.XDG_CONFIG_HOME;
-  const dir = join(
-    config && isAbsolute(config) ? config : join(deps.home, '.config'),
-    'werkbank-runner',
-  );
+  const base = config && isAbsolute(config) ? config : join(deps.home, '.config');
+  // An access of the Werkbank era that was never installed again is revoked where it lies.
+  const dir = preferExisting(join(base, 'runlane-runner'), join(base, 'werkbank-runner'));
+  const unitDir = join(base, 'systemd', 'user');
+  const unitName =
+    !existsSync(join(unitDir, UNIT_NAME)) && existsSync(join(unitDir, LEGACY_UNIT_NAME))
+      ? LEGACY_UNIT_NAME
+      : UNIT_NAME;
   const credentialFile = join(dir, 'credential');
   const pendingFile = join(dir, 'pairing-pending');
   const previousFile = join(dir, 'credential-previous');
@@ -356,6 +397,6 @@ export async function runUnpair(deps = defaultDeps()): Promise<void> {
     ...(manual ? [tokenFile, serverFile] : []),
   ])
     rmSync(file, { force: true });
-  deps.systemctl(['disable', '--now', UNIT_NAME]);
+  deps.systemctl(['disable', '--now', unitName]);
   deps.log('Runner-Zugang widerrufen und Dienst angehalten.');
 }

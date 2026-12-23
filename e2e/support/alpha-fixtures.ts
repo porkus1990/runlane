@@ -33,7 +33,7 @@ export async function prepareAlphaPage(
 ) {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ colorScheme: theme });
-  await page.addInitScript((value) => localStorage.setItem('werkbank.language', value), language);
+  await page.addInitScript((value) => localStorage.setItem('runlane.language', value), language);
 }
 
 export async function expectAlphaLayout(page: Page, language: 'de' | 'en') {

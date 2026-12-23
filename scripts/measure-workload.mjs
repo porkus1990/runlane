@@ -17,16 +17,16 @@ const pct = (xs, p) => ms([...xs].sort((a, b) => a - b)[Math.ceil(p * xs.length)
 async function scenario(numProjects, size) {
   const root = mkdtempSync(join(tmpdir(), 'runlane-architecture-'));
   const config = loadConfig({
-    WERKBANK_DATA: root,
-    WERKBANK_LOG_LEVEL: 'silent',
-    WERKBANK_MASTER_KEY: randomBytes(32).toString('base64'),
-    WERKBANK_OWNER_EMAIL: OWNER.email,
-    WERKBANK_OWNER_PASSWORD: OWNER.password,
-    WERKBANK_BACKUP: '0',
-    WERKBANK_EMBEDDED_RUNNER: '0',
-    WERKBANK_WEB_DIST: join(root, 'absent'),
+    RUNLANE_DATA: root,
+    RUNLANE_LOG_LEVEL: 'silent',
+    RUNLANE_MASTER_KEY: randomBytes(32).toString('base64'),
+    RUNLANE_OWNER_EMAIL: OWNER.email,
+    RUNLANE_OWNER_PASSWORD: OWNER.password,
+    RUNLANE_BACKUP: '0',
+    RUNLANE_EMBEDDED_RUNNER: '0',
+    RUNLANE_WEB_DIST: join(root, 'absent'),
   });
-  const db = openDatabase(join(root, 'werkbank.db'));
+  const db = openDatabase(join(root, 'runlane.db'));
   const app = await buildApp({
     config,
     db,

@@ -18,6 +18,8 @@ import { isPractice } from '../lib/practice.ts';
 import { countQuery, overviewQuery } from '../board/workspace.ts';
 import { useLiveBoard } from '../board/live.ts';
 import { navigation } from './pages.ts';
+import { AccessRevokedNotice } from '../components/AccessRevokedNotice.tsx';
+import { ConnectionBanner } from '../components/ConnectionBanner.tsx';
 
 const symbols: Record<string, string> = {
   '/': 'LayoutDashboard',
@@ -253,6 +255,8 @@ export function Layout() {
               )}
             </div>
           </header>
+          <ConnectionBanner />
+          <AccessRevokedNotice />
           <main className={detail || primary.some((e) => e.path === path) ? '' : 'editor'}>
             <Notice.Provider value={setNotice}>
               <Outlet />

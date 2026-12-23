@@ -10,13 +10,16 @@ permissions:
   contents: read
 
 jobs:
+  # Static checks and build. Unit tests and browser tests run in their own jobs at the same time.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history: the commit address check reads every commit.
           fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -28,31 +31,95 @@ jobs:
       - run: pnpm audit --prod --audit-level high
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
+      - name: Workflow guard (SHA pins, permissions, no pull_request_target)
+        run: |
+          node scripts/check-workflows.mjs --self-test
+          node scripts/check-workflows.mjs
+      - name: Release preflight self-test
+        run: node scripts/release-check.mjs --self-test
+      - name: Production dependency licenses (allow list, exceptions need a reason)
+        run: |
+          node scripts/check-licenses.mjs --self-test
+          pnpm check:licenses
       - name: Check offline evidence, package verification and isolated release rules
         run: |
           node --test scripts/*.test.mjs deploy/enterprise/*.test.mjs deploy/solo/*.test.mjs deploy/preview/*.test.mjs
           node scripts/check-readme-media.mjs
       - run: pnpm build
-      - run: deploy/enterprise/check-backup.sh
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm e2e
+      - name: Web bundle size budget
+        run: pnpm check:bundle
+      - name: Encrypted backup, signature and restore round trip
+        run: |
+          gpg --version | head -n 1
+          deploy/enterprise/check-backup.sh
 
-  docker:
+  unit:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Tests with coverage (thresholds in vitest.config.ts)
+        run: pnpm test:coverage
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            coverage/lcov.info
+            coverage/coverage-summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The Playwright web server command builds before it starts.
+      - run: pnpm e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Release to upgrade from: a git tag or commit. Empty means the newest v* tag, else the Alpha 1 commit.
+      UPGRADE_FROM_REF: ${{ vars.UPGRADE_FROM_REF }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history and tags: the upgrade rehearsal builds the previous release from its git ref.
+          fetch-depth: 0
+          persist-credentials: false
       - name: Image bauen und starten (wartet auf den Healthcheck)
         run: docker compose up --build --detach --wait --wait-timeout 120
       - name: Health und Weboberfläche prüfen
         run: |
           curl -fsS http://127.0.0.1:4317/health
           curl -fsS -H 'Accept: text/html' http://127.0.0.1:4317/ | grep -qi '<!doctype html'
-          docker compose exec -T werkbank sh -c 'test "$(id -u)" != 0 && git --version'
+          docker compose exec -T runlane sh -c 'test "$(id -u)" != 0 && git --version'
+      - name: Hardened start (read-only root, tmpfs, limits, anonymous /ready shows only the status)
+        run: deploy/enterprise/check-hardened.sh
       - name: Verify the runtime plugin installer as an unprivileged user
         run: |
-          docker run --rm -i werkbank:local node --input-type=module - <<'JS'
+          docker run --rm -i runlane:local node --input-type=module - <<'JS'
           import assert from 'node:assert/strict';
           import { readFileSync } from 'node:fs';
           import { fetchPlugin } from './apps/server/src/plugins/sources.ts';
@@ -62,14 +129,14 @@ jobs:
       - name: Isolated one-shot worker
         run: |
           docker build --target worker --tag runlane:local-worker .
-          RUNLANE_SERVER_IMAGE=werkbank:local deploy/enterprise/check-worker.sh
+          RUNLANE_SERVER_IMAGE=runlane:local deploy/enterprise/check-worker.sh
       - name: Compose-Variante und Caddyfile prüfen
         run: |
-          WERKBANK_DOMAIN=localhost docker compose -f docker-compose.vps.yml config --quiet
-          docker run --rm -e WERKBANK_DOMAIN=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          RUNLANE_DOMAIN=localhost docker compose -f docker-compose.vps.yml config --quiet
+          docker run --rm -e RUNLANE_DOMAIN=localhost -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: werkbank:local
+          image-ref: runlane:local
           scanners: vuln,secret
           severity: HIGH,CRITICAL
           ignore-unfixed: true
@@ -81,16 +148,8 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
-      - name: Check out the published Alpha 1 source for the upgrade rehearsal
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 093719ec86f719cea67a30dad2e13a2dd44c8d30
-          path: prior
-          persist-credentials: false
-      - name: Migrate a disposable Alpha 1 volume and test recovery after an abrupt restart
-        run: |
-          docker build --tag runlane:prior-alpha prior
-          RUNLANE_PRIOR_IMAGE=runlane:prior-alpha RUNLANE_SERVER_IMAGE=werkbank:local deploy/enterprise/check-upgrade.sh
+      - name: Migrate a disposable volume of the previous release (UPGRADE_FROM_REF) and test recovery after an abrupt restart
+        run: RUNLANE_SERVER_IMAGE=runlane:local deploy/enterprise/check-upgrade.sh
       - if: always()
         run: docker compose down --volumes
 
@@ -102,6 +161,8 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           languages: javascript-typescript
@@ -112,6 +173,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs

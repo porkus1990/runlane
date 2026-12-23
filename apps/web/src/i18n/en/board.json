@@ -12,6 +12,7 @@
     "no_done": "Add a Done column without an automatic run trigger.",
     "slug_taken": "This project key is already in use.",
     "project_not_archived": "Archive the project before deleting it.",
+    "confirm_mismatch": "Enter the project key to confirm.",
     "unknown_connection": "This connection does not exist.",
     "repo_exists": "This repository is already linked to the project.",
     "unknown_column": "This column does not belong to the project.",
@@ -20,7 +21,9 @@
     "invalid_neighbor": "The board changed. Move the card again.",
     "card_archived": "The card is archived. Restore it first.",
     "invalid_dependency": "A card can only wait for cards in the same project.",
-    "dependency_cycle": "This would create a circular dependency."
+    "dependency_cycle": "This would create a circular dependency.",
+    "limit_exceeded": "This setting is outside the project limits. A lead can change it.",
+    "invalid_cursor": "The page cursor is invalid."
   },
   "back": "Projects",
   "paused": "Automation paused",
@@ -86,7 +89,9 @@
     "settings": "Edit column “{{name}}”",
     "drag": "Move column “{{name}}”",
     "expand": "Expand column “{{name}}”",
-    "starts": "Starts a run"
+    "starts": "Starts a run",
+    "more": "Show {{count}} more ({{hidden}} left)",
+    "shown": "{{shown}} of {{total}} cards shown"
   },
   "trigger": {
     "none": "Do nothing",

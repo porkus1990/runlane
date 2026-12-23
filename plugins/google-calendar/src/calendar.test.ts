@@ -2,8 +2,8 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
-import { loadManifest, toolId } from '@werkbank/plugin-sdk';
-import { connectPlugin } from '@werkbank/plugin-sdk/testing';
+import { loadManifest, toolId } from '@runlane/plugin-sdk';
+import { connectPlugin } from '@runlane/plugin-sdk/testing';
 import { createCalendarClient } from './calendar.ts';
 import { calendarPlugin } from './tools.ts';
 

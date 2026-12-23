@@ -1,7 +1,20 @@
 import { cardComments } from '../schema/card-comments.ts';
-import { sql, and, asc, count, desc, eq, inArray, like, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
-import type { CardKind, CardPriority, ColumnRole } from '@werkbank/shared';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNotNull,
+  like,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import type { CardKind, CardPriority, ColumnRole } from '@runlane/shared';
 import { generateKeyBetween } from 'fractional-indexing';
 import type { Db } from '../database.ts';
 import { cards } from '../schema/cards.ts';
@@ -10,6 +23,7 @@ import { cardEvents } from '../schema/card-events.ts';
 import { columns } from '../schema/columns.ts';
 import { projects } from '../schema/projects.ts';
 import { crud } from './crud.ts';
+import { likeAny } from './like.ts';
 
 export type NewCard = Omit<typeof cards.$inferInsert, 'number' | 'sort'> & { sort?: string };
 
@@ -24,6 +38,22 @@ export interface CardFilter {
   assignee?: string | undefined;
   /** `undefined` returns archived and active cards. */
   archived?: boolean | undefined;
+}
+
+/** A card search with search text, labels, visibility and a keyset cursor. */
+export interface CardPageFilter extends CardFilter {
+  /** Cards need all of these labels. */
+  labels?: readonly string[] | undefined;
+  /** Substring of reference, title or text. */
+  q?: string | undefined;
+  /** Projects the caller may see; `null` means all of them, an empty list none. */
+  visible_projects?: readonly string[] | null | undefined;
+  /** Leaves out cards of archived projects. */
+  skip_archived_projects?: boolean | undefined;
+  /** Last row of the previous page (order is `sort`, then `id`). */
+  after?: { sort: string; id: string } | undefined;
+  /** Without a limit all matching cards are returned. */
+  limit?: number | undefined;
 }
 
 export function cardRepository(db: Db) {
@@ -123,6 +153,7 @@ export function cardRepository(db: Db) {
           labels: cards.labels,
           assignee: cards.assignee,
           depends_on: cards.depends_on,
+          external_ref: cards.external_ref,
           schedule: sql<number>`${cards.schedule} is not null`,
           pr: sql<{
             number: number;
@@ -168,6 +199,13 @@ export function cardRepository(db: Db) {
         and(eq(cards.project_id, projectId), eq(cards.archived, archived)),
         asc(cards.sort),
       ),
+    /** Active cards that carry a schedule (the scheduler needs only these, not every card). */
+    listScheduled: () =>
+      base.list(
+        and(eq(cards.archived, false), isNotNull(cards.schedule)),
+        asc(cards.sort),
+        asc(cards.id),
+      ),
     search(filter: CardFilter) {
       const where: SQL[] = [];
       if (filter.project_id) where.push(eq(cards.project_id, filter.project_id));
@@ -186,6 +224,60 @@ export function cardRepository(db: Db) {
       } else if (filter.assignee) where.push(eq(cards.assignee, filter.assignee));
       if (filter.archived !== undefined) where.push(eq(cards.archived, filter.archived));
       return base.list(and(...where), asc(cards.sort), asc(cards.id));
+    },
+    /** Like `search`, plus text, labels, visibility and paging, all in SQL. Rows carry the project slug. */
+    page(filter: CardPageFilter) {
+      if (filter.visible_projects && filter.visible_projects.length === 0)
+        return { rows: [], more: false };
+      const where: (SQL | undefined)[] = [
+        filter.project_id ? eq(cards.project_id, filter.project_id) : undefined,
+        filter.column_id ? eq(cards.column_id, filter.column_id) : undefined,
+        filter.role
+          ? inArray(
+              cards.column_id,
+              db.select({ id: columns.id }).from(columns).where(eq(columns.role, filter.role)),
+            )
+          : undefined,
+        filter.kind ? eq(cards.kind, filter.kind) : undefined,
+        filter.priority ? eq(cards.priority, filter.priority) : undefined,
+        filter.assignee === 'user' || filter.assignee === 'agent'
+          ? like(cards.assignee, `${filter.assignee}:%`)
+          : filter.assignee
+            ? eq(cards.assignee, filter.assignee)
+            : undefined,
+        filter.archived !== undefined ? eq(cards.archived, filter.archived) : undefined,
+        filter.visible_projects
+          ? inArray(cards.project_id, [...filter.visible_projects])
+          : undefined,
+        filter.skip_archived_projects ? eq(projects.archived, false) : undefined,
+        filter.after
+          ? or(
+              gt(cards.sort, filter.after.sort),
+              and(eq(cards.sort, filter.after.sort), gt(cards.id, filter.after.id)),
+            )
+          : undefined,
+        ...(filter.labels ?? []).map(
+          (label) => sql`EXISTS (SELECT 1 FROM json_each(${cards.labels}) WHERE value = ${label})`,
+        ),
+      ];
+      if (filter.q)
+        where.push(
+          sql`(${likeAny(
+            filter.q,
+            sql`upper(${projects.slug}) || '-' || ${cards.number}`,
+            sql`${cards.title}`,
+            sql`${cards.body}`,
+          )})`,
+        );
+      const query = db
+        .select({ card: cards, slug: projects.slug })
+        .from(cards)
+        .innerJoin(projects, eq(projects.id, cards.project_id))
+        .where(and(...where))
+        .orderBy(asc(cards.sort), asc(cards.id));
+      if (filter.limit === undefined) return { rows: query.all(), more: false };
+      const found = query.limit(filter.limit + 1).all();
+      return { rows: found.slice(0, filter.limit), more: found.length > filter.limit };
     },
     findByNumber: (projectId: string, number: number) =>
       base.findOne(and(eq(cards.project_id, projectId), eq(cards.number, number))),

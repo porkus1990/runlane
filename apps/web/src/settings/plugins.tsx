@@ -48,6 +48,22 @@ function Details({ plugin }: { plugin: PluginDescription }) {
           </dd>
         </div>
       )}
+      {plugin.resolved_location && (
+        <div>
+          <dt className="font-medium">{t('folder')}</dt>
+          <dd className="break-all">
+            <code>{plugin.resolved_location}</code>
+          </dd>
+        </div>
+      )}
+      {plugin.code_digest && (
+        <div>
+          <dt className="font-medium">{t('codeDigest')}</dt>
+          <dd className="break-all">
+            <code>{plugin.code_digest}</code>
+          </dd>
+        </div>
+      )}
       <div>
         <dt className="font-medium">{t('permissions')}</dt>
         <dd>{plugin.permissions.length > 0 ? plugin.permissions.join(', ') : t('none')}</dd>
@@ -93,8 +109,9 @@ export function Entry({ plugin }: { plugin: PluginView }) {
       }
       if (kind === 'remove') return api(path, { method: 'DELETE' });
       if (kind === 'disable') return api(`${path}/disable`, { method: 'POST' });
-      const { digest, permissions } = plugin.description!;
-      return api(`${path}/enable`, { method: 'POST', body: { digest, permissions } });
+      const { digest, permissions, code_digest } = plugin.description!;
+      const body = { digest, permissions, ...(code_digest ? { code_digest } : {}) };
+      return api(`${path}/enable`, { method: 'POST', body });
     },
     onSettled: done,
   });
@@ -117,7 +134,8 @@ export function Entry({ plugin }: { plugin: PluginView }) {
       </div>
       {plugin.problem && (
         <p role="alert" className="text-sm text-danger">
-          {t(`problem.${plugin.problem.code}`)} {plugin.problem.message}
+          {t(`problem.${plugin.problem.code}`)}
+          {plugin.problem.code === 'code_changed' ? '' : ` ${plugin.problem.message}`}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
@@ -126,7 +144,7 @@ export function Entry({ plugin }: { plugin: PluginView }) {
         )}
         {plugin.installed && !active && description && (
           <Button onClick={() => setOpen(!open)} aria-expanded={open}>
-            {t('review')}
+            {plugin.problem?.code === 'code_changed' ? t('confirmChange') : t('review')}
           </Button>
         )}
         {active && (
@@ -162,7 +180,7 @@ export function Entry({ plugin }: { plugin: PluginView }) {
             disabled={!accepted || action.isPending}
             onClick={() => action.mutate('enable')}
           >
-            {t('enable')}
+            {plugin.problem?.code === 'code_changed' ? t('confirmChange') : t('enable')}
           </Button>
         </div>
       )}
@@ -227,6 +245,112 @@ function AddPlugin() {
   );
 }
 
+interface SourcePolicy {
+  npm: string[];
+  git_hosts: string[];
+  local_path: boolean;
+}
+
+const lines = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+/** The owner's list of allowed sources; without it every source is allowed. */
+function Sources() {
+  const { t } = useTranslation('plugins');
+  const queryClient = useQueryClient();
+  const policy = useQuery({
+    queryKey: ['plugin-sources'],
+    queryFn: () => api<{ policy: SourcePolicy | null }>('/plugins/sources'),
+  });
+  const [draft, setDraft] = useState<{ npm: string; git: string; local: boolean } | null>(null);
+  const save = useMutation({
+    mutationFn: (next: SourcePolicy | null) =>
+      api('/plugins/sources', { method: 'PUT', body: { policy: next } }),
+    onSuccess: async () => {
+      setDraft(null);
+      await queryClient.invalidateQueries({ queryKey: ['plugin-sources'] });
+      await queryClient.invalidateQueries(pluginsQuery);
+    },
+  });
+  if (!policy.data) return null;
+  const current = policy.data.policy;
+  const form = draft ?? {
+    npm: (current?.npm ?? []).join('\n'),
+    git: (current?.git_hosts ?? []).join('\n'),
+    local: current?.local_path ?? true,
+  };
+  const restricted = current !== null || draft !== null;
+  return (
+    <section
+      aria-labelledby="plugin-sources"
+      className="flex flex-col gap-2 border-t border-border pt-3"
+    >
+      <h3 id="plugin-sources" className="font-medium">
+        {t('sources.title')}
+      </h3>
+      {!restricted && <p className="text-sm text-warning">{t('sources.open')}</p>}
+      {!restricted && (
+        <Button
+          className="self-start"
+          variant="secondary"
+          onClick={() => setDraft({ npm: '', git: '', local: false })}
+        >
+          {t('sources.restrict')}
+        </Button>
+      )}
+      {restricted && (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            save.mutate({
+              npm: lines(form.npm),
+              git_hosts: lines(form.git),
+              local_path: form.local,
+            });
+          }}
+        >
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            {t('sources.npm')}
+            <textarea
+              className="min-h-20 rounded-control border border-border bg-bg p-2 font-mono"
+              value={form.npm}
+              onChange={(event) => setDraft({ ...form, npm: event.target.value })}
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            {t('sources.git')}
+            <textarea
+              className="min-h-20 rounded-control border border-border bg-bg p-2 font-mono"
+              value={form.git}
+              onChange={(event) => setDraft({ ...form, git: event.target.value })}
+            />
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={form.local}
+              onChange={(event) => setDraft({ ...form, local: event.target.checked })}
+            />
+            {t('sources.local')}
+          </label>
+          <Button type="submit" className="self-start" disabled={save.isPending}>
+            {t('sources.save')}
+          </Button>
+        </form>
+      )}
+      {save.error && (
+        <p role="alert" className="text-sm text-danger">
+          {errorText(t, save.error)}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function Plugins() {
   const { t } = useTranslation('plugins');
   const plugins = useQuery({
@@ -245,6 +369,7 @@ function Plugins() {
       </ul>
       {plugins.data.plugins.length === 0 && <p className="text-muted">{t('empty')}</p>}
       <AddPlugin />
+      <Sources />
     </>
   );
 }

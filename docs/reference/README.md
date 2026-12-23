@@ -11,7 +11,7 @@ Die [aktuelle Live-Auswertung](../abnahme-live.md) und die [38 Messreihen](live-
 Der [Bericht zur Übung](../abnahme-praxis.md) und die [Tabelle mit allen Zuständen](praxis-states.csv) trennen den Übungsbereich vom angemeldeten Betrieb. In der installierten App führt `/practice/` in die lokale Übung. Für diese Prüfung kommen die Beispieldaten aus der Anwendung selbst. Der Test bricht bei einem externen Aufruf oder einer Anfrage an `/api/` ab. Das HTML dient als unabhängige Vorlage.
 
 ```sh
-pnpm --filter @werkbank/web build
+pnpm --filter @runlane/web build
 node scripts/reference-states.mjs test-results/practice/reference
 node scripts/compare-states.mjs docs/reference/Runlane.html test-results/practice --practice
 node scripts/report-states.mjs test-results/practice/reference test-results/practice/galerie.html test-results/practice
@@ -24,7 +24,7 @@ Der letzte Befehl erzeugt eine offline nutzbare HTML-Datei mit den eingebetteten
 Zuerst die Abhängigkeiten installieren und die Web-App bauen. Die Vergleiche laufen ohne Anmeldedaten und ohne externen Netzwerkzugriff. Für ein lokal installiertes Chromium kann `CHROMIUM_PATH` gesetzt werden.
 
 ```sh
-pnpm --filter @werkbank/web build
+pnpm --filter @runlane/web build
 node scripts/compare-workspace.mjs
 python3 scripts/compare-reference-pdf.py
 node scripts/reference-states.mjs test-results/visual/reference

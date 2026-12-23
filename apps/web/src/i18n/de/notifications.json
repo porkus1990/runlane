@@ -1,6 +1,6 @@
 {
   "title": "Benachrichtigungen",
-  "intro": "Meldet sich, wenn etwas auf dich wartet, fertig ist oder fehlschlägt. Die Nachricht nennt nur Karte und Titel. Links zeigen auf {{url}} (einstellbar mit WERKBANK_PUBLIC_URL).",
+  "intro": "Meldet sich, wenn etwas auf dich wartet, fertig ist oder fehlschlägt. Die Nachricht nennt nur Karte und Titel. Links zeigen auf {{url}} (einstellbar mit RUNLANE_PUBLIC_URL).",
   "events": {
     "title": "Wobei benachrichtigen?",
     "waiting": "Wartet auf Freigabe oder Rückfrage",
@@ -49,13 +49,56 @@
     "ok": "gesendet",
     "none": "Noch kein Weg eingerichtet."
   },
-  "channel": { "push": "Push", "ntfy": "ntfy", "email": "E-Mail" },
+  "channel": {
+    "push": "Push",
+    "ntfy": "ntfy",
+    "email": "E-Mail"
+  },
   "errors": {
     "invalid_url": "Die Server-Adresse muss mit https:// beginnen (http:// nur für localhost).",
     "no_topic": "Für ntfy fehlt das Thema.",
     "email_incomplete": "Für E-Mail fehlen Server, Absender oder Empfänger.",
     "secret_needed": "Für einen neuen Server müssen Token bzw. Passwort neu eingegeben werden.",
     "invalid_endpoint": "Die Adresse des Push-Dienstes ist nicht zulässig.",
-    "too_many_devices": "Zu viele Geräte angemeldet."
+    "too_many_devices": "Zu viele Geräte angemeldet.",
+    "not_retryable": "Nur nicht zugestellte Nachrichten lassen sich erneut versuchen."
+  },
+  "delivery": {
+    "title": "Zustellung",
+    "hint": "Nachrichten, die nicht ankommen, werden mehrfach wiederholt (30 Sekunden bis 6 Stunden Abstand). Dieses Protokoll enthält keine Nachrichtentexte.",
+    "sent": "Gesendet (24 Std.)",
+    "failed": "Fehlgeschlagen (24 Std.)",
+    "pending": "Wartet auf Wiederholung",
+    "none": "Keine Zustellprobleme.",
+    "retry": "Erneut versuchen",
+    "retried": "Wird erneut versucht.",
+    "status": {
+      "pending": "wartet",
+      "sent": "gesendet",
+      "failed": "abgelehnt",
+      "dead": "aufgegeben"
+    },
+    "kind": {
+      "approval": "Freigabe",
+      "expiring": "Ablaufwarnung",
+      "question": "Rückfrage",
+      "done": "Lauf fertig",
+      "failed": "Lauf fehlgeschlagen",
+      "alert": "Betriebsmeldung"
+    },
+    "code": {
+      "network": "Server nicht erreichbar",
+      "http_429": "Zu viele Anfragen (HTTP 429)",
+      "http_5xx": "Serverfehler des Dienstes (HTTP 5xx)",
+      "http_4xx": "Vom Dienst abgelehnt (HTTP 4xx)",
+      "blocked_target": "Zieladresse nicht zulässig",
+      "invalid_target": "Zieladresse ungültig",
+      "not_configured": "Kanal nicht vollständig eingerichtet",
+      "smtp_temporary": "Mailserver vorübergehend nicht erreichbar",
+      "smtp_permanent": "Mailserver lehnt ab",
+      "target_gone": "Karte nicht mehr vorhanden",
+      "internal": "Interner Fehler"
+    },
+    "attempts": "Versuche: {{count}}"
   }
 }

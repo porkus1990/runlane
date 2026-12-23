@@ -7,6 +7,20 @@
 - A card can pick its repository from the project. The runner reports tools it cannot find; only the required tools of the project are binding.
 - Checklists keep the keyboard focus when an item is ticked.
 - Browser tests run in three parallel parts with `make e2e-parallel`. Commits need a GitHub noreply address.
+- Sync with other systems: sources (Git issues, board files in Git, connectors as plugins) deliver boards that are synced with projects per link, read-only or two-way, with mapping, conflict list, dry run and webhooks. Nothing starts by itself and nothing is overwritten silently. Issue sync can be moved to the new engine with `RUNLANE_ISSUE_SYNC_ENGINE=1` (default off). See [Sync](sync/README.md).
+- No double execution: assignments carry an epoch, a runner without a server connection stops its agents itself, reports are kept in `outbox.jsonl` until acknowledged. Orphaned agent processes are ended at start and worktrees are locked against parallel runs. **Update runners before the server** ([note](upgrade.md#update-runners-before-the-server)).
+- Runner: minimum free space and optional quota, clean-up of old worktrees and mirrors, optional limits for agent processes, "cancelled" only once the process group is gone.
+- Cost, tokens and turns: the server stops running runs that exceed a limit, plus project budget and limits per project. Waiting runs expire after 14 days. Queue by priority and round-robin across projects, bounded retry of temporary failures.
+- Accounts: password rules and reset link, protection against failed logins, idle timeout and session list, removing, anonymising and exporting members, optional four-eyes rule, additional OIDC checks.
+- Tokens and keys: new API tokens expire, rate limit per token, global write access only with the owner's confirmation; keys can be restricted to projects; secrets from files (`<NAME>_FILE`).
+- One-time workers: one token per run, `worker.sh` reads it from a file (`RUNLANE_WORKER_TOKEN_FILE`) instead of standard input, requires an image pinned by digest, network rules with an example proxy, time limit and clean-up script.
+- Plugins start with a sanitised environment and a code checksum; confirm already enabled plugins once. Allowed sources can be restricted.
+- Hardened containers (read-only, resource limits), `GET /ready`, orderly shutdown, downgrade protection. `backup.sh` requires `RUNLANE_SIGNING_KEY`, `restore-check.sh` requires `RUNLANE_VERIFY_KEY`.
+- Browser and network: HSTS and further security headers, origin check against `RUNLANE_PUBLIC_URL` and `RUNLANE_ALLOWED_ORIGINS` (add further addresses there), outgoing calls bound to the checked IP.
+- Operations: retention periods, delivery log for notifications, more metrics and alerts, request id in logs, paged lists, large boards, load test, overlap rule for schedules.
+- API under `/api/v1` with an OpenAPI contract; `/api/...` stays as a deprecated alias. `GET /api/runs` and `/api/cards` are paged.
+- Rename Werkbank → Runlane: `RUNLANE_*`, `@runlane/*`, Compose service `runlane`, `runlane-runner.mjs`. Old names stay valid for a transition; your own `docker-compose.override.yml` has to be adjusted ([rename](rename.md#existing-compose-installation)).
+- CI: licence, bundle and coverage checks, upgrade test; unit and browser tests run as separate jobs at the same time. Release workflow prepared (nothing published yet).
 
 ## 0.1.0-alpha.3 · Local candidate
 

@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/plugin-personal-cockpit",
+  "name": "@runlane/plugin-personal-cockpit",
   "version": "1.0.0",
   "private": true,
   "type": "module",

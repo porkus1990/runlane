@@ -1,8 +1,8 @@
 /** Findings of the security review (AP 6.7, `docs/sicherheit.md`). */
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { buildPrompt } from '@werkbank/prompts';
-import type { Column, ProjectDefaults } from '@werkbank/shared';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { buildPrompt } from '@runlane/prompts';
+import type { Column, ProjectDefaults } from '@runlane/shared';
 import { hashToken, randomToken } from './auth/tokens.ts';
 import { loadConfig } from './config.ts';
 import { runService } from './runs/service.ts';
@@ -30,7 +30,11 @@ beforeEach(async () => {
   app = await createTestApp();
   cookies = await loginOwner(app);
   token = (
-    await asOwner('POST', '/api/api-tokens', { name: 'script', scopes: ['api:write'] })
+    await asOwner('POST', '/api/api-tokens', {
+      name: 'script',
+      scopes: ['api:write'],
+      confirm_global_write: true,
+    })
   ).json().secret;
   columns = (await asOwner('POST', '/api/projects', { slug: 'demo', name: 'Demo' })).json().columns;
 });
@@ -191,24 +195,31 @@ test('agent settings are merged, so two quick changes both survive', async () =>
 });
 
 describe('rate limits behind a proxy', () => {
-  /** Ten failed logins of one client; returns the status of the next one of another client. */
+  /** Sixteen failed logins of one client (changing e-mails, so the address counter decides); returns the status of the next one of another client. */
   async function other(env: Record<string, string>): Promise<number> {
+    // Frozen clock: slow password hashing must not let the delay run out during the test.
+    vi.useFakeTimers({ toFake: ['Date'] });
     const proxied = await createTestApp(env);
+    let n = 0;
     const login = (client: string, password: string) =>
       proxied.inject({
         method: 'POST',
         url: '/api/auth/login',
         headers: { 'x-forwarded-for': client },
-        payload: { email: OWNER.email, password },
+        payload: {
+          email: password === OWNER.password ? OWNER.email : `x${n++}@example.org`,
+          password,
+        },
       });
-    for (let i = 0; i < 10; i++) await login('203.0.113.1', 'wrong-password-123');
+    for (let i = 0; i < 16; i++) await login('203.0.113.1', 'wrong-password-123');
     const status = (await login('203.0.113.2', OWNER.password)).statusCode;
     await proxied.close();
+    vi.useRealTimers();
     return status;
   }
 
   test('count per client with a trusted proxy', async () => {
-    expect(await other({ WERKBANK_TRUST_PROXY: 'loopback' })).toBe(200);
+    expect(await other({ RUNLANE_TRUST_PROXY: 'loopback' })).toBe(200);
   });
 
   test('ignore the header without one', async () => {
@@ -216,9 +227,9 @@ describe('rate limits behind a proxy', () => {
   });
 
   test('settings that trust everybody or are ignored are refused', () => {
-    expect(() => loadConfig({ WERKBANK_TRUST_PROXY: 'true' })).toThrow();
-    expect(() => loadConfig({ WERKBANK_TRUST_PROXY: '1' })).toThrow();
-    expect(loadConfig({ WERKBANK_TRUST_PROXY: '10.0.0.0/8, 127.0.0.1' }).trustProxy).toBeTruthy();
+    expect(() => loadConfig({ RUNLANE_TRUST_PROXY: 'true' })).toThrow();
+    expect(() => loadConfig({ RUNLANE_TRUST_PROXY: '1' })).toThrow();
+    expect(loadConfig({ RUNLANE_TRUST_PROXY: '10.0.0.0/8, 127.0.0.1' }).trustProxy).toBeTruthy();
     expect(loadConfig({}).trustProxy).toBe(false);
   });
 });

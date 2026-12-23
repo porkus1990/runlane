@@ -1,10 +1,9 @@
 /** Projects and their repositories (PLAN 5.2). */
-import { permissions, visible } from '../auth/access.ts';
+import { permissions, projectFor, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
-import { sqliteProjectData } from '@werkbank/db/project-data';
-import { projectCreateSchema, type Project } from '@werkbank/shared';
-import { actorOf, assertOwnerChange } from '../auth/guard.ts';
-import { z } from 'zod';
+import { sqliteProjectData } from '@runlane/db/project-data';
+import { projectCreateSchema, projectLimitsSchema, type Project } from '@runlane/shared';
+import { actorOf, assertOwnerChange, type Auth } from '../auth/guard.ts';
 import { cardRef, apiCards, findProject, sortFor } from '../board/common.ts';
 import {
   positionSchema,
@@ -14,8 +13,10 @@ import {
   repoUpdateSchema,
   toArchived,
 } from '../board/schemas.ts';
+import { z } from 'zod';
 import { AppError, notFound, parse } from '../errors.ts';
 import { runService } from '../runs/service.ts';
+import { deleteProject } from '../privacy/projects.ts';
 
 /** The part of the project defaults an API token may not change. */
 const guarded = (defaults: Project['defaults']) => [
@@ -46,8 +47,8 @@ const projects: FastifyPluginAsync = async (app) => {
     events.publish({ type, project_id, data });
   const publishProject = (type: string, project: Project) => publish(type, project.id, { project });
 
-  const details = (project: Project) => ({
-    project,
+  const details = (project: Project, auth: Auth | null) => ({
+    project: projectFor(ctx, auth, project),
     columns: repos.columns.listByProject(project.id),
     repos: repos.projectRepos.listByProject(project.id),
   });
@@ -62,6 +63,7 @@ const projects: FastifyPluginAsync = async (app) => {
           (p) =>
             visible(ctx, request.auth, p.id) && (archived === undefined || p.archived === archived),
         )
+        .map((p) => projectFor(ctx, request.auth, p))
         .map((p) => ({
           ...p,
           ...permissions(ctx, request.auth, p.id),
@@ -81,10 +83,12 @@ const projects: FastifyPluginAsync = async (app) => {
     const project = await projectData.createWithBoard(input, actorOf(request));
     if (!project) throw slugTaken();
     publishProject('project.created', project);
-    return reply.status(201).send(details(project));
+    return reply.status(201).send(details(project, request.auth));
   });
 
-  app.get<Id>('/api/projects/:id', async (request) => details(findProject(ctx, request.params.id)));
+  app.get<Id>('/api/projects/:id', async (request) =>
+    details(findProject(ctx, request.params.id), request.auth),
+  );
 
   /** Everything the board page needs in one request. */
   app.get<Id>('/api/projects/:id/board', async (request) => {
@@ -101,7 +105,7 @@ const projects: FastifyPluginAsync = async (app) => {
       const rows = repos.cards.board(project.id, offset, limit + 1);
       return {
         ...permissions(ctx, request.auth, project.id),
-        ...details(project),
+        ...details(project, request.auth),
         cards: rows.slice(0, limit).map((row) => ({
           ...row,
           project_id: project.id,
@@ -114,7 +118,7 @@ const projects: FastifyPluginAsync = async (app) => {
     const cards = repos.cards.search({ project_id: project.id, archived: false });
     return {
       ...permissions(ctx, request.auth, project.id),
-      ...details(project),
+      ...details(project, request.auth),
       cards: apiCards(ctx, cards),
     };
   });
@@ -123,12 +127,27 @@ const projects: FastifyPluginAsync = async (app) => {
     const patch = parse(projectPatchSchema, request.body);
     const project = findProject(ctx, request.params.id);
     if (patch.defaults) {
+      // A caller who is not shown the commands cannot erase them by sending the rest back.
+      if (!permissions(ctx, request.auth, project.id).permissions.manage) {
+        for (const key of ['test_command', 'setup_command'] as const) {
+          if (!(key in patch.defaults) && project.defaults[key] !== undefined) {
+            patch.defaults[key] = project.defaults[key];
+          }
+        }
+      }
       assertOwnerChange(request, guarded(project.defaults), guarded(patch.defaults));
+      // The bounds change through `PUT .../limits`; a form that does not know them keeps them.
+      if (!('limits' in patch.defaults) && project.defaults.limits) {
+        patch.defaults.limits = project.defaults.limits;
+      }
+      // Four eyes changes only through its own route (HS-12), by a session of lead or owner.
+      if (project.defaults.four_eyes === undefined) delete patch.defaults.four_eyes;
+      else patch.defaults.four_eyes = project.defaults.four_eyes;
     }
     if (patch.slug && patch.slug !== project.slug && repos.projects.findBySlug(patch.slug)) {
       throw slugTaken();
     }
-    if (Object.keys(patch).length === 0) return { project };
+    if (Object.keys(patch).length === 0) return { project: projectFor(ctx, request.auth, project) };
     const updated = repos.projects.update(project.id, patch as Partial<Project>)!;
     if (
       (project.defaults.require_pr_checks !== false) !==
@@ -166,7 +185,46 @@ const projects: FastifyPluginAsync = async (app) => {
       runService(ctx).executionPolicyChanged(project.id);
     }
     publishProject('project.updated', updated);
-    return { project: updated };
+    return { project: projectFor(ctx, request.auth, updated) };
+  });
+
+  /**
+   * Upper bounds for the card settings of developers (HS-5). Lead and owner set them; this narrow
+   * route exists so that the lead does not need the broader project settings route. The whole
+   * object is replaced; an empty object removes the bounds.
+   */
+  app.put<Id>('/api/projects/:id/limits', async (request) => {
+    const limits = parse(projectLimitsSchema.strict(), request.body);
+    const project = findProject(ctx, request.params.id);
+    const { limits: _old, ...rest } = project.defaults;
+    const defaults = Object.keys(limits).length > 0 ? { ...rest, limits } : rest;
+    const updated = repos.projects.update(project.id, { defaults })!;
+    repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'project.limits_updated',
+      target: project.id,
+      details: { limits },
+    });
+    publishProject('project.updated', updated);
+    return { project: projectFor(ctx, request.auth, updated) };
+  });
+
+  /** Four-eyes switch (HS-12): lead and owner, browser session only; the change is audited. */
+  app.put<Id>('/api/projects/:id/four-eyes', { config: { sessionOnly: true } }, async (request) => {
+    const { enabled } = parse(z.strictObject({ enabled: z.boolean() }), request.body);
+    const project = findProject(ctx, request.params.id);
+    const { four_eyes: _old, ...rest } = project.defaults;
+    const updated = repos.projects.update(project.id, {
+      defaults: enabled ? { ...rest, four_eyes: true } : rest,
+    })!;
+    repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'project.four_eyes_updated',
+      target: project.id,
+      details: { enabled },
+    });
+    publishProject('project.updated', updated);
+    return { project: projectFor(ctx, request.auth, updated) };
   });
 
   app.post<Id>('/api/projects/:id/move', async (request) => {
@@ -175,23 +233,23 @@ const projects: FastifyPluginAsync = async (app) => {
     const siblings = repos.projects.listSorted().filter((p) => p.id !== project.id);
     const updated = repos.projects.update(project.id, { sort: sortFor(siblings, position) })!;
     publishProject('project.updated', updated);
-    return { project: updated };
+    return { project: projectFor(ctx, request.auth, updated) };
   });
 
-  // Removes all cards, comments and runs: only for archived projects and never with an API token.
-  app.delete<Id>('/api/projects/:id', { config: { sessionOnly: true } }, async (request, reply) => {
+  // Erases the project with everything that belongs to it, also files on the embedded runner
+  // (HD-2b). Only the logged-in owner, never an API token, and only with the project key as
+  // confirmation.
+  app.delete<Id>('/api/projects/:id', { config: { ownerOnly: true } }, async (request, reply) => {
+    const { confirm } = parse(z.object({ confirm: z.string().optional() }), request.body);
     const project = findProject(ctx, request.params.id);
-    if (!project.archived) {
-      throw new AppError(409, 'board.project_not_archived', 'Archiviere das Projekt zuerst.');
+    if (confirm !== project.slug) {
+      throw new AppError(
+        400,
+        'board.confirm_mismatch',
+        'Zur Bestätigung das Kürzel des Projekts angeben.',
+      );
     }
-    const bound = repos.apiTokens.list().filter((t) => t.project_id === project.id);
-    repos.projects.delete(project.id);
-    for (const token of bound) ctx.live.revoke('token', token.id);
-    repos.auditLog.create({
-      actor: actorOf(request),
-      action: 'project.deleted',
-      target: project.id,
-    });
+    await deleteProject(ctx, project, actorOf(request));
     publish('project.deleted', project.id, { id: project.id });
     return reply.status(204).send();
   });

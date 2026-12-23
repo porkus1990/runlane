@@ -1,4 +1,4 @@
-import { idSchema, type Actor } from '@werkbank/shared';
+import { idSchema, type Actor } from '@runlane/shared';
 import { z } from 'zod';
 import { findCard } from '../board/common.ts';
 import {

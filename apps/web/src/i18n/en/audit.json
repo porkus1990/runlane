@@ -1,5 +1,11 @@
 {
   "title": "Audit log",
   "show": "Show recent entries",
-  "empty": "No entries yet."
+  "empty": "No entries yet.",
+  "actor": "Actor (e.g. user:… or token:…)",
+  "action": "Action (prefix, e.g. token.)",
+  "from": "From",
+  "to": "To",
+  "apply": "Filter",
+  "more": "Load more"
 }

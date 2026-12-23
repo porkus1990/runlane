@@ -2,13 +2,13 @@ import { createHmac } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDatabase } from '@werkbank/db';
+import { openDatabase } from '@runlane/db';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { buildApp } from '../app.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import { hashToken } from '../auth/tokens.ts';
-import { createTestApp, loginOwner } from '../testing/app.ts';
+import { createTestApp, loginOwner, withBrowserOrigin } from '../testing/app.ts';
 import { linkFor, readLinked } from './links.ts';
 import { digest } from './http.ts';
 
@@ -194,7 +194,7 @@ beforeEach(async () => {
   sentryHttp = undefined;
   rotate = '';
   dir = await mkdtemp(join(tmpdir(), 'runlane-flow-'));
-  app = await createTestApp({ WERKBANK_DATA: dir, WERKBANK_BACKUP: '0' }, undefined, mock);
+  app = await createTestApp({ RUNLANE_DATA: dir, RUNLANE_BACKUP: '0' }, undefined, mock);
   cookies = await loginOwner(app);
   project = (
     await app.inject({
@@ -471,6 +471,7 @@ test('Jira receipt lookup resolves a committed comment after its response is los
   const db = openDatabase(file);
   app = await buildApp({ config, db, fetcher: mock });
   app.addHook('onClose', async () => db.$client.close());
+  withBrowserOrigin(app, config.publicUrl);
   await post('send', { ...input, hash }, 409);
   expect(calls.filter(({ url, body }) => url.endsWith('/comment') && body)).toHaveLength(1);
   const receipt = jiraComment;

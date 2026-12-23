@@ -53,6 +53,8 @@
     "changed": "Die Anfrage passt nicht zur Anzeige. Bitte neu laden.",
     "not_expired": "Die Freigabe ist nicht abgelaufen.",
     "locked": "Das ist gesperrt und kann nicht freigegeben werden.",
-    "independent": "Eine andere Person muss diese Aktion freigeben."
-  }
+    "independent": "Eine andere Person muss diese Aktion freigeben.",
+    "four_eyes_required": "Vieraugenprinzip: Eine andere berechtigte Person muss freigeben, nicht die, die den Lauf gestartet hat."
+  },
+  "fourEyesBlocked": "Vieraugenprinzip: Du hast diesen Lauf gestartet. Eine andere berechtigte Person muss freigeben. Du kannst ablehnen."
 }

@@ -1,21 +1,23 @@
-/** `werkbank backup` and `werkbank restore` (`pnpm backup`, `pnpm restore`). */
+/** `runlane backup` and `runlane restore` (`pnpm backup`, `pnpm restore`). */
+import { cliErr, cliOut } from '../cli-output.ts';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { lockServer } from '@werkbank/db/server-lock';
+import { lockServer } from '@runlane/db/server-lock';
 import { loadConfig } from '../config.ts';
 import { createBackup } from './create.ts';
 import { KEY_FILE, listBackups } from './files.ts';
 import { restoreBackup, type KeyStatus } from './restore.ts';
 
 const BACKUP_USAGE = 'Verwendung: backup [--with-key] [--out <Ordner>]';
-const RESTORE_USAGE = 'Verwendung: restore <Name oder Ordner der Sicherung>';
+const RESTORE_USAGE =
+  'Verwendung: restore [--require-key] [--force-newer] <Name oder Ordner der Sicherung>';
 
 const KEY_MESSAGES: Record<KeyStatus, string> = {
   no_secrets: 'Die Sicherung enthält keine Geheimnisse, ein Schlüssel wird nicht gebraucht.',
   ok: 'Der Tresor-Schlüssel passt zu allen Geheimnissen.',
   missing:
     'ACHTUNG: Es ist kein Tresor-Schlüssel da. Vor dem Start die gesicherte master.key in den ' +
-    'Daten-Ordner legen oder WERKBANK_MASTER_KEY setzen.',
+    'Daten-Ordner legen oder RUNLANE_MASTER_KEY setzen.',
   wrong:
     'ACHTUNG: Der vorhandene Tresor-Schlüssel passt nicht zu dieser Sicherung. Den Schlüssel vom ' +
     'Stand der Sicherung einsetzen (vor einem „secrets rotate“ war es ein anderer), sonst sind die ' +
@@ -34,9 +36,10 @@ export async function backupCommand(
       const unlock = lockServer(config.dataDir);
       try {
         return restore(
-          args.filter((a) => a !== '--require-key'),
+          args.filter((a) => a !== '--require-key' && a !== '--force-newer'),
           config,
           args.includes('--require-key'),
+          args.includes('--force-newer'),
         );
       } finally {
         unlock();
@@ -49,13 +52,13 @@ export async function backupCommand(
       if (args[i] === '--with-key') withKey = true;
       else if (args[i] === '--out' && args[i + 1]) backupDir = resolve(args[++i]!);
       else {
-        console.error(BACKUP_USAGE);
+        cliErr(BACKUP_USAGE);
         return 1;
       }
     }
     if (withKey && config.masterKey) {
-      console.error(
-        'Der Schlüssel kommt aus WERKBANK_MASTER_KEY und wird nicht auf die Platte geschrieben. ' +
+      cliErr(
+        'Der Schlüssel kommt aus RUNLANE_MASTER_KEY und wird nicht auf die Platte geschrieben. ' +
           'Ohne --with-key sichern und den Wert getrennt aufbewahren.',
       );
       return 1;
@@ -66,26 +69,26 @@ export async function backupCommand(
       kind: 'manual',
       withKey,
     });
-    console.log(`Sicherung erstellt: ${path}`);
-    console.log('Enthalten: Datenbank, attachments, plugins. Nicht enthalten: repos, worktrees.');
+    cliOut(`Sicherung erstellt: ${path}`);
+    cliOut('Enthalten: Datenbank, attachments, plugins. Nicht enthalten: repos, worktrees.');
     if (withKey) {
-      console.log(
+      cliOut(
         'ACHTUNG: master.key ist ENTHALTEN. Wer diese Sicherung liest, kann alle gespeicherten ' +
           'Zugänge entschlüsseln.',
       );
     } else if (config.masterKey) {
-      console.log(
-        'Der Tresor-Schlüssel (WERKBANK_MASTER_KEY) ist NICHT enthalten. Getrennt aufbewahren.',
+      cliOut(
+        'Der Tresor-Schlüssel (RUNLANE_MASTER_KEY) ist NICHT enthalten. Getrennt aufbewahren.',
       );
     } else if (existsSync(join(config.dataDir, KEY_FILE))) {
-      console.log(
+      cliOut(
         `master.key ist NICHT enthalten. ${join(config.dataDir, KEY_FILE)} getrennt sichern – ohne ` +
           'sie sind die gespeicherten Zugänge verloren.',
       );
     }
     return 0;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : 'Fehlgeschlagen.');
+    cliErr(error instanceof Error ? error.message : 'Fehlgeschlagen.');
     return 1;
   }
 }
@@ -94,14 +97,15 @@ function restore(
   args: string[],
   config: ReturnType<typeof loadConfig>,
   requireKey: boolean,
+  forceNewer: boolean,
 ): number {
   const [wanted] = args;
   if (args.length !== 1 || !wanted || wanted.startsWith('--')) {
-    console.error(RESTORE_USAGE);
+    cliErr(RESTORE_USAGE);
     const backups = listBackups(config.backupDir);
     if (backups.length > 0) {
-      console.error(`Vorhandene Sicherungen in ${config.backupDir}:`);
-      for (const { name } of backups) console.error(`  ${name}`);
+      cliErr(`Vorhandene Sicherungen in ${config.backupDir}:`);
+      for (const { name } of backups) cliErr(`  ${name}`);
     }
     return 1;
   }
@@ -110,12 +114,13 @@ function restore(
   const result = restoreBackup({
     source,
     requireKey,
+    forceNewer,
     dataDir: config.dataDir,
     envKey: config.masterKey,
   });
-  console.log(`Wiederhergestellt aus ${source}.`);
-  if (result.previous) console.log(`Die bisherigen Daten liegen in ${result.previous}.`);
-  if (result.keyRestored) console.log('master.key wurde aus der Sicherung übernommen.');
-  console.log(KEY_MESSAGES[result.keyStatus]);
+  cliOut(`Wiederhergestellt aus ${source}.`);
+  if (result.previous) cliOut(`Die bisherigen Daten liegen in ${result.previous}.`);
+  if (result.keyRestored) cliOut('master.key wurde aus der Sicherung übernommen.');
+  cliOut(KEY_MESSAGES[result.keyStatus]);
   return 0;
 }

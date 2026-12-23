@@ -15,5 +15,7 @@
   "untrusted": "Importierte Karten starten nie von selbst einen Lauf. Lies den Text, bevor du ihn an einen Agent gibst.",
   "sync": "Jetzt abgleichen",
   "syncing": "Gleicht ab …",
-  "imported": "{{count}} Karten neu angelegt."
+  "imported": "{{count}} Karten neu angelegt.",
+  "truncated": "{{repo}}: {{count}} Einträge geladen, die Liste ist länger. Der nächste Abgleich macht an dieser Stelle weiter.",
+  "paused": "GitHub hat das Limit gemeldet. Der Abgleich pausiert bis {{time}} und läuft dann weiter."
 }

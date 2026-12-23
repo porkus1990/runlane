@@ -4,6 +4,7 @@ import { useUpdateAgentConfig } from '../../board/api.ts';
 import { ExecutorSelect } from '../models/ExecutorSelect.tsx';
 import { FALLBACK_EXECUTOR } from '../models/api.ts';
 import { errorText } from '../../lib/api.ts';
+import { resolvePermissions } from '../../lib/permissions.ts';
 
 export function TaskAgent({
   card,
@@ -22,6 +23,7 @@ export function TaskAgent({
   const save = useUpdateAgentConfig(card.ref);
   const defaults = board.project.defaults;
   const config = card.agent_config;
+  const rights = resolvePermissions(board.permissions);
   const picker = (
     <ExecutorSelect
       label={t('agent')}
@@ -32,7 +34,8 @@ export function TaskAgent({
         (!config.executor && effective?.executor) || defaults.executor || FALLBACK_EXECUTOR
       }
       disabled={disabled || save.isPending}
-      owner={!board.permissions}
+      owner={rights.admin}
+      allowed={rights.manage ? undefined : board.project.defaults.limits?.allowed_executors}
       onChange={(executor, resetModel) =>
         save.mutate({
           executor: executor || null,

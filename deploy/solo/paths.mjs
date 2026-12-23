@@ -11,7 +11,7 @@ export function runtimePath(root = packageRoot) {
 }
 
 export function dataDir(env = process.env) {
-  if (env.WERKBANK_DATA) return resolve(env.WERKBANK_DATA);
+  if (env.RUNLANE_DATA) return resolve(env.RUNLANE_DATA);
   const home = homedir();
   if (process.platform === 'win32')
     return join(env.LOCALAPPDATA || join(home, 'AppData', 'Local'), 'Runlane');
@@ -24,7 +24,7 @@ export function dataDir(env = process.env) {
 }
 
 export function soloConfig(env = process.env) {
-  const port = Number(env.WERKBANK_PORT || 4317);
+  const port = Number(env.RUNLANE_PORT || 4317);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error('Use a port between 1 and 65535.');
   const directory = dataDir(env);

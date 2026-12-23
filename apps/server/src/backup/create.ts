@@ -10,8 +10,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import type { DatabaseHandle } from '@werkbank/db';
-import { snapshotDatabase } from '@werkbank/db/backup';
+import { databasePathIn, type DatabaseHandle } from '@runlane/db';
+import { readSchemaVersion, snapshotDatabase } from '@runlane/db/backup';
 import {
   BACKUP_FORMAT,
   DATA_FOLDERS,
@@ -43,7 +43,7 @@ export async function createBackup({
   client,
   now = new Date(),
 }: CreateBackupOptions): Promise<BackupEntry> {
-  const database = join(dataDir, DATABASE_FILE);
+  const database = databasePathIn(dataDir);
   if (!client && !existsSync(database)) {
     throw new Error(`Keine Datenbank gefunden: ${database}`);
   }
@@ -83,6 +83,7 @@ export async function createBackup({
       kind,
       includes_master_key: withKey,
       folders,
+      schema_version: readSchemaVersion(join(partial, DATABASE_FILE)),
     };
     writeFileSync(join(partial, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
     renameSync(partial, path); // a backup appears complete or not at all

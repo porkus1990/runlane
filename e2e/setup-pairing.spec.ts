@@ -40,7 +40,7 @@ test('inspect the device, choose its project and approve without exposing a toke
   await page.locator('#settings-runners summary').first().click();
   await expect(page.getByRole('link', { name: 'Runner 1.2.3 herunterladen' })).toBeVisible();
   await expect(
-    page.getByText('node werkbank-runner.mjs runner install', { exact: false }),
+    page.getByText('node runlane-runner.mjs runner install', { exact: false }),
   ).toBeVisible();
   await page.getByRole('textbox', { name: 'Gerätecode', exact: true }).fill('ABCD-EFGH');
   await page.getByRole('button', { name: 'Gerätecode prüfen' }).press('Enter');
@@ -53,6 +53,6 @@ test('inspect the device, choose its project and approve without exposing a toke
   await expect(page.getByText(/Gerät bestätigt/)).toBeVisible();
   expect(requests).toEqual([{ code: 'ABCD-EFGH', project_id: project.id }]);
   expect(page.url()).not.toContain('ABCD-EFGH');
-  await expect(page.getByText(/WERKBANK_RUNNER_TOKEN=/)).toHaveCount(0);
+  await expect(page.getByText(/RUNLANE_RUNNER_TOKEN=/)).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 });

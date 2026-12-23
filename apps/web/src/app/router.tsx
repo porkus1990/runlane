@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  isRedirect,
   Link,
   Outlet,
   redirect,
@@ -52,7 +53,9 @@ const appRoute = createRoute({
   component: Layout,
   beforeLoad: async ({ location }) => {
     try {
-      await queryClient.ensureQueryData(meQuery);
+      const user = await queryClient.ensureQueryData(meQuery);
+      // The server blocks everything else until the password is changed.
+      if (user.must_change_password) throw redirect({ to: '/password-change' });
       if (location.pathname === '/' || location.pathname === '/inbox') {
         // Start independent reads together after authentication. Mounted components
         // share these requests and the existing live invalidation rules.
@@ -62,6 +65,7 @@ const appRoute = createRoute({
         void queryClient.prefetchQuery(active);
       }
     } catch (error) {
+      if (isRedirect(error)) throw error;
       if (error instanceof ApiRequestError && error.status === 401) {
         // E.g. a tapped notification: come back here after signing in.
         rememberTarget(location.href);

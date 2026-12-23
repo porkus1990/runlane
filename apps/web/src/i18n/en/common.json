@@ -23,6 +23,27 @@
     "rate_limited": "Too many attempts. Wait a minute and try again.",
     "internal": "The server encountered an error."
   },
-  "confirmation": { "title": "Confirm action", "cancel": "Cancel", "accept": "Confirm" },
-  "close": "Close"
+  "confirmation": {
+    "title": "Confirm action",
+    "cancel": "Cancel",
+    "accept": "Confirm"
+  },
+  "close": "Close",
+  "connection": {
+    "lost": "Connection lost – retrying …",
+    "denied": "Access revoked. Live updates have stopped."
+  },
+  "access": {
+    "revoked": "Access revoked. You no longer have permission for this project."
+  },
+  "limit": {
+    "newest": "Only the newest {{count}} entries are shown.",
+    "more": "Load more"
+  },
+  "confirm": {
+    "title": "Please confirm",
+    "ok": "Confirm",
+    "cancel": "Cancel"
+  },
+  "deletedUser": "Deleted user"
 }

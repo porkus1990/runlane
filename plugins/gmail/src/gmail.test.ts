@@ -2,8 +2,8 @@
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { loadManifest } from '@werkbank/plugin-sdk';
-import { connectPlugin } from '@werkbank/plugin-sdk/testing';
+import { loadManifest } from '@runlane/plugin-sdk';
+import { connectPlugin } from '@runlane/plugin-sdk/testing';
 import { createGmailClient } from './gmail.ts';
 import { buildRaw } from './mime.ts';
 import { gmailPlugin } from './tools.ts';
@@ -152,11 +152,11 @@ describe('tools', () => {
 
   test('an expired token is renewed once; errors are reported', async () => {
     const renew = Buffer.from(
-      JSON.stringify({ urls: ['http://werkbank.test/api/plugin-token'], ticket: 'r' }),
+      JSON.stringify({ urls: ['http://runlane.test/api/plugin-token'], ticket: 'r' }),
     ).toString('base64url');
     const sent: string[] = [];
     const fetcher = (async (url: string | URL | Request, init?: RequestInit) => {
-      if (String(url).includes('werkbank.test')) return Response.json({ access_token: 'token-2' });
+      if (String(url).includes('runlane.test')) return Response.json({ access_token: 'token-2' });
       sent.push((init!.headers as Record<string, string>)['Authorization']!);
       return sent.length === 1
         ? Response.json({ error: { message: 'expired' } }, { status: 401 })

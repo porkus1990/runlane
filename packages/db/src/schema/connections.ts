@@ -1,5 +1,5 @@
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { CONNECTION_STATUSES, type JsonRecord } from '@werkbank/shared';
+import { CONNECTION_STATUSES, type JsonRecord } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 import { secrets } from './secrets.ts';
 

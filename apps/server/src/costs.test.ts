@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { newId } from '@werkbank/db';
-import { STRICT_COST_FIXTURE } from '@werkbank/runner-core';
-import type { Card, PriceVersionInput, Project, Runner } from '@werkbank/shared';
+import { newId } from '@runlane/db';
+import { STRICT_COST_FIXTURE } from '@runlane/runner-core';
+import type { Card, PriceVersionInput, Project, Runner } from '@runlane/shared';
 import { hashToken, randomToken } from './auth/tokens.ts';
 import { costBalance, priceEstimate, reconcileCosts } from './runs/costs.ts';
 import { runService } from './runs/service.ts';
@@ -19,7 +19,7 @@ let columnId: string;
 
 beforeEach(async () => {
   directory = mkdtempSync(join(tmpdir(), 'runlane-costs-'));
-  app = await createTestApp({ WERKBANK_DATA: directory });
+  app = await createTestApp({ RUNLANE_DATA: directory });
   owner = await loginOwner(app);
   const response = await app.inject({
     method: 'POST',

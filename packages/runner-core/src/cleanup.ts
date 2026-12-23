@@ -9,7 +9,7 @@ import { join } from 'node:path';
 export const DEFAULT_WORKTREE_DAYS = 14;
 export const CLEANUP_INTERVAL_MS = 6 * 60 * 60_000;
 
-/** `WERKBANK_WORKTREE_DAYS`; 0 keeps worktrees forever, anything unreadable means the default. */
+/** `RUNLANE_WORKTREE_DAYS`; 0 keeps worktrees forever, anything unreadable means the default. */
 export function worktreeDays(value: string | undefined): number {
   const days = value?.trim() ? Number(value) : NaN;
   return Number.isFinite(days) && days >= 0 ? days : DEFAULT_WORKTREE_DAYS;

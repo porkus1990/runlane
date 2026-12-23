@@ -4,10 +4,26 @@
 
 Runlane is alpha software for trusted operators, repositories, runners and plugins. The database, attachments and encrypted connection secrets live on the system you operate. Backups and the vault key require separate protection. Repository data and card instructions go to the configured agent and provider when a run needs them. Git providers, plugin services and notification channels receive content required for the actions you enable.
 
-Code tasks, setup and test commands use the runner user's permissions. Git worktrees isolate file changes only. Disable the embedded runner with `WERKBANK_EMBEDDED_RUNNER=0` and run the [separate runner](operations.md#separate-runner) under an unprivileged user or on another host without a shared Docker socket. Give provider tokens only the required scopes and review external actions before approval.
+Code tasks, setup and test commands use the runner user's permissions. Git worktrees isolate file changes only. Disable the embedded runner with `RUNLANE_EMBEDDED_RUNNER=0` and run the [separate runner](operations.md#separate-runner) under an unprivileged user or on another host without a shared Docker socket. Give provider tokens only the required scopes and review external actions before approval.
 
 The local diagnostic report can be reviewed before download. Share only information you have checked. Keep logs, credentials, setup URLs, private repository URLs and personal data out of public issues.
 
 If the hosting repository offers GitHub private vulnerability reporting under Security, use it. If that option is unavailable, ask the operator for a confidential contact route before sharing technical details. No public private contact address is provided.
 
 Only the owner can manage connections and automation limits, interrupt runs and merge pull requests. Project leads and reviewers can decide approvals and comment on pull requests in assigned projects. Developers and leads can cancel runs there. See [deployment boundaries](enterprise.md).
+
+Outgoing calls to addresses supplied by users or browsers (push services, ntfy, Git servers) resolve the name once, check every answer and connect only to the checked IP; for https the name still decides certificate and SNI. Push services must be public, Git and ntfy servers may be internal (D-200). Redirects are never followed unchecked and responses are limited in size and time.
+
+## State of sign-in flows
+
+Open OIDC and Google sign-ins are stored encrypted or as hashes in the database (single use, five minutes, limited per client address) and survive a restart. Details: [Enterprise use](enterprise.md).
+
+## Configuration secrets
+
+Secret configuration values (vault key, OIDC client secret, metrics token, owner password) can be passed as files instead of environment variables (`<NAME>_FILE`, see [Operations](operations.md#secrets-from-files)). Environment variables are visible to processes of the same user; files with mode `0400` only to the owner. With `RUNLANE_REQUIRE_EXTERNAL_KEY=1` the vault key never sits beside the database. The owner password is only needed for setup; the server warns while it is still set.
+
+Keys and Git tokens go only to runners that are cleared for them: "Only for these projects" limits them to project-bound runners and one-time workers; "All runners" is a deliberate exception with a warning and a diagnostics notice (`secrets_all_runners`). Each release is recorded as `run.secret_released` in the audit log ([Reach of keys](enterprise.md#reach-of-keys)).
+
+## State for enterprise use
+
+Alpha 2 is ready for a pilot but has **not had an independent audit** and is not approved for production data without your own acceptance. Work through the [operations checklist](operations-checklist.md) before the pilot. Among other things, the following are not covered: container isolation for plugins (their `permissions` are not enforced), an encrypted automatic backup, SAML/SCIM and high availability. The known limits are under [State and known limits](enterprise.md#state-and-known-limits). Material for a review: [Architecture and acceptance](architecture-review.md).

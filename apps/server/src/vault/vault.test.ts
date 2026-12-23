@@ -2,8 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { createRepositories, openDatabase, type DatabaseHandle } from '@werkbank/db';
-import { createRedactor } from '@werkbank/shared';
+import { createRepositories, openDatabase, type DatabaseHandle } from '@runlane/db';
+import { createRedactor } from '@runlane/shared';
 import { generateKey, keyFilePath, openKeySource, readKeyFile } from './keys.ts';
 import { maskSecret } from './mask.ts';
 import { rotateSecrets } from './rotate.ts';
@@ -15,7 +15,7 @@ let db: DatabaseHandle;
 let warnings: string[];
 
 beforeEach(() => {
-  dataDir = mkdtempSync(join(tmpdir(), 'werkbank-vault-'));
+  dataDir = mkdtempSync(join(tmpdir(), 'runlane-vault-'));
   db = openDatabase(':memory:');
   warnings = [];
 });
@@ -61,7 +61,7 @@ test('a changed ciphertext, a wrong key and a missing key are rejected', () => {
 });
 
 test('an invalid key is reported without repeating it', () => {
-  expect(() => open('dG9vLXNob3J0')).toThrow(/^WERKBANK_MASTER_KEY: erwartet/);
+  expect(() => open('dG9vLXNob3J0')).toThrow(/^RUNLANE_MASTER_KEY: erwartet/);
 });
 
 test('rotate with a key file replaces the key; a running vault follows', () => {
@@ -85,7 +85,7 @@ test('rotate with keys from the environment needs the new key', () => {
   const id = open(oldKey).vault.store(SECRET);
   const rotate = (newEnvKey: string | null) =>
     rotateSecrets({ db, dataDir, envKey: oldKey, newEnvKey });
-  expect(() => rotate(null)).toThrow('WERKBANK_MASTER_KEY_NEW');
+  expect(() => rotate(null)).toThrow('RUNLANE_MASTER_KEY_NEW');
   expect(rotate(newKey)).toEqual({ version: 2, count: 1 });
   expect(open(newKey).vault.reveal(id)).toBe(SECRET);
   expect(() => open(oldKey).vault.reveal(id)).toThrow();

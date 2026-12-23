@@ -1,5 +1,5 @@
 /** Turns the stored events of a run into what the run view shows. */
-import { isFinalStatus, type RunEventRecord, type RunStatus } from '@werkbank/shared';
+import { isFinalStatus, type RunEventRecord, type RunStatus } from '@runlane/shared';
 
 export type TimelineItem =
   | { seq: number; kind: 'message'; role: string; text: string; at: string }
@@ -89,7 +89,7 @@ export function buildTimeline(events: RunEventRecord[]): TimelineItem[] {
 export const endsStream = (event: RunEventRecord) =>
   event.type === 'status' && isFinalStatus(event.payload.status as RunStatus);
 
-/** `TERMINAL_LOG_PREFIX` of `@werkbank/runner-core`, which is a Node package the web cannot load. */
+/** `TERMINAL_LOG_PREFIX` of `@runlane/runner-core`, which is a Node package the web cannot load. */
 const TERMINAL_PREFIX = 'Im Terminal sichtbar: ';
 /** `WEB_TERMINAL_LOCATION`: shown in the run view itself (AP 5.2). */
 const WEB_TERMINAL = 'Web-Terminal.';

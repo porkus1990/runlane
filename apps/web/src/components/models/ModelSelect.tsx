@@ -12,6 +12,7 @@ export function ModelSelect({
   executor,
   value,
   onChange,
+  allowed,
 }: {
   owner?: boolean;
   disabled?: boolean;
@@ -20,6 +21,8 @@ export function ModelSelect({
   executor?: string | undefined;
   value: string;
   onChange: (next: string) => void;
+  /** Project bound (HS-5): only these names can be chosen. */
+  allowed?: string[] | undefined;
 }) {
   const { t } = useTranslation('models');
   const { data } = useQuery({ ...modelsQuery, enabled: owner });
@@ -35,9 +38,16 @@ export function ModelSelect({
       onChange={(e) => onChange(e.target.value)}
     >
       <option value="">{t('select.inherit')}</option>
-      <option value="auto">{t('select.auto')}</option>
+      <option value="auto" disabled={!!allowed && !allowed.includes('auto')}>
+        {t('select.auto')}
+      </option>
       {options.map((model) => (
-        <option key={model} value={model}>
+        <option
+          key={model}
+          value={model}
+          disabled={!!allowed && !allowed.includes(model) && model !== value}
+          hidden={!!allowed && !allowed.includes(model) && model !== value}
+        >
           {model}
         </option>
       ))}

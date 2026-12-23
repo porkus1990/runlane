@@ -22,6 +22,19 @@ describe('browser language', () => {
     expect(initialLanguage(['de-DE'], storage)).toBe('en');
   });
 
+  it('still reads the selection saved under the old name and writes the new one', () => {
+    const values = new Map<string, string>([['werkbank.language', 'en']]);
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+    };
+    expect(initialLanguage(['de-DE'], storage)).toBe('en');
+    storeLanguage('de', storage);
+    expect(values.get('runlane.language')).toBe('de');
+    // The new key wins over the old one.
+    expect(initialLanguage(['en-GB'], storage)).toBe('de');
+  });
+
   it('works when preferences are blocked', () => {
     const deny = () => {
       throw new Error('Storage disabled');

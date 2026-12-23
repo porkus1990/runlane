@@ -1,5 +1,5 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { RUNNER_PROTOCOL_VERSION, RUNNER_VERSION } from '@werkbank/runner-core/version';
+import { RUNNER_PROTOCOL_VERSION, RUNNER_VERSION } from '@runlane/runner-core/version';
 
 export interface PendingCredential {
   server: string;

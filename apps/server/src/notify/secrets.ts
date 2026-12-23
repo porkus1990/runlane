@@ -3,7 +3,7 @@
  * bound to the server it was entered for (`config.for`), so it is never sent anywhere else.
  */
 import webpush from 'web-push';
-import type { Actor } from '@werkbank/shared';
+import type { Actor } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 
 type Channel = 'ntfy' | 'smtp';

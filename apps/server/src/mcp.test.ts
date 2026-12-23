@@ -8,15 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { AsyncQueue } from '@werkbank/runner-core/async-queue';
+import { AsyncQueue } from '@runlane/runner-core/async-queue';
 import {
   type Executor,
   type RunContext,
   type RunnerAgent,
   type RunOutcome,
-} from '@werkbank/runner-core';
-import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
-import type { Approval, Card, Column, Run, RunEventData } from '@werkbank/shared';
+} from '@runlane/runner-core';
+import { createSandbox, type Sandbox } from '@runlane/runner-core/testing/git';
+import type { Approval, Card, Column, Run, RunEventData } from '@runlane/shared';
 import { hashToken, randomToken } from './auth/tokens.ts';
 import { mcpSettings, DEFAULT_WAIT_MS } from './mcp/server.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
@@ -122,7 +122,7 @@ beforeEach(async () => {
   agents = [];
   published = 0;
   mcpSettings.waitMs = DEFAULT_WAIT_MS;
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.listen({ port: 0, host: '127.0.0.1' });
   cookies = await loginOwner(app);
   columns = (await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' })).columns;

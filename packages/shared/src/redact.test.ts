@@ -7,7 +7,7 @@ const fake = (prefix: string) => prefix + 'x'.repeat(36);
 test('replaces token patterns, URL passwords and registered secrets', () => {
   const redactor = createRedactor();
   redactor.addSecret('my"very-own-secret');
-  for (const prefix of ['ghp_', 'github_pat_', 'sk-ant-', 'wb_']) {
+  for (const prefix of ['ghp_', 'github_pat_', 'sk-ant-', 'wb_', 'wbw_', 'rl_', 'rlw_']) {
     expect(redactor.redact(`key ${fake(prefix)} end`)).toBe('key [redacted] end');
   }
   expect(redactor.redact('https://x-access-token:abc123@github.com/a/b.git')).toBe(
@@ -24,6 +24,7 @@ describe('more token shapes (AP 6.7)', () => {
   // Built at runtime, so that no scanner takes the test for a leak.
   const samples = [
     `wbr_01h.${'a'.repeat(32)}`,
+    `rlr_01h.${'a'.repeat(32)}`,
     `1//${'b'.repeat(40)}`,
     `GOCSPX-${'c'.repeat(24)}`,
     `AKIA${'D'.repeat(16)}`,

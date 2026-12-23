@@ -1,4 +1,4 @@
-import { servePlugin } from '@werkbank/plugin-sdk';
+import { servePlugin } from '@runlane/plugin-sdk';
 import { createCalendarClient } from './calendar.ts';
 import { calendarPlugin } from './tools.ts';
 

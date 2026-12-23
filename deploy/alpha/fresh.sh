@@ -5,7 +5,7 @@ umask 077
 root=$(git rev-parse --show-toplevel)
 cd "$root"
 temp=$(mktemp -d)
-project=werkbank-alpha-$(basename "$temp" | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]')
+project=runlane-alpha-$(basename "$temp" | tr '[:upper:]' '[:lower:]' | tr -cd '[:alnum:]')
 compose() {
   docker compose --env-file /dev/null --project-name "$project" -f "$temp/compose.yml" "$@"
 }
@@ -18,15 +18,15 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 cat >"$temp/compose.yml" <<YAML
 services:
-  werkbank:
+  runlane:
     build: "$root"
     ports:
       - "127.0.0.1::4317"
     environment:
-      WERKBANK_EMBEDDED_RUNNER: "0"
-      WERKBANK_BACKUP: "0"
-      WERKBANK_OWNER_EMAIL: owner@example.org
-      WERKBANK_OWNER_PASSWORD: alpha-isolated-test-only
+      RUNLANE_EMBEDDED_RUNNER: "0"
+      RUNLANE_BACKUP: "0"
+      RUNLANE_OWNER_EMAIL: owner@example.org
+      RUNLANE_OWNER_PASSWORD: alpha-isolated-test-only
     volumes:
       - alpha_data:/data
 volumes:
@@ -38,13 +38,13 @@ echo "Build seconds $(( $(date +%s) - started ))"
 start() {
   started=$(date +%s)
   compose up --wait --wait-timeout 120 --detach --force-recreate
-  endpoint=$(compose port werkbank 4317)
+  endpoint=$(compose port runlane 4317)
   case "$endpoint" in 127.0.0.1:*) ;; *) exit 1 ;; esac
   curl --fail --silent --show-error "http://$endpoint/health" | node -e     'let s=""; process.stdin.on("data", c=>s+=c); process.stdin.on("end",()=>{if(JSON.parse(s).status!=="ok")process.exitCode=1})'
   curl --fail --silent --show-error -H 'Accept: text/html' "http://$endpoint/" >/dev/null
   echo "Healthy after $(( $(date +%s) - started )) seconds"
 }
 start
-compose exec -T werkbank sh -ec 'test "$(id -u)" -ne 0; git --version; echo retained >/data/alpha-smoke'
+compose exec -T runlane sh -ec 'test "$(id -u)" -ne 0; git --version; echo retained >/data/alpha-smoke'
 start
-compose exec -T werkbank sh -ec 'test "$(cat /data/alpha-smoke)" = retained'
+compose exec -T runlane sh -ec 'test "$(cat /data/alpha-smoke)" = retained'

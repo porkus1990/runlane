@@ -10,9 +10,9 @@ import {
   type RunnerAgent,
   type RunOutcome,
   type TerminalControl,
-} from '@werkbank/runner-core';
-import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
-import type { RunEventData } from '@werkbank/shared';
+} from '@runlane/runner-core';
+import { createSandbox, type Sandbox } from '@runlane/runner-core/testing/git';
+import type { RunEventData } from '@runlane/shared';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
 
@@ -62,7 +62,7 @@ const executor: Executor = {
 beforeEach(async () => {
   box = createSandbox();
   controls = [];
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.listen({ host: '127.0.0.1', port: 0 });
   cookies = await loginOwner(app);
 });
@@ -130,6 +130,7 @@ test('only the logged-in owner from the own page connects', async () => {
     name: 'alles',
     scopes: ['api:read', 'api:write', 'runner'],
     allow_global: true,
+    confirm_global_write: true,
   });
   const refused = async (headers: Record<string, string>) => connect(runId, headers).status;
 

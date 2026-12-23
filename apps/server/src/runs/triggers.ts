@@ -2,12 +2,14 @@
  * Column triggers (PLAN 7.1). A card entering a column is first stored as a `card.entered` job, so
  * a restart or open dependencies lose nothing; processing the job starts the run.
  */
-import type { Actor, Job } from '@werkbank/shared';
+import type { ErrLog } from '../log.ts';
+import type { Actor, Job } from '@runlane/shared';
 import { addComment } from '../board/cards.ts';
 import type { CardEntered } from '../board/hooks.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { ISSUE_SYNC_ACTOR } from '../issues/actor.ts';
+import { isSyncActor } from '../sync/actor.ts';
 import { prerequisites, recordBlockedStart } from './ready.ts';
 import type { RunService } from './service.ts';
 
@@ -42,7 +44,7 @@ export function requestTrigger(
 export class Triggers {
   #ctx: AppContext;
   #runs: RunService;
-  log: (message: string) => void = () => {};
+  log: ErrLog = () => {};
 
   constructor(ctx: AppContext, runs: RunService) {
     this.#ctx = ctx;
@@ -66,8 +68,9 @@ export class Triggers {
     if (trigger?.on_enter !== 'start_run') {
       this.#withdraw(card.id, from_column_id, actor);
     } else if (
-      // Issue texts are untrusted: what mirroring imports or moves never starts a run.
+      // Issue and sync texts are untrusted: what mirroring imports or moves never starts a run.
       actor !== ISSUE_SYNC_ACTOR &&
+      !isSyncActor(actor) &&
       (!trigger.only_kinds || trigger.only_kinds.includes(card.kind))
     ) {
       requestTrigger(ctx, card.id, to_column_id, actor);
@@ -83,7 +86,7 @@ export class Triggers {
       try {
         this.#start(job);
       } catch (error) {
-        this.#postpone(job, (error as Error).message);
+        this.#postpone(job, error);
       }
     }
   }
@@ -134,9 +137,10 @@ export class Triggers {
     done();
   }
 
-  #postpone(job: Job, message: string): void {
+  #postpone(job: Job, error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
     const attempts = job.attempts + 1;
-    this.log(`Auslöser fehlgeschlagen: ${this.#ctx.redactor.redact(message)}`);
+    this.log('Auslöser fehlgeschlagen', error);
     if (attempts >= MAX_ATTEMPTS) {
       this.#ctx.repos.jobs.delete(job.id);
       return;

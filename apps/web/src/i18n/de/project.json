@@ -49,5 +49,28 @@
     "label": "Datenklasse für Modelle",
     "standard": "Standard",
     "restricted": "Beschränkt auf ausgewiesene Modelle eingebetteter Runner"
+  },
+  "budget": "Budget und Grenzen",
+  "budgetHint": "Gelten für alle Läufe des Projekts. Leer: keine Grenze. Ohne Kostenmeldung der Agent-CLI (Codex, Gemini) greift nur das Zeitlimit.",
+  "dailyBudget": "Tagesbudget des Projekts (USD)",
+  "maxCost": "Kostengrenze je Lauf (USD)",
+  "maxTurns": "Schrittgrenze je Lauf",
+  "maxTokens": "Token-Grenze je Lauf",
+  "saveBudget": "Budget speichern",
+  "limits": {
+    "button": "Obergrenzen",
+    "title": "Obergrenzen für Entwickler",
+    "hint": "Entwickler dürfen Kosten, Laufzeit, Ausführer, Modelle, Werkzeuge, Runner und Zeitpläne von Karten nur innerhalb dieser Grenzen ändern. Leitung und Besitzer sind nicht gebunden. Leer: keine zusätzliche Grenze.",
+    "maxCost": "Höchste Kostengrenze je Karte (USD)",
+    "maxRuntime": "Höchste Laufzeit je Karte (Minuten)",
+    "allowed_executors": "Erlaubte Ausführer",
+    "allowed_models": "Erlaubte Modelle",
+    "allowed_tools": "Erlaubte Werkzeuge",
+    "allowed_runner_labels": "Erlaubte Runner-Labels",
+    "listHint": "Mit Komma trennen. Leer: alles erlaubt.",
+    "allowSchedule": "Entwickler dürfen Zeitpläne setzen",
+    "save": "Obergrenzen speichern",
+    "fourEyes": "Vieraugenprinzip: Wer einen Lauf gestartet hat, darf dessen Freigaben und den Merge nicht selbst bestätigen",
+    "fourEyesHelp": "Gilt auch für den Besitzer. Gibt es im Projekt keine zweite berechtigte Person, ist die Selbstfreigabe möglich und wird im Auditlog vermerkt."
   }
 }

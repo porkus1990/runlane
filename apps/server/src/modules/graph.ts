@@ -1,5 +1,5 @@
 import type { FastifyPluginAsync } from 'fastify';
-import { GRAPH_CAPABILITIES, GRAPH_SCOPES, idSchema } from '@werkbank/shared';
+import { GRAPH_CAPABILITIES, GRAPH_SCOPES, idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { actorOf, currentAuth } from '../auth/guard.ts';
 import { graphCreateSchema } from '../connections/graph-service.ts';

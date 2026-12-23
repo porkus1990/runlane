@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { DEFAULT_SETTINGS, SETTING_SCHEMAS, type SettingKey } from '@werkbank/shared';
+import { DEFAULT_SETTINGS, SETTING_SCHEMAS, type SettingKey } from '@runlane/shared';
 import type { Db } from '../database.ts';
 import { settings } from '../schema/settings.ts';
 import { crud } from './crud.ts';

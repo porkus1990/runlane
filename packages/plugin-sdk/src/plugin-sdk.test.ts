@@ -10,14 +10,14 @@ import { frameDocument } from './ui-bridge.ts';
 import { plugin } from '../../../plugins/_template/src/tools.ts';
 
 const template = fileURLToPath(new URL('../../../plugins/_template', import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), 'werkbank-sdk-'));
+const tmp = mkdtempSync(join(tmpdir(), 'runlane-sdk-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 let count = 0;
 function variant(patch: Record<string, unknown>): string {
   const dir = join(tmp, `v${count++}`);
   cpSync(template, dir, { recursive: true, filter: (f) => !f.endsWith('node_modules') });
-  const file = join(dir, 'werkbank.plugin.json');
+  const file = join(dir, 'runlane.plugin.json');
   const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
   writeFileSync(file, JSON.stringify({ ...manifest, ...patch }));
   return dir;
@@ -37,7 +37,10 @@ describe('manifest', () => {
     expect(digest).toHaveLength(64);
     const client = await connectPlugin(plugin);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(Object.keys(manifest.tools).sort());
+    // The internal bridge tools of the connectors are not part of the manifest.
+    const names = tools.map((t) => t.name).filter((n) => !n.startsWith('runlane_sync_'));
+    expect(names.sort()).toEqual(Object.keys(manifest.tools).sort());
+    expect(tools.map((t) => t.name)).toContain('runlane_sync_start');
     expect(await client.callTool({ name: 'template.hello', arguments: { name: 'Max' } })).toEqual(
       expect.objectContaining({ content: [{ type: 'text', text: 'Hallo Max!' }] }),
     );
@@ -45,12 +48,13 @@ describe('manifest', () => {
   });
 
   test.each([
-    [{ werkbank: '>=2' }, 'braucht Werkbank'],
-    [{ werkbank: 'soon' }, 'kein Versionsbereich'],
+    [{ runlane: '>=2' }, 'braucht Runlane'],
+    [{ runlane: 'soon' }, 'kein Versionsbereich'],
     [{ trusted: true }, 'trusted'],
     [{ mcp: undefined }, '„mcp“ fehlt'],
     [{ mcp: { command: 'node', env: { NODE_OPTIONS: 'x' } } }, 'nicht erlaubt'],
-    [{ mcp: { command: 'node', env: { WERKBANK_MASTER_KEY: 'x' } } }, 'nicht erlaubt'],
+    [{ mcp: { command: 'node', env: { RUNLANE_MASTER_KEY: 'x' } } }, 'nicht erlaubt'],
+    [{ mcp: { command: 'node', env: { RUNLANE_MASTER_KEY: 'x' } } }, 'nicht erlaubt'],
     [{ mcp: { command: 'node', env: { T: '${env.HOME}' } } }, 'Unbekannter Platzhalter'],
     [{ mcp: { command: 'node', env: { T: '${connection.google.secret}' } } }, 'ohne Eintrag'],
     [{ tools: { a: { effect: 'read' }, 'template.a': { effect: 'external' } } }, 'doppelt'],
@@ -83,7 +87,7 @@ test('plugin new copies the template under the new id', () => {
   const { manifest } = loadManifest(dir);
   expect(manifest.id).toBe('my-calendar');
   expect(Object.keys(manifest.tools)).toEqual(['my-calendar.hello', 'my-calendar.publish']);
-  expect(readFileSync(join(dir, 'package.json'), 'utf8')).toContain('@werkbank/plugin-my-calendar');
+  expect(readFileSync(join(dir, 'package.json'), 'utf8')).toContain('@runlane/plugin-my-calendar');
   expect(readFileSync(join(dir, 'src/tools.ts'), 'utf8')).toContain("'my-calendar.hello'");
   expect(() => createPlugin(plugins, 'my-calendar')).toThrow('gibt es schon');
   expect(() => createPlugin(plugins, '../x')).toThrow('Ungültige Kennung');

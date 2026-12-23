@@ -57,7 +57,7 @@ test('move a card with the keyboard and with the mouse, and it stays there', asy
   const card = page.getByRole('button', { name: /Angebot schreiben/ });
   await card.focus();
   await page.keyboard.press('Space');
-  await expect(page.getByRole('status')).toContainText('BUERO-1');
+  await expect(page.getByRole('status').filter({ hasText: 'BUERO-1' })).toContainText('BUERO-1');
   // The sensor listens for the next key only after a tick.
   await page.waitForTimeout(100);
   await page.keyboard.press('ArrowRight');

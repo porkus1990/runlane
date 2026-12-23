@@ -7,6 +7,20 @@
 - Eine Karte kann ihr Repository aus dem Projekt wählen. Der Runner meldet Werkzeuge, die er vermisst; verbindlich sind nur die Pflichtwerkzeuge des Projekts.
 - Checklisten behalten beim Abhaken den Tastaturfokus.
 - Browsertests laufen mit `make e2e-parallel` in drei Teilen gleichzeitig. Commits brauchen eine GitHub-noreply-Adresse.
+- Abgleich mit anderen Systemen: Quellen (Git-Issues, Board-Dateien in Git, Konnektoren als Plugin) liefern Boards, die je Verknüpfung nur lesend oder in beide Richtungen mit Projekten abgeglichen werden, mit Zuordnung, Konfliktliste, Probelauf und Webhooks. Nichts startet von selbst, nichts wird still überschrieben. Der Issue-Abgleich lässt sich mit `RUNLANE_ISSUE_SYNC_ENGINE=1` auf den neuen Motor umstellen (Standard aus). Siehe [Sync](docs/sync/README.md).
+- Keine Doppelausführung: Zuteilungen tragen eine Epoche, ein Runner ohne Serververbindung beendet seine Agenten selbst, Meldungen liegen bis zur Bestätigung dauerhaft in `outbox.jsonl`. Verwaiste Agent-Prozesse werden beim Start beendet, Worktrees gegen parallele Läufe gesperrt. **Runner vor dem Server aktualisieren** ([Hinweis](docs/upgrade.md#runner-vor-server-aktualisieren)).
+- Runner: Mindestplatz und optionale Quote, Aufräumen alter Worktrees und Mirrors, optionale Grenzen für Agentenprozesse, „abgebrochen“ erst wenn die Prozessgruppe weg ist.
+- Kosten, Token und Schritte: Der Server stoppt laufende Läufe beim Überschreiten, dazu Projektbudget und Obergrenzen je Projekt. Wartende Läufe verfallen nach 14 Tagen. Warteschlange nach Priorität und reihum über Projekte, begrenzte Wiederholung vorübergehender Fehler.
+- Konten: Passwortregeln und Reset-Link, Schutz vor Fehlversuchen, Leerlauf-Ende und Sitzungsliste, Mitglieder entfernen, anonymisieren und exportieren, optionales Vieraugenprinzip, erweiterte OIDC-Prüfungen.
+- Tokens und Schlüssel: Neue API-Tokens laufen ab, Rate-Limit je Token, globale Schreibrechte nur mit Bestätigung des Besitzers; Schlüssel lassen sich auf Projekte begrenzen; Geheimnisse aus Dateien (`<NAME>_FILE`).
+- Einmal-Worker: Token je Lauf, `worker.sh` liest es aus einer Datei (`RUNLANE_WORKER_TOKEN_FILE`) statt von der Standardeingabe, verlangt ein per Digest festgelegtes Image, Netzregeln mit Beispiel-Proxy, Zeitlimit und Aufräumskript.
+- Plugins starten mit bereinigter Umgebung und Prüfsumme des Codes; bereits aktivierte Plugins einmal bestätigen. Erlaubte Quellen lassen sich festlegen.
+- Container gehärtet (schreibgeschützt, Ressourcengrenzen), `GET /ready`, geordnetes Beenden, Downgrade-Schutz. `backup.sh` verlangt `RUNLANE_SIGNING_KEY`, `restore-check.sh` `RUNLANE_VERIFY_KEY`.
+- Browser und Netz: HSTS und weitere Schutz-Header, Herkunftsprüfung gegen `RUNLANE_PUBLIC_URL` und `RUNLANE_ALLOWED_ORIGINS` (weitere Adressen dort eintragen), ausgehende Aufrufe an die geprüfte IP gebunden.
+- Betrieb: Aufbewahrungsfristen, Zustellprotokoll für Benachrichtigungen, mehr Kennzahlen und Alarme, Request-ID in Logs, Seitenweise Listen, große Boards, Lasttest, Überlappungsregel für Zeitpläne.
+- API unter `/api/v1` mit OpenAPI-Vertrag; `/api/...` bleibt als veralteter Alias. `GET /api/runs` und `/api/cards` liefern seitenweise.
+- Umbenennung Werkbank → Runlane: `RUNLANE_*`, `@runlane/*`, Compose-Dienst `runlane`, `runlane-runner.mjs`. Alte Namen bleiben übergangsweise gültig; eine eigene `docker-compose.override.yml` muss angepasst werden ([Umbenennung](docs/umbenennung.md#bestehende-compose-installation)).
+- CI: Lizenz-, Bündel- und Coverage-Prüfung, Upgrade-Test; Unit- und Browsertests laufen als eigene Jobs gleichzeitig. Release-Workflow vorbereitet (noch nichts veröffentlicht).
 
 ## 0.1.0-alpha.3 · Lokaler Kandidat
 

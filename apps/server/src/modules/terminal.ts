@@ -5,9 +5,10 @@
  */
 import type { WebSocket } from '@fastify/websocket';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
-import { terminalControlSchema } from '@werkbank/runner-core';
-import { isFinalStatus } from '@werkbank/shared';
+import { terminalControlSchema } from '@runlane/runner-core';
+import { isFinalStatus } from '@runlane/shared';
 import { actorOf, currentAuth } from '../auth/guard.ts';
+import { isTrustedOrigin } from '../auth/origin.ts';
 import { AppError } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { runService } from '../runs/service.ts';
@@ -24,11 +25,8 @@ const terminal: FastifyPluginAsync = async (app) => {
   const hub = runnerHub(ctx);
   const service = runService(ctx);
 
-  const sameOrigin = (request: FastifyRequest) => {
-    const { origin, host } = request.headers;
-    if (!origin || !URL.canParse(origin)) return false;
-    return new URL(origin).host === host || origin === new URL(ctx.config.publicUrl).origin;
-  };
+  const sameOrigin = (request: FastifyRequest) =>
+    isTrustedOrigin(ctx.config, request.headers.origin, request.headers.host);
 
   app.get<Id>(
     '/api/runs/:id/terminal',

@@ -7,13 +7,9 @@ import { createTestApp, loginOwner } from '../apps/server/src/testing/app.ts';
 import { unpackWork, attention } from '../packages/shared/src/workspace.ts';
 
 const dir = await mkdtemp(join(tmpdir(), 'runlane-board-'));
-const app = await createTestApp(
-  { WERKBANK_DATA: dir, WERKBANK_BACKUP: '0' },
-  undefined,
-  async () => {
-    throw new Error('Offline');
-  },
-);
+const app = await createTestApp({ RUNLANE_DATA: dir, RUNLANE_BACKUP: '0' }, undefined, async () => {
+  throw new Error('Offline');
+});
 try {
   const cookies = await loginOwner(app);
   async function api(url, payload) {

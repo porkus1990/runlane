@@ -15,7 +15,7 @@ test('hashed assets negotiate br, gzip and identity without changing API or priv
     await writeFile(join(dir, asset), source);
     await writeFile(join(dir, asset + '.br'), brotliCompressSync(source));
     await writeFile(join(dir, asset + '.gz'), gzipSync(source));
-    const app = await createTestApp({ WERKBANK_WEB_DIST: dir });
+    const app = await createTestApp({ RUNLANE_WEB_DIST: dir });
     try {
       for (const [encoding, decoder] of [
         ['br', brotliDecompressSync],

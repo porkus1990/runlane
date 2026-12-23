@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createRepositories, openDatabase } from '@werkbank/db';
+import { createRepositories, openDatabase } from '@runlane/db';
 import { buildApp } from '../app.ts';
 import { loadConfig } from '../config.ts';
 import { seal } from '../vault/vault.ts';
@@ -19,7 +19,7 @@ let root: string;
 let dataDir: string;
 let backupDir: string;
 
-const database = () => openDatabase(join(dataDir, 'werkbank.db'));
+const database = () => openDatabase(join(dataDir, 'runlane.db'));
 
 /** A data folder with one secret, one attachment, a repo and a key file. */
 function seed() {
@@ -41,7 +41,7 @@ const secretCount = () => {
 };
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), 'werkbank-backup-'));
+  root = mkdtempSync(join(tmpdir(), 'runlane-backup-'));
   dataDir = join(root, 'data');
   backupDir = join(dataDir, 'backups');
   mkdirSync(dataDir);
@@ -57,7 +57,7 @@ describe('backup and restore', () => {
     const backup = await createBackup({ dataDir, backupDir, kind: 'manual' });
     expect(existsSync(join(backup.path, 'repos'))).toBe(false);
     expect(existsSync(join(backup.path, 'master.key'))).toBe(false);
-    expect(existsSync(join(backup.path, 'werkbank.db-wal'))).toBe(false);
+    expect(existsSync(join(backup.path, 'runlane.db-wal'))).toBe(false);
 
     const db = database();
     const { secrets } = createRepositories(db);
@@ -71,7 +71,7 @@ describe('backup and restore', () => {
     expect(secretCount()).toBe(1);
     expect(readFileSync(join(dataDir, 'attachments', 'file.txt'), 'utf8')).toBe('original');
     expect(readFileSync(join(result.previous!, 'attachments', 'file.txt'), 'utf8')).toBe('changed');
-    expect(existsSync(join(result.previous!, 'werkbank.db'))).toBe(true);
+    expect(existsSync(join(result.previous!, 'runlane.db'))).toBe(true);
     expect(readFileSync(join(dataDir, 'master.key'), 'utf8')).toBe(keyLine);
     expect(existsSync(join(dataDir, 'repos', 'file.txt'))).toBe(true);
   });
@@ -124,7 +124,7 @@ describe('backup and restore', () => {
   it('rejects a damaged backup and leaves the data alone', async () => {
     seed();
     const backup = await createBackup({ dataDir, backupDir, kind: 'manual' });
-    writeFileSync(join(backup.path, 'werkbank.db'), 'garbage'.repeat(100));
+    writeFileSync(join(backup.path, 'runlane.db'), 'garbage'.repeat(100));
     expect(() => restoreBackup({ source: backup.path, dataDir, envKey: null })).toThrow(
       /beschädigt/,
     );
@@ -133,9 +133,9 @@ describe('backup and restore', () => {
 
   it('runs from the command line and says what happens to the key', async () => {
     seed();
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    const env = { WERKBANK_DATA: dataDir };
+    const log = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const env = { RUNLANE_DATA: dataDir };
     expect(await backupCommand('backup', [], env)).toBe(0);
     expect(log.mock.calls.flat().join('\n')).toContain('master.key ist NICHT enthalten');
     const [backup] = listBackups(backupDir);
@@ -168,9 +168,9 @@ describe('schedule', () => {
 
   it('backs up on server start', async () => {
     const config = loadConfig({
-      WERKBANK_DATA: dataDir,
-      WERKBANK_LOG_LEVEL: 'silent',
-      WERKBANK_WEB_DIST: 'does-not-exist',
+      RUNLANE_DATA: dataDir,
+      RUNLANE_LOG_LEVEL: 'silent',
+      RUNLANE_WEB_DIST: 'does-not-exist',
     });
     const db = database();
     const app = await buildApp({ config, db });

@@ -19,14 +19,22 @@
     "github_app_installation": "Check the GitHub App installation and its private key.",
     "github_app_grant": "The GitHub App credential for this run is no longer available.",
     "runner_lost": "The runner became unreachable.",
+    "rate_limited": "The provider throttled the requests.",
+    "network_error": "A network error occurred.",
     "runner_stopped": "The runner shut down.",
-    "budget_exceeded": "The cost limit was reached.",
+    "budget_exceeded": "A cost or daily budget was exceeded; the run was stopped.",
     "timed_out": "The time limit was reached.",
     "prepare_failed": "Preparation failed.",
     "executor_error": "The executor reported an error.",
     "secret_unavailable": "The repository credentials are missing.",
     "not_completed": "The agent did not complete the task.",
-    "external_unknown": "Outcome of the external action is unknown. Check with the provider."
+    "external_unknown": "Outcome of the external action is unknown. Check with the provider.",
+    "tokens_exceeded": "The run's token limit was exceeded.",
+    "turns_exceeded": "The run's turn limit was exceeded.",
+    "parked_expired": "The run waited too long for an answer or a decision and was ended.",
+    "runner_disk_low": "The runner has too little disk space; the run was not started.",
+    "cancel_pending": "The cancel is not confirmed yet: the agent process is still running.",
+    "cancel_failed": "The agent process could not be ended; its worktree stays locked. End the process on the runner by hand."
   },
   "list": {
     "title": "Runs",
@@ -133,6 +141,7 @@
   },
   "approvalHint": "The agent is waiting for approval.",
   "paused": "Automation is paused in Settings.",
+  "retryAt": "Next attempt from {{time}}.",
   "budgetExhausted": "The daily budget has been used up.",
   "errors": {
     "active": "A run is already active for this card.",

@@ -1,4 +1,4 @@
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 
 const slug = z.string().regex(/^[a-z0-9](?:[a-z0-9_-]{0,61}[a-z0-9])?$/);

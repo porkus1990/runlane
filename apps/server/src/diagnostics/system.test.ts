@@ -29,7 +29,7 @@ beforeEach(async () => {
   });
   dataDir = await mkdtemp(join(tmpdir(), 'diagnostics-local-'));
   backupDir = join(dataDir, 'backups');
-  app = await createTestApp({ WERKBANK_DATA: dataDir });
+  app = await createTestApp({ RUNLANE_DATA: dataDir });
 });
 afterEach(async () => {
   vi.useRealTimers();

@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/db",
+  "name": "@runlane/db",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "seed": "node src/seed-cli.ts"
   },
   "dependencies": {
-    "@werkbank/shared": "workspace:*",
+    "@runlane/shared": "workspace:*",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
     "fractional-indexing": "^4.0.0",

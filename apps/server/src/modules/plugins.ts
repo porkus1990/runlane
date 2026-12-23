@@ -3,11 +3,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { frameDocument } from '@werkbank/plugin-sdk';
-import { PLUGIN_SOURCES } from '@werkbank/shared';
+import { frameDocument } from '@runlane/plugin-sdk';
+import { PLUGIN_SOURCES } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { notFound, parse } from '../errors.ts';
 import { pluginService } from '../plugins/runtime.ts';
+import {
+  readSourcePolicy,
+  sourcePolicySchema,
+  writeSourcePolicy,
+} from '../plugins/source-policy.ts';
 
 // A plugin is code that runs on this machine: no API token may install one.
 const config = { ownerOnly: true };
@@ -19,6 +24,8 @@ const origin = z.object({
 const confirmation = z.object({
   digest: z.string(),
   permissions: z.array(z.string()),
+  /** Checksum of the code the dialog showed; optional for older clients. */
+  code_digest: z.string().optional(),
 });
 
 type ById = { Params: { id: string } };
@@ -29,6 +36,23 @@ const plugins: FastifyPluginAsync = async (app) => {
   app.get('/api/plugins', { config: { sessionOnly: true } }, async () => ({
     plugins: service.list(),
   }));
+
+  /** The owner's list of allowed plugin sources; `policy: null` means every source is allowed. */
+  app.get('/api/plugins/sources', { config }, async () => ({
+    policy: readSourcePolicy(app.ctx),
+  }));
+
+  app.put('/api/plugins/sources', { config }, async (request) => {
+    const { policy } = parse(z.object({ policy: sourcePolicySchema.nullable() }), request.body);
+    writeSourcePolicy(app.ctx, policy);
+    app.ctx.repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'plugin.sources_changed',
+      target: 'plugins',
+      details: policy ?? { unrestricted: true },
+    });
+    return { policy: readSourcePolicy(app.ctx) };
+  });
 
   app.post('/api/plugins/preview', { config }, async (request) => {
     const { source, location } = parse(origin, request.body);

@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { navigation } from '../../app/pages.ts';
 import { projectsQuery } from '../../board/api.ts';
 import { meQuery } from '../../lib/auth.ts';
+import { getWithLegacy } from '../../lib/legacy-storage.ts';
 import { api, errorText } from '../../lib/api.ts';
 import type { ApiCard } from '../../board/types.ts';
 import { Glyph } from '../Glyph.tsx';
@@ -15,11 +16,12 @@ let practicePins: string[] = [];
 function Finder({ close }: { close: () => void }) {
   const { t } = useTranslation('home');
   const me = useQuery(meQuery);
-  const key = 'werkbank.favorites.' + me.data?.id;
+  const key = 'runlane.favorites.' + me.data?.id;
+  const legacyKey = 'werkbank.favorites.' + me.data?.id;
   const [pins, setPins] = useState<string[]>(() => {
     try {
       if (isPractice) return practicePins;
-      return (localStorage.getItem(key) ?? '').split(',').filter(Boolean);
+      return (getWithLegacy(localStorage, key, legacyKey) ?? '').split(',').filter(Boolean);
     } catch {
       return [];
     }

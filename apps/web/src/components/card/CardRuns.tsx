@@ -6,7 +6,8 @@ import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { useTranslation } from 'react-i18next';
-import { isFinalStatus } from '@werkbank/shared';
+import { formatDateTime } from '../../i18n/format.ts';
+import { isFinalStatus } from '@runlane/shared';
 import { Glyph } from '../Glyph.tsx';
 import type { ApiCard, BoardData } from '../../board/types.ts';
 import { api } from '../../lib/api.ts';
@@ -18,6 +19,7 @@ import { costBlocksStart } from '../run/CostPreview.tsx';
 import { RunActions } from '../run/RunActions.tsx';
 import { StatusBadge } from '../run/StatusBadge.tsx';
 import { formatTime } from './actor.ts';
+import { resolvePermissions } from '../../lib/permissions.ts';
 import { MergeButton } from './MergeButton.tsx';
 
 /** Pull request of the card (AP 2.5); the server also asks the provider every few minutes. */
@@ -117,6 +119,13 @@ export function CardRuns({
       {!open && automation.data?.budget_exhausted && (
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
+      {latest?.status === 'queued' &&
+        latest.not_before &&
+        Date.parse(latest.not_before) > Date.now() && (
+          <p className="text-sm text-muted">
+            {t('retryAt', { time: formatDateTime(latest.not_before) })}
+          </p>
+        )}
       {card.pr && (
         <PullRequest slug={board.project.slug} card={card} pr={card.pr} review={review} />
       )}
@@ -158,10 +167,11 @@ export function RunFooter({
 }) {
   const { t } = useTranslation('runs');
   const data = useQuery(cardRunsQuery(card.ref));
-  const readOnly = board.permissions?.edit === false;
+  const rights = resolvePermissions(board.permissions);
+  const readOnly = !rights.edit;
   const latest = data.data?.runs.at(-1);
   const open = latest && !isFinalStatus(latest.status);
-  const automation = useAutomation(!board.permissions);
+  const automation = useAutomation(rights.admin);
   const ask = useConfirm();
   const start = useRunAction();
   const changingAgent = useIsMutating({ mutationKey: ['agent-config', card.ref] });

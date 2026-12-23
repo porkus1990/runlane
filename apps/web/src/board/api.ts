@@ -7,8 +7,9 @@ import type {
   ColumnUpdate,
   CommentCreate,
   ProjectCreate,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { api, ApiRequestError } from '../lib/api.ts';
+import { fetchPagedList } from '../lib/paged.ts';
 import { applyMove, type MoveTarget } from './move.ts';
 import type { ApiCard, BoardCard, BoardData, CardDetail, ProjectSummary } from './types.ts';
 
@@ -21,7 +22,7 @@ export const projectsQuery = queryOptions({
 /** Cards of all projects that wait for the owner. */
 export const waitingQuery = queryOptions({
   queryKey: ['projects', 'waiting'],
-  queryFn: () => api<{ cards: ApiCard[] }>('/cards?role=waiting').then((r) => r.cards),
+  queryFn: () => fetchPagedList<'cards', ApiCard>('/cards?role=waiting', 'cards'),
 });
 
 export const boardQuery = (slug: string) =>

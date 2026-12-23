@@ -26,3 +26,6 @@ master.key
 *.db
 *.db-wal
 *.db-shm
+
+# Load test output (HT-3)
+load-out/

@@ -1,6 +1,6 @@
 /**
  * Actions and research without a repository (PLAN 6.6), end to end: run service, runner, executor
- * `agent-sdk` with a stand-in for the SDK that talks to the Werkbank MCP server like the real one.
+ * `agent-sdk` with a stand-in for the SDK that talks to the Runlane MCP server like the real one.
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,9 +8,9 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { type Executor, type RunnerAgent } from '@werkbank/runner-core';
-import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
-import type { Card, Column, Run } from '@werkbank/shared';
+import { type Executor, type RunnerAgent } from '@runlane/runner-core';
+import { createSandbox, type Sandbox } from '@runlane/runner-core/testing/git';
+import type { Card, Column, Run } from '@runlane/shared';
 import { agentSdkEnv, createAgentSdkExecutor } from './executors/agent-sdk.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
@@ -70,7 +70,7 @@ async function* fakeQuery({
 beforeEach(async () => {
   box = createSandbox();
   seen = [];
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.listen({ port: 0, host: '127.0.0.1' });
   cookies = await loginOwner(app);
   columns = (await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' })).columns;

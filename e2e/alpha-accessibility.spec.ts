@@ -81,7 +81,10 @@ for (const language of ['de', 'en'] as const) {
     for (const name of [text.ask, text.unit, text.finish, text.merge, text.reset, text.start]) {
       await page.keyboard.press('Enter');
       await expect(button(name)).toBeFocused();
-      if (name === text.unit) await expect(page.getByRole('status')).toHaveText(text.question);
+      if (name === text.unit)
+        await expect(page.getByRole('status').filter({ hasText: text.question })).toHaveText(
+          text.question,
+        );
       if (name === text.merge) await expect(page.locator('pre')).toHaveText(text.diff);
       await expectAlphaLayout(page, language);
     }
@@ -90,3 +93,33 @@ for (const language of ['de', 'en'] as const) {
     );
   });
 }
+
+test('reduced motion removes animations, transitions and smooth scrolling', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div id="rm" style="transition:opacity 2s ease 1s;animation:spin 3s infinite;scroll-behavior:smooth"></div>',
+    );
+  });
+  const style = await page.locator('#rm').evaluate((node) => {
+    const computed = getComputedStyle(node);
+    const seconds = (value: string) => value.split(',').map((part) => parseFloat(part));
+    return {
+      transition: seconds(computed.transitionDuration),
+      transitionDelay: seconds(computed.transitionDelay),
+      animation: seconds(computed.animationDuration),
+      scroll: computed.scrollBehavior,
+    };
+  });
+  for (const value of [...style.transition, ...style.transitionDelay, ...style.animation])
+    expect(value).toBeLessThanOrEqual(0.01);
+  expect(style.scroll).toBe('auto');
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const normal = await page
+    .locator('#rm')
+    .evaluate((node) => parseFloat(getComputedStyle(node).transitionDuration));
+  expect(normal).toBe(2);
+});

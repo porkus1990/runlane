@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import { newId } from '@werkbank/db';
-import { READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE } from '@werkbank/runner-core';
-import type { Column, PlanStep, Project } from '@werkbank/shared';
+import { newId } from '@runlane/db';
+import { READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE } from '@runlane/runner-core';
+import type { Column, PlanStep, Project } from '@runlane/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { SESSION_COOKIE } from '../auth/session.ts';

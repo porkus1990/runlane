@@ -1,6 +1,8 @@
 export const languages = ['de', 'en'] as const;
 export type Language = (typeof languages)[number];
-const preferenceKey = 'werkbank.language';
+const preferenceKey = 'runlane.language';
+/** Key of the Werkbank era; still read, never written. */
+const legacyPreferenceKey = 'werkbank.language';
 
 export function normalizeLanguage(value: string | null | undefined): Language | undefined {
   const language = value?.toLowerCase().split('-')[0];
@@ -14,7 +16,10 @@ export function initialLanguage(
   storage?: PreferenceStorage,
 ): Language {
   try {
-    const saved = normalizeLanguage((storage ?? globalThis.localStorage)?.getItem(preferenceKey));
+    const saved = normalizeLanguage(
+      (storage ?? globalThis.localStorage)?.getItem(preferenceKey) ??
+        (storage ?? globalThis.localStorage)?.getItem(legacyPreferenceKey),
+    );
     if (saved) return saved;
   } catch {
     // Storage can be blocked by browser privacy settings.

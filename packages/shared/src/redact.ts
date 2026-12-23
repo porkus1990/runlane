@@ -7,7 +7,7 @@ const PATTERNS: RegExp[] = [
   /sk-[A-Za-z0-9_-]{16,}/g, // Anthropic (sk-ant-…) and OpenAI
   /AIza[A-Za-z0-9_-]{30,}/g, // Google API key
   /ya29\.[A-Za-z0-9_-]{20,}/g, // Google access token
-  /wbr?_[A-Za-z0-9_.-]{20,}/g, // Werkbank API and run tokens
+  /(?:wb[rw]?|rl[rw]?)_[A-Za-z0-9_.-]{20,}/g, // API, run and worker tokens (wb* = names before the rename)
   /1\/\/[A-Za-z0-9_-]{30,}/g, // Google refresh token
   /GOCSPX-[A-Za-z0-9_-]{16,}/g, // Google client secret
   /AKIA[0-9A-Z]{16}/g, // AWS access key id

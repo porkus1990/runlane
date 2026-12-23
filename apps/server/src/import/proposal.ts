@@ -5,7 +5,7 @@ import {
   importProposalSchema,
   type ColumnRole,
   type ImportProposal,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { GroupPreview, ImportGroup, ImportState, ImportTask, PreviewCard } from './types.ts';
 
 const MAX_CARDS = 50;

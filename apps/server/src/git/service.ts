@@ -6,6 +6,9 @@
  * The state of a pull request is always read from the provider, never taken from a webhook body.
  */
 import { browserEvidence } from './browser-evidence.ts';
+import { gitSecrets } from '@runlane/runner-core';
+import { assertFourEyes } from '../approvals/four-eyes.ts';
+import type { ErrLog } from '../log.ts';
 import { randomBytes } from 'node:crypto';
 import {
   createGithubProvider,
@@ -18,8 +21,8 @@ import {
   type HostedProviderId,
   type RepoRef,
   type WebhookRequest,
-} from '@werkbank/providers';
-import type { Actor, Card, Project, ProjectRepo, RunResult } from '@werkbank/shared';
+} from '@runlane/providers';
+import type { Actor, Card, Project, ProjectRepo, RunResult } from '@runlane/shared';
 import { addComment, moveCard } from '../board/cards.ts';
 import { apiCard, findCard } from '../board/common.ts';
 import { newProjectRepo } from '../new-project/state.ts';
@@ -27,6 +30,7 @@ import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { appSelection, githubAppProviderFetch, githubAppToken, isGithubApp } from './github-app.ts';
 import { followRun, runActor } from '../runs/movement.ts';
+import { mayRelease, readKeyScope, type KeyCaller } from '../runs/key-scope.ts';
 
 const HOSTED: readonly string[] = ['github', 'gitea', 'gitlab'];
 const isHosted = (id: string): id is HostedProviderId => HOSTED.includes(id);
@@ -46,7 +50,7 @@ type ProviderFactory = (
   provider: HostedProviderId,
   baseUrl: string | undefined,
 ) => GitProvider;
-type Log = (message: string) => void;
+type Log = ErrLog;
 
 const GITHUB_PR_URL = /\/([^/]+)\/([^/]+)\/pull\/(\d+)$/;
 
@@ -65,6 +69,27 @@ export class GitService {
   /** Set by issue mirroring (PLAN 10.3); deliveries about issues go only there. */
   onIssueEvent: (repo: RepoRef) => void = () => {};
   #webhookSecrets = new Map<string, { updated_at: string; secret: string }>();
+  /**
+   * Replay protection for GitHub: delivery ids already seen, newest last. In memory is enough
+   * (a restart only reopens the window for a replay of a still valid signature, which at worst
+   * triggers one extra reconciliation; the state is always fetched again). Bounded by count
+   * and age.
+   */
+  #deliveries = new Map<string, number>();
+  /** Webhook-triggered passes per connection: at most one per `webhookThrottleMs`. */
+  #throttle = new Map<
+    string,
+    {
+      last: number;
+      timer?: NodeJS.Timeout;
+      issues: Map<string, RepoRef>;
+      filters: Map<string, SyncFilter>;
+    }
+  >();
+  webhookThrottleMs = 10_000;
+  /** Called with what was held back once the window ends. Set by the git module. */
+  onWebhookSync: (filters: SyncFilter[]) => void = () => {};
+  now: () => number = () => Date.now();
 
   constructor(ctx: AppContext) {
     this.#ctx = ctx;
@@ -86,10 +111,15 @@ export class GitService {
   }
 
   /**
-   * Secrets for the assignment of a run on `repo`. `WERKBANK_GIT_*` is used by the runner only and
+   * Secrets for the assignment of a run on `repo`. `RUNLANE_GIT_*` (and the old `WERKBANK_GIT_*`) is used by the runner only and
    * never reaches the agent (D-64).
    */
-  runSecrets(repo: ProjectRepo, runId: string): Record<string, string> {
+  runSecrets(
+    repo: ProjectRepo,
+    runId: string,
+    caller?: KeyCaller,
+    released?: (connectionId: string) => void,
+  ): Record<string, string> {
     if (repo.provider === 'local') return {};
     if (isGithubApp(this.#ctx, repo.connection_id))
       throw new AppError(
@@ -99,14 +129,16 @@ export class GitService {
       );
     const connection = this.#connectionFor(repo);
     if (!connection) return {};
+    // A token limited to projects (HW-3) goes to a runner bound to the project only; without a
+    // setting it keeps going to every runner, as before.
+    const scope = readKeyScope(this.#ctx.repos.connections.get(connection.id)?.config ?? {});
+    if (caller && !mayRelease(scope, caller, () => true)) return {};
     const token = this.#ctx.connections.getSecret(connection.id, {
       actor: `agent:${runId}`,
       purpose: 'git.fetch',
     });
-    return {
-      WERKBANK_GIT_TOKEN: token,
-      ...(connection.baseUrl ? { WERKBANK_GIT_BASE_URL: connection.baseUrl } : {}),
-    };
+    released?.(connection.id);
+    return gitSecrets(token, connection.baseUrl ?? undefined);
   }
 
   /**
@@ -224,7 +256,20 @@ export class GitService {
       );
     if (this.#merging.has(pr.url))
       throw new AppError(409, 'git.merge_busy', 'Der Merge läuft bereits.');
-    if (confirmation) this.#merging.add(pr.url);
+    if (confirmation) {
+      // HS-12: with four eyes the person who started the run does not merge its result.
+      const last = this.#ctx.repos.runs.listByCard(card.id).at(-1);
+      const four = assertFourEyes(this.#ctx, project, last, actor);
+      if (four.selfApproved) {
+        this.#ctx.repos.auditLog.create({
+          actor,
+          action: 'approval.self_approved_no_peer',
+          target: card.id,
+          details: { merge: true, started_by: four.starters },
+        });
+      }
+      this.#merging.add(pr.url);
+    }
     try {
       const purpose = review ? 'git.review' : confirmation ? 'git.merge' : 'git.pr_status';
       const managed = isGithubApp(this.#ctx, connection.id);
@@ -452,9 +497,7 @@ export class GitService {
           }
           await this.#refresh(provider, repo, project, card);
         } catch (error) {
-          this.#log(
-            `PR-Status von ${repo.owner}/${repo.name}#${card.pr.number}: ${(error as Error).message}`,
-          );
+          this.#log(`PR-Status von ${repo.owner}/${repo.name}#${card.pr.number}`, error);
           if (error instanceof ProviderError && error.code === 'rate_limited') {
             // Only this host is throttled; the others are still looked at.
             limited.add(this.#connectionFor(repo)!.id);
@@ -585,7 +628,11 @@ export class GitService {
   }
 
   /** Verifies a delivery and returns what to look at again. Throws if it is not genuine. */
-  webhook(provider: string, id: string, request: WebhookRequest): SyncFilter[] {
+  webhook(
+    provider: string,
+    id: string,
+    request: WebhookRequest,
+  ): { filters: SyncFilter[]; coalesced: boolean } {
     const connection = this.#ctx.repos.connections.get(id);
     if (!isHosted(provider) || connection?.type !== webhookConnectionType(provider)) {
       throw notFound();
@@ -609,15 +656,95 @@ export class GitService {
     if (!host.verifyWebhook(request)) {
       throw new AppError(401, 'git.bad_signature', 'Die Signatur des Webhooks stimmt nicht.');
     }
+    // Only genuine deliveries are remembered, so nobody can fill the cache without the secret.
+    if (provider === 'github' && this.#seenDelivery(request))
+      return { filters: [], coalesced: false };
     const events = host.parseWebhook(request);
-    for (const event of events) if (event.type === 'issues') this.onIssueEvent(event.repo);
-    const filters = events
-      .filter((event) => event.type !== 'issues')
-      .map(({ repo, numbers }) => ({ provider, repo, numbers }));
+    const issues = new Map<string, RepoRef>();
+    const filters = new Map<string, SyncFilter>();
+    for (const event of events) {
+      if (event.type === 'issues') issues.set(`${event.repo.owner}/${event.repo.name}`, event.repo);
+      else {
+        const filter = { provider, repo: event.repo, numbers: event.numbers };
+        filters.set(JSON.stringify(filter), filter);
+      }
+    }
+    return this.#throttled(id, issues, filters);
+  }
+
+  /** `true` if this delivery id was already handled (GitHub resends on request and on timeout). */
+  #seenDelivery(request: WebhookRequest): boolean {
+    const raw = request.headers['x-github-delivery'];
+    const delivery = (Array.isArray(raw) ? raw[0] : raw)?.slice(0, 100);
+    if (!delivery) return false;
+    const now = this.now();
+    for (const [key, at] of this.#deliveries) {
+      if (now - at <= DELIVERY_TTL_MS && this.#deliveries.size < DELIVERY_MAX) break;
+      this.#deliveries.delete(key);
+    }
+    if (this.#deliveries.has(delivery)) return true;
+    this.#deliveries.set(delivery, now);
+    return false;
+  }
+
+  /**
+   * The first delivery in a window triggers at once; the rest of the window is merged into one
+   * pass that runs when the window ends (`coalesced`).
+   */
+  #throttled(
+    connection: string,
+    issues: Map<string, RepoRef>,
+    filters: Map<string, SyncFilter>,
+  ): { filters: SyncFilter[]; coalesced: boolean } {
+    let state = this.#throttle.get(connection);
+    if (!state) {
+      state = { last: -Infinity, issues: new Map(), filters: new Map() };
+      this.#throttle.set(connection, state);
+    }
+    const now = this.now();
+    if (!state.timer && now - state.last >= this.webhookThrottleMs) {
+      state.last = now;
+      this.#dispatch([...issues.values()], [...filters.values()]);
+      return { filters: [...filters.values()], coalesced: false };
+    }
+    for (const [key, repo] of issues) state.issues.set(key, repo);
+    for (const [key, filter] of filters) state.filters.set(key, filter);
+    if (!state.timer) {
+      const held = state;
+      held.timer = setTimeout(
+        () => {
+          held.timer = undefined;
+          held.last = this.now();
+          const pending = {
+            issues: [...held.issues.values()],
+            filters: [...held.filters.values()],
+          };
+          held.issues.clear();
+          held.filters.clear();
+          this.#dispatch(pending.issues, pending.filters);
+          this.onWebhookSync(pending.filters);
+        },
+        Math.max(0, state.last + this.webhookThrottleMs - now),
+      );
+      held.timer.unref();
+    }
+    return { filters: [], coalesced: true };
+  }
+
+  #dispatch(issues: RepoRef[], filters: SyncFilter[]): void {
+    for (const repo of issues) this.onIssueEvent(repo);
     for (const listener of this.#webhookListeners) listener(filters);
-    return filters;
+  }
+
+  /** Stops held-back passes (shutdown). */
+  close(): void {
+    for (const state of this.#throttle.values()) clearTimeout(state.timer);
+    this.#throttle.clear();
   }
 }
+
+const DELIVERY_TTL_MS = 24 * 60 * 60_000;
+const DELIVERY_MAX = 1000;
 
 const services = new WeakMap<AppContext, GitService>();
 

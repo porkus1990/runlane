@@ -74,6 +74,7 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
   const [values, setValues] = useState<Record<string, string> | null>(null);
   const [note, setNote] = useState('');
   const [invalid, setInvalid] = useState(false);
+  const fourEyesId = useId();
   const decide = useDecide(approval.id);
   const owner = useQuery(meQuery).data?.role === 'owner' || approval.can_decide;
   const resume = useResume(approval.id);
@@ -185,11 +186,18 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
+          {approval.four_eyes_blocked && (
+            <p id={fourEyesId} className="text-sm text-warning">
+              {t('fourEyesBlocked')}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               className="max-sm:w-full"
               disabled={decide.isPending}
-              onClick={() => send('approved')}
+              aria-disabled={approval.four_eyes_blocked || undefined}
+              aria-describedby={approval.four_eyes_blocked ? fourEyesId : undefined}
+              onClick={() => (approval.four_eyes_blocked ? undefined : send('approved'))}
             >
               {values ? t('approveChanged') : t('approve')}
             </Button>

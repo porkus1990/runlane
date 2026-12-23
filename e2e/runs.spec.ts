@@ -70,7 +70,7 @@ test('drag a card to Umsetzung, watch the run and answer its question', async ({
   await api('/projects/lauf/cards', {
     column_id: columns[1].id,
     title: 'Begrüßung einbauen',
-    body: `Lege eine Begrüßung an.\n\n\`\`\`werkbank-fake\n${JSON.stringify(script)}\n\`\`\``,
+    body: `Lege eine Begrüßung an.\n\n\`\`\`runlane-fake\n${JSON.stringify(script)}\n\`\`\``,
     agent_config: { executor: 'fake' },
   });
 
@@ -165,7 +165,7 @@ test('pause the automation, change limits and create a runner token', async ({ p
 
   await page.locator('#settings-runners summary').first().click();
   await expect(page.getByRole('listitem', { name: 'Eingebaut' })).toContainText('Online');
-  await page.getByText('Manueller Zugang für ältere Runner').click();
+  await page.getByText('Manueller Zugang und API-Token').click();
   await page.getByLabel('Name des Runners').fill('Laptop');
   const scope = page.getByRole('combobox', { name: 'Projektzugriff' });
   await scope.selectOption({ label: 'Alle Projekte' });
@@ -175,9 +175,9 @@ test('pause the automation, change limits and create a runner token', async ({ p
   await scope.selectOption(project!);
   await page.getByRole('button', { name: 'Token erzeugen' }).click();
   await expect(page.getByText(/runner install.*--manual-token/)).toBeVisible();
-  await expect(page.getByText(/WERKBANK_RUNNER_TOKEN=/)).toHaveCount(0);
+  await expect(page.getByText(/RUNLANE_RUNNER_TOKEN=/)).toHaveCount(0);
   await expect(page.getByText('Token wird einmalig angezeigt', { exact: false })).toBeVisible();
-  expect(page.url()).not.toContain('wb_');
+  expect(page.url()).not.toContain('rl_');
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );

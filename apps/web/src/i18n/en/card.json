@@ -92,7 +92,9 @@
       "tester": "Tests"
     },
     "noReview": "Off",
-    "reviewCost": "A separate research run receives the task and result report. This may incur costs."
+    "reviewCost": "A separate research run receives the task and result report. This may incur costs.",
+    "projectLimit": "Project limit: {{max}}",
+    "allowedHint": "Only values allowed by the project can be chosen."
   },
   "schedule": {
     "title": "Schedule",
@@ -118,7 +120,14 @@
     "next": "Upcoming times",
     "on": "Scheduled time",
     "over": "No more scheduled times.",
-    "ends": "ends on {{date}}"
+    "ends": "ends on {{date}}",
+    "overlap": "On overlap",
+    "overlapSkip": "Skip the occurrence (default)",
+    "overlapQueue": "At most one extra run waits",
+    "overlapAllow": "Start anyway",
+    "maxOpen": "Maximum open cards",
+    "maxOpenHint": "1 to 20, default 3. Applies to every rule.",
+    "leadOnly": "Schedules are reserved for leads in this project."
   },
   "depends": {
     "title": "Dependencies",
@@ -170,7 +179,8 @@
       "title": "Title",
       "body": "Text",
       "state": "Status"
-    }
+    },
+    "schedule_skipped": "Occurrence skipped: an earlier card is still open"
   },
   "quick": {
     "title": "Quick actions",

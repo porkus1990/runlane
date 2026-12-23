@@ -1,5 +1,5 @@
 import * as oidc from 'openid-client';
-import { GRAPH_SCOPES, type GraphTarget } from '@werkbank/shared';
+import { GRAPH_SCOPES, type GraphTarget } from '@runlane/shared';
 import { AppError } from '../errors.ts';
 import { createPkce } from './google.ts';
 

@@ -5,6 +5,7 @@ import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
+import { safeUrl } from '../lib/safe-url.ts';
 import { getTopics } from '../help/index.ts';
 import '../styles/operations.css';
 
@@ -30,9 +31,10 @@ export function HelpText({ text }: { text: string }) {
     <div className="markdown min-w-0">
       <Markdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={safeUrl}
         components={{
           a: ({ node: _node, href = '', children }) =>
-            href.startsWith('/') ? (
+            href.startsWith('/') && !href.startsWith('//') ? (
               <Link to={href}>{children}</Link>
             ) : (
               <a href={href} target="_blank" rel="noreferrer">

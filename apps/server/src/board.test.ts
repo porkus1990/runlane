@@ -1,7 +1,7 @@
 import { runRepo } from './new-project/state.ts';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import type { ServerEvent } from '@werkbank/shared';
+import type { ServerEvent } from '@runlane/shared';
 import { moveCard } from './board/cards.ts';
 import { onCardEntered, type CardEntered } from './board/hooks.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
@@ -86,12 +86,12 @@ describe('projects', () => {
       backlog: 1,
     });
     expect((await call('DELETE', '/api/projects/a')).body.error.code).toBe(
-      'board.project_not_archived',
+      'board.confirm_mismatch',
     );
     await call('PATCH', '/api/projects/a', { archived: true });
     expect((await call('GET', '/api/projects')).body.projects).toHaveLength(1);
     expect((await call('GET', '/api/cards')).body.cards).toHaveLength(0);
-    expect((await call('DELETE', '/api/projects/a')).status).toBe(204);
+    expect((await call('DELETE', '/api/projects/a', { confirm: 'a' })).status).toBe(204);
     expect((await call('GET', '/api/projects/a')).status).toBe(404);
   });
 

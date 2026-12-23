@@ -14,5 +14,8 @@
   "warning": "At least 80% of the daily budget has been used.",
   "exhausted": "The daily budget has been used up. New runs wait until tomorrow.",
   "reserved": "Reserved {{amount}}",
-  "available": "Available {{amount}}"
+  "available": "Available {{amount}}",
+  "maxTurns": "Turn limit per run",
+  "maxTokens": "Token limit per run",
+  "capHint": "Upper bound, also for cards. Empty: no limit."
 }

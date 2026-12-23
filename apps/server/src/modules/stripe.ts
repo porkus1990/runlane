@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { stripeSecret } from '../connections/selected.ts';
 import { parse } from '../errors.ts';

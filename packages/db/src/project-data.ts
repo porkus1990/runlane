@@ -1,4 +1,4 @@
-import { DEFAULT_COLUMNS, type Project, type ProjectCreate } from '@werkbank/shared';
+import { DEFAULT_COLUMNS, type Project, type ProjectCreate } from '@runlane/shared';
 import { generateKeyBetween } from 'fractional-indexing';
 import type { DatabaseHandle } from './database.ts';
 import { auditLogRepository } from './repositories/audit-log.ts';

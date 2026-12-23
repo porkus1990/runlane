@@ -1,6 +1,6 @@
 {
   "title": "Notifications",
-  "intro": "Get notified when something needs your attention, completes, or fails. Messages include only the card and title. Links point to {{url}} (configured through WERKBANK_PUBLIC_URL).",
+  "intro": "Get notified when something needs your attention, completes, or fails. Messages include only the card and title. Links point to {{url}} (configured through RUNLANE_PUBLIC_URL).",
   "events": {
     "title": "When to notify",
     "waiting": "Waiting for approval or an answer",
@@ -60,6 +60,45 @@
     "email_incomplete": "Enter the server, sender and recipient for email.",
     "secret_needed": "Re-enter the token or password when changing the server.",
     "invalid_endpoint": "This push service URL is disallowed.",
-    "too_many_devices": "Too many devices registered."
+    "too_many_devices": "Too many devices registered.",
+    "not_retryable": "Only undelivered messages can be retried."
+  },
+  "delivery": {
+    "title": "Delivery",
+    "hint": "Messages that do not arrive are retried several times (30 seconds up to 6 hours apart). This log holds no message text.",
+    "sent": "Sent (24 h)",
+    "failed": "Failed (24 h)",
+    "pending": "Waiting for retry",
+    "none": "No delivery problems.",
+    "retry": "Retry",
+    "retried": "Retrying.",
+    "status": {
+      "pending": "waiting",
+      "sent": "sent",
+      "failed": "rejected",
+      "dead": "given up"
+    },
+    "kind": {
+      "approval": "Approval",
+      "expiring": "Expiry warning",
+      "question": "Question",
+      "done": "Run finished",
+      "failed": "Run failed",
+      "alert": "Operator alert"
+    },
+    "code": {
+      "network": "Server not reachable",
+      "http_429": "Too many requests (HTTP 429)",
+      "http_5xx": "Service error (HTTP 5xx)",
+      "http_4xx": "Rejected by the service (HTTP 4xx)",
+      "blocked_target": "Target address not allowed",
+      "invalid_target": "Target address invalid",
+      "not_configured": "Channel not fully set up",
+      "smtp_temporary": "Mail server temporarily unavailable",
+      "smtp_permanent": "Mail server refuses",
+      "target_gone": "Card no longer exists",
+      "internal": "Internal error"
+    },
+    "attempts": "Attempts: {{count}}"
   }
 }

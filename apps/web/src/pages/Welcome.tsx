@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-router';
-import type { Project, ProjectRepo, PublicConnection } from '@werkbank/shared';
+import type { Project, ProjectRepo, PublicConnection } from '@runlane/shared';
 import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { projectsQuery } from '../board/api.ts';
@@ -16,6 +16,7 @@ import { Runners } from '../settings/runners.tsx';
 import type { Candidate } from '../components/import/types.ts';
 import { readProgress, writeProgress } from '../components/onboarding/progress.ts';
 
+import { getWithLegacy } from '../lib/legacy-storage.ts';
 import { Verify } from '../components/onboarding/Verify.tsx';
 import '../components/onboarding/guide.css';
 
@@ -29,10 +30,13 @@ const STEP_ICONS = {
   verify: 'ListChecks',
 };
 type Mode = 'local' | 'github';
-const modeKey = (id: string) => 'werkbank.onboarding.mode.' + id;
+const modeKey = (id: string) => 'runlane.onboarding.mode.' + id;
+const legacyModeKey = (id: string) => 'werkbank.onboarding.mode.' + id;
 function readMode(id: string): Mode {
   try {
-    return localStorage.getItem(modeKey(id)) === 'local' ? 'local' : 'github';
+    return getWithLegacy(localStorage, modeKey(id), legacyModeKey(id)) === 'local'
+      ? 'local'
+      : 'github';
   } catch {
     return 'github';
   }

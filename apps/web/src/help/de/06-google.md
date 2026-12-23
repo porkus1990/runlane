@@ -14,7 +14,7 @@ Eine Karte vom Typ „Aktion“ anlegen, in „Werkzeuge“ z. B. `gmail.search,
 
 ## Zu beachten
 
-- Die Weiterleitungs-URL kommt aus `WERKBANK_PUBLIC_URL`. Google erlaubt `https` und `http://localhost`, aber keine IP-Adressen.
+- Die Weiterleitungs-URL kommt aus `RUNLANE_PUBLIC_URL`. Google erlaubt `https` und `http://localhost`, aber keine IP-Adressen.
 - Steht die App bei Google auf „Testen“, trage dein Konto als Testnutzer ein; die Anmeldung läuft dann nach 7 Tagen ab. „App veröffentlichen“ verhindert das, Google warnt dabei „Nicht überprüfte App“.
 - Runlane speichert nur Client-Schlüssel und Refresh-Token, verschlüsselt.
 - Gesendet werden nur reine Textmails ohne Anhänge. Vor dem Senden kommt die [Freigabe](/help/freigaben) mit Vorschau.

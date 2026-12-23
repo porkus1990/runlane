@@ -1,6 +1,6 @@
 /** What one run may use. Built by and for the server process, which runs the gateway (AP 6.7a). */
 import { z } from 'zod';
-import { approvalLevelSchema, toolEffectSchema } from '@werkbank/shared';
+import { approvalLevelSchema, toolEffectSchema } from '@runlane/shared';
 
 /** Name of the gateway in the MCP configuration of a run. */
 export const GATEWAY_SERVER_NAME = 'werkbank-plugins';
@@ -12,6 +12,8 @@ export const upstreamSchema = z.object({
   dir: z.string().nullable(),
   /** Built-in plugins are looked up next to the gateway, so another machine finds them too. */
   builtin: z.boolean().default(false),
+  /** Private folder of the plugin: HOME and TMPDIR of its server. */
+  work_dir: z.string().nullable().optional(),
   server: z.union([
     z.strictObject({
       command: z.string(),

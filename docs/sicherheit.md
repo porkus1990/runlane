@@ -12,12 +12,12 @@ Standard-Branch der Repositories, Wirkung nach außen (Mails, Termine, Kommentar
 
 | Angreifer | Erreicht | Gegenmittel |
 |---|---|---|
-| Fremde im Netz | Login, Webhooks, `/api/mcp`, `/api/plugin-token` | alles unter `/api/` ist zu, außer mit eigenem Nachweis; argon2id, 10 Versuche je Minute und Adresse; Einrichtung nur mit Einmal-Token; Webhooks signiert und nur ein Hinweis (D-105) |
+| Fremde im Netz | Login, Webhooks, `/api/mcp`, `/api/plugin-token` | alles unter `/api/` ist zu, außer mit eigenem Nachweis; argon2id, 10 Versuche je Minute und Adresse; Einrichtung nur mit Einmal-Token (Link nur auf stdout und in einer 0600-Datei, nie im Log); Leerlauf-Timeout und eigene Sitzungsliste; Webhooks signiert und nur ein Hinweis (D-105) |
 | Fremde Webseite im Browser des Besitzers | Anfragen mit dessen Cookie | `SameSite=Lax`, `HttpOnly`, Origin-Prüfung (auch WebSocket), `X-Frame-Options: DENY`; Markdown ohne rohes HTML und ohne nachgeladene Bilder |
 | Verlorenes oder zu weit gereichtes API-Token | Board, Läufe starten | kein Freigeben, keine Verbindungen, Plugins, Repositories, Befehle oder Freigabestufen (D-330) |
 | Text aus Issue, Mail, Webseite, Repository (Prompt-Injection) | den Agent | Freigaben und harte Sperren außerhalb des Modells, kein Push-Recht, keine Shell bei Aktion/Recherche und bei Plugin-Geheimnissen; fremder Text ist im Auftrag markiert (nur ein Hinweis) |
 | Fremdgesteuerter Agent | seine Werkzeuge, sein Arbeitsordner, mit Shell der ganze Benutzer | Lauf-Token gilt nur für seinen Lauf; siehe unten |
-| Plugin | alles, was der Server darf | nur der Besitzer installiert; gepinnte Versionen, `--ignore-scripts`; Oberfläche im Sandbox-iframe |
+| Plugin | alles, was der Server darf | nur der Besitzer installiert; gepinnte Versionen, `--ignore-scripts`; bereinigte Umgebung (keine Server-Variablen), eigenes Arbeitsverzeichnis; Prüfsumme des Codes bei jedem Start; optionale Liste erlaubter Quellen; Oberfläche im Sandbox-iframe. Plugins laufen **nicht** abgeschirmt (kein Container, keine Datei- oder Netzsperre); die Manifest-`permissions` sind angefragt und werden nicht erzwungen |
 
 Außerhalb des Modells: ein Angreifer mit Zugriff auf den Rechner oder die Datenbank, und der Besitzer selbst.
 
@@ -30,11 +30,11 @@ Außerhalb des Modells: ein Angreifer mit Zugriff auf den Rechner oder die Daten
 | Gateway, Freigaben | Hash-Bindung, einmalige Nutzung, Ausführung nur im Gateway: ohne Befund |
 | Webhooks | Signatur mit zeitkonstantem Vergleich, Inhalt setzt nie Daten: ohne Befund |
 | CSRF | ohne Befund |
-| Rate-Limits | hinter einem Proxy galten sie für alle gemeinsam: `WERKBANK_TRUST_PROXY` |
+| Rate-Limits | hinter einem Proxy galten sie für alle gemeinsam: `RUNLANE_TRUST_PROXY` |
 | Web-Terminal | nur Browser-Sitzung mit passendem Origin, nur feste Aktionen: ohne Befund |
 | Cloud-Executor | beachtete „ohne Shell“ nicht: behoben |
 | Import, Issues | Issue- und Analyse-Karten waren im Auftrag nicht als fremd erkennbar: behoben |
-| API-Tokens | konnten Befehle, Repositories und Freigabestufen ändern: behoben |
+| API-Tokens | konnten Befehle, Repositories und Freigabestufen ändern: behoben. Token-Politik: Pflicht-Ablauf, globale Tokens nur lesend (Schreiben nur mit Bestätigung des Besitzers und höchstens 30 Tagen), Rate-Limit je Token, siehe [Enterprise](enterprise.md) |
 | Abhängigkeiten | `pnpm audit`: altes `esbuild` unter `drizzle-kit` (nur Entwicklung), per Override behoben |
 
 ## Was geschützt ist
@@ -53,6 +53,11 @@ Außerhalb des Modells: ein Angreifer mit Zugriff auf den Rechner oder die Daten
   für diese Läufe nicht lesbar (geprüft mit Claude Code 2.1.346). Der Runner führt danach auch keine Tests aus, denn
   das wäre Code, den der Agent geschrieben haben kann. Executors, die die Shell nicht wegnehmen können, bekommen
   keine Läufe mit Plugin-Geheimnissen (`shell_lock_unsupported`).
+- **Ausgehende Aufrufe an Adressen, die Nutzer oder Browser angeben** (Push-Dienste, ntfy, Git-Server) lösen den Namen
+  einmal auf, prüfen alle Antworten und verbinden nur mit der geprüften IP (`packages/providers/src/pinned-fetch.ts`);
+  bei https bleibt der Name für Zertifikat und SNI maßgeblich. Push-Dienste müssen öffentlich sein; Git- und
+  ntfy-Server dürfen intern liegen (D-200). Umleitungen werden nicht ungeprüft befolgt, Antworten haben Größen- und
+  Zeitgrenze.
 - Server und Runner öffnen auf `SIGUSR1` keinen Node-Debugger mehr (sonst könnte jeder Prozess desselben Benutzers
   beliebigen Code darin ausführen).
 
@@ -62,6 +67,14 @@ Bestehende Projekte verwenden `trusted`. In den Projekteinstellungen kennzeichne
 
 `no_shell` setzt einen Executor mit Werkzeugbegrenzung und aktuellem Fähigkeitsnachweis voraus. Der Server prüft bei Remote-Runnern die vom Betreiber ausgestellte Freigabe für das Projekt bei Vergabe und Wiederaufnahme. Der Runner überspringt Einrichtung, Tests und automatische Veröffentlichung. Wenn ein Lauf ein Plugin-Geheimnis benötigt, gelten dieselben Einschränkungen auch im Profil `trusted`. Ein Profilwechsel sperrt bereits eingereihte Läufe mit der alten Richtlinie.
 
+## Schlüssel und Geheimnisse der Konfiguration
+
+Geheime Werte der Konfiguration (Tresor-Schlüssel, OIDC-Client-Secret, Metrik-Token, Besitzerpasswort) lassen sich statt als Umgebungsvariable als Datei übergeben (`<NAME>_FILE`, siehe [Betrieb](betrieb.md#geheimnisse-aus-dateien)). Umgebungsvariablen sind für Prozesse desselben Benutzers sichtbar, Dateien mit Rechten `0400` nur für den Eigentümer. Mit `RUNLANE_REQUIRE_EXTERNAL_KEY=1` liegt der Tresor-Schlüssel nie neben der Datenbank. Das Besitzerpasswort wird nur zur Einrichtung gebraucht; der Server warnt, solange es noch gesetzt ist.
+
+## Zustand der Anmeldeabläufe
+
+Offene OIDC- und Google-Anmeldungen liegen verschlüsselt bzw. als Hash in der Datenbank (einmalig, fünf Minuten, je Client-Adresse begrenzt) und überstehen einen Neustart. Details: [Unternehmenseinsatz](enterprise.md#firmenanmeldung).
+
 ## Was bei gleichem Betriebssystem-Benutzer offen bleibt
 
 Läuft ein Agent im Profil `trusted` **mit Shell** als derselbe Benutzer und auf demselben Rechner wie
@@ -70,11 +83,11 @@ betrifft insbesondere Code- und Neues-Projekt-Karten. Er kann:
 
 | Weg | Folge |
 |---|---|
-| `<Daten>/master.key` und `werkbank.db` lesen | **alle** Geheimnisse des Tresors entschlüsseln |
-| `/proc/<pid>/environ` des Servers oder `.env` lesen | `WERKBANK_MASTER_KEY`, falls der Schlüssel dort steht |
+| `<Daten>/master.key` und `runlane.db` lesen | **alle** Geheimnisse des Tresors entschlüsseln |
+| `/proc/<pid>/environ` des Servers oder `.env` lesen | `RUNLANE_MASTER_KEY`, falls der Schlüssel dort steht |
 | `/proc/<pid>/environ` der Plugin-Server lesen | Geheimnisse eines **gleichzeitig** laufenden Plugin-Laufs |
-| `werkbank.db` ändern | Freigaben selbst erteilen, Tokens und Sitzungen anlegen |
-| `<Daten>/plugins/` ändern | eigener Code im nächsten Plugin-Lauf (mit dessen Geheimnissen) |
+| `runlane.db` ändern | Freigaben selbst erteilen, Tokens und Sitzungen anlegen |
+| `<Daten>/plugins/` ändern | bei Plugins mit Prüfsumme wird die Änderung erkannt und das Plugin startet nicht, bis der Besitzer bestätigt; die Prüfung schützt nicht vor jemandem, der auch die Datenbank ändern kann |
 | Dateien anderer Läufe lesen | deren Lauf-Token (nur mit den Prüfungen dieses Laufs nutzbar) |
 
 Außerdem:
@@ -93,7 +106,7 @@ Außerdem:
 - **Recherche** darf ins Web: Was sie liest, kann sie dorthin schicken. Stufe `every_step` nimmt die Web-Werkzeuge.
 - **Zweiseitige Issue-Spiegelung:** Kommentare und Zusammenfassungen eines Agents werden auf GitHub sichtbar, bei
   öffentlichen Repositories für alle. Geschwärzt wird nur Erkennbares.
-- **`codex-cli` und `opencode`** nehmen keine Shell weg (D-273). `gemini-cli` läuft nur mit `WERKBANK_GEMINI_YOLO=1`,
+- **`codex-cli` und `opencode`** nehmen keine Shell weg (D-273). `gemini-cli` läuft nur mit `RUNLANE_GEMINI_YOLO=1`,
   dann ohne eigene Sandbox. Für Recherche und Aktionen lehnt der Server diese drei Executors ab.
 - **Cloud:** nie gegen GitHub ausgeführt; die Action lädt die `.claude`-Einstellungen des Repositorys, und das
   Claude-Secret liegt im Job des Agents.
@@ -108,16 +121,16 @@ Außerdem:
 Wer Code-Läufe zulässt und Geheimnisse wirklich schützen will, trennt Server und Agents auf Betriebssystem-Ebene:
 
 1. **Anderer Benutzer:** Der Server läuft als eigener Benutzer (Daten-Ordner nur für ihn, `chmod 700`) mit
-   `WERKBANK_EMBEDDED_RUNNER=0`. Die Geräteinstallation setzt ein getrenntes Linux-Konto ohne `sudo` und ohne weitere Gruppen voraus. Das
+   `RUNLANE_EMBEDDED_RUNNER=0`. Die Geräteinstallation setzt ein getrenntes Linux-Konto ohne `sudo` und ohne weitere Gruppen voraus. Das
    [Einrichtungsskript](betrieb.md#linux--getrenntes-konto-einrichten) prüft den Zugriff auf Serverdaten, weitere
    private Verzeichnisse und Docker. Der Dienst prüft die Trennung erneut vor jedem Start. Lokale Git-Quellen
    liegen für dieses Konto unter `$HOME/projects`.
-2. **Container:** Server im Container (ebenfalls `WERKBANK_EMBEDDED_RUNNER=0`), Runner in einem eigenen Container oder
+2. **Container:** Server im Container (ebenfalls `RUNLANE_EMBEDDED_RUNNER=0`), Runner in einem eigenen Container oder
    auf einem anderen Rechner. Kein gemeinsames Volume, kein Docker-Socket im Runner. Wer auf dem Host `docker` darf,
    kommt an die Daten des Server-Containers.
 3. **Anderer Rechner:** Server auf dem VPS, Code-Läufe auf dem PC.
 
-Der eingebaute Runner ist seit Alpha 2 standardmäßig deaktiviert. Nur für getrennte Testsysteme mit `WERKBANK_EMBEDDED_RUNNER=1` einschalten.
+Der eingebaute Runner ist seit Alpha 2 standardmäßig deaktiviert. Nur für getrennte Testsysteme mit `RUNLANE_EMBEDDED_RUNNER=1` einschalten.
 Schritt für Schritt: [betrieb.md](betrieb.md#server-und-agents-trennen).
 
 Die Trennung schützt Tresor-Schlüssel, Datenbank und Plugins des Servers. Sie schützt **nicht**, was der Runner selbst
@@ -125,4 +138,7 @@ braucht: Ein Agent mit Shell läuft als Benutzer des Runners und kann an dessen 
 (D-142), an Dateien anderer Läufe und, während diese laufen, an Geheimnisse aus deren Zuteilung (Git-Token,
 API-Schlüssel) kommen. Mit dem Runner-Token kann er sich selbst als dieser Runner anmelden und bekommt dann
 Zuteilungen samt diesen Geheimnissen. Deshalb Git-Tokens eng auf die nötigen Repositories begrenzen und den
-Branch-Schutz einschalten.
+Branch-Schutz einschalten. Schlüssel und Git-Token gehen nur an freigegebene Runner: „Nur für diese Projekte“ bindet sie an
+projektgebundene Runner und Einmal-Worker, „Alle Runner“ ist eine bewusste Ausnahme mit Warnung und Diagnosehinweis
+(`secrets_all_runners`); jede Herausgabe steht als `run.secret_released` im Audit-Log
+([Reichweite von Schlüsseln](enterprise.md#reichweite-von-schlüsseln)).

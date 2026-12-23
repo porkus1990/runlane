@@ -8,7 +8,7 @@ import type { BoardData, CardDetail } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
 import { cardRunsQuery } from '../../runs/api.ts';
-import { isFinalStatus, type CardUpdate } from '@werkbank/shared';
+import { isFinalStatus, type CardUpdate } from '@runlane/shared';
 import { MarkdownEditor, MarkdownView } from '../MarkdownEditor.tsx';
 import { PluginSlot } from '../plugins/PluginSlot.tsx';
 import { AgentSettings } from './AgentSettings.tsx';
@@ -30,6 +30,8 @@ import { TaskProperties } from './TaskProperties.tsx';
 import { TaskTitle } from './TaskTitle.tsx';
 import { StartCost, costBlocksStart } from '../run/CostPreview.tsx';
 import { Recovery } from '../Recovery.tsx';
+import { resolvePermissions } from '../../lib/permissions.ts';
+import { CardOriginNote } from '../sync/CardOrigin.tsx';
 import '../../styles/ticket.css';
 
 export function TaskEditor({
@@ -55,7 +57,11 @@ export function TaskEditor({
   const runs = useQuery(cardRunsQuery(card.ref));
   const latest = runs.data?.runs.at(-1);
   const running = latest && !isFinalStatus(latest.status);
-  const readOnly = board.permissions?.edit === false;
+  const rights = resolvePermissions(board.permissions);
+  const readOnly = !rights.edit;
+  // Lead and owner are not bound by the project limits (HS-5).
+  const limits = rights.manage ? undefined : (board.project.defaults.limits ?? undefined);
+  const mayPlan = rights.manage || board.project.defaults.limits?.allow_schedule !== false;
   const save = (patch: CardUpdate) => update.mutate(patch);
   const error = update.error ?? agent.error;
   const scheduleKey = JSON.stringify(card.schedule);
@@ -73,7 +79,7 @@ export function TaskEditor({
                 <TaskTitle title={card.title} cardRef={card.ref} />
               )}
               {!!detail.external_pending?.length && (
-                <ExternalReview detail={detail} owner={!board.permissions} />
+                <ExternalReview detail={detail} owner={rights.admin} />
               )}
             </>
           )}
@@ -103,6 +109,7 @@ export function TaskEditor({
             ))}
           </div>
           {card.archived && <p className="p-3">{t('archived')}</p>}
+          <CardOriginNote card={card} canManage={rights.manage} />
           {error && (
             <p role="alert" className="text-danger">
               {errorText(t, error)}
@@ -177,7 +184,7 @@ export function TaskEditor({
                     <span className="tk-count">{detail.comments.length}</span>
                   </h2>
                   <Comments detail={detail} />
-                  {(!readOnly || board.permissions?.review) && (
+                  {(rights.edit || rights.review) && (
                     <CommentForm drafts={drafts} detail={detail} commentOnly={readOnly} />
                   )}
                 </section>
@@ -189,7 +196,7 @@ export function TaskEditor({
                         onSave={(fields) => save({ fields })}
                       />
                     )}
-                    {!board.permissions && (
+                    {rights.admin && (
                       <PluginSlot
                         slot="card-panel"
                         kind={card.custom_kind}
@@ -200,12 +207,7 @@ export function TaskEditor({
                 )}
               </div>
               <div id="tk-panel-1" role="tabpanel" aria-labelledby="tk-tab-1" hidden={tab !== 1}>
-                <CardRuns
-                  card={card}
-                  board={board}
-                  review={board.permissions?.review}
-                  readOnly={readOnly}
-                />
+                <CardRuns card={card} board={board} review={rights.review} readOnly={readOnly} />
               </div>
               <div id="tk-panel-2" role="tabpanel" aria-labelledby="tk-tab-2" hidden={tab !== 2}>
                 {tab === 2 && <History events={detail.events} />}
@@ -247,7 +249,8 @@ export function TaskEditor({
                       />
                       <Section title={t('agent.title')}>
                         <AgentSettings
-                          owner={!board.permissions}
+                          owner={rights.admin}
+                          limits={limits}
                           cardId={card.id}
                           code={card.kind === 'code'}
                           config={card.agent_config}
@@ -255,11 +258,15 @@ export function TaskEditor({
                         />
                       </Section>
                       <Section title={t('schedule.title')} open={card.schedule !== null}>
-                        <ScheduleFields
-                          key={scheduleKey}
-                          schedule={card.schedule}
-                          onSave={(schedule) => save({ schedule })}
-                        />
+                        {mayPlan ? (
+                          <ScheduleFields
+                            key={scheduleKey}
+                            schedule={card.schedule}
+                            onSave={(schedule) => save({ schedule })}
+                          />
+                        ) : (
+                          <p className="text-sm text-muted">{t('schedule.leadOnly')}</p>
+                        )}
                       </Section>
                       <Split board={board} card={card} />
                       <Section title={t('depends.title')} open={card.depends_on.length > 0}>

@@ -3,8 +3,8 @@
  * runner, with the limits that runner announced; everything a run holds is freed when its agent
  * ends. Locks are in memory: a server restart frees them.
  */
-import { Semaphores } from '@werkbank/runner-core';
-import type { Run } from '@werkbank/shared';
+import { Semaphores } from '@runlane/runner-core';
+import type { Run } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 
 export type AcquireResult = 'acquired' | 'held' | 'busy';

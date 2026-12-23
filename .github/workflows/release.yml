@@ -1,0 +1,329 @@
+name: Release
+
+# Release workflow (HO-7). Triggered ONLY by pushing a version tag (v<major>.<minor>.<patch>[-prerelease]).
+# It never runs for pull requests or branches, and nothing here is reachable from a fork's pull request.
+#
+# Default is a DRY RUN: everything is built, scanned and packaged, but nothing is pushed to a registry.
+# Publishing to ghcr.io happens only when the repository variable RELEASE_PUBLISH is exactly "true".
+# The GitHub release is always created as a DRAFT; the maintainer publishes it by hand (docs/release.md).
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+# One release per tag at a time; a second run must never cancel a half-finished publish.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Job 1: every check from CI that matters for a release, plus tag, version and changelog.
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history and tags: the tagged commit must be reachable from main and migrations are compared to the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate the tag name and derive the version
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          [ "$REF_TYPE" = tag ] || { echo "Not a tag push" >&2; exit 1; }
+          # Semantic version with optional pre-release part; the value is used later in file names and image tags.
+          printf '%s' "$TAG" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' \
+            || { echo "Tag is not a valid release tag" >&2; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: The tagged commit must be on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD \
+            || { echo "The tagged commit is not contained in main" >&2; exit 1; }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level high
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - name: Workflow guard (SHA pins, permissions, no pull_request_target)
+        run: |
+          node scripts/check-workflows.mjs --self-test
+          node scripts/check-workflows.mjs
+      - name: Production dependency licenses
+        run: |
+          node scripts/check-licenses.mjs --self-test
+          pnpm check:licenses
+      - name: Tests with coverage (thresholds in vitest.config.ts)
+        run: pnpm test:coverage
+      - run: pnpm build
+      - name: Web bundle size budget
+        run: pnpm check:bundle
+      - name: Release preflight (tag matches package.json, CHANGELOG section, migrations forward-only, lockfile, clean tree, no secrets)
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          node scripts/release-check.mjs --self-test
+          node scripts/release-check.mjs "$VERSION" --tag "$TAG"
+
+  # Job 2: build both images, scan, SBOM, checksums. Read-only; nothing leaves the runner except workflow artifacts.
+  build:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.checks.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image names (registry names must be lower case)
+        run: |
+          base="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "SERVER_IMAGE=$base:$VERSION" >> "$GITHUB_ENV"
+          echo "WORKER_IMAGE=$base-worker:$VERSION" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/images" "$RUNNER_TEMP/assets"
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Only linux/amd64: the images contain native modules (better-sqlite3, argon2) and the arm64 build under
+      # emulation is neither tested nor fast enough to be reliable on a hosted runner. See docs/release.md.
+      - name: Build the server image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          platforms: linux/amd64
+          push: false
+          tags: ${{ env.SERVER_IMAGE }}
+          build-args: |
+            RUNLANE_VERSION=${{ needs.checks.outputs.version }}
+            RUNLANE_REVISION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+          outputs: type=docker,dest=${{ runner.temp }}/images/server-image.tar
+      - name: Build the worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: worker
+          platforms: linux/amd64
+          push: false
+          tags: ${{ env.WORKER_IMAGE }}
+          build-args: |
+            RUNLANE_VERSION=${{ needs.checks.outputs.version }}
+            RUNLANE_REVISION=${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+          outputs: type=docker,dest=${{ runner.temp }}/images/worker-image.tar
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/images/server-image.tar
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: ${{ runner.temp }}/images/worker-image.tar
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: ${{ runner.temp }}/images/server-image.tar
+          format: spdx-json
+          output-file: ${{ runner.temp }}/assets/server.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          file: ${{ runner.temp }}/images/worker-image.tar
+          format: spdx-json
+          output-file: ${{ runner.temp }}/assets/worker.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Release assets and SHA256SUMS
+        run: |
+          set -eu
+          cp apps/runner/dist/runlane-runner.mjs "$RUNNER_TEMP/assets/runlane-runner.mjs"
+          node "$RUNNER_TEMP/assets/runlane-runner.mjs" runner --help > /dev/null
+          cd "$RUNNER_TEMP/assets"
+          sha256sum runlane-runner.mjs server.spdx.json worker.spdx.json > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets/
+          if-no-files-found: error
+          retention-days: 7
+      # The exact images that were scanned. The publish job pushes these files, it does not rebuild.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-images
+          path: ${{ runner.temp }}/images/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Job 3: push the scanned images, sign and attest them. Skipped (dry run) unless RELEASE_PUBLISH is "true".
+  # The only job with packages: write and id-token: write.
+  publish:
+    needs: [checks, build]
+    if: vars.RELEASE_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    outputs:
+      server_ref: ${{ steps.push.outputs.server_ref }}
+      worker_ref: ${{ steps.push.outputs.worker_ref }}
+    env:
+      VERSION: ${{ needs.checks.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-images
+          path: ${{ runner.temp }}/images
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Load, push and resolve the digests
+        id: push
+        run: |
+          set -eu
+          base="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker load --input "$RUNNER_TEMP/images/server-image.tar"
+          docker load --input "$RUNNER_TEMP/images/worker-image.tar"
+          for pair in "server:$base" "worker:$base-worker"; do
+            kind="${pair%%:*}"; name="${pair#*:}"
+            docker push "$name:$VERSION"
+            digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$name:$VERSION" | grep "^$name@sha256:" | head -n 1 | sed 's/.*@//')"
+            printf '%s' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || { echo "No digest for $kind image" >&2; exit 1; }
+            echo "${kind}_name=$name" >> "$GITHUB_OUTPUT"
+            echo "${kind}_digest=$digest" >> "$GITHUB_OUTPUT"
+            echo "${kind}_ref=$name@$digest" >> "$GITHUB_OUTPUT"
+          done
+      # Keyless signature: the certificate carries this workflow's identity (OIDC), the entry goes to the public Rekor log.
+      - name: Sign the images
+        env:
+          SERVER_REF: ${{ steps.push.outputs.server_ref }}
+          WORKER_REF: ${{ steps.push.outputs.worker_ref }}
+        run: |
+          cosign sign --yes "$SERVER_REF"
+          cosign sign --yes "$WORKER_REF"
+      - name: Attest build provenance of the server image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.server_name }}
+          subject-digest: ${{ steps.push.outputs.server_digest }}
+          push-to-registry: true
+      - name: Attest build provenance of the worker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.worker_name }}
+          subject-digest: ${{ steps.push.outputs.worker_digest }}
+          push-to-registry: true
+      - name: Attest the SBOM of the server image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.server_name }}
+          subject-digest: ${{ steps.push.outputs.server_digest }}
+          sbom-path: ${{ runner.temp }}/assets/server.spdx.json
+          push-to-registry: true
+      - name: Attest the SBOM of the worker image
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.push.outputs.worker_name }}
+          subject-digest: ${{ steps.push.outputs.worker_digest }}
+          sbom-path: ${{ runner.temp }}/assets/worker.spdx.json
+          push-to-registry: true
+      - name: Attest the release assets (SHA256SUMS lists them)
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: ${{ runner.temp }}/assets/SHA256SUMS
+
+  # Job 4: draft GitHub release with changelog, rollback notes and assets. The only job with contents: write.
+  # A draft is invisible to users until the maintainer publishes it.
+  release:
+    needs: [checks, build, publish]
+    # publish is skipped in a dry run; a failed publish must not produce a release.
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.build.result == 'success' && (needs.publish.result == 'success' || needs.publish.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/assets
+      - name: Write the release notes
+        env:
+          TAG: ${{ needs.checks.outputs.tag }}
+          VERSION: ${{ needs.checks.outputs.version }}
+          PUBLISHED: ${{ needs.publish.result == 'success' }}
+          SERVER_REF: ${{ needs.publish.outputs.server_ref }}
+          WORKER_REF: ${{ needs.publish.outputs.worker_ref }}
+        run: |
+          node scripts/release-check.mjs "$VERSION" --tag "$TAG" --skip-install \
+            --repo "$GITHUB_REPOSITORY" --published "$PUBLISHED" \
+            --server-image "$SERVER_REF" --worker-image "$WORKER_REF" \
+            --notes-out "$RUNNER_TEMP/notes.md"
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.checks.outputs.tag }}
+          VERSION: ${{ needs.checks.outputs.version }}
+        run: |
+          set -eu
+          flags=""
+          case "$VERSION" in *-*) flags="--prerelease" ;; esac
+          # shellcheck disable=SC2086
+          gh release create "$TAG" --draft --verify-tag $flags \
+            --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            "$RUNNER_TEMP"/assets/*

@@ -83,17 +83,17 @@ function environment(config) {
   return {
     ...process.env,
     NODE_ENV: 'production',
-    WERKBANK_REVISION: revision ?? process.env.WERKBANK_REVISION,
-    WERKBANK_SOLO_LAUNCHER: '1',
-    WERKBANK_TEAM: '0',
-    WERKBANK_EMBEDDED_RUNNER: '0',
-    WERKBANK_LOG_LEVEL: process.env.WERKBANK_LOG_LEVEL || 'error',
-    WERKBANK_HOST: '127.0.0.1',
-    WERKBANK_PORT: String(config.port),
-    WERKBANK_PUBLIC_URL: config.origin,
-    WERKBANK_DATA: config.dataDir,
-    WERKBANK_WEB_DIST: join(packageRoot, 'apps', 'web', 'dist'),
-    WERKBANK_RUNNER_DIST: join(packageRoot, 'apps', 'runner', 'dist', 'werkbank-runner.mjs'),
+    RUNLANE_REVISION: revision ?? process.env.RUNLANE_REVISION,
+    RUNLANE_SOLO_LAUNCHER: '1',
+    RUNLANE_TEAM: '0',
+    RUNLANE_EMBEDDED_RUNNER: '0',
+    RUNLANE_LOG_LEVEL: process.env.RUNLANE_LOG_LEVEL || 'error',
+    RUNLANE_HOST: '127.0.0.1',
+    RUNLANE_PORT: String(config.port),
+    RUNLANE_PUBLIC_URL: config.origin,
+    RUNLANE_DATA: config.dataDir,
+    RUNLANE_WEB_DIST: join(packageRoot, 'apps', 'web', 'dist'),
+    RUNLANE_RUNNER_DIST: join(packageRoot, 'apps', 'runner', 'dist', 'runlane-runner.mjs'),
   };
 }
 
@@ -219,7 +219,7 @@ async function start(config, openBrowser) {
         detached: true,
         windowsHide: true,
         stdio: ['ignore', descriptor, descriptor],
-        env: { ...process.env, WERKBANK_DATA: config.dataDir, WERKBANK_PORT: String(config.port) },
+        env: { ...process.env, RUNLANE_DATA: config.dataDir, RUNLANE_PORT: String(config.port) },
       });
     } finally {
       closeSync(descriptor);
@@ -335,7 +335,7 @@ try {
   const [command = 'start', arg, ...rest] = process.argv.slice(2);
   if (command === 'foreground-service') {
     if (!arg || rest.length !== 1) throw new Error('Missing service data directory or port.');
-    await foreground(soloConfig({ ...process.env, WERKBANK_DATA: arg, WERKBANK_PORT: rest[0] }));
+    await foreground(soloConfig({ ...process.env, RUNLANE_DATA: arg, RUNLANE_PORT: rest[0] }));
   } else if (command === 'update') {
     if (!arg || !rest.length || rest.length > (arg === 'trust' ? 1 : 2))
       throw new Error(

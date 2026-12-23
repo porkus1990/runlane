@@ -8,7 +8,7 @@ import { hashToken } from '../apps/server/src/auth/tokens.ts';
 import { runInstall, runUnpair } from '../apps/runner/src/install.ts';
 import { readCredential } from '../apps/runner/src/credentials.ts';
 const home = mkdtempSync(join(tmpdir(), 'runlane-pairing-'));
-const app = await createTestApp({ WERKBANK_DATA: join(home, 'test-server'), WERKBANK_BACKUP: '0' });
+const app = await createTestApp({ RUNLANE_DATA: join(home, 'test-server'), RUNLANE_BACKUP: '0' });
 try {
   const server = await app.listen({ host: '127.0.0.1', port: 0 });
   const cookies = await loginOwner(app);
@@ -38,7 +38,7 @@ try {
     },
   };
   const args = ['--server', server, '--no-start'];
-  const file = join(home, '.config/werkbank-runner/credential');
+  const file = join(home, '.config/runlane-runner/credential');
   const read = () => readCredential(file).token;
   async function approve(renew) {
     const flags = renew ? [...args, '--re-pair'] : args;
@@ -58,8 +58,8 @@ try {
     await pending;
     assert.equal(statSync(file).mode & 0o777, 0o600);
     assert.equal(apiTokens.findByHash(hashToken(read())).project_id, project.id);
-    assert.equal(existsSync(join(home, '.config/werkbank-runner/pairing-pending')), false);
-    const unit = readFileSync(join(home, '.config/systemd/user/werkbank-runner.service'), 'utf8');
+    assert.equal(existsSync(join(home, '.config/runlane-runner/pairing-pending')), false);
+    const unit = readFileSync(join(home, '.config/systemd/user/runlane-runner.service'), 'utf8');
     assert.ok(!unit.includes(read()) && !unit.includes(code));
   }
   await approve(false);

@@ -13,11 +13,24 @@ import {
   rmSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { createRepositories, openDatabase } from '@werkbank/db';
-import { isDatabaseInUse } from '@werkbank/db/backup';
+import {
+  createRepositories,
+  DatabaseTooNewError,
+  migrationStatusExpected,
+  openDatabase,
+} from '@runlane/db';
+import { databaseNameIn } from '@runlane/db';
+import { isDatabaseInUse } from '@runlane/db/backup';
 import { parseKey, readKeyFile, type MasterKey } from '../vault/keys.ts';
 import { unseal } from '../vault/vault.ts';
-import { DATA_FOLDERS, DATABASE_FILE, KEY_FILE, readManifest, timestamp } from './files.ts';
+import {
+  backupDatabaseName,
+  DATA_FOLDERS,
+  DATABASE_FILE,
+  KEY_FILE,
+  readManifest,
+  timestamp,
+} from './files.ts';
 
 /** Whether the key the server will use after the restore opens the restored secrets. */
 export type KeyStatus = 'no_secrets' | 'ok' | 'missing' | 'wrong';
@@ -25,11 +38,13 @@ export type KeyStatus = 'no_secrets' | 'ok' | 'missing' | 'wrong';
 export interface RestoreOptions {
   source: string;
   dataDir: string;
-  /** `WERKBANK_MASTER_KEY`; if set, no key file is restored. */
+  /** `RUNLANE_MASTER_KEY`; if set, no key file is restored. */
   envKey: string | null;
   requireKey?: boolean;
   /** Read an external key only for a throwaway verification restore. */
   verificationKeyFile?: string;
+  /** Accept a backup whose schema is newer than this program. Off by default (HD-3). */
+  forceNewer?: boolean;
   now?: Date;
 }
 
@@ -47,10 +62,17 @@ export function restoreBackup({
   envKey,
   requireKey = false,
   verificationKeyFile,
+  forceNewer = false,
   now = new Date(),
 }: RestoreOptions): RestoreResult {
-  readManifest(source);
-  const database = join(dataDir, DATABASE_FILE);
+  const manifest = readManifest(source);
+  const expected = migrationStatusExpected();
+  if (!forceNewer && manifest.schema_version != null && manifest.schema_version > expected) {
+    throw new DatabaseTooNewError(manifest.schema_version, expected, 'backup');
+  }
+  // An existing database keeps its file name; a fresh folder gets the current one (HR-2).
+  const target = existsSync(dataDir) ? databaseNameIn(dataDir) : DATABASE_FILE;
+  const database = join(dataDir, target);
   if (existsSync(database) && isDatabaseInUse(database)) {
     throw new Error('Die Datenbank ist in Benutzung. Zuerst den Server stoppen.');
   }
@@ -61,8 +83,8 @@ export function restoreBackup({
   rmSync(staging, { recursive: true, force: true });
   mkdirSync(staging, { mode: 0o700 });
   try {
-    copyFileSync(join(source, DATABASE_FILE), join(staging, DATABASE_FILE));
-    chmodSync(join(staging, DATABASE_FILE), 0o600);
+    copyFileSync(join(source, backupDatabaseName(source)!), join(staging, target));
+    chmodSync(join(staging, target), 0o600);
     for (const folder of DATA_FOLDERS) {
       const from = join(source, folder);
       if (existsSync(from)) {
@@ -77,18 +99,19 @@ export function restoreBackup({
 
     const keyFile = verificationKeyFile ?? join(keyRestored ? staging : dataDir, KEY_FILE);
     const { keyStatus, secretCount } = checkDatabase(
-      join(staging, DATABASE_FILE),
+      join(staging, target),
       source,
       envKey,
       keyFile,
+      forceNewer,
     );
 
     if (requireKey && (keyStatus === 'wrong' || keyStatus === 'missing'))
       throw new Error('Der passende Tresorschlüssel fehlt. Nichts geändert.');
     const replaced = [
-      DATABASE_FILE,
-      `${DATABASE_FILE}-wal`,
-      `${DATABASE_FILE}-shm`,
+      target,
+      `${target}-wal`,
+      `${target}-shm`,
       ...DATA_FOLDERS,
       ...(keyRestored ? [KEY_FILE] : []),
     ].filter((entry) => existsSync(join(dataDir, entry)));
@@ -123,15 +146,22 @@ export function restoreBackup({
 }
 
 /** Fails for a damaged database; otherwise migrates it and checks the key against every secret. */
-function checkDatabase(file: string, source: string, envKey: string | null, keyFile: string) {
+function checkDatabase(
+  file: string,
+  source: string,
+  envKey: string | null,
+  keyFile: string,
+  forceNewer: boolean,
+) {
   let db;
   try {
-    db = openDatabase(file);
+    db = openDatabase(file, { allowNewer: forceNewer });
     if (db.$client.pragma('integrity_check', { simple: true }) !== 'ok') {
       throw new Error('integrity_check');
     }
   } catch (error) {
     db?.$client.close();
+    if (error instanceof DatabaseTooNewError) throw error;
     throw new Error(`Die Datenbank in ${source} ist beschädigt. Nichts geändert.`, {
       cause: error,
     });
@@ -142,7 +172,7 @@ function checkDatabase(file: string, source: string, envKey: string | null, keyF
     let keyStatus: KeyStatus = 'no_secrets';
     if (secrets.length > 0) {
       let keys: MasterKey[] = [];
-      if (envKey !== null) keys = [parseKey(envKey, 'WERKBANK_MASTER_KEY')];
+      if (envKey !== null) keys = [parseKey(envKey, 'RUNLANE_MASTER_KEY')];
       else if (existsSync(keyFile)) keys = readKeyFile(keyFile);
       const opens = secrets.every((secret) =>
         keys.some(({ key }) => {

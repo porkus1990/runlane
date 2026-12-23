@@ -100,7 +100,7 @@
     "not_github": "This is not a GitHub connection.",
     "too_many": "Select up to 100 repositories at a time.",
     "runner_offline": "The runner did not respond.",
-    "no_root": "Set the WERKBANK_PROJECTS_ROOT environment variable on the runner before browsing folders.",
+    "no_root": "Set the RUNLANE_PROJECTS_ROOT environment variable on the runner before browsing folders.",
     "invalid_repo": "Invalid repository.",
     "invalid_groups": "Invalid grouping.",
     "busy": "An analysis is already running.",

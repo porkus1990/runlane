@@ -15,7 +15,7 @@ import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { RunEventData, RunUsage } from '@werkbank/shared';
+import type { RunEventData, RunUsage } from '@runlane/shared';
 import { AsyncQueue } from '../async-queue.ts';
 import type { RunContext, RunHandle, RunOutcome } from '../executor.ts';
 import { safeInput, TERMINAL_KEYS, type TerminalControl } from '../terminal/control.ts';
@@ -188,7 +188,7 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
   const timings = { ...TIMINGS, ...run.timings };
   const started = Date.now();
   // Outside the worktree; mode 0700.
-  const dir = await mkdtemp(join(tmpdir(), 'werkbank-term-'));
+  const dir = await mkdtemp(join(tmpdir(), 'runlane-term-'));
   const eventsFile = join(dir, 'events.jsonl');
   let window: TerminalWindow;
   try {

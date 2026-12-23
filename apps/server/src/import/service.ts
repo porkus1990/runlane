@@ -4,10 +4,12 @@
  * protocol's `assign` message and receives their reports like the run service does (the module
  * `import.ts` puts it in front of the run service).
  */
-import { createRepositories, newId, sortKeyBetween } from '@werkbank/db';
-import { buildGroupingPrompt, buildImportPrompt } from '@werkbank/prompts';
-import { createGithubProvider, ProviderError, type GitProvider } from '@werkbank/providers';
-import { READ_ONLY_CAPABILITY, READ_ONLY_FIELD } from '@werkbank/runner-core';
+import type { ErrLog } from '../log.ts';
+import { createRepositories, newId, sortKeyBetween } from '@runlane/db';
+import { buildGroupingPrompt, buildImportPrompt } from '@runlane/prompts';
+import { createGithubProvider, ProviderError, type GitProvider } from '@runlane/providers';
+import { READ_ONLY_CAPABILITY, READ_ONLY_FIELD } from '@runlane/runner-core';
+import { LEGACY_RESTRICT_KEY, RESTRICT_KEY } from '@runlane/runner-core/mcp';
 import type {
   Actor,
   Card,
@@ -17,7 +19,7 @@ import type {
   Run,
   Runner,
   RunUsage,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { z } from 'zod';
 import { createCard } from '../board/cards.ts';
 import type { AppContext } from '../context.ts';
@@ -124,7 +126,7 @@ type ProviderFactory = (token: string) => GitProvider;
 export class ImportService {
   #ctx: AppContext;
   #factory: ProviderFactory = (token) => createGithubProvider({ token });
-  log: (message: string) => void = () => {};
+  log: ErrLog = () => {};
 
   constructor(ctx: AppContext) {
     this.#ctx = ctx;
@@ -191,7 +193,7 @@ export class ImportService {
       throw new AppError(
         409,
         'import.no_root',
-        'Auf dem Runner ist kein Projektordner eingestellt (WERKBANK_PROJECTS_ROOT).',
+        'Auf dem Runner ist kein Projektordner eingestellt (RUNLANE_PROJECTS_ROOT).',
       );
     }
     if (result.error) throw new AppError(409, 'import.scan_failed', result.error);
@@ -469,7 +471,7 @@ export class ImportService {
           this.#save(job.id, state);
           return assignment;
         } catch (error) {
-          this.log(`Analyse ${task.id}: ${(error as Error).message}`);
+          this.log(`Analyse ${task.id}`, error);
           task.status = 'failed';
           task.error = 'Das Zugangs-Token der Verbindung fehlt.';
           this.#save(job.id, state);
@@ -731,7 +733,7 @@ export class ImportService {
       project,
       repo,
       prompt: task.prompt,
-      mcp_config: { werkbank_restrict: 'no_shell', mcpServers: {} },
+      mcp_config: { [RESTRICT_KEY]: 'no_shell', [LEGACY_RESTRICT_KEY]: 'no_shell', mcpServers: {} },
       secrets,
       limits: LIMITS[task.kind],
     };

@@ -33,12 +33,24 @@ describe('semaphores', () => {
   });
 });
 
-test('agents get neither Werkbank settings nor push credentials', () => {
+test('agents get neither Runlane settings nor push credentials', () => {
   const env = agentEnv(
-    { PATH: '/bin', WERKBANK_MASTER_KEY: 'k', GH_TOKEN: 't', GIT_DIR: '/x', HOME: '/h' },
-    { ANTHROPIC_API_KEY: 'a', WERKBANK_GIT_TOKEN: 'g' },
+    { PATH: '/bin', RUNLANE_MASTER_KEY: 'k', GH_TOKEN: 't', GIT_DIR: '/x', HOME: '/h' },
+    { ANTHROPIC_API_KEY: 'a', RUNLANE_GIT_TOKEN: 'g', WERKBANK_GIT_TOKEN: 'g' },
   );
   expect(env).toEqual({ PATH: '/bin', HOME: '/h', ANTHROPIC_API_KEY: 'a' });
+});
+
+test('agents see neither RUNLANE_* nor the deprecated WERKBANK_* configuration', () => {
+  const env = agentEnv({
+    PATH: '/bin',
+    RUNLANE_MASTER_KEY: 'k',
+    RUNLANE_OIDC_CLIENT_SECRET: 's',
+    RUNLANE_RUNNER_TOKEN: 't',
+    WERKBANK_MASTER_KEY: 'k',
+    RUNLANE_ARCHIVE: '/archive',
+  });
+  expect(env).toEqual({ PATH: '/bin' });
 });
 
 test('the server address becomes the WebSocket address', () => {

@@ -1,5 +1,5 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { COLUMN_ROLES, type ColumnTrigger } from '@werkbank/shared';
+import { COLUMN_ROLES, type ColumnTrigger } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 import { projects } from './projects.ts';
 

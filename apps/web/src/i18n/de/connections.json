@@ -117,7 +117,8 @@
     "invalid_base_url": "Die Server-Adresse muss mit https:// beginnen (http:// nur für localhost) und darf weder Zugangsdaten noch „?“ oder „#“ enthalten.",
     "target_needs_secret": "Gib für das neue Ziel den Zugangsschlüssel erneut ein.",
     "base_url_needs_secret": "Für eine neue Server-Adresse muss auch das Token neu eingegeben werden.",
-    "changed": "Zugang wurde geändert. Prüfe ihn erneut."
+    "changed": "Zugang wurde geändert. Prüfe ihn erneut.",
+    "invalid_run_scope": "Die Reichweite für Läufe ist ungültig."
   },
   "access": {
     "read": "Leseaktionen",
@@ -160,5 +161,19 @@
     "missing_permissions": "Erteile die benötigten Berechtigungen und prüfe erneut.",
     "repository_not_found": "Prüfe den Namen des Repositorys und erteile Zugriff darauf.",
     "unexpected": "Prüfe Anbieteradresse und Konto. Versuche es anschließend erneut."
+  },
+  "scope": {
+    "title": "Reichweite für Läufe",
+    "modes": {
+      "default": "Standard (wie bisher)",
+      "projects": "Nur für diese Projekte",
+      "all": "Alle Runner",
+      "none": "Für keine Läufe"
+    },
+    "warnAll": "Achtung: Der Schlüssel geht an jeden Runner, auch an solche ohne Projektbindung. Nur wählen, wenn alle Runner vertrauenswürdig sind. Die Systemdiagnose weist darauf hin.",
+    "projectsHint": "Der Schlüssel geht nur an den eingebauten Runner und an Runner, die an eines dieser Projekte gebunden sind. Globale Runner bekommen ihn nicht.",
+    "loading": "Projekte werden geladen …",
+    "noProjects": "Es gibt noch keine Projekte.",
+    "save": "Reichweite speichern"
   }
 }

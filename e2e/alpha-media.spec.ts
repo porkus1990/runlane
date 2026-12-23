@@ -142,7 +142,7 @@ test.describe('alpha media (explicit capture)', () => {
     const path = `/api/projects/${projectId}`;
     const archived = await request.patch(path, { data: { archived: true } });
     expect(archived.ok(), await archived.text()).toBe(true);
-    const deleted = await request.delete(path);
+    const deleted = await request.delete(path, { data: { confirm: 'radatlas' } });
     expect(deleted.status()).toBe(204);
   });
 
@@ -158,7 +158,7 @@ test.describe('alpha media (explicit capture)', () => {
           await installSyntheticFixtures(page, id, view.name);
           await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
           await page.addInitScript(
-            (locale) => localStorage.setItem('werkbank.language', locale),
+            (locale) => localStorage.setItem('runlane.language', locale),
             language,
           );
           await page.setViewportSize({ width, height: 900 });
@@ -216,7 +216,7 @@ test.describe('alpha media (explicit capture)', () => {
           }
           await page.screenshot({
             path:
-              process.env['WERKBANK_CAPTURE_ALPHA_MEDIA'] === '1'
+              process.env['RUNLANE_CAPTURE_ALPHA_MEDIA'] === '1'
                 ? `docs/media/alpha/${language}/${view.name}-${width}.png`
                 : testInfo.outputPath(`${view.name}-${language}-${width}.png`),
             fullPage: true,
@@ -229,7 +229,7 @@ test.describe('alpha media (explicit capture)', () => {
       test(`${language} · ${width}px · demo`, async ({ page }, testInfo) => {
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
         await page.addInitScript(
-          (locale) => localStorage.setItem('werkbank.language', locale),
+          (locale) => localStorage.setItem('runlane.language', locale),
           language,
         );
         await page.setViewportSize({ width, height: 900 });
@@ -244,7 +244,7 @@ test.describe('alpha media (explicit capture)', () => {
         await expect(page.getByText(/Welche Einheit|Which unit/)).toBeVisible();
         await page.screenshot({
           path:
-            process.env['WERKBANK_CAPTURE_ALPHA_MEDIA'] === '1'
+            process.env['RUNLANE_CAPTURE_ALPHA_MEDIA'] === '1'
               ? `docs/media/alpha/${language}/demo-${width}.png`
               : testInfo.outputPath(`demo-${language}-${width}.png`),
           fullPage: true,

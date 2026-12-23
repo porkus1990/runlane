@@ -5,8 +5,9 @@
 import { visible, projectRole } from '../auth/access.ts';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { approvalStatusSchema, idSchema, type Approval } from '@werkbank/shared';
+import { approvalStatusSchema, idSchema, type Approval } from '@runlane/shared';
 import { createApprovalService, decisionSchema, gateRequestSchema } from '../approvals/service.ts';
+import { fourEyesState } from '../approvals/four-eyes.ts';
 import { TTL_KEY, ttlHours, ttlSchema } from '../approvals/store.ts';
 import { actorOf } from '../auth/guard.ts';
 import { cardRef, findCard } from '../board/common.ts';
@@ -59,6 +60,11 @@ const approvals: FastifyPluginAsync = async (app) => {
         request?.auth?.kind === 'session' &&
         (request.auth.user.role === 'owner' ||
           ['lead', 'reviewer'].includes(projectRole(ctx, request.auth, project.id) ?? '')),
+      four_eyes_blocked:
+        request?.auth?.kind === 'session' &&
+        approval.status === 'pending' &&
+        !!run &&
+        fourEyesState(ctx, project, run, actorOf(request)).blocked,
       paused: approval.status === 'expired' && run?.status === 'awaiting_approval',
       card: { id: card.id, ref: cardRef(project, card), title: card.title },
       project: { slug: project.slug, name: project.name },

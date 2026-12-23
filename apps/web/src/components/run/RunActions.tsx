@@ -4,7 +4,7 @@ import { meQuery } from '../../lib/auth.ts';
 import { Recovery } from '../Recovery.tsx';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isFinalStatus } from '@werkbank/shared';
+import { isFinalStatus } from '@runlane/shared';
 import { useRunAction, type RunSummary } from '../../runs/api.ts';
 import { Button } from '../Button.tsx';
 import { TextAction } from './TextAction.tsx';

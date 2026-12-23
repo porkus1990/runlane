@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/prompts",
+  "name": "@runlane/prompts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,6 +10,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@werkbank/shared": "workspace:*"
+    "@runlane/shared": "workspace:*"
   }
 }

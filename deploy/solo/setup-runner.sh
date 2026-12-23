@@ -16,7 +16,7 @@ server=$1
 private=$(cd -P -- "$2" && pwd -P)
 node=$3
 program=$4
-[[ -f $private/werkbank.db && -f $node && -f $program && $private != / && $private != *$'\n'* ]]
+[[ ( -f $private/runlane.db || -f $private/werkbank.db ) && -f $node && -f $program && $private != / && $private != *$'\n'* ]]
 directory=$(cd -P -- "$(dirname -- "$0")" && pwd -P)
 install_program() {
   local destination=$1 temporary
@@ -24,8 +24,8 @@ install_program() {
   install -d -o root -m 0755 "$destination"
   temporary=$(mktemp -d "$destination/.setup.XXXXXXXX")
   install -m 0755 "$node" "$temporary/node"
-  install -m 0644 "$program" "$temporary/werkbank-runner.mjs"
-  mv -f "$temporary/node" "$temporary/werkbank-runner.mjs" "$destination/"
+  install -m 0644 "$program" "$temporary/runlane-runner.mjs"
+  mv -f "$temporary/node" "$temporary/runlane-runner.mjs" "$destination/"
   rmdir "$temporary"
 }
 
@@ -46,7 +46,7 @@ if [[ $(uname -s) = Linux ]]; then
   exec runuser -u runlane-runner -- env -i HOME=/var/lib/runlane-runner USER=runlane-runner \
     PATH=/usr/local/bin:/usr/bin:/bin TERM="${TERM:-dumb}" XDG_RUNTIME_DIR="/run/user/$uid" \
     DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
-    /opt/runlane-runner/node /opt/runlane-runner/werkbank-runner.mjs runner install --server "$server" ${pair[@]+"${pair[@]}"}
+    /opt/runlane-runner/node /opt/runlane-runner/runlane-runner.mjs runner install --server "$server" ${pair[@]+"${pair[@]}"}
 fi
 
 [[ $(uname -s) = Darwin ]]
@@ -103,7 +103,7 @@ mv -f "$marker" "$policy/runner-account"
 install_program "$destination"
 runner_path=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin
 sudo -n -u "$account" env -i HOME="$home" USER="$account" PATH="$runner_path" \
-  "$destination/node" "$destination/werkbank-runner.mjs" runner install --desktop-service --server "$server" ${pair[@]+"${pair[@]}"}
+  "$destination/node" "$destination/runlane-runner.mjs" runner install --desktop-service --server "$server" ${pair[@]+"${pair[@]}"}
 
 label=org.runlane.runner
 launchctl bootout "system/$label" 2>/dev/null || true
@@ -117,9 +117,9 @@ cat > "$plist" <<EOF
   <key>UserName</key><string>$account</string>
   <key>GroupName</key><string>$account</string>
   <key>ProgramArguments</key><array>
-    <string>$destination/node</string><string>$destination/werkbank-runner.mjs</string>
+    <string>$destination/node</string><string>$destination/runlane-runner.mjs</string>
     <string>runner</string><string>--server</string><string>$server</string>
-    <string>--credential-file</string><string>$home/.config/werkbank-runner/credential</string>
+    <string>--credential-file</string><string>$home/.config/runlane-runner/credential</string>
   </array>
   <key>EnvironmentVariables</key><dict>
     <key>HOME</key><string>$home</string><key>PATH</key><string>$runner_path</string>

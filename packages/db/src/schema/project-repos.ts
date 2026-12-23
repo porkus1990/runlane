@@ -1,5 +1,5 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { GIT_PROVIDERS } from '@werkbank/shared';
+import { GIT_PROVIDERS } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 import { connections } from './connections.ts';
 import { projects } from './projects.ts';

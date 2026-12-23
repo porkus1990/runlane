@@ -6,14 +6,27 @@
 /* global self */
 self.addEventListener('install', () => self.skipWaiting());
 
+/** Turns a push payload into notification fields; never throws, invalid data gives neutral defaults. */
+function parsePush(event) {
+  let data;
+  try {
+    data = event.data ? event.data.json() : null;
+  } catch {
+    data = null;
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) data = {};
+  const text = (value, max, fallback) =>
+    typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : fallback;
+  // Only same-origin paths ("/x", not "//host") are kept; the click handler checks again.
+  const path =
+    typeof data.path === 'string' && /^\/(?!\/)/.test(data.path) ? data.path.slice(0, 500) : '/';
+  return { title: text(data.title, 100, 'Runlane'), body: text(data.body, 300, ''), path };
+}
+
 self.addEventListener('push', (event) => {
-  const data = event.data?.json() ?? {};
+  const { title, body, path } = parsePush(event);
   event.waitUntil(
-    self.registration.showNotification(data.title ?? 'Runlane', {
-      body: data.body ?? '',
-      icon: '/icon-192.png',
-      data: { path: data.path ?? '/' },
-    }),
+    self.registration.showNotification(title, { body, icon: '/icon-192.png', data: { path } }),
   );
 });
 

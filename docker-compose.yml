@@ -1,37 +1,79 @@
 # Local use (docs/betrieb.md). The port is only reachable from this machine.
-name: werkbank
+name: runlane
 
 services:
-  werkbank:
+  runlane:
     build: .
-    image: werkbank:local
+    image: runlane:local
     restart: unless-stopped
+    # RUNLANE_SHUTDOWN_TIMEOUT_SECONDS (25) + 10 s: the server stops its runs and streams before Docker kills it.
+    stop_grace_period: 35s
     ports:
-      - '127.0.0.1:${WERKBANK_HOST_PORT:-4317}:4317'
+      - '127.0.0.1:${RUNLANE_HOST_PORT:-${WERKBANK_HOST_PORT:-4317}}:4317'
     environment:
-      WERKBANK_PUBLIC_URL: ${WERKBANK_PUBLIC_URL:-http://localhost:${WERKBANK_HOST_PORT:-4317}}
-      WERKBANK_MASTER_KEY: ${WERKBANK_MASTER_KEY:-}
-      WERKBANK_BACKUP: ${WERKBANK_BACKUP:-1}
-      WERKBANK_LOG_LEVEL: ${WERKBANK_LOG_LEVEL:-}
-      WERKBANK_OWNER_EMAIL: ${WERKBANK_OWNER_EMAIL:-}
-      WERKBANK_OWNER_PASSWORD: ${WERKBANK_OWNER_PASSWORD:-}
-      WERKBANK_EMBEDDED_RUNNER: ${WERKBANK_EMBEDDED_RUNNER:-0}
-      WERKBANK_SESSION_HOURS: ${WERKBANK_SESSION_HOURS:-}
-      WERKBANK_METRICS_TOKEN: ${WERKBANK_METRICS_TOKEN:-}
-      WERKBANK_AUDIT_RETENTION_DAYS: ${WERKBANK_AUDIT_RETENTION_DAYS:-}
-      WERKBANK_GRAPH_ENABLED: ${WERKBANK_GRAPH_ENABLED:-0}
-      WERKBANK_OIDC_MFA_MAX_AGE_SECONDS: ${WERKBANK_OIDC_MFA_MAX_AGE_SECONDS:-}
-      WERKBANK_OIDC_ISSUER: ${WERKBANK_OIDC_ISSUER:-}
-      WERKBANK_OIDC_CLIENT_ID: ${WERKBANK_OIDC_CLIENT_ID:-}
-      WERKBANK_OIDC_CLIENT_SECRET: ${WERKBANK_OIDC_CLIENT_SECRET:-}
-      WERKBANK_OIDC_OWNER_SUB: ${WERKBANK_OIDC_OWNER_SUB:-}
-      WERKBANK_OIDC_REQUIRED: ${WERKBANK_OIDC_REQUIRED:-}
-      WERKBANK_OIDC_MFA_ACR: ${WERKBANK_OIDC_MFA_ACR:-}
+      RUNLANE_PUBLIC_URL: ${RUNLANE_PUBLIC_URL:-${WERKBANK_PUBLIC_URL:-http://localhost:${RUNLANE_HOST_PORT:-${WERKBANK_HOST_PORT:-4317}}}}
+      RUNLANE_MASTER_KEY: ${RUNLANE_MASTER_KEY:-${WERKBANK_MASTER_KEY:-}}
+      RUNLANE_BACKUP: ${RUNLANE_BACKUP:-${WERKBANK_BACKUP:-1}}
+      RUNLANE_LOG_LEVEL: ${RUNLANE_LOG_LEVEL:-${WERKBANK_LOG_LEVEL:-}}
+      RUNLANE_OWNER_EMAIL: ${RUNLANE_OWNER_EMAIL:-${WERKBANK_OWNER_EMAIL:-}}
+      RUNLANE_OWNER_PASSWORD: ${RUNLANE_OWNER_PASSWORD:-${WERKBANK_OWNER_PASSWORD:-}}
+      RUNLANE_EMBEDDED_RUNNER: ${RUNLANE_EMBEDDED_RUNNER:-${WERKBANK_EMBEDDED_RUNNER:-0}}
+      RUNLANE_SESSION_HOURS: ${RUNLANE_SESSION_HOURS:-${WERKBANK_SESSION_HOURS:-}}
+      RUNLANE_METRICS_TOKEN: ${RUNLANE_METRICS_TOKEN:-${WERKBANK_METRICS_TOKEN:-}}
+      RUNLANE_AUDIT_RETENTION_DAYS: ${RUNLANE_AUDIT_RETENTION_DAYS:-${WERKBANK_AUDIT_RETENTION_DAYS:-}}
+      RUNLANE_RETENTION_RUN_EVENTS_DAYS: ${RUNLANE_RETENTION_RUN_EVENTS_DAYS:-}
+      RUNLANE_RETENTION_CARD_EVENTS_DAYS: ${RUNLANE_RETENTION_CARD_EVENTS_DAYS:-}
+      RUNLANE_RETENTION_RUNS_DAYS: ${RUNLANE_RETENTION_RUNS_DAYS:-}
+      RUNLANE_AUDIT_EXPORT_BEFORE_DELETE_DIR: ${RUNLANE_AUDIT_EXPORT_BEFORE_DELETE_DIR:-}
+      RUNLANE_RETENTION_ORPHAN_ATTACHMENTS: ${RUNLANE_RETENTION_ORPHAN_ATTACHMENTS:-}
+      RUNLANE_RETENTION_VACUUM: ${RUNLANE_RETENTION_VACUUM:-}
+      RUNLANE_READY_MIN_FREE_MB: ${RUNLANE_READY_MIN_FREE_MB:-${WERKBANK_READY_MIN_FREE_MB:-}}
+      RUNLANE_READY_MIN_FREE_PERCENT: ${RUNLANE_READY_MIN_FREE_PERCENT:-${WERKBANK_READY_MIN_FREE_PERCENT:-}}
+      RUNLANE_SHUTDOWN_TIMEOUT_SECONDS: ${RUNLANE_SHUTDOWN_TIMEOUT_SECONDS:-}
+      RUNLANE_OIDC_ISSUER: ${RUNLANE_OIDC_ISSUER:-${WERKBANK_OIDC_ISSUER:-}}
+      RUNLANE_OIDC_CLIENT_ID: ${RUNLANE_OIDC_CLIENT_ID:-${WERKBANK_OIDC_CLIENT_ID:-}}
+      RUNLANE_OIDC_CLIENT_SECRET: ${RUNLANE_OIDC_CLIENT_SECRET:-${WERKBANK_OIDC_CLIENT_SECRET:-}}
+      RUNLANE_OIDC_OWNER_SUB: ${RUNLANE_OIDC_OWNER_SUB:-${WERKBANK_OIDC_OWNER_SUB:-}}
+      RUNLANE_OIDC_REQUIRED: ${RUNLANE_OIDC_REQUIRED:-${WERKBANK_OIDC_REQUIRED:-}}
+      RUNLANE_OIDC_MFA_ACR: ${RUNLANE_OIDC_MFA_ACR:-${WERKBANK_OIDC_MFA_ACR:-}}
+      RUNLANE_OIDC_ACR_VALUES: ${RUNLANE_OIDC_ACR_VALUES:-${WERKBANK_OIDC_ACR_VALUES:-}}
+      RUNLANE_OIDC_MAX_AGE: ${RUNLANE_OIDC_MAX_AGE:-${WERKBANK_OIDC_MAX_AGE:-}}
+      RUNLANE_GRAPH_ENABLED: ${RUNLANE_GRAPH_ENABLED:-0}
+      RUNLANE_OIDC_MFA_MAX_AGE_SECONDS: ${RUNLANE_OIDC_MFA_MAX_AGE_SECONDS:-}
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
+    # Container hardening (HO-5). Limits are overridable; see docs/betrieb.md.
+    read_only: true
+    tmpfs:
+      # Runtime scratch space and the HOME of the node user (pnpm/plugin download caches; no noexec there because plugin installs may run scripts). Lost on restart.
+      - /tmp:rw,noexec,nosuid,nodev,size=${RUNLANE_SERVER_TMP_SIZE:-512m}
+      - /home/node:rw,nosuid,nodev,uid=1000,gid=1000,size=${RUNLANE_SERVER_HOME_SIZE:-256m}
+    mem_limit: ${RUNLANE_SERVER_MEM_LIMIT:-2g}
+    cpus: ${RUNLANE_SERVER_CPUS:-2.0}
+    pids_limit: ${RUNLANE_SERVER_PIDS_LIMIT:-512}
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '5'
+    healthcheck:
+      # /ready: database writable, disk space, migrations (docs/betrieb.md). Grace period for startup.
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.RUNLANE_PORT||process.env.WERKBANK_PORT)+'/ready').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
     volumes:
       - data:/data
 
+# The volume keeps its name from before the rename (project `werkbank`), so that existing data is
+# found again; fresh installs get the same name. See docs/upgrade.md, "Umbenennung".
 volumes:
   data:
+    name: werkbank_data

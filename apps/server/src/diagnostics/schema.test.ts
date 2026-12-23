@@ -24,6 +24,7 @@ const fixture = {
     { executor: 'claude-code', online: 0, busy: 0, offline: 0, login: 'unavailable' },
   ],
   runs24h: { succeeded: 4, failed: 1, timed_out: 0, cancelled: 0 },
+  tokens: { unlimited: 0, globalWrite: 0, globalRunner: 0, expiringSoon: 0 },
   notices: ['backup_missing', 'runner_offline'],
 } satisfies Diagnostics;
 
@@ -58,6 +59,29 @@ describe('contract D', () => {
     ]) {
       expect(diagnosticsSchema.safeParse({ ...fixture, notices }).success).toBe(false);
     }
+  });
+
+  test('accepts issue sync and token notices together, in contract order', () => {
+    const ok = ['issue_sync_truncated', 'issue_sync_paused', 'tokens_unlimited', 'tokens_expiring'];
+    expect(diagnosticsSchema.safeParse({ ...fixture, notices: ok }).success).toBe(true);
+    const swapped = ['tokens_unlimited', 'issue_sync_paused'];
+    expect(diagnosticsSchema.safeParse({ ...fixture, notices: swapped }).success).toBe(false);
+  });
+
+  test('accepts the members notice after the notification notice and keeps the export free of counts', () => {
+    const ok = ['notifications_failed', 'members_without_access'];
+    expect(
+      diagnosticsSchema.safeParse({ ...fixture, notices: ok, membersWithoutAccess: 2 }).success,
+    ).toBe(true);
+    expect(diagnosticsSchema.safeParse({ ...fixture, notices: [...ok].reverse() }).success).toBe(
+      false,
+    );
+    const exported = exportDiagnostics({
+      ...structuredClone(fixture),
+      notices: ['members_without_access'],
+    });
+    expect(exported).not.toHaveProperty('membersWithoutAccess');
+    expect(diagnosticsExportSchema.parse(exported).notices).toEqual(['members_without_access']);
   });
 
   test('rejects unknown fields, negative counts and unrecognized login states', () => {

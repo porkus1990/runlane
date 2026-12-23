@@ -15,6 +15,6 @@ case "$data" in /*) ;; *) echo 'DATA_DIR must be absolute' >&2; exit 2 ;; esac
 [ "$source" != "$data" ] || { echo 'source and data must differ' >&2; exit 2; }
 [ -d "$source" ] || { echo "backup not found: $source" >&2; exit 1; }
 [ -f "$source/manifest.json" ] || { echo 'backup manifest missing' >&2; exit 1; }
-[ -f "$source/werkbank.db" ] || { echo 'backup database missing' >&2; exit 1; }
+[ -f "$source/runlane.db" ] || [ -f "$source/werkbank.db" ] || { echo 'backup database missing' >&2; exit 1; }
 repo=$(CDPATH= cd -- "$(dirname "$0")/../.." && pwd)
-WERKBANK_DATA="$data" node "$repo/apps/server/src/main.ts" restore "$source"
+RUNLANE_DATA="$data" node "$repo/apps/server/src/main.ts" restore "$source"

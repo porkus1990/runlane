@@ -2,6 +2,7 @@
  * Cloud executor `cloud-github` (AP 5.4): switch, workflow template, repository check. Off by
  * default; the runner is only registered once the owner switches it on.
  */
+import { warnLog } from '../log.ts';
 import { readFileSync } from 'node:fs';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -10,12 +11,13 @@ import { findProject } from '../board/common.ts';
 import { actionsApi, WORKFLOW_FILE } from '../cloud/actions-api.ts';
 import { cloudRunner } from '../cloud/runner.ts';
 import { AppError, parse } from '../errors.ts';
+import { gitSecret } from '@runlane/runner-core';
 import { gitService } from '../git/service.ts';
 import { primaryRepo } from '../runs/ready.ts';
 
 /** Own setting key; not part of the well-known keys in `packages/shared`. */
 export const CLOUD_KEY = 'cloud_github_enabled';
-const TEMPLATE = readFileSync(new URL('../cloud/werkbank.yml', import.meta.url), 'utf8');
+const TEMPLATE = readFileSync(new URL('../cloud/runlane.yml', import.meta.url), 'utf8');
 
 const switchSchema = z.object({ enabled: z.boolean() });
 const checkSchema = z.object({ project: z.string().min(1) });
@@ -23,7 +25,7 @@ const checkSchema = z.object({ project: z.string().min(1) });
 const cloud: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const runner = cloudRunner(ctx);
-  runner.log = (message) => app.log.warn(ctx.redactor.redact(message));
+  runner.log = warnLog(app.log);
   gitService(ctx).onWebhook((filters) => {
     for (const filter of filters) {
       if (filter.provider === 'github') runner.nudge(filter.repo);
@@ -70,7 +72,7 @@ const cloud: FastifyPluginAsync = async (app) => {
     if (repo?.provider !== 'github') {
       throw new AppError(409, 'cloud.no_github_repo', 'Das Projekt hat kein GitHub-Repository.');
     }
-    const token = gitService(ctx).runSecrets(repo, 'cloud-check').WERKBANK_GIT_TOKEN;
+    const token = gitSecret(gitService(ctx).runSecrets(repo, 'cloud-check'), 'TOKEN');
     if (!token) {
       throw new AppError(409, 'cloud.no_connection', 'Keine GitHub-Verbindung für das Repository.');
     }

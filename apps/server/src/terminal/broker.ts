@@ -2,8 +2,8 @@
  * Live web terminals on the server (AP 5.2): what the runner shows, the last part of it for viewers
  * who join later, and who watches. Kept in memory only, nothing is stored.
  */
-import { redactTerminal } from '@werkbank/runner-core';
-import type { Redactor } from '@werkbank/shared';
+import { redactTerminal } from '@runlane/runner-core';
+import type { Redactor } from '@runlane/shared';
 
 const HISTORY_CHARS = 256 * 1024;
 

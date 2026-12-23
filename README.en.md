@@ -49,7 +49,7 @@ The signed-in workspace with sample data. Open the board to assign tasks or revi
 
 **Try the sample workspace** Choose **Open sample workspace** in the account menu or visit `/practice/` in a running installation. Prepare a task, answer a question and review the result. Reloading resets the exercise. The sample project uses German example data and never connects to real services.
 
-Existing installations use the same `WERKBANK_*` configuration names and `werkbank` Compose service.
+Existing installations use the same `RUNLANE_*` configuration names and `runlane` Compose service.
 
 ## Start locally
 
@@ -61,7 +61,7 @@ You need Docker with Compose 2.20 or later. From a checkout:
 
 ```sh
 docker compose up -d --build
-docker compose logs werkbank
+docker compose logs runlane
 ```
 
 1. Open the setup link from the local log and create the owner account. Keep the link private.
@@ -72,10 +72,15 @@ docker compose logs werkbank
 
 `docker compose down` stops the instance while keeping its data volume. See [Operations](docs/en/operations.md) for backups and recovery.
 
+## Running it in a company
+
+Alpha 2 is meant for a controlled pilot (one instance per trust zone) but has **not had an independent audit**. [State and known limits](docs/en/enterprise.md#state-and-known-limits) lists the state and the known limits; work through the [operations checklist](docs/en/operations-checklist.md) before the pilot. Material for a review is in [Architecture and acceptance](docs/en/architecture-review.md).
+
 ## Documentation
 
 - [Current capabilities and evidence](docs/alpha-status.md)
 - [Operations](docs/en/operations.md), [troubleshooting](docs/en/troubleshooting.md) and [upgrading](docs/en/upgrade.md)
+- [Rename and transition](docs/en/rename.md) (Werkbank to Runlane)
 - [Security and privacy](docs/en/security.md)
 - [Developing plugins](docs/en/plugins.md) and [contributing](docs/en/contributing.md)
 - [Changelog](docs/en/changelog.md)

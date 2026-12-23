@@ -1,5 +1,5 @@
-import { newId } from '@werkbank/db';
-import { idSchema } from '@werkbank/shared';
+import { newId } from '@runlane/db';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { storeCard } from '../board/cards.ts';
 import { apiCard, findProject } from '../board/common.ts';

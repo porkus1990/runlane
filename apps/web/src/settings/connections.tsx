@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
 import { Field } from '../components/Field.tsx';

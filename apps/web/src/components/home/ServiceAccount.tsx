@@ -2,7 +2,7 @@ import { useConfirm } from '../Confirmation.tsx';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import { api, errorText } from '../../lib/api.ts';
 import { AddForm, ProviderConnections } from '../../settings/connections.tsx';
 import google, { AddGoogleClient } from '../../settings/google.tsx';

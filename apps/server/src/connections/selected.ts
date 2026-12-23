@@ -1,4 +1,4 @@
-import { BOUNDED_SOURCES } from '@werkbank/shared';
+import { BOUNDED_SOURCES } from '@runlane/shared';
 import { AppError } from '../errors.ts';
 import { azureConfig, azureEndpoint } from './azure.ts';
 

@@ -3,22 +3,33 @@
  * back. The same class serves as remote runner (WebSocket) and embedded runner (in-process).
  *
  * Everything a run reports is kept until the server acknowledges it and is sent again after a
- * reconnect, so a dropped connection loses neither events nor results.
+ * reconnect. It is also appended to a file of the run (`runs/<id>/outbox.jsonl`, see outbox.ts), so
+ * a restart of the runner does not lose it either: the next start sends what was not acknowledged
+ * (the server stores a `seq` only once) and reports runs that were cut off as failed. Limits:
+ * - Per run at most `RUNLANE_RUNNER_EVENT_CAP` events and `RUNLANE_RUNNER_OUTBOX_MAX_MB` of reports.
+ *   Beyond that only plain output (log, message, tool call/result) is summarised ("N events
+ *   omitted"); status, usage, workspace and the final result are never dropped.
+ * - Unwritable file (disk full, rights): the run is stopped with the reason `outbox_failed`
+ *   instead of continuing without protection; memory still delivers what was reported.
+ * - A crash can lose the last fraction of a second of output (writes are grouped), and an agent
+ *   that was running is not resumed: its run is reported as failed (`runner_restarted`).
  */
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
   createRedactor,
   executionProfileOf,
+  idSchema,
   RUNNER_PROTOCOL_VERSION,
   type Redactor,
   type RunEventData,
   type RunnerLimits,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { CLEANUP_INTERVAL_MS, removeEmptyRunDirs, removeIfEmpty, worktreeDays } from './cleanup.ts';
 import { assertRequiredTools, checkWorkspace } from './preflight.ts';
-import { detectCapabilities, READ_ONLY_FIELD } from './capabilities.ts';
-import { agentEnv, PUBLIC_RUN_VALUES } from './env.ts';
+import { detectCapabilities, isReadOnlyCard } from './capabilities.ts';
+import { readEnv } from './env-alias.ts';
+import { agentEnv, gitSecret, PUBLIC_RUN_VALUES } from './env.ts';
 import {
   displayFrom,
   type Display,
@@ -29,6 +40,15 @@ import {
 import { AskWatch, ReportWatch, localMcpConfig, mcpSecrets, restrictionOf } from './mcp.ts';
 import { newProjectOf } from './new-project.ts';
 import { localExample } from './example.ts';
+import {
+  OUTBOX_FILE,
+  OUTBOX_MAX_AGE_DAYS,
+  outboxLimits,
+  readOutbox,
+  RunOutbox,
+  type OutboxLimits,
+  type Ref,
+} from './outbox.ts';
 import { exec } from './process.ts';
 import {
   HEARTBEAT_INTERVAL_MS,
@@ -41,6 +61,16 @@ import {
 import { builtinToolsFor } from './restricted.ts';
 import { projectsRoot, recentCommits, scanRepos } from './scan.ts';
 import { Semaphores } from './semaphores.ts';
+import {
+  dirSize,
+  DiskLowError,
+  ensureRoom,
+  freeBytes,
+  storageLimits,
+  type StorageLimits,
+} from './storage.ts';
+import { selfFenceMs } from './self-fence.ts';
+import { exists, reapOrphans, removeAgentPid, writeAgentPid } from './orphans.ts';
 import type { TerminalSink } from './terminal/control.ts';
 import { createTerminalStream, type TerminalStream } from './terminal/stream.ts';
 import { AuthError, type Connection } from './transport.ts';
@@ -58,22 +88,43 @@ export interface RunnerOptions {
   dataDir: string;
   limits: RunnerLimits;
   labels?: string[];
-  /** Folder whose repositories can be imported; default `WERKBANK_PROJECTS_ROOT`. */
+  /** Folder whose repositories can be imported; default `RUNLANE_PROJECTS_ROOT`. */
   projectsRoot?: string;
   /** Managed Linux runner: local repositories must resolve beneath this directory. */
   localRepoRoot?: string;
-  /** Where runs are visible; default is `WERKBANK_DISPLAY`, else without a terminal. */
+  /** Where runs are visible; default is `RUNLANE_DISPLAY`, else without a terminal. */
   display?: Display;
   version?: string;
-  /** Age in days after which unused worktrees are removed; default `WERKBANK_WORKTREE_DAYS`. */
+  /** Age in days after which unused worktrees are removed; default `RUNLANE_WORKTREE_DAYS`. */
   worktreeDays?: number;
   cleanupIntervalMs?: number;
   log?: (level: LogLevel, message: string) => void;
   heartbeatMs?: number;
   reconnectMinMs?: number;
   reconnectMaxMs?: number;
-  /** How long a cancelled executor may take before the run is reported anyway. */
+  /**
+   * Without the server for this long the runner ends its agents itself (HL-2); default
+   * `RUNLANE_RUNNER_SELF_FENCE_SECONDS`, else the server's lease window plus 30 s.
+   */
+  selfFenceMs?: number;
+  /** Overrides `RUNLANE_RUNNER_EVENT_CAP` / `RUNLANE_RUNNER_OUTBOX_MAX_MB` (events, bytes per run). */
+  outboxLimits?: Partial<OutboxLimits>;
+  /** How long a cancelled executor may take before the process group is checked (and killed). */
   cancelGraceMs?: number;
+  /**
+   * After the grace period: how long the runner keeps killing the process group until it is
+   * gone, before the run ends with `cancel_failed` (HL-11); default
+   * `RUNLANE_CANCEL_TIMEOUT_SECONDS`, else 60 s.
+   */
+  cancelTimeoutMs?: number;
+  /** First pause between two kill attempts (doubles up to 5 s); default 500 ms. */
+  cancelRetryMs?: number;
+  /** Whether a process group still has members; default `kill(-pgid, 0)`. For tests. */
+  groupAlive?: (pgid: number) => boolean;
+  /** Overrides `RUNLANE_RUNNER_MAX_GB`, `RUNLANE_RUNNER_MIN_FREE_MB`, `RUNLANE_MIRROR_DAYS` (HL-9). */
+  storage?: Partial<StorageLimits>;
+  /** Free bytes of the data folder's volume; default `statfs`. For tests. */
+  freeBytes?: () => Promise<number | null>;
   /**
    * Runs after the executor, still inside the run; AP 2.5 uses it for tests, push and PR. It gets
    * the outcome and returns the one to report.
@@ -90,18 +141,36 @@ export interface RunnerOptions {
   onFatal?: (message: string) => void;
 }
 
-type Ref = number | 'workspace' | 'finished';
-type StopReason = 'cancelled' | 'timed_out' | 'budget_exceeded' | 'runner_stopped';
+type StopReason =
+  | 'cancelled'
+  | 'timed_out'
+  | 'budget_exceeded'
+  | 'tokens_exceeded'
+  | 'turns_exceeded'
+  | 'runner_stopped'
+  | 'fenced'
+  | 'outbox_failed';
 
 interface ActiveRun {
   id: string;
   cardId: string;
+  /** Fencing epoch of the assignment, sent with every report; none from an older server. */
+  epoch: number | undefined;
+  /** The run was given up (lost connection or `stale_epoch`): nothing but its end is reported. */
+  fenced: boolean;
   seq: number;
   done: boolean;
-  outbox: Map<Ref, string>;
+  outbox: RunOutbox;
+  /** Plain output events left out because of the cap. */
+  omitted: number;
+  capNoted: boolean;
   abort: AbortController;
   stopReason: StopReason | null;
   handle: RunHandle | null;
+  /** Process group of the agent, once known (HL-11). */
+  agentPid: number | null;
+  /** The agent could not be shown to be gone after a cancel: its worktree stays locked. */
+  cancelFailed: boolean;
   /** Web terminal, if the run has one. */
   terminal: { stream: TerminalStream; held: boolean } | null;
   inputs: string[];
@@ -112,6 +181,8 @@ interface ActiveRun {
 }
 
 const MAX_TEXT = 32 * 1024;
+/** Output that may be summarised once a run is over its cap; everything else is kept. */
+const SUPPRESSIBLE: ReadonlySet<string> = new Set(['log', 'message', 'tool_call', 'tool_result']);
 const SETUP_TIMEOUT_MS = 15 * 60_000;
 
 /** Keeps single events small enough for the transport and the database. */
@@ -143,8 +214,12 @@ export class RunnerAgent {
   #heartbeat: NodeJS.Timeout | null = null;
   #reconnect: NodeJS.Timeout | null = null;
   #delay = 0;
+  #fenceTimer: NodeJS.Timeout | null = null;
   #cleanupTimer: NodeJS.Timeout | null = null;
   #cleaning: Promise<void> | null = null;
+  #outboxLimits: OutboxLimits = outboxLimits(process.env);
+  /** Outboxes of runs of an earlier process, sent until the server has acknowledged the end. */
+  #recovered = new Map<string, RunOutbox>();
 
   constructor(options: RunnerOptions) {
     this.#options = options;
@@ -160,6 +235,11 @@ export class RunnerAgent {
       this.#options.executors,
       this.#options.labels ?? [],
     );
+    // Agents of an earlier runner that died hard must be gone before any run is claimed.
+    await reapOrphans(this.#dataDir, { log: (level, message) => this.#log(level, message) }).catch(
+      (error: Error) => this.#log('warn', `Verwaiste Prozesse nicht geprüft: ${error.message}`),
+    );
+    await this.#recoverOutboxes();
     void this.#connect();
     void this.cleanup();
     this.#cleanupTimer = setInterval(
@@ -167,6 +247,53 @@ export class RunnerAgent {
       this.#options.cleanupIntervalMs ?? CLEANUP_INTERVAL_MS,
     );
     this.#cleanupTimer.unref();
+  }
+
+  /**
+   * Picks up the outbox files of runs this runner could not finish reporting before it went down.
+   * A run without a final message was cut off with the process: the end is added as failed.
+   */
+  async #recoverOutboxes(): Promise<void> {
+    const runsDir = join(this.#dataDir, 'runs');
+    const entries = await readdir(runsDir, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !idSchema.safeParse(entry.name).success) continue;
+      const path = join(runsDir, entry.name, OUTBOX_FILE);
+      const info = await stat(path).catch(() => null);
+      if (!info) continue;
+      if (Date.now() - info.mtimeMs > OUTBOX_MAX_AGE_DAYS * 24 * 60 * 60_000) {
+        await unlink(path).catch(() => {});
+        this.#log(
+          'warn',
+          `Ausgangspuffer von Lauf ${entry.name} ist älter als ${OUTBOX_MAX_AGE_DAYS} Tage und wurde verworfen.`,
+        );
+        continue;
+      }
+      const recovered = readOutbox(path);
+      if (!recovered) continue;
+      const outbox = new RunOutbox(path, (error) =>
+        this.#log('error', `Ausgangspuffer: ${error.message}`),
+      );
+      outbox.adopt(recovered);
+      if (!recovered.pending.has('finished')) {
+        const finished: WireToServer = {
+          type: 'finished',
+          run_id: entry.name,
+          status: 'failed',
+          exit_reason: 'runner_restarted',
+          result: null,
+          usage: null,
+          session_ref: null,
+          ...(recovered.epoch === undefined ? {} : { epoch: recovered.epoch }),
+        };
+        outbox.add('finished', JSON.stringify(finished), true);
+      }
+      this.#recovered.set(entry.name, outbox);
+      this.#log(
+        'info',
+        `Lauf ${entry.name}: ${outbox.pending.size} unbestätigte Meldungen werden erneut gesendet.`,
+      );
+    }
   }
 
   /** Removes old worktrees and empty run folders; runs at start and then periodically. */
@@ -177,7 +304,7 @@ export class RunnerAgent {
   }
 
   async #cleanup(): Promise<void> {
-    const days = this.#options.worktreeDays ?? worktreeDays(process.env.WERKBANK_WORKTREE_DAYS);
+    const days = this.#options.worktreeDays ?? worktreeDays(readEnv(process.env, 'WORKTREE_DAYS'));
     if (days > 0) {
       const removed = await this.worktrees.removeStale(
         Date.now() - days * 24 * 60 * 60_000,
@@ -185,11 +312,53 @@ export class RunnerAgent {
       );
       if (removed.length) this.#log('info', `${removed.length} alte Worktrees entfernt.`);
     }
+    // HL-9: mirrors nobody has used for a long time, then `git gc` for the rest.
+    const mirrorDays = this.#storage().mirrorDays;
+    if (mirrorDays > 0) {
+      const before = Date.now() - mirrorDays * 24 * 60 * 60_000;
+      for (const item of await this.worktrees.listIdleMirrors()) {
+        if (item.mtimeMs >= before) continue;
+        if (await this.worktrees.removeMirror(item, before).catch(() => false)) {
+          this.#log('info', `Ungenutzter Mirror entfernt: ${item.mirror}`);
+        }
+      }
+    }
+    await this.worktrees
+      .maintain((path, error) =>
+        this.#log('warn', `Wartung nicht möglich: ${path}: ${error.message}`),
+      )
+      .catch(() => {});
     await removeEmptyRunDirs(this.#dataDir, (name) =>
       [...this.#runs.values()].some(
         (run) => !run.done && (name === run.id || name === `card-${run.cardId}`),
       ),
     );
+  }
+
+  #storage(): StorageLimits {
+    return { ...storageLimits(process.env), ...this.#options.storage };
+  }
+
+  /** Quota and free space before a run starts (HL-9); throws `DiskLowError` if it cannot be met. */
+  async #ensureRoom(): Promise<void> {
+    const limits = this.#storage();
+    await ensureRoom(limits, {
+      used: () => dirSize(this.#dataDir),
+      free: () => (this.#options.freeBytes ?? (() => freeBytes(this.#dataDir)))(),
+      worktrees: async () =>
+        (await this.worktrees.listFinished()).map((item) => ({
+          path: item.workdir,
+          mtimeMs: item.mtimeMs,
+          remove: () => this.worktrees.removeFinished(item),
+        })),
+      mirrors: async () =>
+        (await this.worktrees.listIdleMirrors()).map((item) => ({
+          path: item.mirror,
+          mtimeMs: item.mtimeMs,
+          remove: () => this.worktrees.removeMirror(item),
+        })),
+      log: (message) => this.#log('info', message),
+    });
   }
 
   /** Cancels active runs, reports them if connected and disconnects. */
@@ -198,10 +367,13 @@ export class RunnerAgent {
     this.#stopped = true;
     if (this.#cleanupTimer) clearInterval(this.#cleanupTimer);
     if (this.#reconnect) clearTimeout(this.#reconnect);
+    this.#clearFenceTimer();
     const runs = [...this.#runs.values()].filter((run) => !run.done);
     for (const run of runs) this.#stopRun(run, 'runner_stopped');
     await Promise.all(runs.map((run) => run.finished));
     await this.#cleaning;
+    for (const run of this.#runs.values()) run.outbox.close();
+    for (const outbox of this.#recovered.values()) outbox.close();
     this.#disconnect();
   }
 
@@ -240,7 +412,54 @@ export class RunnerAgent {
       capabilities: this.#capabilities!,
       limits: this.#options.limits,
       running_runs: [...this.#runs.keys()],
+      ...this.#epochs(),
     });
+  }
+
+  /** Epoch of every run that has one, for `hello` and `heartbeat`. */
+  #epochs(): { run_epochs?: Record<string, number> } {
+    const entries = [...this.#runs.values()]
+      .filter((run) => run.epoch !== undefined)
+      .map((run) => [run.id, run.epoch!] as const);
+    return entries.length > 0 ? { run_epochs: Object.fromEntries(entries) } : {};
+  }
+
+  #clearFenceTimer(): void {
+    if (this.#fenceTimer) clearTimeout(this.#fenceTimer);
+    this.#fenceTimer = null;
+  }
+
+  /**
+   * Self-fencing (HL-2): the server gives a run up after its lease window and may hand it out
+   * again, so an agent that cannot be told to stop must stop on its own.
+   */
+  #armFence(): void {
+    if (this.#fenceTimer || this.#stopped) return;
+    const window =
+      this.#options.selfFenceMs ?? selfFenceMs(readEnv(process.env, 'RUNNER_SELF_FENCE_SECONDS'));
+    this.#fenceTimer = setTimeout(() => {
+      this.#fenceTimer = null;
+      const open = [...this.#runs.values()].filter((run) => !run.done);
+      if (open.length > 0) {
+        this.#log(
+          'warn',
+          `Seit ${Math.round(window / 1000)} s ohne Server: ${open.length} Lauf/Läufe werden beendet, die Arbeit bleibt lokal.`,
+        );
+      }
+      for (const run of this.#runs.values()) this.#fence(run);
+    }, window);
+    this.#fenceTimer.unref();
+  }
+
+  /**
+   * Stops the agent and keeps the work (branch, worktree) on this machine. Only the end of the run
+   * is reported later, so the server can note it; queued events are dropped.
+   */
+  #fence(run: ActiveRun): void {
+    if (run.fenced) return;
+    run.fenced = true;
+    for (const ref of [...run.outbox.pending.keys()]) if (ref !== 'finished') run.outbox.ack(ref);
+    if (!run.done) this.#stopRun(run, 'fenced');
   }
 
   #retry(): void {
@@ -256,6 +475,7 @@ export class RunnerAgent {
     this.#connection = null;
     this.#welcomed = false;
     this.#claimPending = false;
+    this.#armFence();
     if (this.#heartbeat) clearInterval(this.#heartbeat);
     this.#heartbeat = null;
     connection?.close();
@@ -283,7 +503,14 @@ export class RunnerAgent {
       case 'welcome':
         return this.#welcome(message.runner_id);
       case 'error':
-        if (['runner.replaced', 'protocol.incompatible'].includes(message.code)) {
+        if (
+          [
+            'runner.replaced',
+            'protocol.incompatible',
+            'auth.worker_unbound',
+            'auth.worker_token_required',
+          ].includes(message.code)
+        ) {
           return this.#fatal(message.message);
         }
         this.#log('warn', `Server meldet: ${message.message}`);
@@ -292,8 +519,15 @@ export class RunnerAgent {
         return this.#assign(message);
       case 'ack': {
         const run = this.#runs.get(message.run_id);
-        run?.outbox.delete(message.ref);
+        run?.outbox.ack(message.ref);
+        const old = this.#recovered.get(message.run_id);
+        if (old) {
+          old.ack(message.ref);
+          if (message.ref === 'finished') this.#dropOutbox(message.run_id, old);
+        }
         if (run && message.ref === 'finished') {
+          run.outbox.remove();
+          this.#removeRunDir(run.id);
           this.#runs.delete(run.id);
           const done = this.#options.onSingleRunComplete;
           if (done) void this.stop().then(done);
@@ -316,6 +550,16 @@ export class RunnerAgent {
           usage: null,
           session_ref: null,
         });
+        return;
+      }
+      case 'stale_epoch': {
+        const run = this.#runs.get(message.run_id);
+        if (!run) return;
+        this.#log(
+          'warn',
+          'Der Server hat den Lauf neu vergeben: Agent wird beendet, Arbeit bleibt lokal.',
+        );
+        this.#fence(run);
         return;
       }
       case 'input': {
@@ -359,7 +603,7 @@ export class RunnerAgent {
   }
 
   async #scan(requestId: string): Promise<void> {
-    const root = projectsRoot(this.#options.projectsRoot ?? process.env.WERKBANK_PROJECTS_ROOT);
+    const root = projectsRoot(this.#options.projectsRoot ?? readEnv(process.env, 'PROJECTS_ROOT'));
     const answer = { type: 'scan_result' as const, request_id: requestId, root };
     if (!root) return this.#send({ ...answer, repos: [], error: 'not_configured' });
     try {
@@ -377,16 +621,21 @@ export class RunnerAgent {
     this.runnerId = runnerId;
     this.#welcomed = true;
     this.#delay = 0;
+    this.#clearFenceTimer();
     this.#log('info', 'Mit dem Server verbunden.');
+    for (const outbox of this.#recovered.values()) {
+      for (const data of outbox.pending.values()) this.#connection?.send(data);
+    }
     for (const run of this.#runs.values()) {
-      for (const data of run.outbox.values()) this.#connection?.send(data);
+      for (const data of run.outbox.pending.values()) this.#connection?.send(data);
       // A restarted server has forgotten the terminals.
       if (run.terminal && !run.done) {
         this.#send({ type: 'terminal_state', run_id: run.id, held: run.terminal.held });
       }
     }
     this.#heartbeat = setInterval(
-      () => this.#send({ type: 'heartbeat', running_runs: [...this.#runs.keys()] }),
+      () =>
+        this.#send({ type: 'heartbeat', running_runs: [...this.#runs.keys()], ...this.#epochs() }),
       this.#options.heartbeatMs ?? HEARTBEAT_INTERVAL_MS,
     );
     this.#claim();
@@ -420,12 +669,20 @@ export class RunnerAgent {
     const run: ActiveRun = {
       id,
       cardId: assignment.card.id,
+      epoch: assignment.epoch,
+      fenced: false,
       seq: 0,
       done: false,
-      outbox: new Map(),
+      outbox: new RunOutbox(join(this.#dataDir, 'runs', id, OUTBOX_FILE), (error) =>
+        this.#outboxFailed(run, error),
+      ),
+      omitted: 0,
+      capNoted: false,
       abort: new AbortController(),
       stopReason: null,
       handle: null,
+      agentPid: null,
+      cancelFailed: false,
       terminal: null,
       inputs: [],
       redactor,
@@ -439,14 +696,77 @@ export class RunnerAgent {
   }
 
   #report(run: ActiveRun, ref: Ref, message: WireToServer): void {
-    const data = JSON.stringify(message);
-    run.outbox.set(ref, data);
+    if (run.fenced && ref !== 'finished') return;
+    const stamped =
+      run.epoch !== undefined &&
+      (message.type === 'event' || message.type === 'workspace' || message.type === 'finished')
+        ? { ...message, epoch: run.epoch }
+        : message;
+    const data = JSON.stringify(stamped);
+    run.outbox.add(ref, data, ref === 'finished' || ref === 'workspace');
     if (this.#welcomed) this.#connection?.send(data);
   }
 
-  #emit(run: ActiveRun, event: RunEventData): void {
+  /** Deletes the run's folder if nothing but the (now removed) outbox kept it. */
+  #removeRunDir(id: string): void {
+    const dir = join(this.#dataDir, 'runs', id);
+    removeIfEmpty(join(dir, 'work'));
+    removeIfEmpty(dir);
+  }
+
+  #dropOutbox(id: string, outbox: RunOutbox): void {
+    outbox.remove();
+    this.#recovered.delete(id);
+    this.#removeRunDir(id);
+  }
+
+  /** Disk full or no rights: a run that cannot be protected stops with a clear reason. */
+  #outboxFailed(run: ActiveRun, error: Error): void {
+    this.#log('error', `Ausgangspuffer von Lauf ${run.id} nicht beschreibbar: ${error.message}`);
+    if (run.done) return;
+    this.#emit(
+      run,
+      {
+        type: 'log',
+        payload: {
+          level: 'error',
+          message: `Der Ausgangspuffer des Runners ist nicht beschreibbar (${error.message}). Der Lauf wird beendet.`,
+        },
+      },
+      true,
+    );
+    this.#stopRun(run, 'outbox_failed');
+  }
+
+  #emit(run: ActiveRun, event: RunEventData, force = false): void {
     // An executor given up after a cancel may still produce events.
     if (run.done) return;
+    const limits = {
+      maxEvents: this.#options.outboxLimits?.maxEvents ?? this.#outboxLimits.maxEvents,
+      maxBytes: this.#options.outboxLimits?.maxBytes ?? this.#outboxLimits.maxBytes,
+    };
+    if (
+      !force &&
+      SUPPRESSIBLE.has(event.type) &&
+      (run.outbox.events >= limits.maxEvents || run.outbox.bytes >= limits.maxBytes)
+    ) {
+      run.omitted++;
+      if (!run.capNoted) {
+        run.capNoted = true;
+        this.#emit(
+          run,
+          {
+            type: 'log',
+            payload: {
+              level: 'warn',
+              message: `Obergrenze erreicht (${limits.maxEvents} Ereignisse bzw. ${Math.round(limits.maxBytes / 1024 / 1024)} MiB je Lauf): weitere Ausgabe wird zusammengefasst.`,
+            },
+          },
+          true,
+        );
+      }
+      return;
+    }
     const seq = run.seq++;
     const clean = truncate(run.redactor.redactDeep(event));
     this.#report(run, seq, { type: 'event', run_id: run.id, seq, event: clean });
@@ -492,10 +812,13 @@ export class RunnerAgent {
       limits.max_runtime_min * 60_000,
     );
     let workspace: Workspace | null = null;
-    const readOnly = assignment.card.fields[READ_ONLY_FIELD] === true;
+    const readOnly = isReadOnlyCard(assignment.card.fields);
     let outcome: RunOutcome;
     try {
+      // The run's folder holds the outbox file, so it must exist before anything is reported.
+      await mkdir(runDir, { recursive: true, mode: 0o700 });
       this.#emit(run, { type: 'status', payload: { status: 'preparing' } });
+      await this.#ensureRoom();
       const executor = this.#options.executors.find((e) => e.id === record.executor);
       if (!executor) throw new Error(`Executor „${record.executor}“ gibt es hier nicht.`);
       if (this.#capabilities?.agent_auth?.[record.executor] === 'missing')
@@ -541,8 +864,9 @@ export class RunnerAgent {
           card: assignment.card,
           attempt: record.attempt,
           runnerId: this.runnerId!,
-          token: assignment.secrets.WERKBANK_GIT_TOKEN,
-          baseUrl: assignment.secrets.WERKBANK_GIT_BASE_URL,
+          runId: run.id,
+          token: gitSecret(assignment.secrets, 'TOKEN'),
+          baseUrl: gitSecret(assignment.secrets, 'BASE_URL'),
           signal: run.abort.signal,
         };
         const empty = newProjectOf(assignment.mcp_config)?.empty
@@ -615,11 +939,19 @@ export class RunnerAgent {
         maxRuntimeMin: limits.max_runtime_min,
         maxCostUsd: limits.max_cost_usd,
         strictCostMicros: limits.strict_cost_micros,
-        display: this.#options.display ?? displayFrom(process.env.WERKBANK_DISPLAY),
+        display: this.#options.display ?? displayFrom(readEnv(process.env, 'DISPLAY')),
         label: `${assignment.project.slug.toUpperCase()}-${assignment.card.number}`,
         restrict: restriction,
         terminal: this.#terminalSink(run),
         resumeSessionRef: noShell ? null : record.session_ref,
+        onSpawn: (pid) => {
+          run.agentPid = pid;
+          try {
+            writeAgentPid(runDir, pid);
+          } catch (error) {
+            this.#log('warn', `Prozessdatei nicht geschrieben: ${(error as Error).message}`);
+          }
+        },
         // A column trigger may set the level; its restriction also takes the web tools.
         ...(restricted
           ? {
@@ -635,7 +967,7 @@ export class RunnerAgent {
       else this.#emit(run, { type: 'status', payload: { status: 'running' } });
       for (const text of run.inputs.splice(0)) await run.handle.sendInput(text);
 
-      outcome = await this.#follow(run, run.handle, limits.max_cost_usd);
+      outcome = await this.#follow(run, run.handle, limits);
       // A run that waits for the human (question, approval) or may only plan or read is not
       // done: nothing to test or publish yet.
       const planning = restriction === 'plan';
@@ -676,17 +1008,17 @@ export class RunnerAgent {
           },
           emit: (event) => this.#emit(run, event),
           signal: run.abort.signal,
-          ...(assignment.secrets.WERKBANK_GIT_GRANT
+          ...(assignment.secrets.RUNLANE_GIT_GRANT
             ? {
                 repositoryToken: async (capability) => {
                   const server = this.#connection?.serverUrl;
-                  const path = assignment.secrets.WERKBANK_GIT_GRANT_PATH;
+                  const path = assignment.secrets.RUNLANE_GIT_GRANT_PATH;
                   if (!server || path !== '/api/runner-git/credential')
                     throw new Error('Der GitHub-App-Zugang für den Lauf ist nicht erreichbar.');
                   const response = await fetch(server.replace(/\/+$/, '') + path, {
                     method: 'POST',
                     headers: {
-                      Authorization: `Bearer ${assignment.secrets.WERKBANK_GIT_GRANT}`,
+                      Authorization: `Bearer ${assignment.secrets.RUNLANE_GIT_GRANT}`,
                       'Content-Type': 'application/json',
                     },
                     body: JSON.stringify({ capability }),
@@ -717,7 +1049,12 @@ export class RunnerAgent {
       if (!run.stopReason) this.#emit(run, { type: 'log', payload: { level: 'error', message } });
       outcome = {
         status: 'failed',
-        exit_reason: run.handle ? 'executor_error' : 'prepare_failed',
+        exit_reason:
+          error instanceof DiskLowError
+            ? error.exitReason
+            : run.handle
+              ? 'executor_error'
+              : 'prepare_failed',
         result: null,
         usage: null,
         session_ref: null,
@@ -725,12 +1062,14 @@ export class RunnerAgent {
     } finally {
       clearTimeout(timeout);
       this.resources.releaseHolder(run.id);
-      if (workspace) this.worktrees.release(workspace.workdir);
-      if (workspace && readOnly) {
+      // An agent that could not be ended may still write there: the folder stays locked (HL-11).
+      if (workspace && !run.cancelFailed) this.worktrees.release(workspace.workdir);
+      if (workspace && readOnly && !run.cancelFailed) {
         await this.worktrees.remove(workspace.mirror, workspace.workdir).catch(() => {});
       }
     }
     await rm(join(runDir, 'mcp.json'), { force: true }).catch(() => {});
+    await removeAgentPid(runDir);
     removeIfEmpty(join(runDir, 'work'));
     removeIfEmpty(runDir);
     // The card's folder comes back under the same path for the next run of the card.
@@ -739,16 +1078,32 @@ export class RunnerAgent {
     );
     if (!cardInUse) removeIfEmpty(join(this.#dataDir, 'runs', `card-${run.cardId}`));
 
-    if (run.stopReason) {
+    // `cancel_failed` stays as it is: the stop reason would hide that the agent may still run.
+    if (run.stopReason && !run.cancelFailed) {
       const status =
         run.stopReason === 'cancelled' || run.stopReason === 'timed_out'
           ? run.stopReason
           : 'failed';
       const exit_reason =
-        outcome.exit_reason === 'stop_unconfirmed' ? outcome.exit_reason : run.stopReason;
+        outcome.exit_reason === 'stop_unconfirmed'
+          ? outcome.exit_reason
+          : // A fenced run says why it ended: the server notes it when the runner is back.
+            run.stopReason === 'fenced'
+            ? 'self_fenced'
+            : run.stopReason;
       outcome = { ...outcome, status, exit_reason };
     }
     run.terminal?.stream.flush();
+    if (run.omitted > 0) {
+      this.#emit(
+        run,
+        {
+          type: 'log',
+          payload: { level: 'warn', message: `${run.omitted} Ereignisse ausgelassen.` },
+        },
+        true,
+      );
+    }
     run.done = true;
     this.#report(run, 'finished', {
       type: 'finished',
@@ -765,14 +1120,29 @@ export class RunnerAgent {
   }
 
   /** Forwards events until the executor ends; a hanging executor is given up after a cancel. */
-  async #follow(run: ActiveRun, handle: RunHandle, maxCost: number | null): Promise<RunOutcome> {
+  async #follow(
+    run: ActiveRun,
+    handle: RunHandle,
+    limits: Assignment['limits'],
+  ): Promise<RunOutcome> {
     const pump = async () => {
       for await (const event of handle.events) {
         run.asked.see(event);
         run.reported.see(event);
         this.#emit(run, event);
-        if (event.type !== 'usage' || maxCost === null) continue;
-        if ((event.payload.cost_usd ?? 0) > maxCost) this.#stopRun(run, 'budget_exceeded');
+        if (event.type !== 'usage') continue;
+        const usage = event.payload;
+        // The server checks the same limits (HL-4); this stops the agent without waiting for it.
+        if (limits.max_cost_usd != null && (usage.cost_usd ?? 0) > limits.max_cost_usd) {
+          this.#stopRun(run, 'budget_exceeded');
+        } else if (
+          limits.max_tokens != null &&
+          (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0) > limits.max_tokens
+        ) {
+          this.#stopRun(run, 'tokens_exceeded');
+        } else if (limits.max_turns != null && (usage.turns ?? 0) > limits.max_turns) {
+          this.#stopRun(run, 'turns_exceeded');
+        }
       }
       return handle.wait();
     };
@@ -795,10 +1165,73 @@ export class RunnerAgent {
       else run.abort.signal.addEventListener('abort', arm, { once: true });
     });
     try {
-      return await Promise.race([pump(), gaveUp]);
+      const outcome = await Promise.race([pump(), gaveUp]);
+      return run.abort.signal.aborted ? await this.#confirmGone(run, outcome) : outcome;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * After a cancel: reports the run as ended only when the agent's process group is provably gone
+   * (`kill(-pgid, 0)` fails with ESRCH). Until then it warns once (`cancel_pending`), sends SIGKILL
+   * to the group again and again with growing pauses, and gives up with `cancel_failed` after
+   * the total window. Without a known process (executor without own process) there is nothing to
+   * check.
+   */
+  async #confirmGone(run: ActiveRun, outcome: RunOutcome): Promise<RunOutcome> {
+    const pgid = run.agentPid;
+    // Without a process to check, a `stop_unconfirmed` outcome stays as it is.
+    if (pgid === null || process.platform === 'win32') return outcome;
+    const alive = this.#options.groupAlive ?? ((id: number) => exists(id, true));
+    // A gone group is the proof that was missing when the executor itself never answered.
+    const gone: RunOutcome =
+      outcome.exit_reason === 'stop_unconfirmed' ? { ...outcome, exit_reason: null } : outcome;
+    if (!alive(pgid)) return gone;
+
+    const total =
+      this.#options.cancelTimeoutMs ??
+      Number(readEnv(process.env, 'CANCEL_TIMEOUT_SECONDS') || 60) * 1000;
+    const deadline = Date.now() + (Number.isFinite(total) && total > 0 ? total : 60_000);
+    this.#emit(run, {
+      type: 'log',
+      payload: {
+        level: 'warn',
+        message: `cancel_pending: Der Agent-Prozess (Gruppe ${pgid}) läuft noch; der Runner beendet ihn mit SIGKILL und meldet den Abbruch erst, wenn er weg ist.`,
+      },
+    });
+    let pause = this.#options.cancelRetryMs ?? 500;
+    while (Date.now() < deadline) {
+      try {
+        process.kill(-pgid, 'SIGKILL');
+      } catch {
+        // ESRCH: gone; other errors are caught by the check below.
+      }
+      await new Promise((done) =>
+        setTimeout(done, Math.min(pause, Math.max(1, deadline - Date.now()))),
+      );
+      if (!alive(pgid)) return gone;
+      pause = Math.min(pause * 2, 5_000);
+    }
+    run.cancelFailed = true;
+    this.#emit(run, {
+      type: 'log',
+      payload: {
+        level: 'error',
+        message: `cancel_failed: Der Agent-Prozess (Gruppe ${pgid}) ist nach dem Abbruch nicht verschwunden. Der Arbeitsordner bleibt gesperrt; Prozess von Hand beenden.`,
+      },
+    });
+    this.#log(
+      'error',
+      `Lauf ${run.id}: Prozessgruppe ${pgid} lässt sich nicht beenden (cancel_failed).`,
+    );
+    return {
+      status: 'failed',
+      exit_reason: 'cancel_failed',
+      result: null,
+      usage: null,
+      session_ref: null,
+    };
   }
 
   /** `setup_command` of the project (PLAN 6.5 step 2), without the run's secrets. */

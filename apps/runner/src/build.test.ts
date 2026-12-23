@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { RUNNER_VERSION } from '@werkbank/runner-core/version';
+import { RUNNER_VERSION } from '@runlane/runner-core/version';
 
-const root = mkdtempSync(join(tmpdir(), 'werkbank-build-'));
-const bundle = join(root, 'werkbank-runner.mjs');
+const root = mkdtempSync(join(tmpdir(), 'runlane-build-'));
+const bundle = join(root, 'runlane-runner.mjs');
 
 beforeAll(() => {
   execFileSync(process.execPath, [fileURLToPath(new URL('../build.ts', import.meta.url)), bundle]);

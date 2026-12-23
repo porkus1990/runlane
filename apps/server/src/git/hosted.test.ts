@@ -1,7 +1,7 @@
 /** Gitea and GitLab connections: validation, check, token routing and webhooks. */
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createFakeProvider, signGiteaWebhook } from '@werkbank/providers';
+import { createFakeProvider, signGiteaWebhook } from '@runlane/providers';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 import { gitService, type GitService } from './service.ts';
 
@@ -65,6 +65,9 @@ describe('runs and pull requests', () => {
   test('the token goes with the address of its own connection only', async () => {
     const { github, repo } = await setup();
     expect(service.runSecrets(repo, 'r')).toEqual({
+      RUNLANE_GIT_TOKEN: 'gitea-token-value',
+      RUNLANE_GIT_BASE_URL: 'https://git.example.org',
+      // The names of the Werkbank era are sent as well, for older runners.
       WERKBANK_GIT_TOKEN: 'gitea-token-value',
       WERKBANK_GIT_BASE_URL: 'https://git.example.org',
     });
@@ -91,7 +94,7 @@ describe('runs and pull requests', () => {
     expect(stored().pr).toBeNull();
     const opened = await provider.openPullRequest(
       { owner: 'me', name: 'demo' },
-      { head: 'werkbank/x', base: 'main', title: 'X', body: '' },
+      { head: 'runlane/x', base: 'main', title: 'X', body: '' },
     );
     const url = `https://git.example.org/me/demo/pulls/${opened.number}`;
     service.recordRunResult(card.id, 'r', result(url));

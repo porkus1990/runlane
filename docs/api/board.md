@@ -24,11 +24,19 @@ vor den es kommt; beide leer = ans Ende. `after_id` hat Vorrang. Passt ein Nachb
 | `GET /api/projects/:id` | | `{ project, columns, repos }` |
 | `GET /api/projects/:id/board` | | `{ project, columns, repos, cards }` (nicht archivierte Karten) |
 | `PATCH /api/projects/:id` | Felder wie beim Anlegen, `archived` | `{ project }` |
+| `PUT /api/projects/:id/limits` | Obergrenzen (ersetzt `defaults.limits`), nur Leitung und Besitzer | `{ project }` |
 | `POST /api/projects/:id/move` | Position | `{ project }` |
 | `DELETE /api/projects/:id` | nur archiviert, nur Browser-Sitzung | 204 |
 
 `slug`: `^[a-z][a-z0-9-]*$`, höchstens 40 Zeichen; belegt: 409 `board.slug_taken`. `defaults` wird bei `PATCH` als
 Ganzes ersetzt. `card_counts` zählt nicht archivierte Karten je Spaltenrolle: `{ "backlog": 2, "waiting": 1 }`.
+
+**Obergrenzen (`defaults.limits`)**: alle Felder optional, unbekannte Felder werden mit 400 abgelehnt; `{}` entfernt die
+Grenzen: `max_cost_usd`, `max_runtime_min`, `allowed_executors[]`, `allowed_models[]`, `allowed_tools[]`,
+`allow_schedule` (`false` verbietet Entwicklern Zeitpläne), `allowed_runner_labels[]`. Entwicklung und projektgebundene
+Tokens mit `api:write` dürfen die passenden Felder einer Karte (`agent_config.max_cost_usd`, `max_runtime_min`,
+`executor`, `model`, `tools`, `runner_selector`, `schedule`) nur innerhalb ändern: sonst 403 `board.limit_exceeded` mit
+`error.details.{ field, limit }`. `PATCH /api/projects/:id` lässt `defaults.limits` unverändert, wenn es fehlt.
 
 ```http
 POST /api/projects
@@ -76,7 +84,7 @@ Enthält die Spalte Karten (auch archivierte) und fehlt `move_to`: 409 `board.co
 | Methode und Pfad | Body / Query | Antwort |
 |---|---|---|
 | `GET /api/projects/:id/cards` | Filter | `{ cards }` |
-| `GET /api/cards` | Filter, über alle nicht archivierten Projekte | `{ cards }` |
+| `GET /api/cards` | Filter, `limit?` (50, max. 200), `cursor?`; über alle nicht archivierten Projekte | `{ cards, next_cursor }` |
 | `POST /api/projects/:id/cards` | `column_id`, `title`, alle Kartenfelder optional, Position | 201 `{ card }` |
 | `GET /api/cards/:id` | | `{ card, comments, events, dependencies, dependents }` |
 | `PATCH /api/cards/:id` | Kartenfelder, `archived` (nicht `column_id`) | `{ card }` |
@@ -88,6 +96,12 @@ Enthält die Spalte Karten (auch archivierte) und fehlt `move_to`: 409 `board.co
 Filter (kombinierbar): `column_id`, `role` (Status = Rolle der Spalte), `kind`, `priority`, `label` (mehrfach: alle
 nötig), `assignee` (`agent`, `user` oder genau `agent:<profil>`), `q` (Kennung, Titel, Text), `archived` (`false`,
 `true`, `all`).
+
+`GET /api/cards` filtert, prüft Projektrechte (Mitgliedschaft bzw. Token-Projekt) und sortiert in SQL, Reihenfolge
+`sort`, dann `id`. `next_cursor` ist `null` nach der letzten Seite, sonst mit `cursor=<next_cursor>` weiterlesen
+(ungültig: 400 `board.invalid_cursor`). Der Antwortaufbau bleibt `{ cards }` plus `next_cursor`. `q` hat höchstens 200
+Zeichen und ignoriert die Groß-/Kleinschreibung nur bei ASCII; `%` und `_` gelten wörtlich. `GET
+/api/projects/:id/cards` liefert weiter alle Karten des Projekts ohne Seiten (das Board braucht sie vollständig).
 
 ```http
 POST /api/projects/demo/cards
@@ -125,6 +139,7 @@ to_column_name, reason }` (nur bei Spaltenwechsel), `updated` `{ fields }`, `arc
 | `column.created`, `column.updated` | `{ column }` |
 | `column.deleted` | `{ id }` |
 | `card.created`, `card.updated` (auch Archivieren) | `{ card, actor }` |
+| `card.bulk_changed` | `{ count, link_id }`: viele Karten haben sich durch einen Abgleich geändert, das Board neu laden |
 | `card.moved` (auch nur neue Position) | `{ card, from_column_id, to_column_id, actor, reason }` |
 | `card.commented` | `{ card_id, comment, actor }` |
 

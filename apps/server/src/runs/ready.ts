@@ -1,6 +1,6 @@
 /** Whether a card may start (PLAN 7.1). */
 import { runRepo } from '../new-project/state.ts';
-import type { Card } from '@werkbank/shared';
+import type { Card } from '@runlane/shared';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { missingForNewProject } from '../new-project/fields.ts';

@@ -49,7 +49,7 @@ Der lokale Zeitlauf beginnt mit einer neuen Browser-Sitzung und navigiert dann 1
 Die separate Board-Prüfung erfasste bei 100, 1.000 und 10.000 Karten dieselben IDs und dieselbe Reihenfolge wie die vollständige Abfrage. Von 100 Änderungen kamen 40 sofort und 60 nach dem Wiederverbinden an. Beim Entzug des Projektzugriffs verlor die bisherige Sitzung ihre Berechtigung. Auch nach erneuter Anmeldung blieb das Projekt gesperrt.
 
 ```sh
-pnpm --filter @werkbank/web build
+pnpm --filter @runlane/web build
 node scripts/measure-board.mjs
 OVERVIEW_PHASE=timing node scripts/measure-overview.mjs
 OVERVIEW_PHASE=live node scripts/measure-overview.mjs

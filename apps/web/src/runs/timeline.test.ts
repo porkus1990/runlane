@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import type { RunEventRecord, RunEventType } from '@werkbank/shared';
+import type { RunEventRecord, RunEventType } from '@runlane/shared';
 import { buildTimeline, endsStream, terminalHint } from './timeline.ts';
 
 let seq = 0;

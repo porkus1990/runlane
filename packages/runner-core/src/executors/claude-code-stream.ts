@@ -2,7 +2,7 @@
  * Parser for `claude -p --output-format stream-json --verbose` (spike S-4, recorded with Claude
  * Code 2.1.346, `docs/spikes/fixtures/`). Unknown types, subtypes and fields are ignored.
  */
-import type { RunEventData, RunUsage } from '@werkbank/shared';
+import type { RunEventData, RunUsage } from '@runlane/shared';
 
 export interface StreamResult {
   /** `is_error`, not `subtype`: API and login errors also arrive as `success` (S-4 rule 1). */
@@ -153,6 +153,7 @@ export class ClaudeStreamParser {
       ['output_tokens', usage.output_tokens],
       ['cache_read_tokens', usage.cache_read_input_tokens],
       ['cache_write_tokens', usage.cache_creation_input_tokens],
+      ['turns', data.num_turns],
       ['duration_ms', data.duration_ms],
     ];
     const own: RunUsage = {};

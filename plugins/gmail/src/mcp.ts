@@ -1,4 +1,4 @@
-import { servePlugin } from '@werkbank/plugin-sdk';
+import { servePlugin } from '@runlane/plugin-sdk';
 import { createGmailClient } from './gmail.ts';
 import { gmailPlugin } from './tools.ts';
 

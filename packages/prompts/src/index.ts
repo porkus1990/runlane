@@ -2,7 +2,7 @@
  * Prompt templates (PLAN 6.5 step 3). Bump `PROMPT_VERSION` when the wording changes; the version
  * is part of the text and therefore stored with every run.
  */
-import type { Card, CardComment, KnowledgeVersion, Project, ProjectRepo } from '@werkbank/shared';
+import type { Card, CardComment, KnowledgeVersion, Project, ProjectRepo } from '@runlane/shared';
 
 export * from './import.ts';
 
@@ -103,7 +103,7 @@ function newProject({ newProject: wanted }: PromptInput): string {
       'Es gibt noch kein Repository. Lege nichts an, sondern erstelle nur einen Plan.',
       stack,
       'Der Plan enthält Stack, Struktur, den Inhalt der CLAUDE.md (in einem Codeblock) und am Ende die Überschrift „## Erste Karten“ mit einer Liste `- Titel: Beschreibung`.',
-      'Gib den vollständigen Plan als Zusammenfassung ab (`report_result`, sonst deine letzte Nachricht). Werkbank legt ihn zur Freigabe vor; fordere sie nicht selbst an.',
+      'Gib den vollständigen Plan als Zusammenfassung ab (`report_result`, sonst deine letzte Nachricht). Runlane legt ihn zur Freigabe vor; fordere sie nicht selbst an.',
     ].join('\n\n'),
   );
 }
@@ -112,7 +112,7 @@ function workRules({ repo, project, newProject }: PromptInput): string {
   if (newProject?.phase === 'code' && newProject.empty && repo) {
     return [
       `- Arbeite nur im aktuellen Ordner. Der erste Commit gehört direkt auf \`${repo.default_branch}\`.`,
-      '- Nicht pushen: Das übernimmt Werkbank.',
+      '- Nicht pushen: Das übernimmt Runlane.',
       '- Keine Geheimnisse in Code, Commits oder Ausgaben.',
     ].join('\n');
   }
@@ -128,7 +128,7 @@ function workRules({ repo, project, newProject }: PromptInput): string {
     '- Arbeite nur im aktuellen Ordner (Git-Worktree) auf dem vorbereiteten Branch.',
     '- Kleine, nachvollziehbare Commits.',
     test ? `- Führe die Tests aus: \`${test}\`` : '- Führe die vorhandenen Tests aus.',
-    `- Nicht pushen, keinen PR öffnen, nie auf \`${repo.default_branch}\` arbeiten: Das übernimmt Werkbank.`,
+    `- Nicht pushen, keinen PR öffnen, nie auf \`${repo.default_branch}\` arbeiten: Das übernimmt Runlane.`,
     '- Keine Geheimnisse in Code, Commits oder Ausgaben.',
   ].join('\n');
 }

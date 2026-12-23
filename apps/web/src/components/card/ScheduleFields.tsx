@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import type { Schedule } from '@werkbank/shared';
+import {
+  DEFAULT_MAX_OPEN_CHILDREN,
+  DEFAULT_SCHEDULE_OVERLAP,
+  scheduleOverlapSchema,
+  type Schedule,
+} from '@runlane/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '../Button.tsx';
@@ -29,7 +34,18 @@ export function ScheduleFields({
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? '').trim();
     if (mode === 'at') onSave({ at: fromLocalInput(text('at'))! });
-    else onSave({ cron: text('cron'), tz: text('tz'), until: fromLocalInput(text('until')) });
+    else {
+      onSave({
+        cron: text('cron'),
+        tz: text('tz'),
+        until: fromLocalInput(text('until')),
+        overlap: scheduleOverlapSchema.catch(DEFAULT_SCHEDULE_OVERLAP).parse(text('overlap')),
+        max_open_children: Math.min(
+          20,
+          Math.max(1, Math.trunc(Number(text('max_open_children'))) || DEFAULT_MAX_OPEN_CHILDREN),
+        ),
+      });
+    }
   };
   const cron = schedule && 'cron' in schedule ? schedule : null;
 
@@ -81,6 +97,24 @@ export function ScheduleFields({
                 name="until"
                 type="datetime-local"
                 defaultValue={cron?.until ? toLocalInput(cron.until) : ''}
+              />
+              <Select
+                label={t('schedule.overlap')}
+                name="overlap"
+                defaultValue={cron?.overlap ?? DEFAULT_SCHEDULE_OVERLAP}
+              >
+                <option value="skip">{t('schedule.overlapSkip')}</option>
+                <option value="queue">{t('schedule.overlapQueue')}</option>
+                <option value="allow">{t('schedule.overlapAllow')}</option>
+              </Select>
+              <Field
+                label={t('schedule.maxOpen')}
+                hint={t('schedule.maxOpenHint')}
+                name="max_open_children"
+                type="number"
+                min={1}
+                max={20}
+                defaultValue={cron?.max_open_children ?? DEFAULT_MAX_OPEN_CHILDREN}
               />
             </>
           )}

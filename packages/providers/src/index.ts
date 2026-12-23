@@ -6,3 +6,5 @@ export * from './base-url.ts';
 export * from './gitea.ts';
 export * from './gitlab.ts';
 export * from './hosted.ts';
+export * from './retry.ts';
+export * from './pinned-fetch.ts';

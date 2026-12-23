@@ -15,7 +15,7 @@ Weitere Regressionstests laufen mit `pnpm test` und `pnpm e2e`. Die separaten Di
 ## Lokaler Solo-Betrieb
 
 1. Verwende das [lokale Paket](solo-install.md) oder starte Docker Compose mit `docker compose up -d --build`.
-2. Beim Start mit Compose öffne den Einrichtungslink aus `docker compose logs werkbank` und erstelle das lokale Besitzerkonto.
+2. Beim Start mit Compose öffne den Einrichtungslink aus `docker compose logs runlane` und erstelle das lokale Besitzerkonto.
 3. Lege ein Projekt an und verbinde einen eigenen Runner mit einer angemeldeten Agenten-CLI. Verwende dafür die Schritte in [Betrieb](betrieb.md) und beachte [Sicherheit](sicherheit.md). Der Runner erhält keinen Zugriff auf Serverdaten.
 4. Erstelle eine Testkarte und verschiebe sie nach **Umsetzung**. Prüfe den Zustand unter **Läufe** und anschließend das Ergebnis am eigenen Branch.
 5. Für einen gefahrlosen reproduzierbaren Softwaretest nutze `pnpm e2e`: dabei laufen Fake-Executor und Datenbank im E2E-Testprofil. Keine Agenten-CLI-Anmeldung oder Zugangsdaten sind nötig.

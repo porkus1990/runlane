@@ -10,6 +10,12 @@ import { runnerCapabilitiesSchema, runnerLimitsSchema } from '../entities/runner
 
 export const RUNNER_PROTOCOL_VERSION = 1;
 
+/**
+ * Fencing epoch of a run (HL-2): the server raises it with every assignment and when it gives the
+ * run up. Additive and optional, so older runners keep working (see `docs/enterprise.md`).
+ */
+export const runEpochSchema = z.number().int().nonnegative();
+
 export const runnerToServerSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('hello'),
@@ -20,25 +26,34 @@ export const runnerToServerSchema = z.discriminatedUnion('type', [
     limits: runnerLimitsSchema,
     /** Runs still active after a reconnect; the server reconciles them. */
     running_runs: z.array(idSchema),
+    /** Epoch per run of `running_runs` as received with the assignment (HL-2). */
+    run_epochs: z.record(idSchema, runEpochSchema).optional(),
   }),
-  z.object({ type: z.literal('heartbeat'), running_runs: z.array(idSchema) }),
+  z.object({
+    type: z.literal('heartbeat'),
+    running_runs: z.array(idSchema),
+    run_epochs: z.record(idSchema, runEpochSchema).optional(),
+  }),
   z.object({ type: z.literal('claim') }),
   z.object({
     type: z.literal('event'),
     run_id: idSchema,
     seq: z.number().int().nonnegative(),
+    epoch: runEpochSchema.optional(),
     event: runEventDataSchema,
   }),
   /** Announces an artifact; the content is uploaded over HTTP. */
   z.object({
     type: z.literal('artifact'),
     run_id: idSchema,
+    epoch: runEpochSchema.optional(),
     name: z.string().min(1),
     sha256: z.string().length(64),
   }),
   z.object({
     type: z.literal('finished'),
     run_id: idSchema,
+    epoch: runEpochSchema.optional(),
     status: z.enum(['succeeded', 'failed', 'cancelled', 'timed_out']),
     exit_reason: z.string().nullable(),
     result: runResultSchema.nullable(),
@@ -56,6 +71,8 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('assign'),
     run: runSchema,
+    /** Fencing epoch of this assignment; the runner sends it back with everything it reports. */
+    epoch: runEpochSchema.optional(),
     card: cardSchema,
     project: projectSchema,
     execution_profile: executionProfileSchema.optional(),
@@ -68,6 +85,9 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
       max_runtime_min: z.number().positive(),
       max_cost_usd: z.number().positive().nullable(),
       strict_cost_micros: z.number().int().nonnegative().optional(),
+      /** HL-4; older servers omit them, older runners ignore them. */
+      max_turns: z.number().int().positive().nullable().optional(),
+      max_tokens: z.number().int().positive().nullable().optional(),
     }),
   }),
   z.object({ type: z.literal('cancel'), run_id: idSchema }),

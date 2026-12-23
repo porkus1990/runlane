@@ -1,5 +1,5 @@
 /** Conversion between form values and card fields. */
-import type { CardKind, CardUpdate } from '@werkbank/shared';
+import type { CardKind, CardUpdate } from '@runlane/shared';
 import type { PluginView } from '../plugins/types.ts';
 
 /** ISO timestamp as the local value of a `datetime-local` input. */

@@ -1,7 +1,8 @@
 /** Schedules (AP 4.1): the minute tick, the preview for the card panel and the catch-up setting. */
+import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { scheduleSchema, type Schedule } from '@werkbank/shared';
+import { scheduleSchema, type Schedule } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { AppError, parse } from '../errors.ts';
 import { checkSchedule, isTimeZone, nextRuns } from '../schedule/cron.ts';
@@ -28,7 +29,7 @@ declare module 'fastify' {
 const schedules: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const service = scheduler(ctx);
-  service.log = (message) => app.log.warn(message);
+  service.log = warnLog(app.log);
 
   let timer: NodeJS.Timeout | undefined;
   const guarded = (work: () => void) => {
@@ -49,12 +50,19 @@ const schedules: FastifyPluginAsync = async (app) => {
     );
     timer.unref();
   };
+  let syncQueued = false;
   // A new or changed schedule gets its next occurrence at once.
   const unsubscribe = ctx.events.subscribe({
     close: () => {},
     send: (event) => {
       if (event.type === 'card.created' || event.type === 'card.updated') {
-        queueMicrotask(() => ctx.db.$client.open && guarded(() => service.sync()));
+        // Many card events in one go (an import, the sync) share one pass.
+        if (syncQueued) return;
+        syncQueued = true;
+        queueMicrotask(() => {
+          syncQueued = false;
+          if (ctx.db.$client.open) guarded(() => service.sync());
+        });
       }
     },
   });

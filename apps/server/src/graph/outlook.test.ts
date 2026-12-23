@@ -1,4 +1,4 @@
-import { newId } from '@werkbank/db';
+import { newId } from '@runlane/db';
 import { expect, test, vi } from 'vitest';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
@@ -29,7 +29,7 @@ const event = {
 };
 
 async function install(fetcher: typeof fetch) {
-  const app = await createTestApp({ WERKBANK_GRAPH_ENABLED: '1' }, undefined, fetcher);
+  const app = await createTestApp({ RUNLANE_GRAPH_ENABLED: '1' }, undefined, fetcher);
   const cookies = await loginOwner(app);
   const ownerId = app.ctx.repos.users.list()[0]!.id;
   const grant = vi.spyOn(app.ctx.connections, 'graphAccessToken').mockResolvedValue('test-token');

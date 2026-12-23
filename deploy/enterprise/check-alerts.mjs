@@ -93,8 +93,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     throw new Error('Usage: check-alerts.mjs test|check FILE');
   if (mode === 'test') await report(file, ['test']);
   else {
-    const url = new URL('/metrics', process.env.WERKBANK_PUBLIC_URL);
-    const token = process.env.WERKBANK_METRICS_TOKEN;
+    const url = new URL('/metrics', process.env.RUNLANE_PUBLIC_URL);
+    const token = process.env.RUNLANE_METRICS_TOKEN;
     const local =
       url.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
     if (!token || (!local && url.protocol !== 'https:') || url.username || url.password)

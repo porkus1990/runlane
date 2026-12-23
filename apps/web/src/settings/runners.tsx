@@ -3,8 +3,8 @@ import { useConfirm } from '../components/Confirmation.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isOlderVersion, RUNNER_VERSION } from '@werkbank/runner-core/version';
-import type { PublicApiToken, Runner } from '@werkbank/shared';
+import { isOlderVersion, RUNNER_VERSION } from '@runlane/runner-core/version';
+import type { PublicApiToken, Runner } from '@runlane/shared';
 import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
 import { formatTime } from '../components/card/actor.ts';
@@ -15,6 +15,13 @@ import { meQuery } from '../lib/auth.ts';
 import { api, errorText } from '../lib/api.ts';
 import { useServerEvent } from '../lib/events.ts';
 import { runnersQuery } from '../runs/api.ts';
+import {
+  GLOBAL_WRITE_MAX_DAYS,
+  isGlobalWrite,
+  tokenBadges,
+  tokenBody,
+  type TokenKind,
+} from '../lib/tokens.ts';
 
 const tokensQuery = {
   queryKey: ['api-tokens'],
@@ -26,7 +33,7 @@ const STATUS_STYLES = { online: 'text-success', busy: 'text-accent', offline: 't
 const GLOBAL = 'all-projects';
 const MANUAL_EXPIRY_DAYS = 30;
 const installCommand = (manual = false) =>
-  `node werkbank-runner.mjs runner install --server '${location.origin}'${manual ? ' --manual-token' : ''}`;
+  `node runlane-runner.mjs runner install --server '${location.origin}'${manual ? ' --manual-token' : ''}`;
 
 function Copy({ text, label }: { text: string; label: string }) {
   const { t } = useTranslation('runners');
@@ -277,6 +284,15 @@ function Item({ runner }: { runner: Runner }) {
   );
 }
 
+function Badge({ children }: { children: string }) {
+  return (
+    <span className="rounded-control border border-warning px-1.5 text-xs text-warning">
+      {children}
+    </span>
+  );
+}
+
+/** Manual runner access and API tokens (kind and lifetime, HS-4); pairing is the normal way. */
 function Tokens({ projectId }: { projectId?: string }) {
   const { t } = useTranslation('runners');
   const ask = useConfirm();
@@ -285,25 +301,34 @@ function Tokens({ projectId }: { projectId?: string }) {
   const tokens = useQuery(tokensQuery);
   const projects = useQuery(projectsQuery);
   const [project, setProject] = useState('');
-  const [allowGlobal, setAllowGlobal] = useState(false);
   const [name, setName] = useState('');
+  const [kind, setKind] = useState<TokenKind>('runner');
+  const [days, setDays] = useState(MANUAL_EXPIRY_DAYS);
+  const [confirmed, setConfirmed] = useState(false);
   const selectedProject =
     project || projectId || (projects.data?.length === 1 ? (projects.data[0]?.id ?? '') : '');
+  const global = selectedProject === GLOBAL;
+  const binding = global ? '' : selectedProject;
+  const globalWrite = global && isGlobalWrite(kind, binding);
+  const globalRunner = global && kind === 'runner';
+  const needsConfirmation = globalWrite || globalRunner;
+  // A global write token lives 30 days at most, so the field follows the choice.
+  const capDays = (nextKind: TokenKind, nextProject: string) => {
+    if (nextProject === GLOBAL && nextKind === 'write')
+      setDays((d) => Math.min(d, GLOBAL_WRITE_MAX_DAYS));
+  };
   const create = useMutation({
     mutationFn: () =>
-      api<{ secret: string }>('/api-tokens', {
+      api<{ secret: string; token: PublicApiToken }>('/api-tokens', {
         method: 'POST',
         body: {
-          name,
-          project_id: selectedProject === GLOBAL ? null : selectedProject,
-          ...(selectedProject === GLOBAL ? { allow_global: true } : {}),
-          scopes: ['runner'],
-          expires_at: new Date(Date.now() + MANUAL_EXPIRY_DAYS * 86_400_000).toISOString(),
+          ...tokenBody({ name, kind, project: binding, days, confirmed }),
+          ...(globalRunner ? { allow_global: true } : {}),
         },
       }),
     onSuccess: () => {
       setName('');
-      setAllowGlobal(false);
+      setConfirmed(false);
       return invalidate();
     },
   });
@@ -314,13 +339,14 @@ function Tokens({ projectId }: { projectId?: string }) {
       await Promise.all([invalidate(), client.invalidateQueries({ queryKey: ['runners'] })]);
     },
   });
-  const blocked = !selectedProject || (selectedProject === GLOBAL && !allowGlobal);
+  const blocked = !selectedProject || (needsConfirmation && !confirmed);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!blocked && !create.isPending) create.mutate();
   };
   const error = tokens.error ?? create.error ?? revoke.error;
-  const own = tokens.data?.filter((token) => token.scopes.includes('runner')) ?? [];
+  const own = tokens.data ?? [];
+  const created = create.data;
 
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-3">
@@ -331,10 +357,10 @@ function Tokens({ projectId }: { projectId?: string }) {
       >
         <summary className="min-h-11 cursor-pointer py-2 font-medium">{t('add.title')}</summary>
         <div className="flex flex-col gap-3">
-          <p className="text-sm text-muted">{t('add.hint', { days: MANUAL_EXPIRY_DAYS })}</p>
+          <p className="text-sm text-muted">{t('add.hint', { days })}</p>
           <form onSubmit={submit} className="flex flex-col gap-2">
             <Field
-              label={t('add.name')}
+              label={t(kind === 'runner' ? 'add.name' : 'add.tokenName')}
               required
               maxLength={100}
               value={name}
@@ -344,32 +370,66 @@ function Tokens({ projectId }: { projectId?: string }) {
               global
               value={selectedProject}
               onChange={(value) => {
-                setAllowGlobal(false);
+                setConfirmed(false);
                 setProject(value);
+                capDays(kind, value);
               }}
             />
-            {selectedProject === GLOBAL && (
+            <Select
+              label={t('add.kind')}
+              value={kind}
+              onChange={(e) => {
+                const next = e.target.value as TokenKind;
+                setConfirmed(false);
+                setKind(next);
+                capDays(next, selectedProject);
+              }}
+            >
+              {(['runner', 'read', 'write'] as const).map((value) => (
+                <option key={value} value={value}>
+                  {t(`add.kinds.${value}`)}
+                </option>
+              ))}
+            </Select>
+            <Field
+              label={t('add.days')}
+              hint={t('add.daysHint', { max: globalWrite ? GLOBAL_WRITE_MAX_DAYS : 365 })}
+              type="number"
+              required
+              min={1}
+              max={globalWrite ? GLOBAL_WRITE_MAX_DAYS : 3650}
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+            />
+            {globalWrite && (
+              <p role="alert" className="text-sm text-warning">
+                {t('add.globalWriteWarning')}
+              </p>
+            )}
+            {needsConfirmation && (
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   required
-                  checked={allowGlobal}
-                  onChange={(e) => setAllowGlobal(e.target.checked)}
+                  checked={confirmed}
+                  onChange={(e) => setConfirmed(e.target.checked)}
                 />
-                {t('allowGlobal')}
+                {t(globalWrite ? 'add.globalWriteConfirm' : 'allowGlobal')}
               </label>
             )}
             <Button type="submit" className="self-start" disabled={create.isPending || blocked}>
               {t('add.create')}
             </Button>
           </form>
-          {create.data && (
+          {created && (
             <div className="flex flex-col gap-3 rounded-control border border-warning p-3">
               <p role="status" className="text-sm">
                 {t('add.once')}
               </p>
-              <Copy label={t('add.command')} text={installCommand(true)} />
-              <Copy label={t('add.token')} text={create.data.secret} />
+              {created.token.scopes.includes('runner') && (
+                <Copy label={t('add.command')} text={installCommand(true)} />
+              )}
+              <Copy label={t('add.token')} text={created.secret} />
               <Button variant="ghost" className="self-start" onClick={() => create.reset()}>
                 {t('add.hide')}
               </Button>
@@ -382,35 +442,47 @@ function Tokens({ projectId }: { projectId?: string }) {
         <>
           <h3 className="font-medium">{t('accessTitle')}</h3>
           <ul className="flex flex-col gap-1">
-            {own.map((token) => (
-              <li key={token.id} className="flex flex-wrap items-center gap-x-3">
-                <span className="break-all">
-                  {token.name} ·{' '}
-                  {token.project_id
-                    ? (projects.data?.find((p) => p.id === token.project_id)?.name ??
-                      token.project_id)
-                    : t('globalAccess')}
-                </span>
-                <span className="text-sm text-muted">
-                  {token.expires_at
-                    ? t(Date.parse(token.expires_at) <= Date.now() ? 'expired' : 'expires', {
-                        time: formatTime(token.expires_at),
-                      })
-                    : t('noExpiry')}
-                </span>
-                <Button
-                  variant="ghost"
-                  className="ml-auto"
-                  disabled={revoke.isPending}
-                  onClick={async () => {
-                    if (await ask(t('confirmRevoke', { name: token.name })))
-                      revoke.mutate(token.id);
-                  }}
+            {own.map((token) => {
+              const badges = tokenBadges(token);
+              return (
+                <li
+                  key={token.id}
+                  aria-label={token.name}
+                  className="flex flex-wrap items-center gap-x-3"
                 >
-                  {t('revoke', { name: token.name })}
-                </Button>
-              </li>
-            ))}
+                  <span className="break-all">
+                    {token.name} ·{' '}
+                    {token.project_id
+                      ? (projects.data?.find((p) => p.id === token.project_id)?.name ??
+                        token.project_id)
+                      : t('globalAccess')}
+                  </span>
+                  <span className="text-sm text-muted">
+                    {token.expires_at
+                      ? t(badges.expired ? 'expired' : 'expires', {
+                          time: formatTime(token.expires_at),
+                        })
+                      : t('noExpiry')}
+                  </span>
+                  {badges.unlimited && <Badge>{t('list.unlimited')}</Badge>}
+                  {badges.globalWrite && <Badge>{t('list.globalWrite')}</Badge>}
+                  {badges.expiresInDays !== null && (
+                    <Badge>{t('list.expiresSoon', { count: badges.expiresInDays })}</Badge>
+                  )}
+                  <Button
+                    variant="ghost"
+                    className="ml-auto"
+                    disabled={revoke.isPending}
+                    onClick={async () => {
+                      if (await ask(t('confirmRevoke', { name: token.name })))
+                        revoke.mutate(token.id);
+                    }}
+                  >
+                    {t('revoke', { name: token.name })}
+                  </Button>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
-import { isFinalStatus, type Column, type Project, type RunStatus } from '@werkbank/shared';
-import { attention, packWork, type WorkCard } from '@werkbank/shared/workspace';
+import { isFinalStatus, type Column, type Project, type RunStatus } from '@runlane/shared';
+import { attention, packWork, type WorkCard } from '@runlane/shared/workspace';
 import { SESSION_COOKIE } from './auth/session.ts';
 import { hashToken } from './auth/tokens.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';

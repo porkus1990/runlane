@@ -100,7 +100,7 @@
     "not_github": "Die Verbindung ist keine GitHub-Verbindung.",
     "too_many": "Höchstens 100 Repositories auf einmal.",
     "runner_offline": "Der Runner antwortet nicht.",
-    "no_root": "Auf dem Runner ist kein Projektordner eingestellt (Umgebungsvariable WERKBANK_PROJECTS_ROOT).",
+    "no_root": "Auf dem Runner ist kein Projektordner eingestellt (Umgebungsvariable RUNLANE_PROJECTS_ROOT).",
     "invalid_repo": "Ungültiges Repository.",
     "invalid_groups": "Ungültige Gruppierung.",
     "busy": "Es läuft schon eine Analyse.",

@@ -63,7 +63,8 @@
     "signedOut": "Claude Code signed out",
     "project": "Project",
     "noTarget": "No open column without an automatic trigger.",
-    "add": "Create in “{{name}}”"
+    "add": "Create in “{{name}}”",
+    "loadedRuns": "{{count}} runs loaded"
   },
   "waiting": "Waiting for you",
   "templates": {

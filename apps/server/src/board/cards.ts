@@ -2,7 +2,7 @@
  * Card service. Every change of a card goes through these functions, so that history
  * (`card_events`) and live updates stay complete; runs, scheduler and imports use them too.
  */
-import { createRepositories, type Repositories } from '@werkbank/db';
+import { createRepositories, type Repositories } from '@runlane/db';
 import type {
   Actor,
   Card,
@@ -13,14 +13,14 @@ import type {
   CommentCreate,
   JsonRecord,
   Project,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import {
   cardRepository,
   isFinalStatus,
   cardCreateSchema,
   cardMoveSchema,
   commentCreateSchema,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { checkSchedule } from '../schedule/cron.ts';

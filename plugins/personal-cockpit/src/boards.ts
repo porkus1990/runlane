@@ -1,6 +1,10 @@
 /**
+ * REFERENCE ONLY (SY-8). The server no longer imports this file: uploads and synchronised sources use the preset and
+ * the mapping profile "personal-cockpit" of the `git-files` connector. It stays as the reference of the former import
+ * for `apps/server/src/sync/cockpit-upload.test.ts` (same cards as before). The plugin keeps its agent tools only.
+ *
  * Reads boards of the Personal Cockpit (`board/projects/<slug>.json`, format in `board/README.md`
- * of that repository) and maps them to Werkbank projects and cards (PLAN 17). Pure logic without
+ * of that repository) and maps them to Runlane projects and cards (PLAN 17). Pure logic without
  * runtime imports: the server imports this file directly, also in the production image.
  */
 
@@ -81,7 +85,7 @@ export function roleOf(card: Json, groupTitle: string): ImportRole {
   return text(card['wann']) ? 'backlog' : 'todo';
 }
 
-/** Fields with a fixed place on the Werkbank card. */
+/** Fields with a fixed place on the Runlane card. */
 const PLACED = new Set(['id', 'column', 'title', 'priority', 'evidence', 'source']);
 
 const show = (value: unknown): string =>

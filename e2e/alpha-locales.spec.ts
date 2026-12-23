@@ -28,7 +28,7 @@ test('DE/EN browser matrix across core alpha routes', async ({ page }) => {
   ];
   await page.goto('/');
   for (const language of alphaLanguages) {
-    await page.evaluate((value) => localStorage.setItem('werkbank.language', value), language);
+    await page.evaluate((value) => localStorage.setItem('runlane.language', value), language);
     for (const theme of alphaThemes) {
       for (const width of alphaViewports) {
         await page.setViewportSize({ width, height: 900 });
@@ -77,7 +77,7 @@ test('core routes keep long content usable with enlarged text and reduced motion
   const board = '/projects/alpha-large-type';
   await page.goto('/');
   for (const language of alphaLanguages) {
-    await page.evaluate((value) => localStorage.setItem('werkbank.language', value), language);
+    await page.evaluate((value) => localStorage.setItem('runlane.language', value), language);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });

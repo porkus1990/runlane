@@ -1,4 +1,4 @@
-import type { CardEvent } from '@werkbank/shared';
+import type { CardEvent } from '@runlane/shared';
 import { useTranslation } from 'react-i18next';
 import { actorName, formatTime } from './actor.ts';
 
@@ -21,7 +21,7 @@ export function History({ events }: { events: CardEvent[] }) {
           {event.type === 'issue_conflict' && (
             <details className="whitespace-pre-wrap break-words">
               <summary className="cursor-pointer">{t('history.bothVersions')}</summary>
-              <p>Runlane: {String(event.payload['werkbank'])}</p>
+              <p>Runlane: {String(event.payload['runlane'] ?? event.payload['werkbank'])}</p>
               <p>GitHub: {String(event.payload['github'])}</p>
             </details>
           )}

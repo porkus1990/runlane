@@ -1,5 +1,5 @@
 import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import type { ApiScope } from '@werkbank/shared';
+import type { ApiScope } from '@runlane/shared';
 import { projects } from './projects.ts';
 import { baseColumns } from './common.ts';
 

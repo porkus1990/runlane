@@ -2,7 +2,7 @@ import { graphFile } from './graph-files.ts';
 import { selectedSource } from './selected.ts';
 import { selectedTypes } from '../connections/selected.ts';
 import { z } from 'zod';
-import type { Actor } from '@werkbank/shared';
+import type { Actor } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { client, digest, invalid, stale, unavailable, type Client } from './http.ts';

@@ -3,8 +3,8 @@
  * agent only gets the URL and its run token; plugin secrets stay here and in the plugin servers,
  * which are children of this process.
  */
-import { createGateway, type Gateway, type GatewayOptions } from '@werkbank/mcp-gateway';
-import type { Run } from '@werkbank/shared';
+import { createGateway, type Gateway, type GatewayOptions } from '@runlane/mcp-gateway';
+import type { Run } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { toolGrantBinding, toolStillGranted, type RunPlugins } from './runtime.ts';
 

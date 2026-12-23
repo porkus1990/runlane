@@ -40,3 +40,5 @@ Ohne Webhook fragt Runlane offene Pull Requests alle 5 Minuten ab; das reicht f�
 Schalte beim Anbieter einen Schutz für den Standard-Branch ein. Runlane pusht keine Agent-Branches dorthin. Ein Merge durch den Besitzer bleibt eine ausdrückliche Aktion in der Karte. Code-Agents laufen ohne Runlane-Sandbox ([Sicherheit](/help/sicherheit)).
 
 Entferne für die Deaktivierung die Projektverknüpfungen und lösche die Verbindung unter Einstellungen. Widerrufe ein nicht mehr benötigtes Token beim Anbieter.
+
+Der Issue-Abgleich fragt nach dem ersten Lauf nur Änderungen ab und gleicht täglich vollständig ab. Meldet GitHub sein Limit, pausiert er bis zum gemeldeten Zeitpunkt und setzt dann selbst fort; sehr lange Listen werden in Abschnitten geladen, der Dialog „Issues“ nennt den Stand.

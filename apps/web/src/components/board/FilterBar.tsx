@@ -1,4 +1,4 @@
-import { CARD_KINDS, CARD_PRIORITIES, COLUMN_ROLES } from '@werkbank/shared';
+import { CARD_KINDS, CARD_PRIORITIES, COLUMN_ROLES } from '@runlane/shared';
 import { Icon } from '../Icon.tsx';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

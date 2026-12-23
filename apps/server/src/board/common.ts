@@ -1,6 +1,6 @@
 /** Lookups and helpers shared by the board services. */
-import { sortKeyBetween } from '@werkbank/db';
-import type { Card, Column, Project } from '@werkbank/shared';
+import { sortKeyBetween } from '@runlane/db';
+import type { Card, Column, Project } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import type { Position } from './schemas.ts';

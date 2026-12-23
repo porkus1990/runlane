@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { RunEventData } from '@werkbank/shared';
+import type { RunEventData } from '@runlane/shared';
 import type { RunContext } from '../executor.ts';
 import { createExecutors } from './index.ts';
 import { builtinTemplates, createTemplateExecutors } from './templates.ts';
@@ -26,7 +26,7 @@ afterEach(() => rm(dir, { recursive: true, force: true }));
 const fake = (id: string, extra: Partial<CliTemplate> = {}) =>
   createTemplateExecutor(
     { ...builtin(id), command: FAKE, ...extra },
-    { killGraceMs: 100, env: { PATH: process.env.PATH! }, optIns: { WERKBANK_GEMINI_YOLO: '1' } },
+    { killGraceMs: 100, env: { PATH: process.env.PATH! }, optIns: { RUNLANE_GEMINI_YOLO: '1' } },
   );
 
 const context = (over: Partial<RunContext> = {}, env: Record<string, string> = {}): RunContext => ({
@@ -84,6 +84,31 @@ describe('recorded output of the real CLIs', () => {
     expect(events.find((e) => e.type === 'tool_result')).toMatchObject({
       payload: { is_error: false },
     });
+  });
+});
+
+describe('cost limit without a cost report (HL-4)', () => {
+  const warned = (events: RunEventData[]) =>
+    events.some(
+      (e) =>
+        e.type === 'log' &&
+        e.payload.level === 'warn' &&
+        e.payload.message.includes('Kostenlimit greift nicht'),
+    );
+
+  it.each(['gemini-cli', 'codex-cli'])('%s says that only the time limit holds', async (id) => {
+    const { events } = await run(id, context({ maxCostUsd: 5 }));
+    expect(warned(events)).toBe(true);
+  });
+
+  it('stays quiet for a CLI that reports its cost', async () => {
+    const { events } = await run('opencode', context({ maxCostUsd: 5 }));
+    expect(warned(events)).toBe(false);
+  });
+
+  it('stays quiet without a cost limit', async () => {
+    const { events } = await run('codex-cli', context({ maxCostUsd: null }));
+    expect(warned(events)).toBe(false);
   });
 });
 
@@ -276,7 +301,7 @@ describe('unsandboxed templates (AP 6.7)', () => {
       { ...builtin('gemini-cli'), command: FAKE },
       { env: { PATH: process.env.PATH! }, optIns: {} },
     );
-    await expect(executor.start(context())).rejects.toThrow('WERKBANK_GEMINI_YOLO=1');
+    await expect(executor.start(context())).rejects.toThrow('RUNLANE_GEMINI_YOLO=1');
     expect(existsSync(join(dir, 'report.json'))).toBe(false);
   });
 

@@ -22,7 +22,7 @@ export interface TemplateSources {
 export function createTemplateExecutors({
   dataDir,
   reserved = [],
-  warn = (message) => console.warn(message),
+  warn = (message) => void process.stderr.write(`${message}\n`),
 }: TemplateSources = {}): Executor[] {
   const own = dataDir ? loadTemplates(join(dataDir, 'executors'), warn) : [];
   const byId = new Map<string, CliTemplate>();

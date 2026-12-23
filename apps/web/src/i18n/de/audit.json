@@ -1,5 +1,11 @@
 {
   "title": "Protokoll",
   "show": "Letzte Einträge anzeigen",
-  "empty": "Noch keine Einträge."
+  "empty": "Noch keine Einträge.",
+  "actor": "Akteur (z. B. user:… oder token:…)",
+  "action": "Aktion (Anfang, z. B. token.)",
+  "from": "Von",
+  "to": "Bis",
+  "apply": "Filtern",
+  "more": "Mehr laden"
 }

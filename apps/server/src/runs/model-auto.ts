@@ -10,14 +10,14 @@ import {
   MAX_MODELS,
   type ModelInfo,
   type ReportedCapabilities,
-} from '@werkbank/runner-core';
+} from '@runlane/runner-core';
 import {
   cardKindSchema,
   type Card,
   type CostPreview,
   type Project,
   type Runner,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { createAgentSdkExecutor } from '../executors/agent-sdk.ts';
 import { costBlocked, costPreview } from './costs.ts';

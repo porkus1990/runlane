@@ -1,9 +1,5 @@
 /** Host side of the postMessage bridge to a plugin frame. */
-import {
-  BRIDGE_VERSION,
-  type FrameMessage,
-  type HostMessage,
-} from '@werkbank/plugin-sdk/ui-bridge';
+import { BRIDGE_VERSION, type FrameMessage, type HostMessage } from '@runlane/plugin-sdk/ui-bridge';
 
 export type BridgeHandlers = Record<string, (params: unknown) => unknown>;
 
@@ -20,10 +16,12 @@ const MAX_HEIGHT = 4000;
 export async function handleFrameMessage(data: unknown, options: BridgeOptions): Promise<void> {
   if (typeof data !== 'object' || data === null) return;
   const message = data as FrameMessage;
-  if (message.werkbank !== BRIDGE_VERSION) return;
+  // `werkbank` is the field name of the Werkbank era; frames of that kind are still understood.
+  const version = message.runlane ?? (message as { werkbank?: number }).werkbank;
+  if (version !== BRIDGE_VERSION) return;
   switch (message.type) {
     case 'ready':
-      return options.post({ werkbank: 1, type: 'init', context: options.context });
+      return options.post({ runlane: 1, type: 'init', context: options.context });
     case 'resize': {
       const height = Number(message.height);
       if (height > 0) options.resize(Math.min(height, MAX_HEIGHT));
@@ -34,10 +32,10 @@ export async function handleFrameMessage(data: unknown, options: BridgeOptions):
       try {
         if (!Object.hasOwn(options.handlers, method)) throw new Error('unknown method');
         const result = await options.handlers[method]!(params);
-        options.post({ werkbank: 1, type: 'response', id, ok: true, result });
+        options.post({ runlane: 1, type: 'response', id, ok: true, result });
       } catch (error) {
         options.post({
-          werkbank: 1,
+          runlane: 1,
           type: 'response',
           id,
           ok: false,

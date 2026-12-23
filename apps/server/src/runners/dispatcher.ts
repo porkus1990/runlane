@@ -9,8 +9,8 @@
  *   are identified by `seq`.
  * - Check that the run belongs to `runnerId`.
  */
-import type { Runner } from '@werkbank/shared';
-import type { Message, WireToRunner, WireToServer } from '@werkbank/runner-core';
+import type { Runner } from '@runlane/shared';
+import type { Message, WireToRunner, WireToServer } from '@runlane/runner-core';
 
 export type Assignment = Omit<Message<WireToRunner, 'assign'>, 'type'>;
 export type RunEventMessage = Message<WireToServer, 'event'>;

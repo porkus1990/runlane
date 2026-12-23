@@ -27,15 +27,26 @@
     "offline": "Offline"
   },
   "add": {
-    "title": "Manual access for older runners",
-    "hint": "Use this fallback if device pairing is unavailable. The access expires in {{days}} days. Older installers prompt for the token without --manual-token.",
+    "title": "Manual access and API tokens",
+    "hint": "For runners without device pairing and for access through the API. The access expires in {{days}} days. Older installers prompt for the token without --manual-token.",
     "name": "Runner name",
     "create": "Generate token",
     "once": "The token is shown once. Paste it only at the hidden terminal prompt.",
     "build": "Build command",
     "command": "Install command",
     "token": "Token",
-    "hide": "Hide token"
+    "hide": "Hide token",
+    "kind": "Permission",
+    "kinds": {
+      "runner": "Connect a runner",
+      "read": "Read only",
+      "write": "Read and write"
+    },
+    "days": "Valid for (days)",
+    "daysHint": "At most {{max}} days.",
+    "globalWriteWarning": "Warning: this token may write in all projects. Use it only if a project-bound token is not enough. It expires after 30 days at most.",
+    "globalWriteConfirm": "I confirm that this token may write in all projects.",
+    "tokenName": "Token name"
   },
   "copy": "Copy {{label}}",
   "copied": "Copied",
@@ -52,7 +63,13 @@
     "team_scope": "Team runners need a project and an expiry date.",
     "repair_required": "Renew the runner credential through device pairing.",
     "example_scope": "Select a valid runner for this project.",
-    "example_busy": "Too many example runs. Try again in a minute."
+    "example_busy": "Too many example runs. Try again in a minute.",
+    "token_global_write": "Write access without a project binding needs the owner's explicit confirmation.",
+    "token_global_write_expiry": "Global write tokens may be valid for 30 days at most.",
+    "token_expiry_too_long": "The expiry date is beyond the allowed maximum.",
+    "token_expiry_past": "The expiry date is in the past.",
+    "token_worker_scope": "Worker tokens are issued by the server for one run only.",
+    "worker_run_not_queued": "The run is no longer waiting for a runner."
   },
   "project": "Project access",
   "globalAccess": "All projects",
@@ -79,5 +96,14 @@
   "accessTitle": "Runner access",
   "expires": "Expires at {{time}}",
   "expired": "Expired at {{time}}",
-  "noExpiry": "No expiration"
+  "noExpiry": "No expiration",
+  "list": {
+    "title": "Existing tokens",
+    "expires": "Expires: {{time}}",
+    "expiredBadge": "expired",
+    "unlimited": "no expiry",
+    "globalWrite": "global with write access",
+    "expiresSoon_one": "expires in {{count}} day",
+    "expiresSoon_other": "expires in {{count}} days"
+  }
 }

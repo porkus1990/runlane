@@ -6,6 +6,6 @@ Runlane meldet sich, wenn etwas auf dich wartet (Freigabe oder Rückfrage), fert
 - **ntfy:** Server und Thema eintragen, bei Bedarf ein Zugriffstoken. Wer das Thema eines öffentlichen Servers kennt, liest mit.
 - **E-Mail:** SMTP-Server, Absender und Empfänger. Ohne Verschlüsselung geht es nur zu einem Mailserver auf demselben Rechner.
 
-„Testnachricht senden“ prüft alle eingerichteten Wege. Die Links in den Nachrichten kommen aus `WERKBANK_PUBLIC_URL`; soll das Handy sie öffnen, muss dort eine Adresse stehen, die es erreicht (z. B. über Tailscale).
+„Testnachricht senden“ prüft alle eingerichteten Wege. Die Links in den Nachrichten kommen aus `RUNLANE_PUBLIC_URL`; soll das Handy sie öffnen, muss dort eine Adresse stehen, die es erreicht (z. B. über Tailscale).
 
 Die Testnachricht löst echte Zustellungen aus. Zum Abschalten entferne die Push-Geräte und deaktiviere die eingerichteten Kanäle. Offene Entscheidungen stehen weiterhin unter [Freigaben](/approvals).

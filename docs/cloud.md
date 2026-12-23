@@ -19,8 +19,8 @@ Karten mit dem Executor `cloud-github` laufen als GitHub-Actions-Lauf mit der
    `gh secret set ANTHROPIC_API_KEY`. Runlane sieht und speichert das Geheimnis nicht.
 2. **GitHub-Verbindung der Runlane:** Das feingranulare Token braucht zusätzlich zu den üblichen Rechten
    **Actions: Read and write** (starten, abbrechen, Protokoll lesen). Die Verbindungsprüfung testet das nicht.
-3. **Workflow-Datei** `apps/server/src/cloud/werkbank.yml` (auch in den Einstellungen zum Kopieren) als
-   `.github/workflows/werkbank.yml` auf den Standard-Branch legen.
+3. **Workflow-Datei** `apps/server/src/cloud/runlane.yml` (auch in den Einstellungen zum Kopieren) als
+   `.github/workflows/runlane.yml` auf den Standard-Branch legen.
 4. **Branch-Schutz** für den Standard-Branch einrichten (Regel „Require a pull request before merging“). Runlane
    warnt an der Karte, wenn er fehlt.
 5. In der Runlane unter Einstellungen → „Cloud-Ausführung“ einschalten, Repository prüfen und an der Karte
@@ -31,7 +31,7 @@ Die Claude-GitHub-App ist nicht nötig: Der Workflow gibt der Action das Workflo
 ## Ablauf und Sicherheit
 
 - Die harten Sperren des Runners (PLAN 7.5) gelten in der Cloud nicht. Stattdessen: Der Agent arbeitet in einem Job
-  mit **nur lesendem** Token; ein zweiter Job ohne Agent-Code pusht die Commits ohne `--force` auf `werkbank/…`.
+  mit **nur lesendem** Token; ein zweiter Job ohne Agent-Code pusht die Commits ohne `--force` auf `runlane/…`.
   Runlane öffnet den Pull Request mit ihrem eigenen Token. Gemergt wird nur von Menschen.
 - Der Auftrag (Kartentext, Kommentare, Projektregeln) geht als Workflow-Input an GitHub und steht **im Protokoll des
   Laufs**, ebenso die Zusammenfassung. Bei öffentlichen Repositories ist beides öffentlich lesbar.

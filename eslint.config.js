@@ -23,5 +23,17 @@ export default tseslint.config(
     files: ['apps/web/src/**/*.{ts,tsx}', 'plugins/*/ui.js'],
     languageOptions: { globals: { ...globals.browser } },
   },
+  {
+    // Server and packages log through the structured logger (HO-3); no `console.*`.
+    files: ['apps/server/src/**/*.ts', 'packages/*/src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}', '**/testing/**'],
+    rules: { 'no-console': 'error' },
+  },
+  {
+    // Command line entry points talk to a terminal and run without a logger. The server's own
+    // CLI parts print through `apps/server/src/cli-output.ts`, which does not use `console`.
+    files: ['packages/db/src/seed-cli.ts', 'packages/plugin-sdk/src/cli.ts'],
+    rules: { 'no-console': 'off' },
+  },
   prettier,
 );

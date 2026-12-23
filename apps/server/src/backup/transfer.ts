@@ -11,10 +11,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, relative, isAbsolute, sep } from 'node:path';
-import { isDatabaseInUse, moveInventory } from '@werkbank/db/backup';
-import { lockServer } from '@werkbank/db/server-lock';
+import { databasePathIn } from '@runlane/db';
+import { isDatabaseInUse, moveInventory } from '@runlane/db/backup';
+import { lockServer } from '@runlane/db/server-lock';
 import { createBackup } from './create.ts';
-import { DATA_FOLDERS, DATABASE_FILE, KEY_FILE } from './files.ts';
+import { DATA_FOLDERS, KEY_FILE } from './files.ts';
 import { restoreBackup } from './restore.ts';
 
 /** Verify a cold copy without loading any plugin, executor, scheduler or HTTP server. */
@@ -51,7 +52,7 @@ async function inventory(root: string) {
 }
 
 export async function rehearseTransfer(dataDir: string, backupDir: string, envKey: string | null) {
-  const db = join(dataDir, DATABASE_FILE);
+  const db = databasePathIn(dataDir);
   if (!existsSync(db) || !lstatSync(db).isFile())
     throw new Error('Datenbank fehlt oder ist verknüpft.');
   for (const folder of DATA_FOLDERS) {
@@ -77,7 +78,7 @@ export async function rehearseTransfer(dataDir: string, backupDir: string, envKe
         requireKey: true,
         verificationKeyFile: join(dataDir, KEY_FILE),
       });
-      const after = moveInventory(join(scratch, DATABASE_FILE));
+      const after = moveInventory(databasePathIn(scratch));
       const restoredFiles = await inventory(scratch);
       if (
         JSON.stringify(before) !== JSON.stringify(after) ||

@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
+  realpathSync,
+  statSync,
   mkdtempSync,
   writeFileSync,
   readdirSync,
@@ -15,10 +17,11 @@ import {
   renameSync,
   rmSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
-import { MANIFEST_FILE } from '@werkbank/plugin-sdk';
+import { manifestFileIn } from '@runlane/plugin-sdk';
 import { AppError } from '../errors.ts';
+import { readEnv } from '../env.ts';
 
 const run = promisify(execFile);
 
@@ -28,6 +31,41 @@ export interface PluginPaths {
   builtinDir: string;
   /** `<data>/plugins` */
   downloadDir: string;
+}
+
+/** Folder whose content defines the plugin's code; for npm this includes the dependencies. */
+export function codeRoot(paths: PluginPaths, source: PluginSource, location: string): string {
+  return source === 'npm'
+    ? downloadFolder(paths, source, location)
+    : pluginDir(paths, source, location);
+}
+
+/**
+ * The canonical form of a local plugin folder: absolute, no `..`, symlinks resolved, a directory,
+ * and not inside the data directory (nothing the server wrote itself is a plugin).
+ */
+export function canonicalLocalPath(location: string, dataDir: string): string {
+  if (!isAbsolute(location) || location.split(/[\\/]/).includes('..')) {
+    throw invalid('Bitte einen absoluten Ordner ohne „..“ angeben.');
+  }
+  let real: string;
+  try {
+    real = realpathSync(location);
+    if (!statSync(real).isDirectory()) throw new Error('not a directory');
+  } catch {
+    throw invalid('Bitte einen vorhandenen absoluten Ordner angeben.');
+  }
+  let data = resolve(dataDir);
+  try {
+    data = realpathSync(dataDir);
+  } catch {
+    // The data directory is created at startup; compare the plain path if it is missing.
+  }
+  const inside = relative(data, real);
+  if (inside === '' || (inside !== '..' && !inside.startsWith('..' + sep) && !isAbsolute(inside))) {
+    throw invalid('Ein Plugin darf nicht im Datenverzeichnis liegen.');
+  }
+  return real;
 }
 
 // Exact versions and full commit ids only: what was confirmed is what runs.
@@ -43,7 +81,7 @@ export function builtinIds({ builtinDir }: PluginPaths): string[] {
   return readdirSync(builtinDir, { withFileTypes: true })
     .filter((e) => e.isDirectory() && /^[a-z]/.test(e.name))
     .map((e) => e.name)
-    .filter((name) => existsSync(join(builtinDir, name, MANIFEST_FILE)))
+    .filter((name) => manifestFileIn(join(builtinDir, name)) !== undefined)
     .sort();
 }
 
@@ -77,7 +115,7 @@ export function removeDownload(paths: PluginPaths, source: PluginSource, locatio
   }
 }
 
-/** Child processes of the fetch get no Werkbank secrets. */
+/** Child processes of the fetch get no Runlane secrets. */
 function fetchEnv(): Record<string, string> {
   const env: Record<string, string> = { GIT_TERMINAL_PROMPT: '0' };
   for (const key of ['PATH', 'HOME', 'USERPROFILE', 'APPDATA', 'SystemRoot', 'LANG']) {
@@ -99,7 +137,7 @@ async function command(file: string, args: string[], cwd: string): Promise<void>
 }
 
 async function installDependencies(cwd: string, ...specs: string[]) {
-  if (process.env['WERKBANK_PLUGIN_INSTALLER'] === 'pnpm') {
+  if (readEnv(process.env, 'PLUGIN_INSTALLER') === 'pnpm') {
     // Never use package-manager configuration, hooks or scripts from the checkout.
     // Install next to the staging directory so the final rename stays on the same filesystem.
     const scratch = mkdtempSync(cwd + '-deps-');
@@ -153,10 +191,7 @@ export async function fetchPlugin(
     return pluginDir(paths, source, location);
   }
   if (source === 'local-path') {
-    if (!isAbsolute(location) || !existsSync(location)) {
-      throw invalid('Bitte einen vorhandenen absoluten Ordner angeben.');
-    }
-    return resolve(location);
+    return canonicalLocalPath(location, dirname(paths.downloadDir));
   }
   const git = source === 'git' ? GIT_SPEC.exec(location) : null;
   if (source === 'git' && !git) {

@@ -4,7 +4,7 @@
  * notifications (AP 3.5).
  */
 import { z } from 'zod';
-import type { Approval, ApprovalLevel, Card, Project, Run } from '@werkbank/shared';
+import type { Approval, ApprovalLevel, Card, Project, Run } from '@runlane/shared';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 

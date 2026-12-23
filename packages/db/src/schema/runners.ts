@@ -4,7 +4,7 @@ import {
   RUNNER_STATUSES,
   type RunnerCapabilities,
   type RunnerLimits,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { apiTokens } from './api-tokens.ts';
 import { baseColumns } from './common.ts';
 

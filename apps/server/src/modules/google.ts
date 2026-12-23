@@ -15,23 +15,11 @@ import { pluginService } from '../plugins/runtime.ts';
 import { pluginTokens, TOKEN_PATH } from '../plugins/tokens.ts';
 
 export const CALLBACK_PATH = '/api/google/callback';
-const STATE_TTL = 10 * 60_000;
-
 const config = { ownerOnly: true };
-
-interface Pending {
-  connectionId: string;
-  stamp: string;
-  sessionId: string;
-  verifier: string;
-  scopes: string[];
-  expires: number;
-}
 
 const google: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const redirectUri = `${ctx.config.publicUrl}${CALLBACK_PATH}`;
-  const pending = new Map<string, Pending>();
 
   /** What the enabled plugins ask for, collected (PLAN 8.3). */
   const requiredScopes = () => [
@@ -71,18 +59,16 @@ const google: FastifyPluginAsync = async (app) => {
           'Aktiviere zuerst ein Plugin, das Google braucht (z. B. Gmail).',
         );
       }
-      for (const [state, entry] of pending) {
-        if (entry.expires < Date.now()) pending.delete(state);
-      }
+      ctx.authPending.purge();
       const state = randomBytes(32).toString('base64url');
       const { verifier, challenge } = createPkce();
-      pending.set(state, {
-        connectionId: connection.id,
-        stamp: revision(ctx, connection.id),
-        sessionId: request.auth.sessionId,
+      ctx.authPending.start({
+        purpose: 'google',
+        handle: state,
+        ip: request.ip,
         verifier,
-        scopes,
-        expires: Date.now() + STATE_TTL,
+        sessionId: request.auth.sessionId,
+        payload: { connectionId: connection.id, scopes, stamp: revision(ctx, connection.id) },
       });
       return { url: authorizationUrl({ clientId, redirectUri, scopes, state, challenge }) };
     },
@@ -95,23 +81,28 @@ const google: FastifyPluginAsync = async (app) => {
       request.query,
     );
     const back = (outcome: string) => reply.redirect(`/settings?google=${outcome}`);
-    const entry = pending.get(query.state);
-    pending.delete(query.state);
-    const sameSession =
-      request.auth?.kind === 'session' && request.auth.sessionId === entry?.sessionId;
-    if (!entry || !sameSession || entry.expires < Date.now()) return back('expired');
+    // Atomic and one-time; expired flows are not returned.
+    const entry = ctx.authPending.redeem('google', query.state);
+    const sessionId = request.auth?.kind === 'session' ? request.auth.sessionId : undefined;
+    if (!entry || sessionId === undefined || !entry.sessionMatches(sessionId)) {
+      return back('expired');
+    }
+    const connectionId = String(entry.payload['connectionId'] ?? '');
+    const wanted = Array.isArray(entry.payload['scopes'])
+      ? (entry.payload['scopes'] as string[])
+      : [];
     if (!query.code) return back('denied');
     try {
-      if (entry.stamp !== revision(ctx, entry.connectionId)) return back('expired');
+      if (entry.payload['stamp'] !== revision(ctx, connectionId)) return back('expired');
       const { scopes } = await ctx.connections.connectGoogle(
-        entry.connectionId,
+        connectionId,
         { code: query.code, verifier: entry.verifier, redirectUri },
         actorOf(request),
       );
-      return back(entry.scopes.every((scope) => scopes.includes(scope)) ? 'ok' : 'missing_scopes');
+      return back(wanted.every((scope) => scopes.includes(scope)) ? 'ok' : 'missing_scopes');
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      app.log.warn(`Google-Anmeldung fehlgeschlagen: ${error.code}`);
+      app.log.warn({ err: error, code: error.code }, 'Google-Anmeldung fehlgeschlagen');
       return back('failed');
     }
   });

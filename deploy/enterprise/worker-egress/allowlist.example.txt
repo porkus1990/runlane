@@ -1,0 +1,19 @@
+# Hosts the worker may reach through the proxy (Squid `dstdomain` syntax: `host` matches exactly,
+# `.host` also matches every subdomain). Copy to allowlist.txt and adapt. One host per line.
+#
+# Agent: Claude Code (https://code.claude.com/docs/en/network-config#network-access-requirements).
+api.anthropic.com
+# Only if the agent credentials are a claude.ai/Console login (token refresh); not needed for an API key.
+platform.claude.com
+claude.ai
+
+# Git service. github.com carries clone and push over HTTPS; api.github.com is optional (PR status).
+github.com
+api.github.com
+
+# Package registry for dependency installation of the project (npm registry).
+registry.npmjs.org
+
+# Self-hosted services: replace with your own hosts (example.org is reserved for documentation).
+# git.example.org
+# registry.example.org

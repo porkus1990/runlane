@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Redactor, ToolEffect } from '@werkbank/shared';
+import type { Redactor, ToolEffect } from '@runlane/shared';
 
 export interface CallRecord {
   at: string;

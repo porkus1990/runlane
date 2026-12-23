@@ -1,4 +1,4 @@
-import { cardRepository } from '@werkbank/shared';
+import { cardRepository } from '@runlane/shared';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
+import { resolvePermissions } from '../../lib/permissions.ts';
 import { Repositories } from '../project/ProjectSettings.tsx';
 
 function reveal(id: string, selector: string) {
@@ -62,7 +63,7 @@ export function StartCheck({
               >
                 {t('select')}
               </button>
-            ) : board.permissions ? (
+            ) : !resolvePermissions(board.permissions).admin ? (
               <span>{t('owner')}</span>
             ) : (
               <button onClick={() => setRepos(true)}>{t('connect')}</button>

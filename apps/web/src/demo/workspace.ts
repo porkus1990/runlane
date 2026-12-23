@@ -146,6 +146,9 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : {};
 }
 
+/** The simulated visitor owns the workspace; missing rights would make it read-only. */
+const OWNER = { admin: true, edit: true, manage: true, review: true };
+
 export function createPracticeWorkspace(now = Date.now()) {
   const projects = ['Fahrplan', 'Radatlas', 'Studio'].map((name, i) => ({
     name,
@@ -232,7 +235,7 @@ export function createPracticeWorkspace(now = Date.now()) {
         case 'workspace':
           return { cards };
         case 'projects':
-          return { projects };
+          return { projects: projects.map((row) => ({ ...row, permissions: OWNER })) };
         case 'approvals':
           return { approvals: [] };
         case 'automation':
@@ -297,6 +300,7 @@ export function createPracticeWorkspace(now = Date.now()) {
       }
       if (group === 'projects' && project)
         return {
+          permissions: OWNER,
           project,
           cards: cards.filter((c) => c.project_id === project.id),
           columns: [{ id: 'backlog', role: 'backlog' }],

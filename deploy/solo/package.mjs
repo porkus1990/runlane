@@ -49,7 +49,7 @@ const root = packageRoot;
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const version = readJson(join(root, 'apps/server/package.json')).version;
 const runnerVersion = readJson(join(root, 'packages/runner-core/package.json')).version;
-const runnerBundle = 'apps/runner/dist/werkbank-runner.mjs';
+const runnerBundle = 'apps/runner/dist/runlane-runner.mjs';
 const windows = process.platform === 'win32';
 const git = (args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
 const head = git(['rev-parse', 'HEAD']);
@@ -133,7 +133,7 @@ function includeDependency(path) {
   const file = join(path, 'package.json');
   const manifest = readJson(join(root, file));
   copyTree(file);
-  for (const entry of ['src', 'drizzle', 'werkbank.plugin.json', 'ui.js']) {
+  for (const entry of ['src', 'drizzle', 'runlane.plugin.json', 'ui.js']) {
     const candidate = join(path, entry);
     if (existsSync(join(root, candidate))) copyTree(candidate);
   }
@@ -217,7 +217,7 @@ try {
     if (
       plugin.isDirectory() &&
       !plugin.name.startsWith('_') &&
-      existsSync(join(root, path, 'werkbank.plugin.json'))
+      existsSync(join(root, path, 'runlane.plugin.json'))
     ) {
       includeDependency(path);
     }
@@ -239,6 +239,8 @@ try {
   ]) {
     copyTree(path);
   }
+  // Solo installations from before the rename check an update for this file name.
+  copyFileSync(join(stage, runnerBundle), join(stage, 'apps/runner/dist/werkbank-runner.mjs'));
   copyFileSync(join(root, 'deploy/solo/runlane'), join(stage, 'runlane'));
   copyFileSync(join(root, 'deploy/solo/runlane.cmd'), join(stage, 'runlane.cmd'));
   desktopLaunchers();

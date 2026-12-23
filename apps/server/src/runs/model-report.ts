@@ -1,4 +1,4 @@
-import type { RunUsage } from '@werkbank/shared';
+import type { RunUsage } from '@runlane/shared';
 export type Observation = {
   card_id: string;
   run_id: string;

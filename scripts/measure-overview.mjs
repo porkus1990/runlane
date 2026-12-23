@@ -19,7 +19,7 @@ assert.ok(existsSync(join(dist, 'index.html')), `Build the web app first: ${dist
 const executablePath = process.env['CHROMIUM_PATH'] ?? '/usr/bin/chromium';
 const dir = await mkdtemp(join(tmpdir(), 'runlane-overview-'));
 const app = await createTestApp(
-  { WERKBANK_DATA: dir, WERKBANK_BACKUP: '0', WERKBANK_WEB_DIST: dist },
+  { RUNLANE_DATA: dir, RUNLANE_BACKUP: '0', RUNLANE_WEB_DIST: dist },
   undefined,
   async () => {
     throw new Error('External requests are disabled in this fixture.');

@@ -2,9 +2,9 @@ import { generateKeyPairSync } from 'node:crypto';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { createGithubProvider } from '@werkbank/providers';
-import { createFakeExecutor, createPublishStep, type RunnerAgent } from '@werkbank/runner-core';
-import { createSandbox, git, type Sandbox } from '@werkbank/runner-core/testing/git';
+import { createGithubProvider } from '@runlane/providers';
+import { createFakeExecutor, createPublishStep, type RunnerAgent } from '@runlane/runner-core';
+import { createSandbox, git, type Sandbox } from '@runlane/runner-core/testing/git';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
@@ -122,13 +122,13 @@ beforeEach(async () => {
     }
     throw new Error('Unmocked path');
   };
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') }, undefined, fetcher);
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') }, undefined, fetcher);
   await app.listen({ port: 0, host: '127.0.0.1' });
   cookie = await loginOwner(app);
   runner = await startEmbeddedRunner(app, {
     executors: [
       createFakeExecutor({
-        steps: [{ write: 'feature.txt', content: 'Pilot' }, { env: 'WERKBANK_GIT_GRANT' }],
+        steps: [{ write: 'feature.txt', content: 'Pilot' }, { env: 'RUNLANE_GIT_GRANT' }],
       }),
     ],
     afterRun: createPublishStep({

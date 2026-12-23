@@ -7,7 +7,7 @@ export interface GoogleClient {
   request<T>(path: string, body?: unknown): Promise<T>;
 }
 
-/** Asks the Werkbank for a new access token. */
+/** Asks the Runlane for a new access token. */
 async function renewToken(renew: string, fetcher: typeof fetch): Promise<string | null> {
   const { urls, ticket } = JSON.parse(Buffer.from(renew, 'base64url').toString('utf8')) as {
     urls: string[];

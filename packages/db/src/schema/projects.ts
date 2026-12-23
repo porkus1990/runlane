@@ -1,5 +1,5 @@
 import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import type { ProjectDefaults } from '@werkbank/shared';
+import type { ProjectDefaults } from '@runlane/shared';
 import { baseColumns } from './common.ts';
 
 export const projects = sqliteTable('projects', {

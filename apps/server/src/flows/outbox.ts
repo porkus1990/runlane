@@ -1,5 +1,5 @@
-import { newId } from '@werkbank/db';
-import { idSchema, type Actor } from '@werkbank/shared';
+import { newId } from '@runlane/db';
+import { idSchema, type Actor } from '@runlane/shared';
 import { z } from 'zod';
 import { cardRef, findCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';

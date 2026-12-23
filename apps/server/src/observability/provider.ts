@@ -1,5 +1,5 @@
-import { idSchema } from '@werkbank/shared';
-import { parseBaseUrl } from '@werkbank/providers';
+import { idSchema } from '@runlane/shared';
+import { parseBaseUrl } from '@runlane/providers';
 import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
@@ -58,7 +58,7 @@ export function loadTargets(source: string | undefined, ctx: AppContext) {
       targets.set(target.project, target);
     }
   } catch {
-    throw new Error('Invalid WERKBANK_OBSERVABILITY_TARGETS');
+    throw new Error('Invalid RUNLANE_OBSERVABILITY_TARGETS');
   }
   return targets;
 }

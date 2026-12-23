@@ -1,18 +1,23 @@
 #!/usr/bin/env node
-/** `werkbank runner`: a remote runner that connects out to the server (PLAN 3). */
+/** `runlane runner`: a remote runner that connects out to the server (PLAN 3). */
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import {
+  attachEnvLogger,
   connectWebSocket,
   createExecutors,
   createPublishStep,
+  readEnv,
   RunnerAgent,
   websocketUrl,
-} from '@werkbank/runner-core';
+} from '@runlane/runner-core';
 import { parseCli, USAGE } from './cli.ts';
 import { assertPrivatePath, runnerAccount } from './account.ts';
 import { readCredential } from './credentials.ts';
 import { secureOrigin } from './pairing.ts';
+
+// Deprecated WERKBANK_* names are reported once on stderr (E-01).
+attachEnvLogger({ warn: (message) => console.warn(message) });
 
 const args = process.argv.slice(2);
 const isolated = args.indexOf('--isolated');
@@ -32,7 +37,13 @@ try {
         'Runner-Zugang ist abgelaufen. Erneuere die Kopplung mit „runner install --re-pair“.',
       );
     }
-    options = parseCli(args, { ...process.env, WERKBANK_RUNNER_TOKEN: credential.token });
+    // The paired credential wins: secret files from the environment must not compete with it.
+    options = parseCli(args, {
+      ...process.env,
+      RUNLANE_RUNNER_TOKEN: credential.token,
+      RUNLANE_RUNNER_TOKEN_FILE: '',
+      WERKBANK_RUNNER_TOKEN_FILE: '',
+    });
     if (
       !options ||
       options.token !== credential.token ||
@@ -69,12 +80,12 @@ if (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(ur
 }
 
 const runner = new RunnerAgent({
-  ...(process.env.WERKBANK_SINGLE_RUN === '1'
+  ...(readEnv(process.env, 'SINGLE_RUN') === '1'
     ? { onSingleRunComplete: () => process.exit(0) }
     : {}),
   connect: () => connectWebSocket(server, token),
   executors: createExecutors({
-    fake: process.env.WERKBANK_FAKE_EXECUTOR === '1',
+    fake: readEnv(process.env, 'FAKE_EXECUTOR') === '1',
     dataDir: dataDir,
   }),
   dataDir,

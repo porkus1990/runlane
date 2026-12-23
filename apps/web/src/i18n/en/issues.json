@@ -15,5 +15,7 @@
   "untrusted": "Imported cards never start runs automatically. Review the content before sending it to an agent.",
   "sync": "Sync now",
   "syncing": "Syncing…",
-  "imported": "Created {{count}} cards."
+  "imported": "Created {{count}} cards.",
+  "truncated": "{{repo}}: {{count}} items loaded, the list is longer. The next sync continues from here.",
+  "paused": "GitHub reported its rate limit. Sync is paused until {{time}} and then continues."
 }

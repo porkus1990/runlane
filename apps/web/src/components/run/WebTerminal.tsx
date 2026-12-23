@@ -7,7 +7,7 @@ import { Terminal } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { TerminalControl, TerminalKey } from '@werkbank/runner-core/terminal/control';
+import type { TerminalControl, TerminalKey } from '@runlane/runner-core/terminal/control';
 import { Button } from '../Button.tsx';
 import { Glyph } from '../Glyph.tsx';
 import { Panel } from '../Panel.tsx';

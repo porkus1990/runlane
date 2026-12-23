@@ -13,6 +13,7 @@ export function ExecutorSelect({
   disabled = false,
   inherited,
   owner = true,
+  allowed,
 }: {
   hideLabel?: boolean;
   disabled?: boolean;
@@ -22,6 +23,8 @@ export function ExecutorSelect({
   value: string;
   model: string | undefined;
   onChange: (executor: string, resetModel: boolean) => void;
+  /** Project bound (HS-5): only these can be chosen; a stored other value stays visible. */
+  allowed?: string[] | undefined;
 }) {
   const { t } = useTranslation('card');
   const runners = useQuery({ ...runnersQuery, enabled: owner });
@@ -36,8 +39,14 @@ export function ExecutorSelect({
   ]);
   const others = [...catalog].filter((id) => !available.has(id));
   const invalid = value.includes(',');
+  const permitted = (id: string) => !allowed || allowed.includes(id);
   const option = (id: string) => (
-    <option key={id} value={id}>
+    <option
+      key={id}
+      value={id}
+      disabled={!permitted(id) && id !== value}
+      hidden={!permitted(id) && id !== value}
+    >
       {hideLabel && id === 'codex-cli'
         ? t('drawer.codex')
         : t(`agent.names.${id}`, { defaultValue: id })}

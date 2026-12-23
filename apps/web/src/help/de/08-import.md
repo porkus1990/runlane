@@ -6,7 +6,7 @@ Unter [Import](/import) wählst du die Quelle:
 
 - **GitHub-Konto:** Repositories deiner GitHub-Verbindung auswählen.
 - **Liste einfügen:** je Zeile `besitzer/name` oder eine GitHub-Adresse.
-- **Lokale Ordner:** ein Runner durchsucht seinen `WERKBANK_PROJECTS_ROOT` (zwei Ebenen). Ohne diese Variable gibt es nichts zu finden.
+- **Lokale Ordner:** ein Runner durchsucht seinen `RUNLANE_PROJECTS_ROOT` (zwei Ebenen). Ohne diese Variable gibt es nichts zu finden.
 
 Danach gruppierst du (eine Gruppe wird ein Projekt) und startest die Analyse. Je Repository läuft ein Agent, **nur lesend**, mit einem kleinen Modell. Das kostet Geld bzw. Kontingent (höchstens 1 USD und 15 Minuten je Repository).
 
@@ -18,7 +18,7 @@ Der gesamte Ablauf ist noch nicht mit echtem GitHub und echter Analyse erprobt.
 
 Eine Karte vom Typ „Neues Projekt“ lässt einen Agent zuerst einen Plan schreiben. Nach deiner [Freigabe](/help/freigaben) legt Runlane das Repository und das Board an; dann baut ein Code-Lauf das Grundgerüst. Das Token braucht dafür „Administration: Read and write“. Ein vorhandenes Repository wird nie übernommen. Mit echtem Anbieter noch nicht erprobt.
 
-Klonen und Nachlauf-Befehle richtest du auf dem Runner in `~/.config/werkbank/hooks.json` ein (nach Änderungen den Runner neu starten):
+Klonen und Nachlauf-Befehle richtest du auf dem Runner in `~/.config/runlane/hooks.json` ein (nach Änderungen den Runner neu starten):
 
 ```json
 {

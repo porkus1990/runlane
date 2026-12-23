@@ -1,4 +1,11 @@
-{$WERKBANK_DOMAIN} {
+{$RUNLANE_DOMAIN} {
 	encode zstd gzip
-	reverse_proxy werkbank:4317
+
+	# /metrics is for the internal monitoring network only, never for the internet.
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+
+	# Strict-Transport-Security is sent by Runlane itself (when RUNLANE_PUBLIC_URL is https).
+	# Do not add a second `header Strict-Transport-Security` here.
+	reverse_proxy runlane:4317
 }

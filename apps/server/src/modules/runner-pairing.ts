@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
-import { createRepositories } from '@werkbank/db';
-import { RUNNER_VERSION } from '@werkbank/runner-core/version';
-import { RUNNER_PROTOCOL_VERSION, idSchema } from '@werkbank/shared';
+import { createRepositories } from '@runlane/db';
+import { RUNNER_VERSION } from '@runlane/runner-core/version';
+import { RUNNER_PROTOCOL_VERSION, idSchema } from '@runlane/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { actorOf } from '../auth/guard.ts';

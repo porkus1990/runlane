@@ -13,7 +13,7 @@ const marker = 'synthetic-private-diagnostics-marker';
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), 'diagnostics-report-'));
-  app = await createTestApp({ WERKBANK_DATA: dataDir });
+  app = await createTestApp({ RUNLANE_DATA: dataDir });
 });
 afterEach(async () => {
   vi.restoreAllMocks();

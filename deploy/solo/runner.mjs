@@ -6,12 +6,12 @@ import { packageRoot, runtimePath } from './paths.mjs';
 export function setupRunner(config, { repair = false, login } = {}) {
   if (login && process.platform !== 'win32')
     throw new Error('The guided account sign-in is available in the Windows Solo package.');
-  if (!existsSync(join(config.dataDir, 'werkbank.db')))
+  if (!['runlane.db', 'werkbank.db'].some((name) => existsSync(join(config.dataDir, name))))
     throw new Error(
       'Start Runlane first. The runner setup needs the private server data directory.',
     );
   const runtime = runtimePath();
-  const bundle = join(packageRoot, 'apps', 'runner', 'dist', 'werkbank-runner.mjs');
+  const bundle = join(packageRoot, 'apps', 'runner', 'dist', 'runlane-runner.mjs');
   if (login) {
     console.log(
       `Open ${login} sign-in under the runner account. Confirm the operating system prompt.`,

@@ -25,6 +25,7 @@ import { BoardColumn } from './BoardColumn.tsx';
 import { CARD_CLASS, CardFace } from './CardTile.tsx';
 import { ColumnDialog } from './ColumnDialog.tsx';
 import { collision, keyboardCoordinates } from './dnd.ts';
+import { useProjectPermissions } from '../../lib/permissions.ts';
 
 /** Card ids per column. */
 type Lists = Record<string, string[]>;
@@ -54,8 +55,7 @@ export function Board({
   onOpen: (ref: string) => void;
 }) {
   const { t } = useTranslation('board');
-  const canEdit = board.permissions?.edit ?? true;
-  const canManage = board.permissions?.manage ?? true;
+  const { edit: canEdit, manage: canManage } = useProjectPermissions(slug);
   const moveCard = useMoveCard(slug);
   const changeColumn = useColumnChange(slug);
   const [dragged, setDragged] = useState<{ id: string; lists: Lists } | null>(null);
@@ -356,6 +356,7 @@ export function Board({
                   changeColumn.mutate({ type: 'update', id, patch: { collapsed: false } })
                 }
                 onOpen={onOpen}
+                draggedId={dragged?.id ?? null}
               />
             ))}
           </SortableContext>

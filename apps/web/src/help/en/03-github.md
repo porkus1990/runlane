@@ -15,3 +15,5 @@ Enter the server URL using HTTPS, except for localhost. Gitea and Forgejo use an
 ## Pull requests and branch protection
 
 Runlane polls open pull requests every five minutes. Webhook setup currently uses the API (`POST /api/connections/:id/webhook`). Use branch protection on the default branch. The owner can explicitly merge eligible GitHub PRs in the card. See [Security](/help/sicherheit) for runner permissions. To stop using a connection, unlink it from projects and delete it in Settings. Revoke the token at the provider if it is no longer needed.
+
+After the first pass, issue synchronization only asks for changes and runs a full pass daily. If GitHub reports its rate limit, it pauses until the reported time and then resumes by itself; very long lists are loaded in sections, and the "Issues" dialog shows the progress.

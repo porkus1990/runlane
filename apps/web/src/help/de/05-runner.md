@@ -9,15 +9,15 @@ Ein Runner führt die Läufe aus. Der **eingebaute** läuft im Server. Ein **ent
 3. Kopiere das Runner-Paket auf den Zielrechner und starte die Installation im Terminal des Runner-Kontos (Linux oder WSL mit systemd):
 
 ```bash
-node werkbank-runner.mjs runner install --server https://werkbank.example.org
-systemctl --user status werkbank-runner
+node runlane-runner.mjs runner install --server https://runlane.example.org
+systemctl --user status runlane-runner
 ```
 
-Gib den Gerätecode aus dem Terminal in den Runner-Einstellungen ein. Prüfe Gerät und Projekt und bestätige die Kopplung vor Ablauf der fünf Minuten. Der Installer speichert den Zugang im geschützten Verzeichnis `~/.config/werkbank-runner/credential` des Runner-Kontos. Für erneutes Koppeln verwende `runner install --re-pair`. Zum Trennen verwende `runner unpair` oder widerrufe den Zugang in den Runner-Einstellungen.
+Gib den Gerätecode aus dem Terminal in den Runner-Einstellungen ein. Prüfe Gerät und Projekt und bestätige die Kopplung vor Ablauf der fünf Minuten. Der Installer speichert den Zugang im geschützten Verzeichnis `~/.config/runlane-runner/credential` des Runner-Kontos. Für erneutes Koppeln verwende `runner install --re-pair`. Zum Trennen verwende `runner unpair` oder widerrufe den Zugang in den Runner-Einstellungen.
 
 Für den manuellen Zugang zeigt der Browser das Token einmalig an. Verwende `runner install --manual-token` und füge es ausschließlich in die verdeckte Eingabe im Terminal ein. Ältere Installer fragen das Token ohne diesen Schalter ab.
 
-Der Dienst merkt sich `PATH` und `node` der Installation. Nach einem Wechsel der Node-Version oder neuen Werkzeugen `install` erneut ausführen. Optionen sind `--max-parallel`, `--resource name=n`, `--label name` und `--data ordner` (Standard `~/.werkbank-runner`).
+Der Dienst merkt sich `PATH` und `node` der Installation. Nach einem Wechsel der Node-Version oder neuen Werkzeugen `install` erneut ausführen. Optionen sind `--max-parallel`, `--resource name=n`, `--label name` und `--data ordner` (Standard `~/.runlane-runner`).
 
 ## Windows ohne WSL
 
@@ -25,14 +25,14 @@ Der Dienst merkt sich `PATH` und `node` der Installation. Nach einem Wechsel der
 
 ## Im Terminal zusehen
 
-Mit `runner --display herdr` oder `--display tmux` läuft Claude Code sichtbar in herdr bzw. tmux. Beim installierten Dienst und beim eingebauten Runner setzt du dafür die Variable `WERKBANK_DISPLAY` (Dienst: `~/.config/werkbank-runner/env`). Beim ersten sichtbaren Lauf je Repository fragt Claude Code nach Vertrauen: der Lauf wartet, bis du im Terminal zustimmst. Sichtbare Läufe melden keine Kosten.
+Mit `runner --display herdr` oder `--display tmux` läuft Claude Code sichtbar in herdr bzw. tmux. Beim installierten Dienst und beim eingebauten Runner setzt du dafür die Variable `RUNLANE_DISPLAY` (Dienst: `~/.config/runlane-runner/env`). Beim ersten sichtbaren Lauf je Repository fragt Claude Code nach Vertrauen: der Lauf wartet, bis du im Terminal zustimmst. Sichtbare Läufe melden keine Kosten.
 
 ### Im Browser (Web-Terminal)
 
 Mit `web-terminal` statt `herdr` erscheint der Bildschirm in der Lauf-Ansicht. „Übernehmen“ erlaubt eine Textzeile und die Tasten ↑, ↓, Eingabetaste und Esc; der Lauf bleibt dann offen, bis du „Zurückgeben“ drückst. Den Vertrauens-Dialog bestätigst du dort mit ↓ und Eingabetaste. Der Runner braucht dafür das Paket `@lydell/node-pty`, beim installierten Programm so:
 
 ```bash
-cd ~/.local/share/werkbank-runner && npm install @lydell/node-pty@1.2.0-beta.18
+cd ~/.local/share/runlane-runner && npm install @lydell/node-pty@1.2.0-beta.18
 ```
 
 Ohne das Paket läuft der Lauf ohne Terminal und sagt das im Protokoll. Unter Windows, macOS und im Docker-Image ungetestet.
@@ -43,8 +43,8 @@ Ist ein Runner älter als der Server, steht das in der Runner-Liste. Lade die pa
 
 ## Lokale Ordner und neue Projekte
 
-- `WERKBANK_PROJECTS_ROOT`: Ordner, dessen Git-Repositories der [Import](/help/import) findet.
-- `WERKBANK_WORKTREE_DAYS`: nach so vielen Tagen ohne Lauf wird ein Worktree gelöscht, offene Änderungen bleiben als Commit im Branch (Standard 14, `0` = nie).
-- `~/.config/werkbank/hooks.json`: wohin neue Projekte geklont werden und was danach läuft.
+- `RUNLANE_PROJECTS_ROOT`: Ordner, dessen Git-Repositories der [Import](/help/import) findet.
+- `RUNLANE_WORKTREE_DAYS`: nach so vielen Tagen ohne Lauf wird ein Worktree gelöscht, offene Änderungen bleiben als Commit im Branch (Standard 14, `0` = nie).
+- `~/.config/runlane/hooks.json`: wohin neue Projekte geklont werden und was danach läuft.
 
 Für Codex siehe [ChatGPT-Anmeldung](/help/codex). Prüfe unter [Agenten](/agents) oder [System](/system), ob der Runner online ist und den gewünschten Ausführer meldet. Zum Deaktivieren stoppe den Dienst und widerrufe das Token unter Einstellungen.

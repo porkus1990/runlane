@@ -9,13 +9,13 @@ import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createGateway, type GatewayConfig } from '@werkbank/mcp-gateway';
-import { resolveTokens } from '@werkbank/mcp-gateway/token';
+import { createGateway, type GatewayConfig } from '@runlane/mcp-gateway';
+import { resolveTokens } from '@runlane/mcp-gateway/token';
 import { pluginRuntime } from '../plugins/runtime.ts';
 import { reserveExternal } from '../runs/external.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
-const tmp = mkdtempSync(join(tmpdir(), 'werkbank-google-'));
+const tmp = mkdtempSync(join(tmpdir(), 'runlane-google-'));
 const CLIENT_SECRET = 'client-secret-value';
 const REFRESH = 'refresh-token-value';
 const requests: URLSearchParams[] = [];
@@ -61,7 +61,7 @@ const call = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =
 beforeAll(async () => {
   port = await freePort();
   app = await createTestApp(
-    { WERKBANK_DATA: join(tmp, 'data'), WERKBANK_PORT: String(port) },
+    { RUNLANE_DATA: join(tmp, 'data'), RUNLANE_PORT: String(port) },
     undefined,
     fakeGoogle,
   );

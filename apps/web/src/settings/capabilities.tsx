@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
-import { CONNECTOR_CATALOG, type PublicConnection } from '@werkbank/shared';
+import { CONNECTOR_CATALOG, type PublicConnection } from '@runlane/shared';
 import { defineSection } from '../app/section.ts';
 import { connectionsKey } from '../components/connections/ConnectionAccount.tsx';
 import { formatDateTime } from '../i18n/format.ts';

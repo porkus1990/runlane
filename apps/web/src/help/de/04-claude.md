@@ -13,7 +13,7 @@ Runlane startet das unveränderte `claude` dort und **speichert keine Zugangsdat
 
 ## API-Schlüssel
 
-Unter [Einstellungen](/settings) → „Verbindungen“ den Typ „Anthropic (API-Schlüssel)“ anlegen. Der Schlüssel aus der Claude Console geht nur an Läufe des **eingebauten** Runners. Ein entfernter Runner benutzt seine eigene Anmeldung bzw. die Variable `ANTHROPIC_API_KEY` seiner Umgebung (beim Dienst in `~/.config/werkbank-runner/env`). Mit API-Schlüssel wird nach Verbrauch abgerechnet.
+Unter [Einstellungen](/settings) → „Verbindungen“ den Typ „Anthropic (API-Schlüssel)“ anlegen. Der Schlüssel aus der Claude Console geht nur an Läufe des **eingebauten** Runners. Ein entfernter Runner benutzt seine eigene Anmeldung bzw. die Variable `ANTHROPIC_API_KEY` seiner Umgebung (beim Dienst in `~/.config/runlane-runner/env`). Mit API-Schlüssel wird nach Verbrauch abgerechnet.
 
 Läufe mit API-Schlüssel, auch mit `agent-sdk`, wurden noch nicht gegen die echte Schnittstelle geprüft.
 
@@ -25,7 +25,7 @@ Unter „Agent-Einstellungen“ der Karte stehen Ausführer, Modell, Freigabestu
 |---|---|
 | `claude-code` | Standard für Code-Karten und überall, wo nichts anderes möglich ist |
 | `agent-sdk` | Standard für Aktionen und Recherche ohne Repository, sobald ein API-Schlüssel hinterlegt ist; nur eingebauter Runner |
-| `gemini-cli`, `codex-cli`, `opencode` | andere CLIs über Vorlagen; noch nicht gegen die echten Anbieter geprüft. `gemini-cli` nur mit `WERKBANK_GEMINI_YOLO=1` auf dem Runner (ohne Sandbox) |
+| `gemini-cli`, `codex-cli`, `opencode` | andere CLIs über Vorlagen; noch nicht gegen die echten Anbieter geprüft. `gemini-cli` nur mit `RUNLANE_GEMINI_YOLO=1` auf dem Runner (ohne Sandbox) |
 | `cloud-github` | Lauf in GitHub Actions, siehe `docs/cloud.md`; noch nie gegen GitHub ausgeführt |
 
 Beim Modell „auto“ wählt eine Regeltabelle unter [Einstellungen](/settings) anhand von Kartentyp, Label und Textlänge.

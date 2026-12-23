@@ -71,7 +71,7 @@ async function fixture(service: 'drive' | 'sharepoint') {
   };
   const dir = await mkdtemp(join(tmpdir(), 'runlane-graph-file-'));
   const app = await createTestApp(
-    { WERKBANK_DATA: dir, WERKBANK_BACKUP: '0', WERKBANK_GRAPH_ENABLED: '1' },
+    { RUNLANE_DATA: dir, RUNLANE_BACKUP: '0', RUNLANE_GRAPH_ENABLED: '1' },
     undefined,
     fetcher,
   );

@@ -7,7 +7,7 @@ import {
   type GraphCapability,
   type GraphService,
   type PublicConnection,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { Button } from '../components/Button.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { Field } from '../components/Field.tsx';

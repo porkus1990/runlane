@@ -1,7 +1,7 @@
 /** The runner's part of the MCP configuration of a run (AP 2.4). */
-import { PENDING_MARKER } from '@werkbank/mcp-gateway/approvals';
-import type { JsonRecord, RunEventData, RunResult } from '@werkbank/shared';
-import { NEW_PROJECT_KEY } from './new-project.ts';
+import { LEGACY_PENDING_MARKER, PENDING_MARKER } from '@runlane/mcp-gateway/approvals';
+import type { JsonRecord, RunEventData, RunResult } from '@runlane/shared';
+import { LEGACY_NEW_PROJECT_KEY, NEW_PROJECT_KEY } from './new-project.ts';
 
 interface Entry {
   url?: unknown;
@@ -9,11 +9,13 @@ interface Entry {
 }
 
 /** Restriction the server puts on a run (PLAN 7.4); not part of the MCP configuration itself. */
-export const RESTRICT_KEY = 'werkbank_restrict';
+export const RESTRICT_KEY = 'runlane_restrict';
+/** Key of the Werkbank era; the server still sends both and an older runner only knows this one. */
+export const LEGACY_RESTRICT_KEY = 'werkbank_restrict';
 export type Restriction = 'plan' | 'every_step' | 'no_shell';
 
 export const restrictionOf = (config: JsonRecord | null): Restriction | undefined => {
-  const value = config?.[RESTRICT_KEY];
+  const value = config?.[RESTRICT_KEY] ?? config?.[LEGACY_RESTRICT_KEY];
   return value === 'plan' || value === 'every_step' || value === 'no_shell' ? value : undefined;
 };
 
@@ -33,14 +35,20 @@ export function mcpSecrets(config: JsonRecord | null): string[] {
  */
 export function localMcpConfig(config: JsonRecord, serverUrl: string | undefined): JsonRecord {
   const absolute = (path: string) => {
-    if (!serverUrl) throw new Error('Die Adresse des Werkbank-Servers ist unbekannt.');
+    if (!serverUrl) throw new Error('Die Adresse des Runlane-Servers ist unbekannt.');
     return serverUrl.replace(/\/+$/, '') + path;
   };
   const servers = entries(config).map(([name, entry]) => {
     if (typeof entry.url !== 'string' || !entry.url.startsWith('/')) return [name, entry];
     return [name, { ...entry, url: absolute(entry.url) }];
   });
-  const { [RESTRICT_KEY]: _restrict, [NEW_PROJECT_KEY]: _newProject, ...rest } = config;
+  const {
+    [RESTRICT_KEY]: _restrict,
+    [LEGACY_RESTRICT_KEY]: _legacyRestrict,
+    [NEW_PROJECT_KEY]: _newProject,
+    [LEGACY_NEW_PROJECT_KEY]: _legacyNewProject,
+    ...rest
+  } = config;
   return { ...rest, mcpServers: Object.fromEntries(servers) };
 }
 
@@ -62,7 +70,10 @@ export class AskWatch {
     } else if (event.type === 'tool_result' && this.#calls.has(event.payload.call_id)) {
       if (!event.payload.is_error) this.pending = true;
     } else if (event.type === 'tool_result' && this.#plugin.has(event.payload.call_id)) {
-      if (JSON.stringify(event.payload.output).includes(PENDING_MARKER)) this.pending = true;
+      const output = JSON.stringify(event.payload.output);
+      if (output.includes(PENDING_MARKER) || output.includes(LEGACY_PENDING_MARKER)) {
+        this.pending = true;
+      }
     } else if (event.type === 'status' && event.payload.status === 'running') {
       // A visible run got its answer and goes on in the same process (AP 5.1).
       this.pending = false;

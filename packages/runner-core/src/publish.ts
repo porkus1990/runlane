@@ -9,9 +9,9 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
-import { createHostedProvider, type GitProvider, type PrInfo } from '@werkbank/providers';
-import type { ProjectRepo, RunEventData, RunResult } from '@werkbank/shared';
-import { agentEnv } from './env.ts';
+import { createHostedProvider, type GitProvider, type PrInfo } from '@runlane/providers';
+import type { ProjectRepo, RunEventData, RunResult } from '@runlane/shared';
+import { agentEnv, gitSecret } from './env.ts';
 import { followUp, loadHooks, newProjectOf, type LoadedHooks } from './new-project.ts';
 import { exec } from './process.ts';
 import type { RunnerOptions } from './runner.ts';
@@ -94,8 +94,8 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         const names = await mirror(['ls-tree', '-r', '--name-only', revision]);
         result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
         await test(assignment, workspace, result, openPoints, log, signal);
-        const token = repositoryToken ? await repositoryToken('push') : secrets.WERKBANK_GIT_TOKEN;
-        const base = secrets.WERKBANK_GIT_BASE_URL;
+        const token = repositoryToken ? await repositoryToken('push') : gitSecret(secrets, 'TOKEN');
+        const base = gitSecret(secrets, 'BASE_URL');
         await pushFirst(
           workspace,
           revision,
@@ -125,8 +125,8 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         log(`Ergebnis liegt auf dem Branch „${workspace.branch}“ (nicht gepusht).`);
         return { ...outcome, result };
       }
-      const token = repositoryToken ? await repositoryToken('fetch') : secrets.WERKBANK_GIT_TOKEN;
-      const baseUrl = secrets.WERKBANK_GIT_BASE_URL;
+      const token = repositoryToken ? await repositoryToken('fetch') : gitSecret(secrets, 'TOKEN');
+      const baseUrl = gitSecret(secrets, 'BASE_URL');
       if (repo.provider !== 'local' && !token) {
         throw new Error('Für dieses Repository fehlt ein Token (Verbindung).');
       }
@@ -219,7 +219,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     const marker = newProjectOf(assignment.mcp_config);
     if (!marker || !workspace || done.status !== 'succeeded') return done;
     if (done.result?.completed === false) return done;
-    const token = assignment.secrets.WERKBANK_GIT_TOKEN;
+    const token = gitSecret(assignment.secrets, 'TOKEN');
     const problems = await followUp({
       marker,
       workspace,
@@ -228,7 +228,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
             assignment.repo,
             workspace.remoteUrl,
             token,
-            assignment.secrets.WERKBANK_GIT_BASE_URL,
+            gitSecret(assignment.secrets, 'BASE_URL'),
           )
         : undefined,
       config: hooks,
@@ -332,9 +332,9 @@ async function commitLeftovers(
   await run(['add', '--all']);
   await run([
     '-c',
-    'user.name=Werkbank',
+    'user.name=Runlane',
     '-c',
-    'user.email=werkbank@localhost',
+    'user.email=runlane@localhost',
     'commit',
     '--quiet',
     '--no-verify',

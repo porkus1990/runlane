@@ -6,7 +6,7 @@ import {
   isFinalStatus,
   type CardPriority,
   type CardUpdate,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
 import { useMoveCard, useUpdateAgentConfig } from '../../board/api.ts';
@@ -16,6 +16,8 @@ import { api } from '../../lib/api.ts';
 import type { ApiCard, BoardData } from '../../board/types.ts';
 import { Glyph, initials, Mark } from '../Glyph.tsx';
 import { Recovery } from '../Recovery.tsx';
+import { resolvePermissions } from '../../lib/permissions.ts';
+import { displayUser } from '../../lib/deleted-user.ts';
 import { Select } from '../Select.tsx';
 import { pluginsQuery, type PluginView } from '../plugins/types.ts';
 import { ModelSelect } from '../models/ModelSelect.tsx';
@@ -70,7 +72,9 @@ export function TaskProperties({
   const move = useMoveCard(board.project.slug);
   const agent = useUpdateAgentConfig(card.ref);
   const saving = useIsMutating({ mutationKey: ['agent-config', card.ref] }) > 0;
-  const readOnly = board.permissions?.edit === false;
+  const rights = resolvePermissions(board.permissions);
+  const readOnly = !rights.edit;
+  const limits = rights.manage ? undefined : (board.project.defaults.limits ?? undefined);
   const active = latest && !isFinalStatus(latest.status);
   const locked = readOnly || card.archived || !!active;
   const config = card.agent_config;
@@ -87,7 +91,7 @@ export function TaskProperties({
   const repo = cardRepository(card, board.repos);
   const plugins = useQuery({
     ...pluginsQuery,
-    enabled: !board.permissions,
+    enabled: rights.admin,
     queryFn: () => api<{ plugins: PluginView[] }>('/plugins'),
   });
   const kinds = pluginKinds(plugins.data?.plugins ?? []);
@@ -104,7 +108,7 @@ export function TaskProperties({
       ? me.name
       : card.assignee === 'agent:default'
         ? t('actor.agent')
-        : card.assignee;
+        : displayUser(t, card.assignee);
   return (
     <aside className="tk-details" aria-label={t('workspace:order')}>
       <h2>{t('workspace:order')}</h2>
@@ -143,7 +147,8 @@ export function TaskProperties({
             <ModelSelect
               hideLabel
               disabled={!runs || saving}
-              owner={!board.permissions}
+              owner={rights.admin}
+              allowed={limits?.allowed_models}
               label={t('agent.model')}
               executor={executor}
               value={config.model ?? ''}
@@ -302,7 +307,7 @@ export function TaskProperties({
               <option value="agent:default">{t('actor.agent')}</option>
               {user && <option value={user}>{t('me')}</option>}
               {card.assignee && card.assignee !== 'agent:default' && card.assignee !== user && (
-                <option value={card.assignee}>{card.assignee}</option>
+                <option value={card.assignee}>{displayUser(t, card.assignee)}</option>
               )}
             </Select>
           )}

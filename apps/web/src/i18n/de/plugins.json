@@ -16,10 +16,13 @@
   "contacts": "Verbindet sich mit",
   "env": "Erhält die Umgebungsvariablen",
   "connections": "Nutzt Verbindungen",
-  "permissions": "Angegebene Rechte",
+  "permissions": "Vom Plugin angefragt, nicht technisch erzwungen",
+  "codeDigest": "Prüfsumme des Codes",
+  "folder": "Ordner",
+  "confirmChange": "Änderung bestätigen",
   "tools": "Werkzeuge",
   "none": "Keine",
-  "warning": "Das Plugin ist ein Programm mit deinen Benutzerrechten. Die angegebenen Rechte sind eine Auskunft des Plugins und werden nicht technisch erzwungen. Aktiviere nur Plugins, denen du vertraust.",
+  "warning": "Das Plugin läuft als Programm mit den Rechten dieses Servers, ohne Container und ohne Datei- oder Netzsperre. Die angefragten Rechte sind eine Auskunft des Plugins und werden nicht technisch erzwungen. Das Plugin sieht nur wenige Umgebungsvariablen und bekommt ein eigenes Arbeitsverzeichnis. Aktiviere nur Plugins, denen du vertraust.",
   "accept": "Ich habe die Angaben geprüft und vertraue diesem Plugin.",
   "effect": {
     "read": "liest",
@@ -44,13 +47,26 @@
   },
   "problem": {
     "invalid": "Fehlerhaft:",
-    "changed": "Neu zu bestätigen:"
+    "changed": "Neu zu bestätigen:",
+    "code_changed": "Änderung bestätigen: Der Code wurde seit der Freigabe geändert, das Plugin startet nicht.",
+    "blocked": "Blockiert:"
+  },
+  "sources": {
+    "title": "Erlaubte Plugin-Quellen",
+    "open": "Es ist keine Einschränkung gesetzt: Plugins lassen sich aus jeder Quelle installieren. Lege fest, woher sie kommen dürfen.",
+    "restrict": "Quellen einschränken",
+    "npm": "npm-Pakete (je Zeile: Paketname, @bereich/* oder *)",
+    "git": "Git-Hosts (je Zeile: z. B. github.com oder *.example.org)",
+    "local": "Lokale Ordner erlauben",
+    "save": "Speichern",
+    "saved": "Gespeichert."
   },
   "errors": {
     "invalid_location": "Die Ortsangabe ist ungültig.",
     "fetch_failed": "Das Plugin ließ sich nicht laden.",
     "invalid_manifest": "Das Manifest ist ungültig oder passt nicht zu dieser Runlane.",
     "duplicate": "Ein Plugin mit dieser Kennung gibt es schon.",
+    "source_not_allowed": "Diese Quelle ist in den erlaubten Plugin-Quellen nicht freigegeben.",
     "confirmation_outdated": "Das Plugin hat sich geändert. Bitte die Angaben neu prüfen."
   }
 }

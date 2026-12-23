@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { ServerEvent } from '@werkbank/shared';
+import type { ServerEvent } from '@runlane/shared';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { addComment } from '../board/cards.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';

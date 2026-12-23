@@ -4,7 +4,7 @@
  */
 import type { Client } from '@modelcontextprotocol/client';
 import { Server, type CallToolResult, type Tool } from '@modelcontextprotocol/server';
-import { createRedactor, type Redactor } from '@werkbank/shared';
+import { createRedactor, type Redactor } from '@runlane/shared';
 import {
   EXECUTE_TOOL,
   PENDING_MARKER,

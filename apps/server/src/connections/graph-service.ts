@@ -1,4 +1,4 @@
-import { newId } from '@werkbank/db';
+import { newId } from '@runlane/db';
 import {
   GRAPH_CONNECTION_TYPE,
   GRAPH_SCOPES,
@@ -7,7 +7,7 @@ import {
   type Actor,
   type Connection,
   type GraphCapability,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { z } from 'zod';
 import { AppError, notFound } from '../errors.ts';
 import {

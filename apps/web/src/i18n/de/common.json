@@ -23,6 +23,27 @@
     "rate_limited": "Zu viele Versuche. Bitte warte eine Minute.",
     "internal": "Im Server ist ein Fehler aufgetreten."
   },
-  "confirmation": { "title": "Aktion bestätigen", "cancel": "Abbrechen", "accept": "Bestätigen" },
-  "close": "Schließen"
+  "confirmation": {
+    "title": "Aktion bestätigen",
+    "cancel": "Abbrechen",
+    "accept": "Bestätigen"
+  },
+  "close": "Schließen",
+  "connection": {
+    "lost": "Verbindung getrennt – versuche erneut …",
+    "denied": "Zugriff entzogen. Live-Updates sind beendet."
+  },
+  "access": {
+    "revoked": "Zugriff entzogen. Du hast keine Berechtigung mehr für dieses Projekt."
+  },
+  "limit": {
+    "newest": "Es werden nur die neuesten {{count}} Einträge angezeigt.",
+    "more": "Mehr laden"
+  },
+  "confirm": {
+    "title": "Bitte bestätigen",
+    "ok": "Bestätigen",
+    "cancel": "Abbrechen"
+  },
+  "deletedUser": "Gelöschter Nutzer"
 }

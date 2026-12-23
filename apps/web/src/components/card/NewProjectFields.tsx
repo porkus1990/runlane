@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import type { JsonRecord, PublicConnection } from '@werkbank/shared';
+import type { JsonRecord, PublicConnection } from '@runlane/shared';
 import { api } from '../../lib/api.ts';
 import { Select } from '../Select.tsx';
 import { TextField } from './TextField.tsx';

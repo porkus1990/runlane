@@ -2,7 +2,7 @@
  * Runs without a repository (PLAN 6.6): actions and research. Their agent gets no file or shell
  * tools, only the released MCP tools and, for research, reading the web.
  */
-import type { ApprovalLevel, Card, Project } from '@werkbank/shared';
+import type { ApprovalLevel, Card, Project } from '@runlane/shared';
 
 export const WEB_TOOLS = ['WebSearch', 'WebFetch'] as const;
 

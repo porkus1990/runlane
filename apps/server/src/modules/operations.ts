@@ -1,8 +1,12 @@
+import { statfs, stat } from 'node:fs/promises';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { safeEqual } from '../auth/tokens.ts';
+import { databasePathIn } from '@runlane/db';
+import { backupHealth } from '../backup/state.ts';
 import { recheckAccess } from '../auth/guard.ts';
+import { readEnv } from '../env.ts';
 import { AppError, notFound, parse } from '../errors.ts';
 import { metricsText } from '../observability/metrics.ts';
 import { message, receiveAlerts } from '../observability/incidents.ts';
@@ -14,6 +18,9 @@ import {
   readPrometheus,
   readQuery,
 } from '../observability/provider.ts';
+import { RETENTION_KEYS, retentionFor } from '../retention/service.ts';
+import { renderSyncMetrics } from '../sync/engine/stats.ts';
+import { renderWebhookMetrics } from '../sync/webhooks.ts';
 
 const page = z.object({
   after: z
@@ -22,31 +29,39 @@ const page = z.object({
     .optional(),
   limit: z.coerce.number().int().min(1).max(1000).default(500),
 });
+const ACTIVE_STATUSES = [
+  'queued',
+  'claimed',
+  'preparing',
+  'running',
+  'awaiting_approval',
+  'needs_input',
+] as const;
+const FINISHED_STATUSES = ['succeeded', 'failed', 'cancelled', 'timed_out'] as const;
+
+async function fileSize(path: string): Promise<number> {
+  try {
+    return (await stat(path)).size;
+  } catch {
+    return 0;
+  }
+}
+
+/** Gauge/counter lines for fixed enumerations only (no free text in labels). */
+function family(name: string, type: 'gauge' | 'counter', samples: [string, number][]): string {
+  return (
+    '# TYPE ' +
+    name +
+    ' ' +
+    type +
+    '\n' +
+    samples.map(([labels, value]) => name + labels + ' ' + value + '\n').join('')
+  );
+}
+
 const operations: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const { config, repos } = ctx;
-  const days = config.auditRetentionDays;
-  if (days) {
-    const prune = () => {
-      try {
-        const deleted = repos.auditLog.expire(new Date(Date.now() - days * 86400000).toISOString());
-        if (deleted)
-          repos.auditLog.create({
-            action: 'audit.pruned',
-            actor: 'system',
-            details: { days, deleted },
-          });
-      } catch {
-        app.log.error('Bereinigung des Audit-Protokolls fehlgeschlagen.');
-      }
-    };
-    const timer = setInterval(prune, 86400000);
-    timer.unref();
-    app.addHook('onReady', async () => prune());
-    app.addHook('onClose', async () => {
-      clearInterval(timer);
-    });
-  }
   app.get('/api/audit-log/export', { config: { ownerOnly: true } }, async (request, reply) => {
     const { after, limit } = parse(page, request.query);
     const entries = repos.auditLog.page(after ?? '', limit);
@@ -56,7 +71,7 @@ const operations: FastifyPluginAsync = async (app) => {
       next: entries.length === limit ? entries.at(-1)?.id : null,
     };
   });
-  const targets = loadTargets(process.env['WERKBANK_OBSERVABILITY_TARGETS'], ctx);
+  const targets = loadTargets(readEnv(process.env, 'OBSERVABILITY_TARGETS'), ctx);
   const active = (id: string) => {
     const project = repos.projects.get(id);
     return project && !project.archived ? project : undefined;
@@ -74,6 +89,74 @@ const operations: FastifyPluginAsync = async (app) => {
     if (!token || !safeEqual(authorization ?? '', 'Bearer ' + token))
       throw new AppError(401, 'auth.required', 'Bitte anmelden.');
   };
+  /** Instance-wide values that have no per-project form; added to the global `/metrics`. */
+  const instanceMetrics = async () => {
+    const now = Date.now();
+    const health = backupHealth(ctx);
+    const retention = retentionFor(ctx, { log: app.log }).stats();
+    const retentionLines =
+      '# TYPE runlane_retention_last_run_timestamp_seconds gauge\nrunlane_retention_last_run_timestamp_seconds ' +
+      retention.lastRunSeconds +
+      '\n# TYPE runlane_retention_deleted_total counter\n' +
+      RETENTION_KEYS.map(
+        (key) =>
+          'runlane_retention_deleted_total{table="' + key + '"} ' + retention.deletedTotal[key],
+      ).join('\n') +
+      '\n';
+    const rows = ctx.db.$client
+      .prepare('SELECT status, count(*) AS n FROM runs GROUP BY status')
+      .all() as { status: string; n: number }[];
+    const byStatus = new Map(rows.map((r) => [r.status, r.n]));
+    const oldest = ctx.db.$client
+      .prepare(
+        "SELECT min(CASE WHEN not_before IS NOT NULL AND not_before > created_at THEN not_before ELSE created_at END) AS t FROM runs WHERE status='queued' AND (not_before IS NULL OR not_before <= ?)",
+      )
+      .get(new Date(now).toISOString()) as { t: string | null };
+    const oldestAge = oldest.t ? Math.max(0, (now - Date.parse(oldest.t)) / 1000) : 0;
+    let disk = { free: 0, total: 0 };
+    try {
+      const s = await statfs(config.dataDir, { bigint: true });
+      disk = { free: Number(s.bavail * s.bsize), total: Number(s.blocks * s.bsize) };
+    } catch {
+      // Reported as 0; readiness covers the failure.
+    }
+    const dbFile = databasePathIn(config.dataDir);
+    const dbBytes = (await fileSize(dbFile)) + (await fileSize(dbFile + '-wal'));
+    const loop = app.httpMetrics.eventLoop();
+    const cpu = process.cpuUsage();
+    const memory = process.memoryUsage();
+    const extra =
+      family('runlane_disk_free_bytes', 'gauge', [['', disk.free]]) +
+      family('runlane_disk_total_bytes', 'gauge', [['', disk.total]]) +
+      family('runlane_database_size_bytes', 'gauge', [['', dbBytes]]) +
+      family('runlane_queue_oldest_age_seconds', 'gauge', [['', oldestAge]]) +
+      family(
+        'runlane_queue_length',
+        'gauge',
+        ACTIVE_STATUSES.map((st) => ['{status="' + st + '"}', byStatus.get(st) ?? 0]),
+      ) +
+      family(
+        'runlane_runs_finished_total',
+        'counter',
+        FINISHED_STATUSES.map((st) => ['{status="' + st + '"}', byStatus.get(st) ?? 0]),
+      ) +
+      family('runlane_process_resident_memory_bytes', 'gauge', [['', memory.rss]]) +
+      family('runlane_process_heap_used_bytes', 'gauge', [['', memory.heapUsed]]) +
+      family('runlane_process_cpu_seconds_total', 'counter', [
+        ['', (cpu.user + cpu.system) / 1e6],
+      ]) +
+      family('runlane_event_loop_delay_p99_seconds', 'gauge', [['', loop.p99]]) +
+      family('runlane_event_loop_delay_max_seconds', 'gauge', [['', loop.max]]);
+    return (
+      family('runlane_backup_failed', 'gauge', [['', Number(health.failed)]]) +
+      family('runlane_backup_hook_failed', 'gauge', [['', Number(health.hookFailed)]]) +
+      retentionLines +
+      renderSyncMetrics(ctx, now) +
+      renderWebhookMetrics(ctx) +
+      extra +
+      app.httpMetrics.render()
+    );
+  };
   if (config.metricsToken || targets.size) {
     app.get('/metrics', async (request, reply) => {
       reply.header('Cache-Control', 'no-store');
@@ -81,7 +164,8 @@ const operations: FastifyPluginAsync = async (app) => {
       if (project) bearer(request.headers.authorization, targets.get(project)?.scrapeToken);
       else bearer(request.headers.authorization, config.metricsToken);
       const target = project ? targetFor(project) : undefined;
-      return reply.type('text/plain; version=0.0.4; charset=utf-8').send(metricsText(ctx, target));
+      const text = metricsText(ctx, target) + (target ? '' : await instanceMetrics());
+      return reply.type('text/plain; version=0.0.4; charset=utf-8').send(text);
     });
   }
   app.get('/api/observability', owner, async (request, reply) => {

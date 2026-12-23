@@ -9,7 +9,7 @@ Server und Web-App verwenden dieselbe Datenbank wie im [lokalen Paket](solo-inst
 
 ```sh
 ./runlane stop
-export WERKBANK_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/runlane"
+export RUNLANE_DATA="${XDG_DATA_HOME:-$HOME/.local/share}/runlane"
 ./runtime/bin/node apps/server/src/main.ts transfer-check
 ```
 
@@ -32,7 +32,7 @@ docker compose -f docker-compose.vps.yml -f docker-compose.team.yml up -d
 
 ## Rechte und Betrieb
 
-Das zusätzliche Compose-Profil aktiviert `WERKBANK_TEAM=1`, Caddy mit HTTPS, getrennte Runner und acht Stunden Sitzungsdauer als Vorgabe. Ein Serverstart mit aktiviertem eingebautem Runner oder ohne HTTPS-Ziel wird abgewiesen. Die bisherige VPS-Datei allein bleibt für vorhandene Installationen verwendbar. Das Profil setzt bei normaler Projekterstellung eine unabhängige Freigabe als Vorgabe. Bestehende und importierte Projekte einzeln prüfen. Für externe Aktionen eine zweite, aktive Person mit Prüfung oder Projektleitung eintragen. Im Teambereich warnt Runlane, falls diese Person fehlt.
+Das zusätzliche Compose-Profil aktiviert `RUNLANE_TEAM=1`, Caddy mit HTTPS, getrennte Runner und acht Stunden Sitzungsdauer als Vorgabe. Ein Serverstart mit aktiviertem eingebautem Runner oder ohne HTTPS-Ziel wird abgewiesen. Die bisherige VPS-Datei allein bleibt für vorhandene Installationen verwendbar. Das Profil setzt bei normaler Projekterstellung eine unabhängige Freigabe als Vorgabe. Bestehende und importierte Projekte einzeln prüfen. Für externe Aktionen eine zweite, aktive Person mit Prüfung oder Projektleitung eintragen. Im Teambereich warnt Runlane, falls diese Person fehlt.
 
 Jede Person erhält ein eigenes Konto oder eine eigene OIDC-Zuordnung. Bei einer Rollenänderung wird die bisherige Sitzung beendet. Je Projekt einen Runner über den Gerätecode verbinden. Für bisherige globale Runner oder unbefristete Zugänge vor dem Wechsel einen neuen Zugang einplanen. Den alten Zugang widerrufen. Auf dem Runner Linux-Konto, geschützte Verzeichnisse und Systemdienst nach [Betrieb](betrieb.md#runner-auf-einem-anderen-rechner) einrichten. Für getrennte Vertrauensbereiche separate Hosts oder isolierte Worker verwenden.
 
@@ -68,7 +68,7 @@ Ein Rückweg auf einen früheren Snapshot übernimmt spätere Änderungen nicht 
 
 ## Warnungen
 
-Die Prometheus-Regeln unter `deploy/enterprise/alerts.yml` beobachten Ausfälle, Auftragsstau, fehlende Sicherungen, Budget und verlorene Runner. Alternativ kann ein lokaler Empfänger die geschützten Metriken periodisch auswerten. Vorab einen privaten Ordner anlegen und für den Prüfmodus `WERKBANK_PUBLIC_URL` sowie `WERKBANK_METRICS_TOKEN` sicher bereitstellen.
+Die Prometheus-Regeln unter `deploy/enterprise/alerts.yml` beobachten Ausfälle, Auftragsstau, fehlende Sicherungen, Budget und verlorene Runner. Alternativ kann ein lokaler Empfänger die geschützten Metriken periodisch auswerten. Vorab einen privaten Ordner anlegen und für den Prüfmodus `RUNLANE_PUBLIC_URL` sowie `RUNLANE_METRICS_TOKEN` sicher bereitstellen.
 
 ```sh
 node deploy/enterprise/check-alerts.mjs test "$PRIVATE_LOG"

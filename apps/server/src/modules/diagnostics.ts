@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync, RouteShorthandOptions } from 'fastify';
 import { exportDiagnostics, readDiagnostics } from '../diagnostics/report.ts';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { runnerHub } from '../runners/hub.ts';
 import { AppError, parse } from '../errors.ts';

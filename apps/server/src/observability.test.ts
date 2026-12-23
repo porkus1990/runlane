@@ -37,7 +37,7 @@ beforeEach(() => {
   provider.mockReset();
 });
 beforeAll(async () => {
-  vi.stubEnv('WERKBANK_OBSERVABILITY_TARGETS', JSON.stringify([target]));
+  vi.stubEnv('RUNLANE_OBSERVABILITY_TARGETS', JSON.stringify([target]));
   app = await createTestApp({}, undefined, provider);
   for (const id of [project, foreignProject])
     app.ctx.repos.projects.create({ id, slug: id, name: id, sort: id });

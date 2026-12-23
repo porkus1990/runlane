@@ -27,15 +27,26 @@
     "offline": "Offline"
   },
   "add": {
-    "title": "Manueller Zugang für ältere Runner",
-    "hint": "Diese Option ist für Runner ohne Gerätekopplung. Der Zugang läuft nach {{days}} Tagen ab. Ältere Installer fragen das Token ohne --manual-token ab.",
+    "title": "Manueller Zugang und API-Token",
+    "hint": "Für Runner ohne Gerätekopplung und für den Zugriff über die API. Der Zugang läuft nach {{days}} Tagen ab. Ältere Installer fragen das Token ohne --manual-token ab.",
     "name": "Name des Runners",
     "create": "Token erzeugen",
     "once": "Das Token wird einmalig angezeigt. Füge es nur in die verdeckte Eingabe im Terminal ein.",
     "build": "Baubefehl",
     "command": "Installationsbefehl",
     "token": "Token",
-    "hide": "Token ausblenden"
+    "hide": "Token ausblenden",
+    "kind": "Berechtigung",
+    "kinds": {
+      "runner": "Runner verbinden",
+      "read": "Nur lesen",
+      "write": "Lesen und schreiben"
+    },
+    "days": "Gültigkeit in Tagen",
+    "daysHint": "Höchstens {{max}} Tage.",
+    "globalWriteWarning": "Achtung: Dieses Token darf in allen Projekten schreiben. Nutze es nur, wenn ein projektgebundenes Token nicht reicht. Es läuft höchstens 30 Tage.",
+    "globalWriteConfirm": "Ich bestätige, dass dieses Token in allen Projekten schreiben darf.",
+    "tokenName": "Name des Tokens"
   },
   "copy": "{{label}} kopieren",
   "copied": "Kopiert",
@@ -52,7 +63,13 @@
     "team_scope": "Team-Runner brauchen ein Projekt und ein Ablaufdatum.",
     "repair_required": "Erneuere den Runner-Zugang über die Gerätekopplung.",
     "example_scope": "Wähle einen gültigen Runner dieses Projekts.",
-    "example_busy": "Zu viele Testläufe. Versuche es in einer Minute erneut."
+    "example_busy": "Zu viele Testläufe. Versuche es in einer Minute erneut.",
+    "token_global_write": "Schreibrechte ohne Projektbindung brauchen die ausdrückliche Bestätigung des Besitzers.",
+    "token_global_write_expiry": "Globale Schreib-Tokens dürfen höchstens 30 Tage gültig sein.",
+    "token_expiry_too_long": "Das Ablaufdatum liegt über dem erlaubten Höchstwert.",
+    "token_expiry_past": "Das Ablaufdatum liegt in der Vergangenheit.",
+    "token_worker_scope": "Worker-Tokens stellt nur der Server für einen Lauf aus.",
+    "worker_run_not_queued": "Der Lauf wartet nicht mehr auf einen Runner."
   },
   "project": "Projektzugriff",
   "globalAccess": "Alle Projekte",
@@ -79,5 +96,14 @@
   "accessTitle": "Runner-Zugänge",
   "expires": "Gültig bis {{time}}",
   "expired": "Abgelaufen am {{time}}",
-  "noExpiry": "Unbefristet"
+  "noExpiry": "Unbefristet",
+  "list": {
+    "title": "Vorhandene Tokens",
+    "expires": "Läuft ab: {{time}}",
+    "expiredBadge": "abgelaufen",
+    "unlimited": "unbefristet",
+    "globalWrite": "global mit Schreibrecht",
+    "expiresSoon_one": "läuft in {{count}} Tag ab",
+    "expiresSoon_other": "läuft in {{count}} Tagen ab"
+  }
 }

@@ -167,7 +167,7 @@ export function createFakeProvider({
     listIssueComments: async (repo, number) => [...issue(repo, number).comments],
     async commentIssue(repo, number, body) {
       const found = issue(repo, number);
-      const comment = { id: ++commentId, body, author: 'werkbank', created_at: now() };
+      const comment = { id: ++commentId, body, author: 'runlane', created_at: now() };
       found.comments.push(comment);
       found.updated_at = now();
       return comment;

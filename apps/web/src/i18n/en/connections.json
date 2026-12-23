@@ -117,7 +117,8 @@
     "invalid_base_url": "The server URL must start with https:// (http:// is allowed only for localhost) and cannot contain credentials, “?” or “#”.",
     "target_needs_secret": "Re-enter the access key for the new destination.",
     "base_url_needs_secret": "Re-enter the token when changing the server URL.",
-    "changed": "Connection changed. Check it again."
+    "changed": "Connection changed. Check it again.",
+    "invalid_run_scope": "The reach for runs is invalid."
   },
   "access": {
     "read": "Read actions",
@@ -160,5 +161,19 @@
     "missing_permissions": "Grant only the required permissions, then check again.",
     "repository_not_found": "Check the repository name and grant access to that repository.",
     "unexpected": "Check the provider URL and account, then retry."
+  },
+  "scope": {
+    "title": "Reach for runs",
+    "modes": {
+      "default": "Default (as before)",
+      "projects": "Only for these projects",
+      "all": "All runners",
+      "none": "For no runs"
+    },
+    "warnAll": "Warning: the secret goes to every runner, including runners without a project binding. Choose this only if all runners are trusted. The system diagnostics point it out.",
+    "projectsHint": "The secret goes only to the built-in runner and to runners bound to one of these projects. Global runners do not get it.",
+    "loading": "Loading projects …",
+    "noProjects": "There are no projects yet.",
+    "save": "Save reach"
   }
 }

@@ -1,4 +1,4 @@
-/** WERKBANK-14: card kinds of plugins in the card panel. */
+/** RUNLANE-14: card kinds of plugins in the card panel. */
 import { expect, test } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
 

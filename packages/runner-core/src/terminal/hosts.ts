@@ -5,6 +5,7 @@
  * Commands checked with `--help` of herdr 0.9.5 and tmux 3.2a, behaviour in spike S-3.
  */
 import { execFileSync } from 'node:child_process';
+import { readEnv } from '../env-alias.ts';
 import { agentEnv } from '../env.ts';
 import { exec } from '../process.ts';
 
@@ -53,7 +54,7 @@ export function quote(value: string): string {
 }
 
 async function call(program: string, args: string[]): Promise<string> {
-  // No Werkbank secrets: a tmux server started by this call keeps the environment.
+  // No Runlane secrets: a tmux server started by this call keeps the environment.
   const result = await exec(program, args, {
     env: agentEnv(process.env),
     timeoutMs: TIMEOUT_MS,
@@ -117,7 +118,7 @@ export function herdrHost(program = 'herdr'): TerminalHost {
 
 /** Its own tmux server (`-L`), so the user's sessions are not touched. */
 export function tmuxHost(
-  socket = process.env.WERKBANK_TMUX_SOCKET ?? 'werkbank',
+  socket = readEnv(process.env, 'TMUX_SOCKET') ?? 'runlane',
   program = 'tmux',
 ): TerminalHost {
   const tmux = (...args: string[]) => call(program, ['-L', socket, ...args]);

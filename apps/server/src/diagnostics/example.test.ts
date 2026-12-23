@@ -3,14 +3,14 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test, vi } from 'vitest';
-import { connectWebSocket, RunnerAgent } from '@werkbank/runner-core';
+import { connectWebSocket, RunnerAgent } from '@runlane/runner-core';
 import { hashToken, randomToken } from '../auth/tokens.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
 test('local example crosses a real socket once, uses no executor and respects project + revocation', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'example-test-'));
-  const app = await createTestApp({ WERKBANK_DATA: join(dir, 'server') });
+  const app = await createTestApp({ RUNLANE_DATA: join(dir, 'server') });
   const agentDir = join(dir, 'worker');
   const secret = randomToken('wb_');
   const url = await app.listen({ port: 0, host: '127.0.0.1' });

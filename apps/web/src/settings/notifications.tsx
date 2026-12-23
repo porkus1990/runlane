@@ -323,6 +323,89 @@ function Form({ state }: { state: State }) {
   );
 }
 
+interface Deliveries {
+  last_24h: Record<'pending' | 'sent' | 'failed' | 'dead', number>;
+  problems: {
+    id: string;
+    created_at: string;
+    channel: TestResult['channel'];
+    event_kind: string;
+    status: 'failed' | 'dead';
+    attempts: number;
+    error_code: string | null;
+  }[];
+}
+
+/** Delivery overview (HA-4): counts of the last 24 hours and the newest problems, with retry. */
+function DeliveryOverview() {
+  const { t } = useTranslation('notifications');
+  const client = useQueryClient();
+  const key = ['notification-deliveries'];
+  const data = useQuery({
+    queryKey: key,
+    queryFn: () => api<Deliveries>('/notifications/deliveries'),
+    refetchInterval: 30_000,
+  });
+  const retry = useMutation({
+    mutationFn: (id: string) => api(`/notifications/deliveries/${id}/retry`, { method: 'POST' }),
+    onSettled: () => client.invalidateQueries({ queryKey: key }),
+  });
+  // Without the right to see the log (not the owner) nothing is shown.
+  if (data.error) return null;
+  if (!data.data) return null;
+  const { last_24h: counts, problems } = data.data;
+  return (
+    <section
+      aria-labelledby="delivery-title"
+      className="flex flex-col gap-2 border-t border-border pt-3"
+    >
+      <h3 id="delivery-title" className="font-medium">
+        {t('delivery.title')}
+      </h3>
+      <p className="text-sm text-muted">{t('delivery.hint')}</p>
+      <dl className="grid grid-cols-3 gap-3 text-sm">
+        <div>
+          <dt>{t('delivery.sent')}</dt>
+          <dd>{counts.sent}</dd>
+        </div>
+        <div>
+          <dt>{t('delivery.failed')}</dt>
+          <dd>{counts.failed + counts.dead}</dd>
+        </div>
+        <div>
+          <dt>{t('delivery.pending')}</dt>
+          <dd>{counts.pending}</dd>
+        </div>
+      </dl>
+      {problems.length === 0 && <p className="text-sm text-muted">{t('delivery.none')}</p>}
+      {retry.error && <p role="alert">{errorText(t, retry.error)}</p>}
+      {retry.isSuccess && <p role="status">{t('delivery.retried')}</p>}
+      <ul className="flex flex-col gap-2">
+        {problems.map((row) => (
+          <li
+            key={row.id}
+            className="flex flex-wrap items-center gap-3 rounded-control border border-border p-3"
+          >
+            <span className="min-w-0 flex-1 text-sm">
+              {t(`channel.${row.channel}`)} · {t(`delivery.kind.${row.event_kind}`)} ·{' '}
+              {t(`delivery.status.${row.status}`)}
+              {row.error_code && ` · ${t(`delivery.code.${row.error_code}`)}`} ·{' '}
+              {t('delivery.attempts', { count: row.attempts })}
+            </span>
+            <Button
+              variant="secondary"
+              disabled={retry.isPending}
+              onClick={() => retry.mutate(row.id)}
+            >
+              {t('delivery.retry')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Notifications() {
   const { t } = useTranslation('notifications');
   const state = useQuery({ queryKey, queryFn: () => api<State>('/notifications') });
@@ -333,6 +416,7 @@ function Notifications() {
       <p className="text-sm text-muted">{t('intro', { url: state.data.public_url })}</p>
       <Devices push={state.data.push} />
       <Form state={state.data} />
+      <DeliveryOverview />
     </>
   );
 }

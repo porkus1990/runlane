@@ -1,4 +1,4 @@
-import { RUNNER_LOST_AFTER_MS } from '@werkbank/runner-core';
+import { RUNNER_LOST_AFTER_MS } from '@runlane/runner-core';
 import { listBackups } from '../backup/files.ts';
 import type { AppContext } from '../context.ts';
 import { automationState } from '../runs/settings.ts';

@@ -24,9 +24,10 @@ export * from './entities/runner.ts';
 export * from './entities/secret.ts';
 export * from './entities/session.ts';
 export * from './entities/setting.ts';
+export * from './entities/sync.ts';
 export * from './entities/user.ts';
 
-/** Default port of the Werkbank server. */
+/** Default port of the Runlane server. */
 export const DEFAULT_PORT = 4317;
 export * from './costs.ts';
 export * from './entities/planning.ts';

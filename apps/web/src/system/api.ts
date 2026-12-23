@@ -20,6 +20,9 @@ export interface Diagnostics {
   };
   agents: { executor: string; online: number; busy: number; offline: number; login: string }[];
   runs24h: Record<string, number> | null;
+  tokens?: { unlimited: number; globalWrite: number; globalRunner?: number; expiringSoon: number };
+  notificationsFailed24h?: number;
+  membersWithoutAccess?: number;
   notices: string[];
 }
 

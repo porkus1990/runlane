@@ -65,7 +65,7 @@ function restore(root, directory, source, trialEnvironment) {
     [join(root, 'apps/server/src/main.ts'), 'restore', source, '--require-key'],
     {
       cwd: root,
-      env: { ...(trialEnvironment ?? process.env), WERKBANK_DATA: directory },
+      env: { ...(trialEnvironment ?? process.env), RUNLANE_DATA: directory },
       timeout: trialEnvironment ? 120_000 : undefined,
       stdio: 'inherit',
     },
@@ -79,8 +79,8 @@ export function checkSpace(path, minBytes, getSpace = statfsSync) {
 
 export async function stageUpdate(archive, key, target) {
   const location = dataDir();
-  if (!existsSync(join(location, 'werkbank.db')))
-    throw new Error('Select an existing installation with WERKBANK_DATA');
+  if (!['runlane.db', 'werkbank.db'].some((name) => existsSync(join(location, name))))
+    throw new Error('Select an existing installation with RUNLANE_DATA');
   const directory = realpathSync(location);
   const pinned = join(directory, trustedKey);
   if (!key && !existsSync(pinned))
@@ -131,15 +131,15 @@ export async function stageUpdate(archive, key, target) {
     if (next !== meta.version) throw new Error('Version differs from signed manifest');
     const node = runtimePath(candidate);
     if (
-      !existsSync(join(candidate, 'apps/runner/dist/werkbank-runner.mjs')) ||
+      !existsSync(join(candidate, 'apps/runner/dist/runlane-runner.mjs')) ||
       !existsSync(join(candidate, 'apps/web/dist/index.html'))
     )
       throw new Error('Incomplete release');
     const env = {
       PATH: process.env.PATH,
       SystemRoot: process.env.SystemRoot,
-      WERKBANK_MASTER_KEY: process.env.WERKBANK_MASTER_KEY,
-      WERKBANK_LOG_LEVEL: 'error',
+      RUNLANE_MASTER_KEY: process.env.RUNLANE_MASTER_KEY,
+      RUNLANE_LOG_LEVEL: 'error',
     };
     const protocol = execFileSync(
       node,
@@ -155,11 +155,11 @@ export async function stageUpdate(archive, key, target) {
     const proof = await rehearseTransfer(
       directory,
       join(directory, 'backups'),
-      process.env.WERKBANK_MASTER_KEY || null,
+      process.env.RUNLANE_MASTER_KEY || null,
     );
     trial = mkdtempSync(join(directory, 'solo-update-trial-'));
     const localKey = join(directory, 'master.key');
-    if (!env.WERKBANK_MASTER_KEY && existsSync(localKey))
+    if (!env.RUNLANE_MASTER_KEY && existsSync(localKey))
       copyFileSync(localKey, join(trial, 'master.key'));
     // Only the disposable copy is migrated, with no background services running.
     restore(candidate, trial, proof.snapshot, env);

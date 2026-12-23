@@ -92,7 +92,9 @@
       "tester": "Tests"
     },
     "noReview": "Aus",
-    "reviewCost": "Ein zusätzlicher Recherche-Lauf erhält Aufgabe und Ergebnisbericht. Dabei können Kosten entstehen."
+    "reviewCost": "Ein zusätzlicher Recherche-Lauf erhält Aufgabe und Ergebnisbericht. Dabei können Kosten entstehen.",
+    "projectLimit": "Obergrenze des Projekts: {{max}}",
+    "allowedHint": "Nur die vom Projekt erlaubten Werte stehen zur Wahl."
   },
   "schedule": {
     "title": "Zeitplan",
@@ -118,7 +120,14 @@
     "next": "Nächste Termine",
     "on": "Termin",
     "over": "Keine weiteren Termine.",
-    "ends": "endet am {{date}}"
+    "ends": "endet am {{date}}",
+    "overlap": "Bei Überschneidung",
+    "overlapSkip": "Termin auslassen (Standard)",
+    "overlapQueue": "Höchstens ein Lauf wartet zusätzlich",
+    "overlapAllow": "Trotzdem starten",
+    "maxOpen": "Höchstens offene Karten",
+    "maxOpenHint": "1 bis 20, Standard 3. Gilt für jede Regel.",
+    "leadOnly": "Zeitpläne sind in diesem Projekt der Leitung vorbehalten."
   },
   "depends": {
     "title": "Abhängigkeiten",
@@ -170,7 +179,8 @@
       "title": "Titel",
       "body": "Text",
       "state": "Status"
-    }
+    },
+    "schedule_skipped": "Termin ausgelassen: eine frühere Karte ist noch offen"
   },
   "quick": {
     "title": "Schnellaktionen",

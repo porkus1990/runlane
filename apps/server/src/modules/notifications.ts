@@ -2,6 +2,7 @@
  * Notification settings and the sending service (AP 3.5). Everything needs a browser session: a
  * token, least of all one an agent can reach, must not redirect notifications.
  */
+import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { actorOf } from '../auth/guard.ts';
@@ -24,6 +25,12 @@ import {
 } from '../notify/settings.ts';
 
 const config = { sessionOnly: true };
+
+/** The timer picks up due retries; a failed or stalled pass is simply repeated. */
+const DELIVERY_TICK_MS = 15_000;
+const DAY_MS = 86_400_000;
+/** Only the owner sees the delivery overview and may retry (it can resend messages). */
+const ownerConfig = { sessionOnly: true, ownerOnly: true };
 
 const notifiers = new WeakMap<AppContext, ReturnType<typeof createNotifier>>();
 
@@ -48,10 +55,22 @@ const subscribeSchema = z.object({
 
 const notifications: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
-  const notifier = createNotifier(ctx, (message) => app.log.warn(message));
+  const notifier = createNotifier(ctx, warnLog(app.log));
   notifiers.set(ctx, notifier);
+  let inflight: Promise<unknown> = Promise.resolve();
+  const pass = () => {
+    inflight = notifier.processDue().catch((err: unknown) => {
+      app.log.warn({ err }, 'Benachrichtigungen: Durchlauf fehlgeschlagen.');
+    });
+  };
+  const timer = setInterval(pass, DELIVERY_TICK_MS);
+  timer.unref();
+  // After a restart the rows left in the log are continued right away.
+  app.addHook('onReady', async () => pass());
   app.addHook('preClose', async () => {
+    clearInterval(timer);
     notifier.stop();
+    await inflight;
     await notifier.idle();
   });
 
@@ -194,6 +213,48 @@ const notifications: FastifyPluginAsync = async (app) => {
         action: 'notifications.device_removed',
         target: request.params.id,
         details: {},
+      });
+      return { ok: true };
+    },
+  );
+
+  /** Counts of the last 24 hours and the newest problems: fixed codes only, no content. */
+  app.get('/api/notifications/deliveries', { config: ownerConfig }, async () => {
+    const repo = ctx.repos.notificationDeliveries;
+    const counts = repo.countsSince(new Date(Date.now() - DAY_MS).toISOString());
+    return {
+      last_24h: counts,
+      problems: repo.recentProblems(10).map((row) => ({
+        id: row.id,
+        created_at: row.created_at,
+        channel: row.channel,
+        event_kind: row.event_kind,
+        status: row.status,
+        attempts: row.attempts,
+        error_code: row.last_error_code,
+      })),
+    };
+  });
+
+  app.post<{ Params: { id: string } }>(
+    '/api/notifications/deliveries/:id/retry',
+    { config: { ...ownerConfig, rateLimit: { max: 20, timeWindow: '1 minute' } } },
+    async (request) => {
+      const row = ctx.repos.notificationDeliveries.get(request.params.id);
+      if (!row) throw notFound();
+      if (row.status !== 'dead' && row.status !== 'failed') {
+        throw new AppError(
+          409,
+          'notifications.not_retryable',
+          'Nur nicht zugestellte Nachrichten lassen sich erneut versuchen.',
+        );
+      }
+      notifier.retry(row.id);
+      ctx.repos.auditLog.create({
+        actor: actorOf(request),
+        action: 'notification.retried',
+        target: row.id,
+        details: { channel: row.channel, event_kind: row.event_kind },
       });
       return { ok: true };
     },

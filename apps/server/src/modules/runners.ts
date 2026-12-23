@@ -1,15 +1,25 @@
 /** Runner connections (PLAN 6.1) and the list of registered runners. */
 import { constants } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
-import { createRepositories } from '@werkbank/db';
+import { createRepositories } from '@runlane/db';
+import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
-import { RUNNER_WS_PATH } from '@werkbank/runner-core';
-import { RUNNER_VERSION } from '@werkbank/runner-core/version';
-import { idSchema } from '@werkbank/shared';
+import { RUNNER_WS_PATH } from '@runlane/runner-core';
+import { RUNNER_VERSION } from '@runlane/runner-core/version';
+import { idSchema, publicApiTokenSchema } from '@runlane/shared';
 import { z } from 'zod';
+import { actorOf } from '../auth/guard.ts';
 import { AppError, notFound, parse } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { socketConnection } from '../runners/socket.ts';
+import { isWorkerToken, issueWorkerToken } from '../runners/worker-token.ts';
+import { runLimits } from '../runs/limits.ts';
+
+const workerTokenSchema = z
+  .object({ run_id: idSchema.optional(), project_id: idSchema.optional() })
+  .refine((body) => body.run_id !== undefined || body.project_id !== undefined, {
+    message: 'run_id oder project_id fehlt.',
+  });
 
 const DOWNLOAD = '/api/runners/download';
 const SETUP = '/api/runners/setup';
@@ -101,7 +111,7 @@ const runners: FastifyPluginAsync = async (app) => {
     if (!artifact) throw notFound();
     return reply
       .header('Cache-Control', 'no-store')
-      .header('Content-Disposition', 'attachment; filename="werkbank-runner.mjs"')
+      .header('Content-Disposition', 'attachment; filename="runlane-runner.mjs"')
       .header('Content-Length', artifact.size)
       .type('application/octet-stream')
       .send(artifact.file.createReadStream());
@@ -131,6 +141,54 @@ const runners: FastifyPluginAsync = async (app) => {
     return reply.status(204).send();
   });
 
+  // One-time worker token (HW-1): bound to a project and, with `run_id`, to exactly that run.
+  app.post('/api/runners/worker-tokens', async (request, reply) => {
+    const { repos } = app.ctx;
+    const input = parse(workerTokenSchema, request.body);
+    // A worker token cannot mint further tokens.
+    if (request.auth?.kind === 'token' && isWorkerToken(request.auth.token)) {
+      throw new AppError(403, 'auth.forbidden', 'Keine Berechtigung.');
+    }
+    const run = input.run_id ? repos.runs.get(input.run_id) : undefined;
+    if (input.run_id && !run) throw notFound();
+    const card = run ? repos.cards.get(run.card_id) : undefined;
+    const projectId = card?.project_id ?? input.project_id!;
+    if (input.project_id && card && input.project_id !== card.project_id) throw notFound();
+    const project = repos.projects.get(projectId);
+    if (!project) throw notFound();
+    // A project-bound token only reaches its own project.
+    if (request.auth?.kind === 'token' && request.auth.token.project_id) {
+      if (request.auth.token.project_id !== project.id) {
+        throw new AppError(403, 'auth.forbidden', 'Keine Projektberechtigung.');
+      }
+    }
+    if (run && run.status !== 'queued') {
+      throw new AppError(
+        409,
+        'runners.worker_run_not_queued',
+        'Der Lauf wartet nicht mehr auf einen Runner.',
+      );
+    }
+    const maxRuntimeMin = run && card ? runLimits(app.ctx, card, project).max_runtime_min : null;
+    const { token, secret } = issueWorkerToken(app.ctx, {
+      projectId: project.id,
+      runId: run?.id ?? null,
+      maxRuntimeMin,
+    });
+    // Binding and expiry are recorded; the token value never is.
+    repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'runner.worker_token_issued',
+      target: token.id,
+      details: { project_id: project.id, run_id: run?.id ?? null, expires_at: token.expires_at },
+    });
+    return reply.status(201).send({
+      token: publicApiTokenSchema.parse(token),
+      secret,
+      expires_at: token.expires_at,
+    });
+  });
+
   app.get(
     RUNNER_WS_PATH,
     {
@@ -156,13 +214,16 @@ const runners: FastifyPluginAsync = async (app) => {
     },
     (socket, request) => {
       if (request.auth?.kind !== 'token') return socket.close(1008);
-      const release = app.ctx.live.watch(request.auth, app.ctx, () => socket.close(1008));
+      // A worker token may expire while its run is going; the hub ends it with the run (HW-1).
+      const release = app.ctx.live.watch(request.auth, app.ctx, () => socket.close(1008), {
+        ignoreExpiry: isWorkerToken(request.auth.token),
+      });
       socket.once('close', release);
       hub.accept(socketConnection(socket), { kind: 'remote', token: request.auth.token });
     },
   );
 
-  app.addHook('onReady', async () => hub.start({ log: (message) => app.log.warn(message) }));
+  app.addHook('onReady', async () => hub.start({ log: warnLog(app.log) }));
   app.addHook('preClose', async () => hub.close());
 };
 

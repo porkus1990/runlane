@@ -1,7 +1,8 @@
 /** API of the import assistant (PLAN 10.1) and its place between the runners and the run service. */
+import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { parse } from '../errors.ts';
 import {
@@ -56,7 +57,7 @@ type Id = { Params: { id: string } };
 const imports: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const service = importService(ctx);
-  service.log = (message) => app.log.warn(message);
+  service.log = warnLog(app.log);
   runnerHub(ctx).wrapDispatcher((runs) => withImports(service, runs));
 
   app.get('/api/import/repos', async (request) => {

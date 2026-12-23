@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { openApprovalsQuery, useLiveApprovals } from '../../approvals/api.ts';
+import { APPROVAL_LIMIT, openApprovalsQuery, useLiveApprovals } from '../../approvals/api.ts';
 import type { ProjectSummary } from '../../board/types.ts';
 import { attention, lane, overviewQuery, type WorkCard } from '../../board/workspace.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { formatDateTime, formatNumber } from '../../i18n/format.ts';
 import { Glyph, AgentIcon } from '../Glyph.tsx';
+import { LimitNotice } from '../LimitNotice.tsx';
 import { api, errorText } from '../../lib/api.ts';
 import { useAutomation, useLiveRuns, type RunSummary, type CardRef } from '../../runs/api.ts';
 import { formatCost, isWorking } from '../../runs/format.ts';
@@ -21,7 +22,7 @@ export const active = {
     let offset: number | null = 0;
     do {
       const data: { runs: Entry[]; next?: number | null } = await api(
-        '/runs?limit=500&status=queued&status=running&status=claimed&status=preparing&status=needs_input&status=awaiting_approval&view=active&offset=' +
+        '/runs?limit=200&status=queued&status=running&status=claimed&status=preparing&status=needs_input&status=awaiting_approval&view=active&offset=' +
           offset,
         { signal },
       );
@@ -127,6 +128,10 @@ export function Overview({
           {errorText(t, failure)}
         </p>
       )}
+      <LimitNotice
+        count={approvals.data?.length ?? 0}
+        show={(approvals.data?.length ?? 0) >= APPROVAL_LIMIT}
+      />
       {!failure && !visible.length && (
         <p className="empty">
           <Glyph name="CheckCheck" />

@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/plugin-sdk",
+  "name": "@runlane/plugin-sdk",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0",
-    "@werkbank/shared": "workspace:*",
+    "@runlane/shared": "workspace:*",
+    "@runlane/sync-sdk": "workspace:*",
     "semver": "^7.7.0",
     "zod": "^4.6.7"
   },

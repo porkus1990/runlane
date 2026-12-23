@@ -6,17 +6,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { createGateway } from '@werkbank/mcp-gateway';
+import { createGateway } from '@runlane/mcp-gateway';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 import { pluginRuntime } from './runtime.ts';
 
 const template = fileURLToPath(new URL('../../../../plugins/_template', import.meta.url));
-const tmp = mkdtempSync(join(tmpdir(), 'werkbank-plugins-'));
+const tmp = mkdtempSync(join(tmpdir(), 'runlane-plugins-'));
 let app: FastifyInstance;
 let cookies: Record<string, string>;
 
 beforeAll(async () => {
-  app = await createTestApp({ WERKBANK_DATA: join(tmp, 'data') });
+  app = await createTestApp({ RUNLANE_DATA: join(tmp, 'data') });
   cookies = await loginOwner(app);
 });
 afterAll(async () => {
@@ -30,7 +30,7 @@ const call = (method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) 
 function copyTemplate(name: string, patch: Record<string, unknown> = {}): string {
   const dir = join(tmp, name);
   cpSync(template, dir, { recursive: true, filter: (f) => !f.endsWith('node_modules') });
-  const file = join(dir, 'werkbank.plugin.json');
+  const file = join(dir, 'runlane.plugin.json');
   const manifest = JSON.parse(readFileSync(file, 'utf8')) as object;
   writeFileSync(file, JSON.stringify({ ...manifest, id: name, ...patch }));
   return dir;
@@ -50,7 +50,10 @@ describe('plugin API', () => {
   });
 
   test('shows tools and permissions, installs disabled, enables only what was confirmed', async () => {
-    const location = copyTemplate('demo', { permissions: ['network:example.org'] });
+    const location = copyTemplate('demo', {
+      permissions: ['network:example.org'],
+      sync: undefined,
+    });
     const origin = { source: 'local-path', location };
 
     const preview = (await call('POST', '/api/plugins/preview', origin)).json().plugin;
@@ -79,7 +82,7 @@ describe('plugin API', () => {
     expect((await call('GET', '/api/plugins/demo/ui/0')).json().html).toContain('Hallo aus dem');
 
     // Any change of the manifest switches the plugin off until it is confirmed again.
-    const file = join(location, 'werkbank.plugin.json');
+    const file = join(location, 'runlane.plugin.json');
     writeFileSync(file, `${readFileSync(file, 'utf8')}\n`);
     expect((await call('GET', '/api/plugins')).json().plugins[0].problem.code).toBe('changed');
     expect((await call('GET', '/api/plugins/demo/ui/0')).statusCode).toBe(404);

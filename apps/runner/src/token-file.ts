@@ -16,5 +16,5 @@ export function takeTokenFile(argv: string[], env: Record<string, string | undef
   }
   if (!token) throw new Error(`Token-Datei ist leer: ${path}`);
   argv.splice(at, inline ? 1 : 2);
-  env.WERKBANK_RUNNER_TOKEN = token;
+  env.RUNLANE_RUNNER_TOKEN = token;
 }

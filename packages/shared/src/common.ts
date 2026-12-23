@@ -14,8 +14,8 @@ export const baseShape = {
   updated_at: timestampSchema,
 };
 
-/** `user:<id>`, `agent:<run id or profile>` or `system`. */
-export const actorSchema = z.string().regex(/^(system|(user|agent|token):.+)$/);
+/** `user:<id>`, `agent:<run id or profile>`, `token:<id>`, `sync:<link id>` (generic sync, SY-3a) or `system`. */
+export const actorSchema = z.string().regex(/^(system|(user|agent|token|sync):.+)$/);
 export type Actor = z.infer<typeof actorSchema>;
 
 export const APPROVAL_LEVELS = ['none', 'external', 'plan', 'every_step'] as const;

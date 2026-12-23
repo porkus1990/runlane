@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ModelReport } from '../components/ModelReport.tsx';
-import { CARD_KINDS } from '@werkbank/shared';
+import { CARD_KINDS } from '@runlane/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { defineSection } from '../app/section.ts';

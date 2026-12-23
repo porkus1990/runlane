@@ -45,7 +45,8 @@ function Setup() {
             name="password"
             type="password"
             autoComplete="new-password"
-            minLength={10}
+            minLength={12}
+            maxLength={256}
             required
           />
           {setup.error && (

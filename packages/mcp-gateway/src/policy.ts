@@ -1,5 +1,5 @@
 /** Effect and approval of a tool call (PLAN 7.4, 9.2). */
-import type { ApprovalLevel, ToolEffect } from '@werkbank/shared';
+import type { ApprovalLevel, ToolEffect } from '@runlane/shared';
 
 export interface ToolInfo {
   /** `<plugin>.<tool>`, as written on cards. */

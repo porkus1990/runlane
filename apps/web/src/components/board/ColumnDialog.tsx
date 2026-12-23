@@ -7,7 +7,7 @@ import {
   type Column,
   type ColumnRole,
   type ColumnTrigger,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useColumnChange, type ColumnChange } from '../../board/api.ts';

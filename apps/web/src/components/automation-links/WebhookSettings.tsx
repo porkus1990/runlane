@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import type { ProjectSummary } from '../../board/types.ts';
 import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';

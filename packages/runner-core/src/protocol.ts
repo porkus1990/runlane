@@ -5,10 +5,11 @@
 import { z } from 'zod';
 import {
   idSchema,
+  runEpochSchema,
   runnerCapabilitiesSchema,
   runnerToServerSchema,
   serverToRunnerSchema,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import {
   terminalControlMessageSchema,
   terminalOutputMessageSchema,
@@ -19,6 +20,7 @@ import {
 export const workspaceMessageSchema = z.object({
   type: z.literal('workspace'),
   run_id: idSchema,
+  epoch: runEpochSchema.optional(),
   workdir: z.string(),
   branch: z.string().nullable(),
 });
@@ -28,6 +30,17 @@ export const ackMessageSchema = z.object({
   type: z.literal('ack'),
   run_id: idSchema,
   ref: z.union([z.number().int().nonnegative(), z.enum(['workspace', 'finished'])]),
+});
+
+/**
+ * The server no longer accepts reports of this run from this runner (its epoch is outdated, HL-2).
+ * The runner stops the agent and keeps the work locally. Older runners get `cancel` instead.
+ */
+export const staleEpochMessageSchema = z.object({
+  type: z.literal('stale_epoch'),
+  run_id: idSchema,
+  /** The epoch the server currently holds for the run. */
+  epoch: runEpochSchema,
 });
 
 /** A git repository below the projects root of a runner (import of local folders). */
@@ -98,6 +111,7 @@ export const wireToRunnerSchema = z.union([
   terminalControlMessageSchema,
   scanMessageSchema,
   z.object({ type: z.literal('example'), request_id: z.uuid() }),
+  staleEpochMessageSchema,
 ]);
 export type WireToRunner = z.infer<typeof wireToRunnerSchema>;
 
@@ -108,5 +122,7 @@ export const RUNNER_WS_PATH = '/api/runners/ws';
 /** A runner that is silent this long is lost (PLAN 5.6). */
 export const RUNNER_LOST_AFTER_MS = 90_000;
 export const HEARTBEAT_INTERVAL_MS = 15_000;
+/** A runner that lost the server for this long ends its agents itself (HL-2): lease window + 30 s. */
+export const RUNNER_SELF_FENCE_AFTER_MS = RUNNER_LOST_AFTER_MS + 30_000;
 /** Largest WebSocket message either side accepts. */
 export const MAX_MESSAGE_BYTES = 8 * 1024 * 1024;

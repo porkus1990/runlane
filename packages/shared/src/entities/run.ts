@@ -12,6 +12,8 @@ export const runUsageSchema = z.object({
   cache_read_tokens: z.number().int().nonnegative().optional(),
   cache_write_tokens: z.number().int().nonnegative().optional(),
   cost_usd: z.number().nonnegative().optional(),
+  /** Agent turns so far (HL-4); only reported by executors that know it. */
+  turns: z.number().int().nonnegative().optional(),
   duration_ms: z.number().int().nonnegative().optional(),
 });
 export type RunUsage = z.infer<typeof runUsageSchema>;
@@ -56,5 +58,9 @@ export const runSchema = z.object({
   /** E.g. the Claude session id, used to resume. */
   session_ref: z.string().nullable(),
   parent_run_id: idSchema.nullable(),
+  /** Fencing epoch (HL-2); older rows and fixtures have none. */
+  epoch: z.number().int().nonnegative().optional(),
+  /** Earliest start of a queued run (backoff of an automatic retry, HL-7). */
+  not_before: z.string().nullable().optional(),
 });
 export type Run = z.infer<typeof runSchema>;

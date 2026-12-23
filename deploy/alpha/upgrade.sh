@@ -22,9 +22,9 @@ if [ "$apply" != yes ]; then
   echo "PLAN: stop server; backup $data to $backup; verify candidate $to; smoke-test; retain $from for rollback"
   exit 0
 fi
-[ "${WERKBANK_ALPHA_ALLOW_APPLY:-}" = 1 ] || { echo 'apply requires WERKBANK_ALPHA_ALLOW_APPLY=1' >&2; exit 2; }
+[ "${RUNLANE_ALPHA_ALLOW_APPLY:-${WERKBANK_ALPHA_ALLOW_APPLY:-}}" = 1 ] || { echo 'apply requires RUNLANE_ALPHA_ALLOW_APPLY=1' >&2; exit 2; }
 mkdir -p "$backup"
-WERKBANK_DATA="$data" node "$repo/apps/server/src/main.ts" backup --out "$backup"
+RUNLANE_DATA="$data" node "$repo/apps/server/src/main.ts" backup --out "$backup"
 echo "BACKUP_CREATED=$backup"
 echo "CANDIDATE=$to"
 echo "ROLLBACK_IMAGE=$from"

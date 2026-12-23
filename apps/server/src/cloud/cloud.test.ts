@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import type { Column, Run } from '@werkbank/shared';
+import type { Column, Run } from '@runlane/shared';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 import { cloudRunner, parseReport } from './runner.ts';
 
@@ -20,6 +20,10 @@ function fakeGithub() {
     status: 'queued',
     conclusion: null as string | null,
     workflow: true,
+    /** Only the file of the Werkbank era exists (installed before the rename). */
+    legacyWorkflow: false,
+    /** Marker line the workflow prints. */
+    marker: 'RUNLANE_RESULT',
     protected: false,
     ahead: 1,
     calls: [] as { method: string; path: string; body: Record<string, unknown> | null }[],
@@ -35,8 +39,15 @@ function fakeGithub() {
       body: init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null,
     });
     const json = (data: unknown, status = 200) => Response.json(data as object, { status });
+    if (path === '/actions/workflows/runlane.yml') {
+      return state.workflow && !state.legacyWorkflow
+        ? json({})
+        : json({ message: 'Not Found' }, 404);
+    }
     if (path === '/actions/workflows/werkbank.yml') {
-      return state.workflow ? json({}) : json({ message: 'Not Found' }, 404);
+      return state.workflow && state.legacyWorkflow
+        ? json({})
+        : json({ message: 'Not Found' }, 404);
     }
     if (path.startsWith('/rules/branches/')) return json([]);
     if (path.startsWith('/branches/')) return json({ protected: state.protected });
@@ -52,7 +63,7 @@ function fakeGithub() {
     }
     if (path === '/actions/jobs/5/logs') {
       const encoded = Buffer.from(JSON.stringify(report)).toString('base64');
-      return new Response(`2026 echo "WERKBANK_RESULT:$(jq)"\n2026 WERKBANK_RESULT:${encoded}\n`);
+      return new Response(`2026 echo "${state.marker}:$(jq)"\n2026 ${state.marker}:${encoded}\n`);
     }
     if (path === '/actions/runs/77/cancel') return json({}, 202);
     if (path.startsWith('/compare/')) {
@@ -65,7 +76,7 @@ function fakeGithub() {
           html_url: 'https://github.com/octo/demo/pull/3',
           state: 'open',
           title: 't',
-          head: { ref: 'werkbank/demo-1', sha: 'abc' },
+          head: { ref: 'runlane/demo-1', sha: 'abc' },
           base: { ref: 'main' },
         },
         201,
@@ -133,7 +144,8 @@ describe('cloud-github', () => {
     expect(dispatch!.body).toMatchObject({ ref: 'main', return_run_details: true });
     const inputs = dispatch!.body!.inputs as Record<string, string>;
     expect(inputs).toMatchObject({ run_id: run(id).id, base: 'main', max_budget_usd: '5' });
-    expect(inputs.branch).toMatch(/^werkbank\/demo-1/);
+    expect(inputs.branch).toMatch(/^runlane\/demo-1/);
+    expect(dispatch!.path).toContain('/workflows/runlane.yml/');
     // Card text travels unchanged as data.
     expect(inputs.prompt).toContain('"$(rm -rf /)"');
     expect(JSON.stringify(dispatch!.body)).not.toContain('github_pat_');
@@ -193,8 +205,22 @@ describe('cloud-github', () => {
     github.state.workflow = false;
     const id = await startCard();
     await until(() => run(id).status === 'failed');
-    expect(run(id).exit_reason).toContain('.github/workflows/werkbank.yml');
+    expect(run(id).exit_reason).toContain('.github/workflows/runlane.yml');
     expect(calls('/dispatches')).toHaveLength(0);
+  });
+
+  test('a workflow installed before the rename still runs, on a werkbank/ branch', async () => {
+    github.state.legacyWorkflow = true;
+    github.state.marker = 'WERKBANK_RESULT';
+    const id = await startCard();
+    await until(() => run(id).workdir === RUN_URL);
+    const [dispatch] = calls('/dispatches');
+    expect(dispatch!.path).toContain('/workflows/werkbank.yml/');
+    expect((dispatch!.body!.inputs as Record<string, string>).branch).toMatch(/^werkbank\/demo-1/);
+    github.state.status = 'completed';
+    github.state.conclusion = 'success';
+    await until(() => run(id).status === 'succeeded');
+    expect(run(id).result?.summary).toBe('Fertig.');
   });
 
   test('a default runner for local work does not block the cloud', async () => {
@@ -236,7 +262,7 @@ describe('cloud-github', () => {
 });
 
 describe('workflow template', () => {
-  const source = readFileSync(new URL('werkbank.yml', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('runlane.yml', import.meta.url), 'utf8');
   /** The `run:` blocks, i.e. everything a shell executes. */
   const scripts = [...source.matchAll(/^( +)run: \|\n((?:(?:\1 {2}.*)?\n)+)/gm)].map((m) => m[2]!);
 

@@ -49,5 +49,28 @@
     "label": "Model data class",
     "standard": "Standard",
     "restricted": "Limited to models declared by embedded runners"
+  },
+  "budget": "Budget and limits",
+  "budgetHint": "Apply to all runs of the project. Empty: no limit. Agent CLIs that report no cost (Codex, Gemini) are only held by the time limit.",
+  "dailyBudget": "Project daily budget (USD)",
+  "maxCost": "Cost limit per run (USD)",
+  "maxTurns": "Turn limit per run",
+  "maxTokens": "Token limit per run",
+  "saveBudget": "Save budget",
+  "limits": {
+    "button": "Limits",
+    "title": "Limits for developers",
+    "hint": "Developers may change cost, runtime, executor, models, tools, runners and schedules of cards only within these limits. Leads and owners are not bound. Empty: no additional limit.",
+    "maxCost": "Highest cost limit per card (USD)",
+    "maxRuntime": "Highest runtime per card (minutes)",
+    "allowed_executors": "Allowed executors",
+    "allowed_models": "Allowed models",
+    "allowed_tools": "Allowed tools",
+    "allowed_runner_labels": "Allowed runner labels",
+    "listHint": "Separate with commas. Empty: everything allowed.",
+    "allowSchedule": "Developers may set schedules",
+    "save": "Save limits",
+    "fourEyes": "Four eyes: whoever started a run may not approve its actions or merge its result",
+    "fourEyesHelp": "Applies to the owner too. If the project has no second authorised person, self-approval is possible and is recorded in the audit log."
   }
 }

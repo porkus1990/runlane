@@ -136,7 +136,7 @@ try {
   const reviewCard = examples.find((task) => task.key === 'review');
   const prepareCard = examples.find((task) => task.key === 'fix');
   const googlePlugins = ['gmail', 'google-calendar'].map((id) =>
-    JSON.parse(fs.readFileSync(resolve('plugins', id, 'werkbank.plugin.json'), 'utf8')),
+    JSON.parse(fs.readFileSync(resolve('plugins', id, 'runlane.plugin.json'), 'utf8')),
   );
   const googleScopes = [
     ...new Set(

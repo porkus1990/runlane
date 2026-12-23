@@ -1,0 +1,50 @@
+name: Real services (nightly, opt-in)
+
+# Tests named *.real.test.ts talk to real services and cost a few cents (HT-4). They run only on a
+# schedule or by hand, NEVER on pull_request, and only when the maintainer has set the repository
+# variable RUN_REAL_SERVICE_TESTS to 'true' and stored the test account secrets. Without the
+# variable the job shows as "skipped". Secrets cannot be checked in `if:`, hence the variable.
+on:
+  schedule:
+    - cron: '43 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real:
+    if: ${{ vars.RUN_REAL_SERVICE_TESTS == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install the claude CLI (version from the repository variable RUNLANE_CLAUDE_CLI_VERSION)
+        env:
+          CLI_VERSION: ${{ vars.RUNLANE_CLAUDE_CLI_VERSION }}
+        run: |
+          test -n "$CLI_VERSION" || { echo "Repository variable RUNLANE_CLAUDE_CLI_VERSION is not set."; exit 1; }
+          npm install -g "@anthropic-ai/claude-code@${CLI_VERSION}"
+      - name: Real service tests
+        # Secrets only here, only as environment variables of this step; the tests never print them.
+        env:
+          RUNLANE_REAL_CLAUDE: '1'
+          ANTHROPIC_API_KEY: ${{ secrets.RUNLANE_TEST_ANTHROPIC_KEY }}
+        run: |
+          mkdir -p real-services
+          pnpm exec vitest run real --reporter=default --reporter=json --outputFile.json=real-services/result.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: real-services-result
+          path: real-services/
+          if-no-files-found: warn
+          retention-days: 14

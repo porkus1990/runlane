@@ -2,7 +2,7 @@
  * Shapes of the project import (PLAN 10.1). The web app has its own copy until they move to
  * `packages/shared` (docs/handoff/4.2.md).
  */
-import type { ColumnRole, ImportProposal } from '@werkbank/shared';
+import type { ColumnRole, ImportProposal } from '@runlane/shared';
 
 export interface ImportRepo {
   /** `github:owner/name` or `local:<runner>:<path>`, lower case for GitHub. */

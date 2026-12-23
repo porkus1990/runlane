@@ -19,14 +19,22 @@
     "github_app_installation": "Prüfe die GitHub-App-Installation und ihren privaten Schlüssel.",
     "github_app_grant": "Der GitHub-App-Zugang für diesen Lauf ist nicht mehr verfügbar.",
     "runner_lost": "Der Runner war nicht mehr erreichbar.",
+    "rate_limited": "Der Anbieter hat die Anfragen gedrosselt.",
+    "network_error": "Ein Netzwerkfehler ist aufgetreten.",
     "runner_stopped": "Der Runner wurde beendet.",
-    "budget_exceeded": "Die Kostengrenze wurde erreicht.",
+    "budget_exceeded": "Ein Kosten- oder Tagesbudget wurde überschritten; der Lauf wurde gestoppt.",
     "timed_out": "Das Zeitlimit wurde erreicht.",
     "prepare_failed": "Die Vorbereitung ist gescheitert.",
     "executor_error": "Der Ausführer hat einen Fehler gemeldet.",
     "secret_unavailable": "Das Zugangsgeheimnis des Repos fehlt.",
     "not_completed": "Der Agent hat die Aufgabe nicht erledigt.",
-    "external_unknown": "Ergebnis der externen Aktion unklar. Prüfe den Vorgang beim Anbieter."
+    "external_unknown": "Ergebnis der externen Aktion unklar. Prüfe den Vorgang beim Anbieter.",
+    "tokens_exceeded": "Das Token-Limit des Laufs wurde überschritten.",
+    "turns_exceeded": "Das Schrittlimit des Laufs wurde überschritten.",
+    "parked_expired": "Der Lauf hat zu lange auf eine Antwort oder Entscheidung gewartet und wurde beendet.",
+    "runner_disk_low": "Auf dem Runner ist zu wenig Platz; der Lauf wurde nicht gestartet.",
+    "cancel_pending": "Der Abbruch ist noch nicht bestätigt: Der Agent-Prozess läuft noch.",
+    "cancel_failed": "Der Agent-Prozess ließ sich nicht beenden; der Arbeitsordner bleibt gesperrt. Prozess auf dem Runner von Hand beenden."
   },
   "list": {
     "title": "Läufe",
@@ -133,6 +141,7 @@
   },
   "approvalHint": "Der Agent wartet auf eine Freigabe.",
   "paused": "Die Automatik ist pausiert (Einstellungen).",
+  "retryAt": "Neuer Versuch ab {{time}}.",
   "budgetExhausted": "Das Tagesbudget ist verbraucht.",
   "errors": {
     "active": "Für diese Karte läuft schon ein Lauf.",

@@ -32,27 +32,27 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: node deploy/alpha/release-check.mjs --self-test
       - name: Package locally and verify hashes
-        run: deploy/alpha/package.sh "$RUNNER_TEMP/werkbank-alpha"
+        run: deploy/alpha/package.sh "$RUNNER_TEMP/runlane-alpha"
       - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
         with:
-          file: ${{ runner.temp }}/werkbank-alpha/werkbank-image.tar
+          file: ${{ runner.temp }}/runlane-alpha/runlane-image.tar
           format: spdx-json
-          output-file: ${{ runner.temp }}/werkbank-alpha/image.spdx.json
+          output-file: ${{ runner.temp }}/runlane-alpha/image.spdx.json
           upload-artifact: false
           upload-release-assets: false
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          input: ${{ runner.temp }}/werkbank-alpha/werkbank-image.tar
+          input: ${{ runner.temp }}/runlane-alpha/runlane-image.tar
           scanners: vuln,secret
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
-          subject-path: ${{ runner.temp }}/werkbank-alpha/*
+          subject-path: ${{ runner.temp }}/runlane-alpha/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: werkbank-alpha-${{ github.sha }}
-          path: ${{ runner.temp }}/werkbank-alpha/
+          name: runlane-alpha-${{ github.sha }}
+          path: ${{ runner.temp }}/runlane-alpha/
           if-no-files-found: error
           retention-days: 7

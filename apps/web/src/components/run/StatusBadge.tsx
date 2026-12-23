@@ -1,4 +1,4 @@
-import type { RunStatus } from '@werkbank/shared';
+import type { RunStatus } from '@runlane/shared';
 import { useTranslation } from 'react-i18next';
 import { isWorking, STATUS_STYLES } from '../../runs/format.ts';
 

@@ -1,4 +1,4 @@
-import type { RunStatus, RunUsage } from '@werkbank/shared';
+import type { RunStatus, RunUsage } from '@runlane/shared';
 
 export const STATUS_STYLES: Record<RunStatus, string> = {
   queued: 'text-muted',

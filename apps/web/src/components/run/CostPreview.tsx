@@ -1,4 +1,4 @@
-import { USD_MICROS, type CostPreview } from '@werkbank/shared';
+import { USD_MICROS, type CostPreview } from '@runlane/shared';
 import { useTranslation } from 'react-i18next';
 import { formatCost } from '../../runs/format.ts';
 

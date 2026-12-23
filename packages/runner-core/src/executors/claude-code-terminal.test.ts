@@ -7,7 +7,7 @@ import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { runEventDataSchema, type RunEventData } from '@werkbank/shared';
+import { runEventDataSchema, type RunEventData } from '@runlane/shared';
 import { onPath } from '../capabilities.ts';
 import { displayFrom, type RunContext } from '../executor.ts';
 import { quote, tmuxHost, type TerminalHost } from '../terminal/hosts.ts';
@@ -46,7 +46,7 @@ if (scenario === 'untrusted') {
   hook('UserPromptSubmit', { prompt: args.at(-1) });
   const bash = (id, command) => hook('PreToolUse', { tool_name: 'Bash', tool_use_id: id, tool_input: { command } });
   bash('t1', 'git push');
-  bash('t2', 'echo ' + (process.env.WERKBANK_MASTER_KEY ?? 'clean'));
+  bash('t2', 'echo ' + (process.env.RUNLANE_MASTER_KEY ?? 'clean'));
   hook('PostToolUse', { tool_name: 'Bash', tool_use_id: 't2', tool_response: { stdout: 'clean' } });
   const decision = hook('PermissionRequest', { tool_name: 'Write', tool_input: {} });
   if (scenario === 'args') {

@@ -20,5 +20,5 @@
   "templateRepoHint": "owner/name",
   "path": "Location on the runner",
   "pathHint": "Under the runner's projects_root. Leave blank to use the project name.",
-  "hooksHint": "Set project folders and post-run scripts on each runner in ~/.config/werkbank/hooks.json (or WERKBANK_HOOKS_FILE). The server cannot set them."
+  "hooksHint": "Set project folders and post-run scripts on each runner in ~/.config/runlane/hooks.json (or RUNLANE_HOOKS_FILE). The server cannot set them."
 }

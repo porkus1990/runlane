@@ -10,7 +10,7 @@ import { catalogProblems } from './src/i18n/catalog.ts';
 const envFile = fileURLToPath(new URL('../../.env', import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
-const api = `http://127.0.0.1:${process.env['WERKBANK_PORT'] ?? 4317}`;
+const api = `http://127.0.0.1:${process.env['RUNLANE_PORT'] ?? process.env['WERKBANK_PORT'] ?? 4317}`;
 
 // The production catalogs are immutable for the life of a build. Determine
 // language availability once here, keeping the runtime check for HMR and tests.

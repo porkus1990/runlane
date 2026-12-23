@@ -1,5 +1,5 @@
 /** Turns the output of a CLI into normalised run events, following the rules of its template. */
-import type { RunEventData, RunUsage } from '@werkbank/shared';
+import type { RunEventData, RunUsage } from '@runlane/shared';
 import type { CliTemplate, Rule } from './template.ts';
 
 type Match = Record<string, unknown>;

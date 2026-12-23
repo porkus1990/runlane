@@ -1,6 +1,6 @@
 /** Demo workspace for development and manual testing. No user: the owner is created at first start. */
 import { generateKeyBetween } from 'fractional-indexing';
-import { DEFAULT_COLUMNS, DEFAULT_SETTINGS } from '@werkbank/shared';
+import { DEFAULT_COLUMNS, DEFAULT_SETTINGS } from '@runlane/shared';
 import type { DatabaseHandle } from './database.ts';
 import { createRepositories } from './repositories/index.ts';
 

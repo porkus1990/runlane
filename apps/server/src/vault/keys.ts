@@ -1,5 +1,5 @@
 /**
- * Master key handling (PLAN 8.4). The key comes from `WERKBANK_MASTER_KEY` or from
+ * Master key handling (PLAN 8.4). The key comes from `RUNLANE_MASTER_KEY` or from
  * `<data>/master.key`, one `<version>:<base64>` line per key. Outside of a rotation the file holds
  * exactly one key. The environment variable holds a single key, whatever the version of a secret.
  */
@@ -72,14 +72,14 @@ export interface KeySourceOptions {
 
 export function openKeySource({ envKey, dataDir, hasSecrets, warn }: KeySourceOptions): KeySource {
   if (envKey !== null) {
-    const key = parseKey(envKey, 'WERKBANK_MASTER_KEY');
+    const key = parseKey(envKey, 'RUNLANE_MASTER_KEY');
     return { kind: 'env', keys: () => [key] };
   }
   const path = keyFilePath(dataDir);
   if (!existsSync(path)) {
     if (hasSecrets) {
       throw new Error(
-        `Die Datenbank enthält verschlüsselte Geheimnisse, aber weder WERKBANK_MASTER_KEY noch ${path} ` +
+        `Die Datenbank enthält verschlüsselte Geheimnisse, aber weder RUNLANE_MASTER_KEY noch ${path} ` +
           'ist vorhanden. Schlüssel wiederherstellen.',
       );
     }

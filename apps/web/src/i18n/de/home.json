@@ -64,7 +64,8 @@
     "task": "+ Neue Aufgabe",
     "project": "Projekt",
     "noTarget": "Es gibt keine offene Spalte ohne automatischen Start.",
-    "add": "In „{{name}}“ anlegen"
+    "add": "In „{{name}}“ anlegen",
+    "loadedRuns": "{{count}} Läufe geladen"
   },
   "templates": {
     "Flutter": "Prüfe Layout und Navigation auf Android und iOS. Führe flutter analyze und flutter test aus, sofern verfügbar.",

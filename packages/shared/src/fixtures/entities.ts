@@ -32,6 +32,8 @@ export const userFixture: User = {
   name: 'Besitzer',
   password_hash: '$argon2id$example',
   role: 'owner',
+  must_change_password: false,
+  deleted_at: null,
   passkeys: [],
 };
 
@@ -40,6 +42,9 @@ export const sessionFixture: Session = {
   user_id: userFixture.id,
   token_hash: 'a'.repeat(64),
   expires_at: now,
+  last_used_at: now,
+  device: 'Firefox / Linux',
+  ip_prefix: '192.0.2.0/24',
 };
 
 export const apiTokenFixture: ApiToken = {

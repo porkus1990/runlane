@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from 'vitest';
-import { loadManifest } from '@werkbank/plugin-sdk';
+import { loadManifest } from '@runlane/plugin-sdk';
 import { describeTool, needsApproval } from '../../../../packages/mcp-gateway/src/policy.ts';
 import type { AppContext } from '../context.ts';
 import { createPluginRuntime, toolStillGranted } from './runtime.ts';

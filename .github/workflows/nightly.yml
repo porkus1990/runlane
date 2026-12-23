@@ -1,0 +1,77 @@
+name: Nightly stability
+
+# Random test order, three runs, list of unstable tests (HO-6 / HT-5). Never publishes anything.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  shuffle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Flaky report self-test
+        run: node scripts/flaky-report.mjs --self-test
+      - name: Three runs in random order (no retries, so instability stays visible)
+        run: |
+          mkdir -p nightly
+          for i in 1 2 3; do
+            seed=$(( (RANDOM << 15) | RANDOM ))
+            echo "run $i, seed $seed" | tee -a nightly/seeds.txt
+            # Vitest 5: --sequence.shuffle and --sequence.seed (checked with `vitest --help`). A failing run must not stop the loop.
+            pnpm exec vitest run --sequence.shuffle --sequence.seed="$seed" \
+              --reporter=default --reporter=json --outputFile.json="nightly/run-$i.json" || echo "run $i had failures" | tee -a nightly/seeds.txt
+          done
+      - name: List unstable tests
+        run: node scripts/flaky-report.mjs nightly/run-1.json nightly/run-2.json nightly/run-3.json --out nightly/summary.md
+      - name: Summary in the job log
+        if: always()
+        run: test -f nightly/summary.md && cat nightly/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: nightly-stability
+          path: nightly/
+          if-no-files-found: warn
+          retention-days: 30
+
+  load:
+    # Every step is skipped while the script is missing, so the job stays green.
+    # Slot for the load test (HT-3); it only runs once scripts/load-test.mjs exists.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: hashFiles('scripts/load-test.mjs') != ''
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - if: hashFiles('scripts/load-test.mjs') != ''
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: hashFiles('scripts/load-test.mjs') != ''
+        run: pnpm install --frozen-lockfile
+      - if: hashFiles('scripts/load-test.mjs') != ''
+        run: pnpm load:test
+      - if: always() && hashFiles('scripts/load-test.mjs') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-load
+          path: load-out/
+          if-no-files-found: warn
+          retention-days: 30

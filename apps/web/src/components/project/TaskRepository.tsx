@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { Project, ProjectRepo, PublicConnection } from '@werkbank/shared';
+import type { Project, ProjectRepo, PublicConnection } from '@runlane/shared';
 import { api } from '../../lib/api.ts';
 import { Dialog } from '../Dialog.tsx';
 import { Recovery } from '../Recovery.tsx';

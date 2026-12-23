@@ -11,7 +11,7 @@ Nimm an, dass ein Agent durch Texte aus Mails, Issues oder Webseiten fremdgesteu
 - Das Web-Terminal öffnet nur deine Browser-Sitzung; `!`, `/`, `#` und `&` am Zeilenanfang lösen dort nichts aus.
 - Freigeben geht nur in deiner Browser-Sitzung, nicht mit einem API-Token. Auch Freigabestufen, Repositories und Befehle eines Projekts ändert nur die Anmeldung.
 - Texte aus GitHub-Issues und aus der Repository-Analyse stehen im Auftrag als fremder Text markiert. Das ist ein Hinweis an den Agent, keine Sperre.
-- `gemini-cli` läuft ohne Sandbox und ohne Rückfragen und startet deshalb nur, wenn der Runner mit `WERKBANK_GEMINI_YOLO=1` läuft.
+- `gemini-cli` läuft ohne Sandbox und ohne Rückfragen und startet deshalb nur, wenn der Runner mit `RUNLANE_GEMINI_YOLO=1` läuft.
 
 ## Was nicht geschützt ist
 
@@ -19,7 +19,7 @@ Nimm an, dass ein Agent durch Texte aus Mails, Issues oder Webseiten fremdgesteu
 
 Wer Geheimnisse wirklich schützen will, trennt Server und Agents:
 
-- anderer Benutzer ohne `sudo` und ohne Gruppe `docker`, Server mit `WERKBANK_EMBEDDED_RUNNER=0`, oder
+- anderer Benutzer ohne `sudo` und ohne Gruppe `docker`, Server mit `RUNLANE_EMBEDDED_RUNNER=0`, oder
 - Server und Runner in getrennten Containern ohne gemeinsames Volume und ohne Docker-Socket, oder
 - Server auf einem VPS, Code-Läufe auf deinem PC.
 
@@ -32,7 +32,7 @@ Auch getrennt bleibt für den Agent erreichbar, was der Runner selbst braucht: C
 - Schalte Branch-Schutz beim Git-Anbieter ein.
 - Ohne `https` gehen Passwörter, Tokens und Geheimnisse unverschlüsselt durchs Netz.
 - Plugins sind Programme mit deinen Rechten; die angegebenen Berechtigungen werden nicht technisch erzwungen.
-- Hinter einem Reverse-Proxy `WERKBANK_TRUST_PROXY` setzen (in `docker-compose.vps.yml` schon eingetragen), sonst gilt das Login-Limit für alle gemeinsam.
-- Das Threat-Model mit allen offenen Punkten steht in `docs/sicherheit.md`.
+- Hinter einem Reverse-Proxy `RUNLANE_TRUST_PROXY` setzen (in `docker-compose.vps.yml` schon eingetragen), sonst gilt das Login-Limit für alle gemeinsam.
+- Das Sicherheitsmodell mit den Grenzen steht in `docs/sicherheit.md`.
 
 Unter [System](/system) lässt sich ein Diagnosebericht vor dem lokalen Download prüfen. Unter [Einstellungen](/settings) kannst du nicht mehr benötigte Tokens widerrufen oder Verbindungen und Plugins entfernen.

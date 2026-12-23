@@ -8,15 +8,15 @@ import { fileURLToPath } from 'node:url';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { AsyncQueue } from '@werkbank/runner-core/async-queue';
+import { AsyncQueue } from '@runlane/runner-core/async-queue';
 import {
   createPublishStep,
   type Executor,
   type RunContext,
   type RunnerAgent,
-} from '@werkbank/runner-core';
-import { createSandbox, type Sandbox } from '@werkbank/runner-core/testing/git';
-import type { Card, Column, Run, RunEventData } from '@werkbank/shared';
+} from '@runlane/runner-core';
+import { createSandbox, type Sandbox } from '@runlane/runner-core/testing/git';
+import type { Card, Column, Run, RunEventData } from '@runlane/shared';
 import { hashToken, randomToken } from '../auth/tokens.ts';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { runService } from '../runs/service.ts';
@@ -125,12 +125,12 @@ serveStdio(() => server);
 `,
   );
   writeFileSync(
-    join(dir, 'werkbank.plugin.json'),
+    join(dir, 'runlane.plugin.json'),
     JSON.stringify({
       id: 'vault',
       name: 'Vault',
       version: '1.0.0',
-      werkbank: '>=1.0',
+      runlane: '>=1.0',
       connections: [{ type: 'example' }],
       mcp: {
         command: 'node',
@@ -147,7 +147,7 @@ beforeEach(async () => {
   box = createSandbox();
   seen = [];
   during = probe;
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.listen({ port: 0, host: '127.0.0.1' });
   cookies = await loginOwner(app);
   columns = (await api('POST', '/api/projects', { slug: 'demo', name: 'Demo' })).columns;

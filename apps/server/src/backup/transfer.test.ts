@@ -11,8 +11,8 @@ import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { test, expect } from 'vitest';
-import { openDatabase, createRepositories } from '@werkbank/db';
-import { lockServer } from '@werkbank/db/server-lock';
+import { openDatabase, createRepositories } from '@runlane/db';
+import { lockServer } from '@runlane/db/server-lock';
 import { seal } from '../vault/vault.ts';
 import { rehearseTransfer } from './transfer.ts';
 

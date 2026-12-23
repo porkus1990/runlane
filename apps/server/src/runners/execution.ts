@@ -1,4 +1,4 @@
-import { executionProfileOf, type Project, type Run, type Runner } from '@werkbank/shared';
+import { executionProfileOf, type Project, type Run, type Runner } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { runHandoffsCurrent } from '../planning/handoffs.ts';
 

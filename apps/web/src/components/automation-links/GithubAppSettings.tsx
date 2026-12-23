@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ProjectRepo } from '@werkbank/shared';
+import type { ProjectRepo } from '@runlane/shared';
 import type { ApiCard, ProjectSummary } from '../../board/types.ts';
 import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';

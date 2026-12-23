@@ -1,8 +1,8 @@
 /**
- * Compile-time check: every table row has exactly the shape of its Zod entity in `@werkbank/shared`.
+ * Compile-time check: every table row has exactly the shape of its Zod entity in `@runlane/shared`.
  * `tsc` fails here as soon as schema and table drift apart.
  */
-import type * as s from '@werkbank/shared';
+import type * as s from '@runlane/shared';
 import type * as t from './schema/index.ts';
 
 type Flat<T> = { [K in keyof T]-?: T[K] };

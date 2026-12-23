@@ -9,7 +9,7 @@ import {
   gitProviderSchema,
   idSchema,
   projectUpdateSchema,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 
 /** Position between neighbours; both `null` means the end of the list. */
 export const positionSchema = z.object({
@@ -44,7 +44,7 @@ export const cardListQuerySchema = z.object({
     .regex(/^(user|agent)(:.+)?$/)
     .optional(),
   /** Case-insensitive search in reference, title and text. */
-  q: z.string().optional(),
+  q: z.string().trim().max(200).optional(),
   archived: archivedQuery,
 });
 export type CardListQuery = z.output<typeof cardListQuerySchema>;

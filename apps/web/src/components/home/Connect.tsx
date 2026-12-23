@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { useIsMutating, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import type { PublicConnection } from '@werkbank/shared';
+import type { PublicConnection } from '@runlane/shared';
 import { formatDateTime } from '../../i18n/format.ts';
 import { api, errorText } from '../../lib/api.ts';
 import { Dialog } from '../Dialog.tsx';

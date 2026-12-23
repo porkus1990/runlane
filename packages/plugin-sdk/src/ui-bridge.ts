@@ -1,5 +1,5 @@
 /**
- * Bridge between a plugin's UI and the Werkbank (PLAN 9.1, point 5). The UI runs in an iframe with
+ * Bridge between a plugin's UI and Runlane (PLAN 9.1, point 5). The UI runs in an iframe with
  * `sandbox="allow-scripts"` (opaque origin: no cookies, no access to the page) and a CSP without
  * network access; `postMessage` is its only way out. This file has no imports: the web app and the
  * server both use it.
@@ -8,18 +8,18 @@ export const BRIDGE_VERSION = 1;
 
 /** Messages of the frame. */
 export type FrameMessage =
-  | { werkbank: 1; type: 'ready' }
-  | { werkbank: 1; type: 'resize'; height: number }
-  | { werkbank: 1; type: 'request'; id: number; method: string; params: unknown };
+  | { runlane: 1; type: 'ready' }
+  | { runlane: 1; type: 'resize'; height: number }
+  | { runlane: 1; type: 'request'; id: number; method: string; params: unknown };
 
 /** Messages of the host. */
 export type HostMessage =
-  | { werkbank: 1; type: 'init'; context: unknown }
-  | { werkbank: 1; type: 'response'; id: number; ok: true; result: unknown }
-  | { werkbank: 1; type: 'response'; id: number; ok: false; error: string };
+  | { runlane: 1; type: 'init'; context: unknown }
+  | { runlane: 1; type: 'response'; id: number; ok: true; result: unknown }
+  | { runlane: 1; type: 'response'; id: number; ok: false; error: string };
 
-/** What a UI entry script finds as `window.werkbank`. */
-export interface WerkbankBridge {
+/** What a UI entry script finds as `window.runlane` (and, deprecated, `window.werkbank`). */
+export interface RunlaneBridge {
   /** Resolves with the slot context (slot, plugin, project or card). */
   ready: Promise<unknown>;
   request(method: string, params?: unknown): Promise<unknown>;
@@ -32,10 +32,10 @@ export const BRIDGE_SCRIPT = `(() => {
   let next = 0;
   let init;
   const ready = new Promise((resolve) => (init = resolve));
-  const post = (message) => parent.postMessage({ werkbank: ${BRIDGE_VERSION}, ...message }, '*');
+  const post = (message) => parent.postMessage({ runlane: ${BRIDGE_VERSION}, ...message }, '*');
   addEventListener('message', (event) => {
     const data = event.data;
-    if (event.source !== parent || !data || data.werkbank !== ${BRIDGE_VERSION}) return;
+    if (event.source !== parent || !data || (data.runlane ?? data.werkbank) !== ${BRIDGE_VERSION}) return;
     if (data.type === 'init') return init(data.context);
     const call = data.type === 'response' && pending.get(data.id);
     if (!call) return;
@@ -43,7 +43,7 @@ export const BRIDGE_SCRIPT = `(() => {
     if (data.ok) call.resolve(data.result);
     else call.reject(new Error(data.error));
   });
-  window.werkbank = Object.freeze({
+  window.runlane = Object.freeze({
     ready,
     request: (method, params) =>
       new Promise((resolve, reject) => {
@@ -54,6 +54,8 @@ export const BRIDGE_SCRIPT = `(() => {
     resize: (height) =>
       post({ type: 'resize', height: height ?? document.documentElement.scrollHeight }),
   });
+  // Deprecated alias of the Werkbank era (HR-2).
+  window.werkbank = window.runlane;
   post({ type: 'ready' });
 })();`;
 
@@ -85,3 +87,6 @@ export function frameDocument(entryScript: string): string {
     `<script type="module">${inline(entryScript)}</script></body></html>`,
   ].join('');
 }
+
+/** Deprecated name of `RunlaneBridge`. */
+export type WerkbankBridge = RunlaneBridge;

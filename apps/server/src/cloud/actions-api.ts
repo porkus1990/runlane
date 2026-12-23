@@ -1,6 +1,6 @@
 /**
  * The few GitHub REST calls of the cloud executor (AP 5.4). The address is fixed like in
- * `@werkbank/providers` (D-53). Sources (read 12.12.2026, API description of
+ * `@runlane/providers` (D-53). Sources (read 12.12.2026, API description of
  * github/rest-api-description and):
  * https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event
  * https://docs.github.com/en/rest/actions/workflow-runs
@@ -9,12 +9,14 @@
  * https://docs.github.com/en/rest/branches/branches#get-a-branch
  * https://docs.github.com/en/rest/commits/commits#compare-two-commits
  */
-import { ProviderError, type ProviderErrorCode, type RepoRef } from '@werkbank/providers';
+import { ProviderError, type ProviderErrorCode, type RepoRef } from '@runlane/providers';
 
 const API = 'https://api.github.com';
 const API_VERSION = '2022-11-28';
 
-export const WORKFLOW_FILE = 'werkbank.yml';
+export const WORKFLOW_FILE = 'runlane.yml';
+/** File name of the Werkbank era; repositories that installed it keep working (HR-2). */
+export const LEGACY_WORKFLOW_FILE = 'werkbank.yml';
 
 export interface WorkflowRun {
   status: string | null;
@@ -49,7 +51,7 @@ export function actionsApi(token: string, fetcher: typeof fetch) {
         headers: {
           Accept: 'application/vnd.github+json',
           Authorization: `Bearer ${token}`,
-          'User-Agent': 'werkbank',
+          'User-Agent': 'runlane',
           'X-GitHub-Api-Version': API_VERSION,
           ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         },
@@ -88,21 +90,33 @@ export function actionsApi(token: string, fetcher: typeof fetch) {
     (await send(method, path, body)).json() as Promise<T>;
 
   return {
-    async hasWorkflow(repo: RepoRef): Promise<boolean> {
-      try {
-        await send('GET', `${base(repo)}/actions/workflows/${WORKFLOW_FILE}`);
-        return true;
-      } catch (error) {
-        if (error instanceof ProviderError && error.code === 'not_found') return false;
-        throw error;
+    /** The workflow file the repository has: the new name first, then the old one. */
+    async findWorkflow(repo: RepoRef): Promise<string | null> {
+      for (const file of [WORKFLOW_FILE, LEGACY_WORKFLOW_FILE]) {
+        try {
+          await send('GET', `${base(repo)}/actions/workflows/${file}`);
+          return file;
+        } catch (error) {
+          if (!(error instanceof ProviderError && error.code === 'not_found')) throw error;
+        }
       }
+      return null;
+    },
+
+    async hasWorkflow(repo: RepoRef): Promise<boolean> {
+      return (await this.findWorkflow(repo)) !== null;
     },
 
     /** `return_run_details` gives the id of the new run at once. */
-    dispatch(repo: RepoRef, branch: string, inputs: Record<string, string>) {
+    dispatch(
+      repo: RepoRef,
+      branch: string,
+      inputs: Record<string, string>,
+      file: string = WORKFLOW_FILE,
+    ) {
       return json<{ workflow_run_id: number; html_url: string }>(
         'POST',
-        `${base(repo)}/actions/workflows/${WORKFLOW_FILE}/dispatches`,
+        `${base(repo)}/actions/workflows/${file}/dispatches`,
         { ref: branch, inputs, return_run_details: true },
       );
     },

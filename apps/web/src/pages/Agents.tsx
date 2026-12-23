@@ -1,7 +1,7 @@
 import { useNotice } from '../app/notice.ts';
 import { Link, useLocation } from '@tanstack/react-router';
 import { meQuery } from '../lib/auth.ts';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Glyph } from '../components/Glyph.tsx';
@@ -38,10 +38,17 @@ function History() {
     staleTime: 15000,
   });
   const [term, setTerm] = useState('');
-  const history = useQuery({
+  const history = useInfiniteQuery({
     queryKey: ['runs', 'history', term],
-    queryFn: () =>
-      api<{ runs: Entry[] }>('/runs?limit=500&q=' + encodeURIComponent(term)).then((r) => r.runs),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      api<{ runs: Entry[]; next_cursor: string | null }>(
+        '/runs?limit=200&q=' +
+          encodeURIComponent(term) +
+          (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : ''),
+      ),
+    getNextPageParam: (last) => last.next_cursor,
+    select: (data) => data.pages.flatMap((page) => page.runs),
   });
   const current = useQuery(active);
   useLiveRuns();
@@ -179,6 +186,19 @@ function History() {
             </Link>
           ))}
         </div>
+        {history.hasNextPage && (
+          <button
+            type="button"
+            className="mt-2 min-h-11 cursor-pointer rounded-control px-3 text-sm font-medium text-accent hover:bg-surface-2 disabled:opacity-50"
+            disabled={history.isFetchingNextPage}
+            onClick={() => void history.fetchNextPage()}
+          >
+            {t('common:limit.more')}
+          </button>
+        )}
+        <p role="status" className="sr-only">
+          {t('desk.loadedRuns', { count: history.data?.length ?? 0 })}
+        </p>
         {!shown?.length && !history.error && (
           <p className="mt-3 text-sm text-muted">
             {t(history.isPending ? 'common:loading' : 'desk.noResults')}

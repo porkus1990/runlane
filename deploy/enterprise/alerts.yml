@@ -40,3 +40,113 @@ groups:
           {
             summary: 'A runner lost a job in the last hour. Check external actions before retrying.',
           }
+      - alert: RunlaneBackupFailed
+        expr: runlane_backup_failed == 1 or runlane_backup_hook_failed == 1
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: 'Last automatic backup or its post-backup hook failed' }
+      # Free space on the data volume below 15% (backups, database and attachments live there).
+      - alert: RunlaneDiskLow
+        expr: runlane_disk_total_bytes > 0 and (runlane_disk_free_bytes / runlane_disk_total_bytes) < 0.15
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Less than 15% free space on the data volume'
+          description: 'Free up space or enlarge the volume before backups and the database fail.'
+      # Below 5% the database can no longer write safely.
+      - alert: RunlaneDiskCritical
+        expr: runlane_disk_total_bytes > 0 and (runlane_disk_free_bytes / runlane_disk_total_bytes) < 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Less than 5% free space on the data volume'
+          description: 'Writes are about to fail; act immediately.'
+      # A run has been waiting more than 15 minutes although it is due (retry delays are excluded).
+      - alert: RunlaneQueueOld
+        expr: runlane_queue_oldest_age_seconds > 900
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: 'A queued run has waited more than 15 minutes'
+          description: 'Check runners, concurrency limits and the daily budget.'
+      # More than 30% of finished runs failed within the last hour (at least 10 finished).
+      - alert: RunlaneFailureRateHigh
+        expr: |
+          (sum(increase(runlane_runs_finished_total{status=~"failed|timed_out"}[1h])) by (instance, job)
+            / sum(increase(runlane_runs_finished_total[1h])) by (instance, job)) > 0.3
+          and sum(increase(runlane_runs_finished_total[1h])) by (instance, job) >= 10
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'More than 30% of finished runs failed in the past hour'
+          description: 'Look at the failure reasons in the run list and at the provider status.'
+      # More than 5% of HTTP responses are 5xx over 5 minutes (at least 20 requests).
+      - alert: RunlaneHttp5xxHigh
+        expr: |
+          (sum(rate(runlane_http_requests_total{code_class="5xx"}[5m])) by (instance, job)
+            / sum(rate(runlane_http_requests_total[5m])) by (instance, job)) > 0.05
+          and sum(increase(runlane_http_requests_total[5m])) by (instance, job) >= 20
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'More than 5% of HTTP responses are server errors'
+          description: 'Check the server log and the readiness endpoint.'
+      # 95th percentile of request latency above 2.5 seconds.
+      - alert: RunlaneLatencyHigh
+        expr: histogram_quantile(0.95, sum(rate(runlane_http_request_duration_seconds_bucket[5m])) by (le, instance, job)) > 2.5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: 'p95 request latency above 2.5 seconds'
+          description: 'Check CPU, disk and the event loop delay.'
+      # The database file (including the WAL) grew by more than 1 GiB in 24 hours.
+      - alert: RunlaneDatabaseGrowingFast
+        expr: delta(runlane_database_size_bytes[24h]) > 1073741824
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'Database grew by more than 1 GiB in 24 hours'
+          description: 'Check the retention periods and unusually chatty runs.'
+      # The event loop was blocked for a long time; the server answers slowly.
+      - alert: RunlaneEventLoopDelay
+        expr: runlane_event_loop_delay_p99_seconds > 0.5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Event loop delay p99 above 0.5 seconds'
+          description: 'The process is overloaded or blocked; check CPU and memory.'
+      # Sync with other systems: runs keep failing and none succeeds (a source or link is in the error state).
+      - alert: RunlaneSyncFailing
+        expr: |
+          sum(increase(runlane_sync_runs_total{status="failed"}[1h])) by (instance, job) >= 3
+          and sum(increase(runlane_sync_runs_total{status="succeeded"}[1h])) by (instance, job) == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: 'Sync runs keep failing, none succeeded in an hour'
+          description: 'Open Settings, Sources and the project sync dialog for the error code; check the connection and the other system.'
+      # The oldest last successful sync run of a link is older than a day. Only meaningful when every link has a
+      # schedule; links that are run by hand only keep this rule firing, then silence or adapt it.
+      - alert: RunlaneSyncStale
+        expr: runlane_sync_link_last_success_age_seconds > 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: 'A sync link has not succeeded for more than 24 hours'
+          description: 'Check the schedule, the error code of the link and whether the other system is reachable.'
+      # Many conflicts wait for a human decision (conflict rule manual).
+      - alert: RunlaneSyncConflictsOpen
+        expr: runlane_sync_conflicts_open > 25
+        for: 6h
+        labels: { severity: warning }
+        annotations:
+          summary: 'More than 25 sync conflicts are open'
+          description: 'Resolve them in the project sync dialog or choose another conflict rule for the link.'
+      # Outgoing changes that ran out of attempts (dead letters) are not sent any more until someone runs the link.
+      - alert: RunlaneSyncPushDead
+        expr: runlane_sync_push_dead > 0
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: 'Sync changes could not be sent and are dead letters'
+          description: 'Check the source and its connection, then run the link by hand to give the changes a new start.'

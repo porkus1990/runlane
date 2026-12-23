@@ -1,5 +1,5 @@
 /** Where to go after signing in. Only paths of this app are accepted. */
-const KEY = 'werkbank.return-to';
+const KEY = 'runlane.return-to';
 
 const local = (path: string) => /^\/(?![/\\])/.test(path);
 

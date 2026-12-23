@@ -4,9 +4,11 @@
  *
  * Other modules get the hub with `runnerHub(app.ctx)`.
  */
+import type { ErrLog } from '../log.ts';
 import { randomUUID } from 'node:crypto';
-import { RUNNER_PROTOCOL_VERSION, type ApiToken, type Runner } from '@werkbank/shared';
+import { RUNNER_PROTOCOL_VERSION, type ApiToken, type Runner } from '@runlane/shared';
 import {
+  HEARTBEAT_INTERVAL_MS,
   PUBLIC_RUN_VALUES,
   RUNNER_LOST_AFTER_MS,
   wireToServerSchema,
@@ -17,11 +19,12 @@ import {
   type TerminalControl,
   type WireToRunner,
   type WireToServer,
-} from '@werkbank/runner-core';
-import { isOlderVersion, RUNNER_VERSION } from '@werkbank/runner-core/version';
+} from '@runlane/runner-core';
+import { isOlderVersion, RUNNER_VERSION } from '@runlane/runner-core/version';
 import type { AppContext } from '../context.ts';
-import { currentAuth } from '../auth/guard.ts';
 import { TerminalBroker } from '../terminal/broker.ts';
+import { isStaleEpoch } from './fencing.ts';
+import { consumeWorkerToken, isWorkerToken, WORKER_LABEL } from './worker-token.ts';
 import { idleDispatcher, type Assignment, type Dispatcher } from './dispatcher.ts';
 
 export type RunnerIdentity =
@@ -38,10 +41,18 @@ interface Session {
   wantsWork: boolean;
   dispatching: boolean;
   queue: Promise<void>;
+  /** Runs this connection was already told to stop (once is enough, HL-2). */
+  fenced: Set<string>;
 }
 
 export interface HubOptions {
   lostAfterMs?: number;
+  /**
+   * A second connection with the token of a live one is refused; it only takes over when the
+   * first one was silent this long (a reconnect after a network change). Shorter than
+   * `lostAfterMs`, so the takeover happens before the runs of the silent runner are given up.
+   */
+  takeoverAfterMs?: number;
 }
 
 const EMBEDDED_NAME = 'Eingebaut';
@@ -70,14 +81,19 @@ export class RunnerHub {
   >();
   #scans = new Map<string, { session: Session; done: (result: ScanResult | null) => void }>();
   #lostAfterMs: number;
+  #takeoverAfterMs: number;
   #timer: NodeJS.Timeout | null = null;
   #closed = false;
-  #log: (message: string) => void = () => {};
+  #draining = false;
+  /** Fenced runs already written to the audit log (`run:epoch`), so a flood stays one entry. */
+  #fencedLogged = new Set<string>();
+  #log: ErrLog = () => {};
 
   constructor(ctx: AppContext, options: HubOptions = {}) {
     this.#ctx = ctx;
     this.terminals = new TerminalBroker(ctx.redactor);
     this.#lostAfterMs = options.lostAfterMs ?? RUNNER_LOST_AFTER_MS;
+    this.#takeoverAfterMs = options.takeoverAfterMs ?? 3 * HEARTBEAT_INTERVAL_MS;
   }
 
   setDispatcher(dispatcher: Dispatcher): void {
@@ -97,8 +113,9 @@ export class RunnerHub {
    * Starts watching for lost runners. Runners known from before a restart get the same grace
    * period to come back.
    */
-  start(options: HubOptions & { log?: (message: string) => void } = {}): void {
+  start(options: HubOptions & { log?: ErrLog } = {}): void {
     this.#lostAfterMs = options.lostAfterMs ?? this.#lostAfterMs;
+    this.#takeoverAfterMs = options.takeoverAfterMs ?? this.#takeoverAfterMs;
     this.#log = options.log ?? this.#log;
     for (const runner of this.#ctx.repos.runners.list()) {
       if (!this.#sessions.has(runner.id)) {
@@ -119,6 +136,22 @@ export class RunnerHub {
     for (const session of this.#open) session.connection.close();
     this.#open.clear();
     this.#sessions.clear();
+  }
+
+  /**
+   * Shutdown: no more work is handed out (claims are ignored from now on). Returns the ids of the
+   * embedded runner, whose runs end with this process; remote runners keep theirs and report
+   * again after the restart.
+   */
+  beginDrain(): string[] {
+    this.#draining = true;
+    return [...this.#sessions.values()]
+      .filter((session) => session.identity.kind === 'embedded' && session.runnerId)
+      .map((session) => session.runnerId!);
+  }
+
+  get draining(): boolean {
+    return this.#draining;
   }
 
   isConnected(runnerId: string): boolean {
@@ -205,6 +238,7 @@ export class RunnerHub {
       wantsWork: false,
       dispatching: false,
       queue: Promise.resolve(),
+      fenced: new Set(),
     };
     this.#open.add(session);
     connection.onMessage((data) => {
@@ -212,9 +246,7 @@ export class RunnerHub {
       session.queue = session.queue
         .then(() => this.#receive(session, data))
         .catch((error: Error) => {
-          this.#log(
-            `Runner-Nachricht nicht verarbeitet: ${this.#ctx.redactor.redact(error.message)}`,
-          );
+          this.#log('Runner-Nachricht nicht verarbeitet', error);
           connection.close();
         });
     });
@@ -248,7 +280,7 @@ export class RunnerHub {
       try {
         await this.#dispatcher.runnerLost(runnerId);
       } catch (error) {
-        this.#log(`runnerLost fehlgeschlagen: ${(error as Error).message}`);
+        this.#log('runnerLost fehlgeschlagen', error);
         this.#seen.set(runnerId, seen);
       }
     }
@@ -273,9 +305,70 @@ export class RunnerHub {
   }
 
   #tokenValid(identity: RunnerIdentity): boolean {
-    if (identity.kind !== 'remote') return true;
-    const auth = currentAuth(this.#ctx, { kind: 'token', token: identity.token });
-    return auth?.kind === 'token' && auth.token.scopes.includes('runner');
+    return this.#tokenState(identity) !== 'gone';
+  }
+
+  /**
+   * `true` if the report of this runner for the run is outdated (HL-2): nothing may be stored. The
+   * runner is told once to stop and keep its work (`stale_epoch`; older runners get `cancel`).
+   */
+  #fence(session: Session, runId: string, epoch: number | undefined): boolean {
+    const run = this.#ctx.repos.runs.get(runId);
+    if (!run || run.runner_id !== session.runnerId || !isStaleEpoch(run.epoch, epoch)) {
+      return false;
+    }
+    const current = run.epoch ?? 0;
+    if (!session.fenced.has(runId)) {
+      session.fenced.add(runId);
+      this.#send(
+        session,
+        epoch === undefined
+          ? { type: 'cancel', run_id: runId }
+          : { type: 'stale_epoch', run_id: runId, epoch: current },
+      );
+    }
+    const key = `${runId}:${epoch ?? 'none'}`;
+    if (!this.#fencedLogged.has(key)) {
+      if (this.#fencedLogged.size >= 1000) this.#fencedLogged.clear();
+      this.#fencedLogged.add(key);
+      // Ids and numbers only, no project texts.
+      this.#ctx.repos.auditLog.create({
+        actor: 'system',
+        action: 'run.report_fenced',
+        target: runId,
+        details: { runner_id: session.runnerId, reported_epoch: epoch ?? null, epoch: current },
+      });
+      this.#log(
+        `Veralteter Bericht für Lauf ${runId} verworfen (Epoche ${epoch ?? '-'}/${current}).`,
+      );
+    }
+    return true;
+  }
+
+  /**
+   * `gone`: deleted, replaced, without the runner scope or run out. `expired`: a one-time worker
+   * token that ran out or was used up; that only matters for connecting and for new assignments,
+   * the running connection survives it (HW-1).
+   */
+  #tokenState(identity: RunnerIdentity): 'ok' | 'expired' | 'gone' {
+    if (identity.kind !== 'remote') return 'ok';
+    const token = this.#ctx.repos.apiTokens.get(identity.token.id);
+    if (!token || token.hash !== identity.token.hash || !token.scopes.includes('runner'))
+      return 'gone';
+    if (token.expires_at === null || Date.parse(token.expires_at) > Date.now()) return 'ok';
+    return isWorkerToken(token) ? 'expired' : 'gone';
+  }
+
+  /** A used-up one-time worker token ends with its first finished run. */
+  #consumeWorkerToken(session: Session): void {
+    if (session.identity.kind !== 'remote' || !isWorkerToken(session.identity.token)) return;
+    consumeWorkerToken(this.#ctx, session.identity.token.id);
+    this.#ctx.repos.auditLog.create({
+      actor: 'system',
+      action: 'runner.worker_token_consumed',
+      target: session.identity.token.id,
+      details: { runner_id: session.runnerId },
+    });
   }
 
   async #receive(session: Session, data: string): Promise<void> {
@@ -321,6 +414,10 @@ export class RunnerHub {
         return;
       }
       case 'heartbeat':
+        // Deleted tokens end the connection; an expired one only ends it with the run (HW-1).
+        for (const [runId, epoch] of Object.entries(message.run_epochs ?? {})) {
+          this.#fence(session, runId, epoch);
+        }
         this.#ctx.repos.runners.update(id, { last_seen_at: new Date().toISOString() });
         return;
       case 'claim':
@@ -328,6 +425,7 @@ export class RunnerHub {
         void this.#dispatch(session);
         return;
       case 'event': {
+        if (this.#fence(session, message.run_id, message.epoch)) return;
         const clean = { ...message, event: this.#ctx.redactor.redactDeep(message.event) };
         await this.#dispatcher.event(id, clean);
         this.#send(session, { type: 'ack', run_id: message.run_id, ref: message.seq });
@@ -345,14 +443,27 @@ export class RunnerHub {
         }
         return;
       case 'workspace':
+        if (this.#fence(session, message.run_id, message.epoch)) return;
         await this.#dispatcher.workspace(id, message);
         this.#send(session, { type: 'ack', run_id: message.run_id, ref: 'workspace' });
         return;
       case 'artifact':
+        if (this.#fence(session, message.run_id, message.epoch)) return;
         return this.#dispatcher.artifact(id, message);
       case 'finished':
+        if (this.#fence(session, message.run_id, message.epoch)) {
+          // Only the cost receipt counts (the money was spent); the runner may drop the report
+          // and the slot is free again.
+          await this.#dispatcher.finished(id, this.#ctx.redactor.redactDeep(message));
+          session.runs.delete(message.run_id);
+          this.#consumeWorkerToken(session);
+          this.#send(session, { type: 'ack', run_id: message.run_id, ref: 'finished' });
+          this.#refreshStatus(session);
+          return;
+        }
         await this.#dispatcher.finished(id, this.#ctx.redactor.redactDeep(message));
         session.runs.delete(message.run_id);
+        this.#consumeWorkerToken(session);
         this.terminals.close(message.run_id);
         this.#send(session, { type: 'ack', run_id: message.run_id, ref: 'finished' });
         this.#refreshStatus(session);
@@ -363,12 +474,41 @@ export class RunnerHub {
 
   async #hello(session: Session, hello: Message<WireToServer, 'hello'>): Promise<void> {
     if (session.runnerId) return;
-    if (!this.#tokenValid(session.identity)) {
+    const { identity } = session;
+    if (this.#tokenState(identity) !== 'ok') {
       return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
     }
-    const runner = this.#register(session.identity, hello);
+    if (identity.kind === 'remote') {
+      const worker = isWorkerToken(identity.token);
+      // One-time tokens are always bound to a project; a global token is no worker token.
+      if (worker && !identity.token.project_id) {
+        return this.#reject(session, 'auth.worker_unbound', 'Das Worker-Token hat keine Bindung.');
+      }
+      if (!worker && hello.capabilities.labels.includes(WORKER_LABEL)) {
+        return this.#reject(
+          session,
+          'auth.worker_token_required',
+          'Worker brauchen ein Einmal-Token, das der Server für einen Lauf ausstellt.',
+        );
+      }
+      // The second connection with the same token is refused, unless the first one is dead.
+      const known = this.#ctx.repos.runners.list().find((r) => r.token_id === identity.token.id);
+      const live = known ? this.#sessions.get(known.id) : undefined;
+      if (known && live && Date.now() - (this.#seen.get(known.id) ?? 0) < this.#takeoverAfterMs) {
+        return this.#reject(
+          session,
+          'runner.token_in_use',
+          'Mit diesem Token ist schon ein Runner verbunden.',
+        );
+      }
+    }
+    const runner = this.#register(identity, hello);
     const previous = this.#sessions.get(runner.id);
+    // A runner that takes over from its own silent connection keeps the runs of that one: a new
+    // hello alone does not give them up (they end by lease or runtime if nobody works on them).
+    const running = [...new Set([...hello.running_runs, ...(previous?.runs ?? [])])];
     session.runnerId = runner.id;
+    session.runs = new Set(running);
     this.#sessions.set(runner.id, session);
     this.#seen.set(runner.id, Date.now());
     if (previous) {
@@ -379,7 +519,11 @@ export class RunnerHub {
       );
     }
     this.#publish(runner.id);
-    const { cancel } = await this.#dispatcher.reconcile(runner.id, hello.running_runs);
+    // Runs given up while the runner was away (outdated epoch) must stop before anything else.
+    for (const runId of hello.running_runs) {
+      if (this.#fence(session, runId, hello.run_epochs?.[runId])) session.runs.delete(runId);
+    }
+    const { cancel } = await this.#dispatcher.reconcile(runner.id, running);
     if (this.#sessions.get(runner.id) !== session) return;
     if (!this.#tokenValid(session.identity)) {
       return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
@@ -387,7 +531,7 @@ export class RunnerHub {
     const cancelled = new Set(cancel);
     // Keep an owned cancellation in the slot until the worker reports its final outcome.
     session.runs = new Set(
-      hello.running_runs.filter(
+      [...session.runs].filter(
         (id) => !cancelled.has(id) || this.#ctx.repos.runs.get(id)?.runner_id === runner.id,
       ),
     );
@@ -399,7 +543,10 @@ export class RunnerHub {
       this.#send(session, { type: 'error', code: 'runner.outdated', message });
       this.#log(`${runner.name}: ${message}`);
     }
-    for (const runId of cancel) this.#send(session, { type: 'cancel', run_id: runId });
+    for (const runId of cancel) {
+      // A run given up while the runner was away was told to stop by `#fence` already (HL-2).
+      if (!session.fenced.has(runId)) this.#send(session, { type: 'cancel', run_id: runId });
+    }
   }
 
   /** One runner per token; its row is created at the first `hello`. */
@@ -435,19 +582,19 @@ export class RunnerHub {
   }
 
   async #dispatch(session: Session): Promise<void> {
-    if (session.dispatching || this.#closed) return;
+    if (session.dispatching || this.#closed || this.#draining) return;
     session.dispatching = true;
     try {
       const id = session.runnerId!;
       while (session.wantsWork && this.#sessions.get(id) === session) {
-        if (!this.#tokenValid(session.identity))
+        if (this.#tokenState(session.identity) !== 'ok')
           return this.#reject(session, 'auth.token_revoked', 'Das Token gilt nicht mehr.');
         const runner = this.#ctx.repos.runners.get(id);
         if (!runner || session.runs.size >= runner.limits.max_parallel) break;
         const assignment: Assignment | null = await this.#dispatcher.claim(runner);
         if (!assignment) break;
         // A revocation or replacement may have occurred while claim() was waiting.
-        if (this.#sessions.get(id) !== session || !this.#tokenValid(session.identity)) {
+        if (this.#sessions.get(id) !== session || this.#tokenState(session.identity) !== 'ok') {
           session.connection.close();
           break;
         }
@@ -460,7 +607,7 @@ export class RunnerHub {
         this.#refreshStatus(session);
       }
     } catch (error) {
-      this.#log(`Zuteilung fehlgeschlagen: ${this.#ctx.redactor.redact((error as Error).message)}`);
+      this.#log('Zuteilung fehlgeschlagen', error);
     } finally {
       session.dispatching = false;
     }

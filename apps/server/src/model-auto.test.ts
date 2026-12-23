@@ -1,8 +1,8 @@
 /** Model choice `auto` (PLAN 6.8): rule table, settings API and the model stored on a run. */
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { ReportedCapabilities } from '@werkbank/runner-core';
-import type { Column } from '@werkbank/shared';
+import type { ReportedCapabilities } from '@runlane/runner-core';
+import type { Column } from '@runlane/shared';
 import { createTestApp, loginOwner } from './testing/app.ts';
 
 let app: FastifyInstance;

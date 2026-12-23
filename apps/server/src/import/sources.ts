@@ -1,5 +1,5 @@
 /** Where repositories come from and which belong together (PLAN 10.1 steps 1 and 2). */
-import { pathKey, type FoundRepo } from '@werkbank/runner-core';
+import { pathKey, type FoundRepo } from '@runlane/runner-core';
 import type { ImportGroup, ImportRepo } from './types.ts';
 
 const NAME = /^[A-Za-z0-9_.-]+$/;

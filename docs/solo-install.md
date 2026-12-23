@@ -10,7 +10,7 @@ Das Solo-Paket enthält die Web-App, den Server, den Runner-Download und eine No
 
 Runlane startet auf `http://127.0.0.1:4317`. Sobald der Server und seine Datenbank erreichbar sind, öffnet der Starter den Browser. Beim ersten Start öffnet er den einmaligen Link zur Besitzer-Einrichtung. Solange das Konto fehlt, öffnet ein erneuter Start den Link des laufenden Servers. Nach der Einrichtung öffnet er die Startseite.
 
-`start --no-browser` startet ohne Browser. Das ist für automatisierte Prüfungen und für die Vorbereitung der Instanz gedacht. Für die Ersteinrichtung ohne grafischen Desktop kannst du die Besitzer-Anmeldung mit den unterstützten Umgebungsvariablen `WERKBANK_OWNER_EMAIL` und `WERKBANK_OWNER_PASSWORD` vorbereiten. Verwende dafür die geschützte Umgebung des lokalen Kontos.
+`start --no-browser` startet ohne Browser. Das ist für automatisierte Prüfungen und für die Vorbereitung der Instanz gedacht. Für die Ersteinrichtung ohne grafischen Desktop kannst du die Besitzer-Anmeldung mit den unterstützten Umgebungsvariablen `RUNLANE_OWNER_EMAIL` und `RUNLANE_OWNER_PASSWORD` vorbereiten. Verwende dafür die geschützte Umgebung des lokalen Kontos.
 
 | Aktion | Befehl |
 | --- | --- |
@@ -42,7 +42,7 @@ Unter Windows öffnet **Runlane Codex Login** oder **Runlane Claude Login** die 
 | macOS | `~/Library/Application Support/Runlane` |
 | Natives Windows | `%LOCALAPPDATA%\Runlane` |
 
-Du kannst `WERKBANK_DATA` und `WERKBANK_PORT` in der Umgebung des Starters setzen. Verwende beim Starten, Prüfen und Beenden dasselbe Datenverzeichnis. Beim Installieren des Startdienstes werden der absolute Datenpfad und der Port übernommen. Liegt auf dem Port bereits ein anderer Dienst, prüfe als Erstes `solo.log` im Datenverzeichnis. Setze bei Bedarf einen freien Port und starte Runlane erneut.
+Du kannst `RUNLANE_DATA` und `RUNLANE_PORT` in der Umgebung des Starters setzen. Verwende beim Starten, Prüfen und Beenden dasselbe Datenverzeichnis. Beim Installieren des Startdienstes werden der absolute Datenpfad und der Port übernommen. Liegt auf dem Port bereits ein anderer Dienst, prüfe als Erstes `solo.log` im Datenverzeichnis. Setze bei Bedarf einen freien Port und starte Runlane erneut.
 
 Zum Entfernen beendest du Runlane, entfernst bei Bedarf den Startdienst und löschst nur das entpackte Programmverzeichnis. Datenbank, Anhänge, Schlüssel und Sicherungen bleiben im Datenverzeichnis. Dieses Verzeichnis gehört ausschließlich zum Serverkonto. Runner und deren Arbeitspfade richtest du separat ein.
 
@@ -54,8 +54,8 @@ Erstelle das Archiv auf der Zielplattform mit Node.js ab 22.18, unterstützter P
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm --filter @werkbank/web build
-pnpm --filter @werkbank/runner build
+pnpm --filter @runlane/web build
+pnpm --filter @runlane/runner build
 node deploy/solo/package.mjs /pfad/zur/ausgabe
 node deploy/solo/smoke.mjs /pfad/zum/erstellten-archiv
 node scripts/rehearse-update.mjs /pfad/zum/erstellten-archiv

@@ -35,7 +35,7 @@ const proposal = {
 const script = JSON.stringify({
   outcome: { result: { summary: JSON.stringify(proposal) } },
 });
-const hint = '```werkbank-fake\n' + script + '\n```';
+const hint = '```runlane-fake\n' + script + '\n```';
 
 test('scan a folder, analyse, choose and take over', async ({ page }) => {
   await page.goto('/import');

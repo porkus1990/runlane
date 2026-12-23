@@ -12,14 +12,16 @@
  * Issue texts are untrusted. Nothing done here starts a run (`ISSUE_SYNC_ACTOR`), and imported
  * comments are stored as `system`, which keeps them out of agent prompts.
  */
+import type { ErrLog } from '../log.ts';
 import {
   createGithubProvider,
   ProviderError,
   type GitProvider,
   type IssueInfo,
+  type IssueSyncPage,
   type RepoRef,
-} from '@werkbank/providers';
-import type { Actor, Card, CardUpdate, Column, Project, ProjectRepo } from '@werkbank/shared';
+} from '@runlane/providers';
+import type { Actor, Card, CardUpdate, Column, Project, ProjectRepo } from '@runlane/shared';
 import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
 import { apiCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
@@ -31,6 +33,7 @@ import {
   isGithubApp,
 } from '../git/github-app.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
+import { setSyncClock } from '../sync/clock.ts';
 import { ISSUE_SYNC_ACTOR } from './actor.ts';
 
 /** Sync state of a card, stored in the settings table (keeps it out of the card itself). */
@@ -47,6 +50,54 @@ interface SyncState {
   localComments: string[];
 }
 
+/**
+ * Per repository and project, kept in the settings table. Lets a pass be incremental (`since`,
+ * ETag), resumable after truncation and visible while the host asks us to wait.
+ */
+interface RepoSyncState {
+  /** `open` for import, `all` for two-way; a change starts over with a full pass. */
+  scope: 'open' | 'all';
+  /** Incremental cursor: issues changed since then. */
+  since: string | null;
+  /** ETag of the first page of the request with exactly this `since` ('' = none). */
+  etag: { since: string; value: string } | null;
+  /** Start of the last completed full pass (ms). Deletions and moves are only seen by a full pass. */
+  full_at: number | null;
+  /** A pass that was cut at the page limit continues here. */
+  resume: {
+    page: number;
+    full: boolean;
+    since: string | null;
+    started_at: string;
+    max_updated: string | null;
+    loaded: number;
+  } | null;
+  /** Set while the last pass was cut; `count` = items read so far. */
+  truncated: { count: number; at: string } | null;
+  /** The host asked us to wait until then (ISO). */
+  backoff_until: string | null;
+}
+
+/** A full pass at least this often, so that deleted or moved issues are noticed. */
+export const FULL_SYNC_MS = 24 * 60 * 60_000;
+/** Overlap when the cursor is set from the start time of a full pass. */
+const SINCE_MARGIN_MS = 60_000;
+/** Pause if the host asks to wait without saying how long. */
+const DEFAULT_BACKOFF_MS = 60_000;
+
+const repoStateKey = (projectId: string, repo: RepoRef) =>
+  `issue_sync.repo.${projectId}.${issueKey(repo.owner, repo.name, 0)}`;
+
+const freshRepoState = (scope: RepoSyncState['scope']): RepoSyncState => ({
+  scope,
+  since: null,
+  etag: null,
+  full_at: null,
+  resume: null,
+  truncated: null,
+  backoff_until: null,
+});
+
 export interface SyncFilter {
   projectId?: string;
   repo?: RepoRef;
@@ -56,6 +107,15 @@ export interface SyncResult {
   imported: number;
   /** German messages for the owner. */
   errors: string[];
+  /** Repositories whose list was cut at the page limit; the next pass continues there. */
+  truncated: { repo: string; count: number }[];
+  /** Earliest end of a pause the host asked for (ISO), or `null`. */
+  paused_until: string | null;
+}
+
+export interface SyncSummary {
+  truncated: boolean;
+  paused_until: string | null;
 }
 
 type ProviderFactory = (token: string) => GitProvider;
@@ -70,6 +130,13 @@ const issueKey = (owner: string, name: string, number: number | string) =>
 /** Repository and number of the issue a card stands for, however the link was created. */
 function linkedIssue(card: Card): string | null {
   const ref = card.external_ref;
+  // A card the sync engine created while the switch was on (E-54): same issue, other kind of reference.
+  if (ref?.provider === 'sync' && ref.type === 'git-issues') {
+    const board = ref['external_board_id'];
+    return typeof board === 'string' && /^\d+$/.test(ref.id)
+      ? `${board}#${ref.id}`.toLowerCase()
+      : null;
+  }
   if (ref?.provider !== 'github' || ref.type !== 'issue') return null;
   const match = ISSUE_PATH.exec(ref.url ?? '');
   return match ? issueKey(match[1]!, match[2]!, match[3]!) : ref.id.toLowerCase();
@@ -84,7 +151,33 @@ export class IssueSyncService {
   #queue: Promise<unknown> = Promise.resolve();
   /** Passes that are queued but have not started; further requests join them. */
   #waiting = new Map<string, Promise<SyncResult>>();
-  log: (message: string) => void = () => {};
+  /** Backoff per connection (also persisted per repository, so a restart keeps it). */
+  #backoff = new Map<string, number>();
+  #resumeTimer: NodeJS.Timeout | undefined;
+  log: ErrLog = () => {};
+  /**
+   * With the sync engine (`RUNLANE_ISSUE_SYNC_ENGINE=1`, SY-6) a repository that a `git-issues` link covers belongs
+   * to the engine: this service leaves it alone, so nothing is mirrored twice.
+   */
+  owns: (project: Project, repo: RepoRef) => boolean = () => false;
+  /**
+   * With the engine: the part of a pass that runs the `git-issues` links (set by `modules/sync-git-issues.ts`).
+   * Its answer is merged into the result, so callers see one pass.
+   */
+  engineSync: ((filter: SyncFilter, now: number) => Promise<SyncResult>) | null = null;
+  /** With the engine: summary of the links (cut lists, pauses). */
+  engineSummary: ((now: number) => SyncSummary) | null = null;
+  /** With the engine: the provider factory of tests also serves the connector. */
+  onProviderFactory: ((factory: ProviderFactory) => void) | null = null;
+  #now: () => number = () => Date.now();
+  /** Injectable clock for tests (also the clock of the engine, so that pauses and passes line up). */
+  get now(): () => number {
+    return this.#now;
+  }
+  set now(clock: () => number) {
+    this.#now = clock;
+    setSyncClock(this.#ctx, clock);
+  }
 
   constructor(ctx: AppContext) {
     this.#ctx = ctx;
@@ -92,6 +185,7 @@ export class IssueSyncService {
 
   setProviderFactory(factory: ProviderFactory): void {
     this.#factory = factory;
+    this.onProviderFactory?.(factory);
   }
 
   /** Passes run one after the other, so a card is never created or written twice at once. */
@@ -109,7 +203,18 @@ export class IssueSyncService {
   }
 
   async #sync(filter: SyncFilter): Promise<SyncResult> {
-    const result: SyncResult = { imported: 0, errors: [] };
+    const result: SyncResult = { imported: 0, errors: [], truncated: [], paused_until: null };
+    if (this.engineSync) {
+      const fresh = await this.engineSync(filter, this.now());
+      result.imported += fresh.imported;
+      result.errors.push(...fresh.errors);
+      result.truncated.push(...fresh.truncated);
+      for (const until of [fresh.paused_until]) {
+        if (until && (!result.paused_until || until < result.paused_until)) {
+          result.paused_until = until;
+        }
+      }
+    }
     // One provider (and one audit entry for the token) per connection and pass (D-54).
     const providers = new Map<string, GitProvider>();
     for (const project of this.#ctx.repos.projects.list()) {
@@ -118,10 +223,19 @@ export class IssueSyncService {
       if (mode !== 'two_way') this.#pause(project);
       if (mode === 'off') continue;
       for (const repo of this.#ctx.repos.projectRepos.listByProject(project.id)) {
-        if (repo.provider !== 'github') continue;
+        if (repo.provider !== 'github' || this.owns(project, repo)) continue;
         const wanted = filter.repo;
         if (wanted && issueKey(repo.owner, repo.name, 0) !== issueKey(wanted.owner, wanted.name, 0))
           continue;
+        const connectionId = this.#connectionId(repo);
+        const waitUntil = Math.max(
+          connectionId ? (this.#backoff.get(connectionId) ?? 0) : 0,
+          Date.parse(this.#loadRepo(project, repo)?.backoff_until ?? '') || 0,
+        );
+        if (waitUntil > this.now()) {
+          this.#noteBackoff(result, waitUntil);
+          continue;
+        }
         try {
           const provider = await this.#provider(providers, repo, mode);
           if (!provider) {
@@ -134,12 +248,103 @@ export class IssueSyncService {
             `${repo.owner}/${repo.name}: ${(error as Error).message}`,
           );
           result.errors.push(message);
-          this.log(`Issue-Abgleich ${message}`);
-          if (error instanceof ProviderError && error.code === 'rate_limited') return result;
+          this.log('Issue-Abgleich fehlgeschlagen', error);
+          if (error instanceof ProviderError && error.code === 'rate_limited') {
+            // Pause until the time the host named, then continue; other connections go on.
+            const until = this.now() + (error.retry_after_ms ?? DEFAULT_BACKOFF_MS);
+            if (connectionId) this.#backoff.set(connectionId, until);
+            const state = this.#loadRepo(project, repo) ?? freshRepoState('all');
+            this.#saveRepo(project, repo, {
+              ...state,
+              backoff_until: new Date(until).toISOString(),
+            });
+            this.#noteBackoff(result, until);
+          }
         }
       }
     }
     return result;
+  }
+
+  #connectionId(repo: ProjectRepo): string | null {
+    const all = repo.connection_id ? [] : this.#ctx.repos.connections.listByType('github');
+    return repo.connection_id ?? (all.length === 1 ? all[0]!.id : null);
+  }
+
+  #noteBackoff(result: SyncResult, until: number): void {
+    const iso = new Date(until).toISOString();
+    if (!result.paused_until || iso < result.paused_until) result.paused_until = iso;
+    this.#schedule(until);
+  }
+
+  /** Continues right after the pause instead of waiting for the next poll. */
+  #schedule(until: number): void {
+    clearTimeout(this.#resumeTimer);
+    this.#resumeTimer = setTimeout(
+      () => {
+        this.sync().catch((error: Error) => this.log('Issue-Abgleich fehlgeschlagen', error));
+      },
+      Math.max(0, until - this.now()) + 250,
+    );
+    this.#resumeTimer.unref();
+  }
+
+  /** Stops the timer that resumes after a pause (shutdown). */
+  close(): void {
+    clearTimeout(this.#resumeTimer);
+  }
+
+  /** For the diagnostics: is a list cut, is a pause active. */
+  summary(): SyncSummary {
+    let truncated = false;
+    let paused = 0;
+    const now = this.now();
+    for (const project of this.#ctx.repos.projects.list()) {
+      if (project.archived || (project.defaults.issue_sync ?? 'off') === 'off') continue;
+      for (const repo of this.#ctx.repos.projectRepos.listByProject(project.id)) {
+        if (repo.provider !== 'github' || this.owns(project, repo)) continue;
+        const state = this.#loadRepo(project, repo);
+        if (state?.truncated) truncated = true;
+        const until = Date.parse(state?.backoff_until ?? '') || 0;
+        if (until > now) paused = paused ? Math.min(paused, until) : until;
+      }
+    }
+    const own = { truncated, paused_until: paused ? new Date(paused).toISOString() : null };
+    const engine = this.engineSummary?.(now);
+    if (!engine) return own;
+    return {
+      truncated: own.truncated || engine.truncated,
+      paused_until:
+        [own.paused_until, engine.paused_until].filter((x) => x !== null).sort()[0] ?? null,
+    };
+  }
+
+  #loadRepo(project: Project, repo: RepoRef): RepoSyncState | null {
+    const row = this.#ctx.repos.settings.findByKey(repoStateKey(project.id, repo));
+    return (row?.value as RepoSyncState | undefined) ?? null;
+  }
+
+  #saveRepo(project: Project, repo: RepoRef, state: RepoSyncState): void {
+    this.#ctx.repos.settings.setValue(repoStateKey(project.id, repo), state);
+  }
+
+  /** A linked card of this repository has something the issue does not know yet. */
+  #localChanges(project: Project, repo: ProjectRepo): boolean {
+    const columns = this.#ctx.repos.columns.listByProject(project.id);
+    const wanted = issueKey(repo.owner, repo.name, 0);
+    for (const card of this.#ctx.repos.cards.search({ project_id: project.id })) {
+      const key = linkedIssue(card);
+      if (!key || card.archived || !key.startsWith(wanted.replace(/0$/, ''))) continue;
+      const state = this.#load(card.id);
+      if (!state?.live) return true;
+      const done = columns.find((c) => c.id === card.column_id)?.role === 'done';
+      if (card.title !== state.card.title || card.body !== state.card.body) return true;
+      if (done !== state.card.done) return true;
+      for (const comment of this.#ctx.repos.cardComments.listByCard(card.id)) {
+        if (comment.author !== 'system' && !state.localComments.includes(comment.id)) return true;
+      }
+    }
+    return false;
   }
 
   async #provider(
@@ -147,8 +352,7 @@ export class IssueSyncService {
     repo: ProjectRepo,
     mode: Mode,
   ): Promise<GitProvider | null> {
-    const all = repo.connection_id ? [] : this.#ctx.repos.connections.listByType('github');
-    const id = repo.connection_id ?? (all.length === 1 ? all[0]!.id : null);
+    const id = this.#connectionId(repo);
     if (!id) return null;
     if (isGithubApp(this.#ctx, id)) {
       const token = await githubAppToken(
@@ -179,7 +383,16 @@ export class IssueSyncService {
     mode: 'import' | 'two_way',
     result: SyncResult,
   ): Promise<void> {
-    const issues = await provider.listIssues(repo, { state: mode === 'import' ? 'open' : 'all' });
+    const scope = mode === 'import' ? 'open' : 'all';
+    let state = this.#loadRepo(project, repo);
+    if (state?.scope !== scope) state = freshRepoState(scope);
+    state = { ...state, backoff_until: null };
+    const page = await this.#fetchIssues(provider, project, repo, mode, state);
+    if (page.notModified) {
+      this.#saveRepo(project, repo, state);
+      return;
+    }
+    const { issues } = page;
     // Archived cards count too: their issue must not be imported again.
     const linked = new Map<string, string>();
     for (const card of this.#ctx.repos.cards.search({ project_id: project.id })) {
@@ -199,6 +412,85 @@ export class IssueSyncService {
         await this.#mirror(provider, project, repo, issue, cardId);
       }
     }
+    // Saved only after the issues are processed: a failure repeats the same part next time.
+    this.#saveRepo(project, repo, state);
+    if (state.truncated) {
+      result.truncated.push({ repo: `${repo.owner}/${repo.name}`, count: state.truncated.count });
+    }
+  }
+
+  /**
+   * Reads the next part of the issue list and moves `state` on: incremental if possible, a full
+   * pass at least daily or while local changes wait, resuming a truncated pass where it stopped.
+   */
+  async #fetchIssues(
+    provider: GitProvider,
+    project: Project,
+    repo: ProjectRepo,
+    mode: 'import' | 'two_way',
+    state: RepoSyncState,
+  ): Promise<IssueSyncPage> {
+    const options = { state: state.scope };
+    const nowMs = this.now();
+    if (!provider.syncIssues) {
+      const issues = await provider.listIssues(repo, options);
+      return {
+        issues,
+        notModified: false,
+        etag: null,
+        truncated: false,
+        nextPage: null,
+        loaded: issues.length,
+      };
+    }
+    const resume = state.resume;
+    const full =
+      resume?.full ??
+      (state.since === null ||
+        state.full_at === null ||
+        nowMs - state.full_at >= FULL_SYNC_MS ||
+        (mode === 'two_way' && this.#localChanges(project, repo)));
+    const since = full ? null : resume ? resume.since : state.since;
+    const etag = !resume && since && state.etag?.since === since ? state.etag.value : null;
+    const page = await provider.syncIssues(repo, {
+      ...options,
+      ...(since ? { since } : {}),
+      ...(resume ? { page: resume.page } : {}),
+      ...(etag ? { etag } : {}),
+    });
+    if (page.notModified) return page;
+
+    const startedAt = resume?.started_at ?? new Date(nowMs).toISOString();
+    const updated = page.issues.map((i) => i.updated_at ?? '').filter(Boolean);
+    const maxUpdated = [resume?.max_updated ?? '', ...updated].reduce(
+      (a, b) => (b > a ? b : a),
+      '',
+    );
+    const loaded = (resume?.loaded ?? 0) + page.loaded;
+    if (page.truncated && page.nextPage !== null) {
+      state.resume = {
+        page: page.nextPage,
+        full,
+        since,
+        started_at: startedAt,
+        max_updated: maxUpdated || null,
+        loaded,
+      };
+      state.truncated = { count: loaded, at: new Date(nowMs).toISOString() };
+      return page;
+    }
+    state.resume = null;
+    state.truncated = null;
+    if (full) {
+      state.since = new Date(Date.parse(startedAt) - SINCE_MARGIN_MS).toISOString();
+      state.full_at = Date.parse(startedAt);
+      state.etag = null;
+    } else {
+      state.since = maxUpdated || state.since;
+      // The ETag belongs to the request that was just made.
+      state.etag = !resume && since && page.etag ? { since, value: page.etag } : state.etag;
+    }
+    return page;
   }
 
   /** Import one explicitly selected issue through the same link as the optional mirror. */
@@ -290,11 +582,11 @@ export class IssueSyncService {
     const pull: CardUpdate = {};
     let pullDone: boolean | null = null;
     const remoteAt = Date.parse(issue.updated_at ?? '') || Date.now();
-    const conflicts: { field: string; werkbank: string; github: string; winner: string }[] = [];
+    const conflicts: { field: string; runlane: string; github: string; winner: string }[] = [];
     /** `true` if the local side wins. */
-    const resolve = (field: string, werkbank: string, github: string, localAt: number) => {
+    const resolve = (field: string, runlane: string, github: string, localAt: number) => {
       const wins = localAt > remoteAt;
-      conflicts.push({ field, werkbank, github, winner: wins ? 'Werkbank' : 'GitHub' });
+      conflicts.push({ field, runlane, github, winner: wins ? 'Runlane' : 'GitHub' });
       return wins;
     };
 
@@ -407,7 +699,7 @@ export class IssueSyncService {
       this.#save(cardId, state);
     }
     for (const comment of this.#ctx.repos.cardComments.listByCard(cardId)) {
-      // `system` covers notices of the Werkbank and what came from GitHub.
+      // `system` covers notices of the Runlane and what came from GitHub.
       if (comment.author === 'system' || state.localComments.includes(comment.id)) continue;
       const body = this.#ctx.redactor.redact(comment.body);
       const posted = await provider.commentIssue(repo, issue.number, body);

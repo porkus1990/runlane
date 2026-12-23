@@ -12,6 +12,7 @@
     "no_done": "Eine Abschlussspalte ohne automatischen Start fehlt.",
     "slug_taken": "Dieses Kürzel wird schon verwendet.",
     "project_not_archived": "Archiviere das Projekt, bevor du es löschst.",
+    "confirm_mismatch": "Zur Bestätigung das Kürzel des Projekts angeben.",
     "unknown_connection": "Diese Verbindung gibt es nicht.",
     "repo_exists": "Dieses Repo ist schon mit dem Projekt verknüpft.",
     "unknown_column": "Diese Spalte gehört nicht zum Projekt.",
@@ -20,7 +21,9 @@
     "invalid_neighbor": "Das Board hat sich geändert. Bitte verschiebe die Karte noch einmal.",
     "card_archived": "Die Karte ist archiviert. Stelle sie zuerst wieder her.",
     "invalid_dependency": "Eine Karte kann nur auf andere Karten desselben Projekts warten.",
-    "dependency_cycle": "So würden die Karten gegenseitig aufeinander warten."
+    "dependency_cycle": "So würden die Karten gegenseitig aufeinander warten.",
+    "limit_exceeded": "Diese Einstellung liegt außerhalb der Obergrenzen des Projekts. Die Leitung kann sie ändern.",
+    "invalid_cursor": "Der Seitenverweis ist ungültig."
   },
   "back": "Projekte",
   "paused": "Automatik pausiert",
@@ -86,7 +89,9 @@
     "settings": "Spalte „{{name}}“ bearbeiten",
     "drag": "Spalte „{{name}}“ verschieben",
     "expand": "Spalte „{{name}}“ ausklappen",
-    "starts": "Startet einen Lauf"
+    "starts": "Startet einen Lauf",
+    "more": "Weitere {{count}} anzeigen ({{hidden}} übrig)",
+    "shown": "{{shown}} von {{total}} Karten angezeigt"
   },
   "trigger": {
     "none": "Nichts tun",

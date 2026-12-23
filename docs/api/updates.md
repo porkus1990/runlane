@@ -1,6 +1,6 @@
 # Update-Hinweise
 
-Die Prüfung startet bei bewusst konfigurierter Quelle. Beim Standardwert off bleibt der Netzwerkabruf abgeschaltet. Setze WERKBANK_UPDATE_CHANNEL auf alpha oder stable sowie WERKBANK_UPDATE_SOURCE auf die HTTPS-Adresse des Betreiber-Feeds. Beide Werte gehören zur Umgebung des Servers. Bei Compose müssen sie an den Container weitergegeben werden.
+Die Prüfung startet bei bewusst konfigurierter Quelle. Beim Standardwert off bleibt der Netzwerkabruf abgeschaltet. Setze RUNLANE_UPDATE_CHANNEL auf alpha oder stable sowie RUNLANE_UPDATE_SOURCE auf die HTTPS-Adresse des Betreiber-Feeds. Beide Werte gehören zur Umgebung des Servers. Bei Compose müssen sie an den Container weitergegeben werden.
 
 Der Server ruft den Feed nach Start und anschließend täglich ab. Er sendet weder Kontodaten noch die installierte Version. Keine Weiterleitungen, Zeitlimit fünf Sekunden, maximal 64 KiB. Der Kanal stable berücksichtigt ausschließlich stabile Versionen. Bei einem Ausfall bleiben die letzten erfolgreichen Werte im Prozessspeicher erhalten.
 

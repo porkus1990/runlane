@@ -1,12 +1,14 @@
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import type { Column } from '@werkbank/shared';
+import type { Column } from '@runlane/shared';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BoardCard } from '../../board/types.ts';
 import { Glyph } from '../Glyph.tsx';
 import { Icon } from '../Icon.tsx';
 import { CardTile } from './CardTile.tsx';
 import { QuickAdd } from './QuickAdd.tsx';
+import { WINDOW_STEP, WINDOW_THRESHOLD, remaining, shownCount, windowCards } from './window.ts';
 
 const ICON_BUTTON =
   'size-11 shrink-0 cursor-pointer rounded-control text-lg text-muted hover:bg-surface-2';
@@ -24,6 +26,7 @@ export function BoardColumn({
   onSettings,
   onExpand,
   onOpen,
+  draggedId = null,
 }: {
   canManage: boolean;
   canEdit: boolean;
@@ -39,6 +42,8 @@ export function BoardColumn({
   onSettings: (columnId: string) => void;
   onExpand: (columnId: string) => void;
   onOpen: (ref: string) => void;
+  /** Card being dragged, kept rendered even behind the window. */
+  draggedId?: string | null;
 }) {
   const { t } = useTranslation('board');
   const {
@@ -54,6 +59,16 @@ export function BoardColumn({
     id: column.id,
     data: { type: 'column' },
   });
+  const [requested, setRequested] = useState(WINDOW_STEP);
+  const status = useRef<HTMLParagraphElement>(null);
+  const focusStatus = useRef(false);
+  const rendered = windowCards(cards, requested, draggedId);
+  const { hidden, next } = remaining(cards.length, requested);
+  useEffect(() => {
+    // The button disappears after the last batch; keep the keyboard focus on the page.
+    if (focusStatus.current && hidden === 0) status.current?.focus();
+    focusStatus.current = false;
+  }, [hidden]);
   const style = { transform: CSS.Translate.toString(transform), transition };
   const over = column.wip_limit !== null && total > column.wip_limit;
 
@@ -129,11 +144,12 @@ export function BoardColumn({
         )}
       </header>
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2 pt-0">
-        <SortableContext items={cards.map((c) => c.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={rendered.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="flex flex-col gap-2 empty:hidden">
-            {cards.map((card) => (
+            {rendered.map((card) => (
               <CardTile
                 canEdit={canEdit}
+                canManage={canManage}
                 key={card.id}
                 card={card}
                 blocked={isBlocked(card)}
@@ -142,6 +158,29 @@ export function BoardColumn({
             ))}
           </ul>
         </SortableContext>
+        {hidden > 0 ? (
+          <button
+            type="button"
+            className="min-h-11 shrink-0 cursor-pointer rounded-control px-2 text-sm font-medium text-accent hover:bg-surface"
+            onClick={() => {
+              focusStatus.current = hidden <= next;
+              setRequested(shownCount(cards.length, requested) + WINDOW_STEP);
+            }}
+          >
+            {t('column.more', { count: next, hidden })}
+          </button>
+        ) : null}
+        {cards.length > WINDOW_THRESHOLD ? (
+          <p
+            ref={status}
+            tabIndex={-1}
+            role="status"
+            aria-live="polite"
+            className="px-2 text-xs text-muted"
+          >
+            {t('column.shown', { shown: rendered.length, total: cards.length })}
+          </p>
+        ) : null}
         {canEdit && !adding && (
           <button
             className="column-add"

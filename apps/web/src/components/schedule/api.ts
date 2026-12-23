@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { Schedule } from '@werkbank/shared';
+import type { Schedule } from '@runlane/shared';
 import { api } from '../../lib/api.ts';
 
 export interface SchedulePreview {

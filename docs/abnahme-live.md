@@ -43,7 +43,7 @@ Die Playwright-Tests nutzen den lokalen Runlane-Server mit eigener Datenbank. Si
 Nach der Installation der Abhängigkeiten und von Chromium werden für den Pixelvergleich Python 3 und Pillow benötigt. Für einen eigenen Browserpfad kann `CHROMIUM_PATH` gesetzt werden.
 
 ```sh
-pnpm --filter @werkbank/web build
+pnpm --filter @runlane/web build
 node scripts/reference-states.mjs test-results/visual/reference
 VISUAL_VERIFY_GOOGLE_SCOPE=1 node scripts/compare-states.mjs docs/reference/Runlane.html test-results/visual --layout
 ```

@@ -1,0 +1,52 @@
+# Example: network for single-use workers with an allowlist proxy as the only way out.
+#
+#   cp deploy/enterprise/worker-egress/allowlist.example.txt deploy/enterprise/worker-egress/allowlist.txt
+#   docker compose -f deploy/enterprise/docker-compose.worker-egress.yml up -d
+#   export RUNLANE_NETWORK=runlane-workers RUNLANE_WORKER_PROXY=http://runlane-worker-proxy:3128
+#   deploy/enterprise/worker.sh
+#
+# `workers` is --internal: containers on it have no route to the internet. The proxy is attached to both
+# networks and only tunnels HTTPS to the hosts in allowlist.txt. The Runlane server (or its reverse proxy)
+# must be reachable on the `workers` network, e.g. `docker network connect runlane-workers <server container>`
+# with an alias that matches RUNLANE_SERVER. The worker connects to the server directly (the proxy variables
+# do not apply to that WebSocket; the server host is in NO_PROXY).
+#
+# This is an example: review it, add your own monitoring and keep the allowlist small. The image is pinned by
+# digest (Canonical's ubuntu/squid, tag 7.2-26.04_stable, resolved 2026-12-17 with
+# `docker buildx imagetools inspect`); check for updates regularly.
+name: ${RUNLANE_WORKER_EGRESS_PROJECT:-runlane-worker-egress}
+
+services:
+  proxy:
+    image: ubuntu/squid@sha256:78cf5ffa2ebbafd96f070d9041070d16e6c078b3936931c57bc86961e24e6326
+    container_name: ${RUNLANE_WORKER_PROXY_NAME:-runlane-worker-proxy}
+    restart: unless-stopped
+    # The image's default entrypoint (pebble) needs a writable /var/lib/pebble, so squid is started directly.
+    entrypoint: ['/usr/sbin/squid-gnutls', '-f', '/etc/squid/squid.conf', '-NYC']
+    user: '584792:584792'
+    networks:
+      workers:
+        aliases: [runlane-worker-proxy]
+      egress: {}
+    volumes:
+      - ./worker-egress/squid.conf:/etc/squid/squid.conf:ro
+      - ${RUNLANE_WORKER_ALLOWLIST:-./worker-egress/allowlist.txt}:/etc/squid/allowlist.txt:ro
+    read_only: true
+    tmpfs:
+      - /var/spool/squid:size=16m,uid=584792,gid=584792
+      - /var/log/squid:size=16m,uid=584792,gid=584792
+      - /tmp:size=16m,uid=584792,gid=584792
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 256m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+networks:
+  workers:
+    name: ${RUNLANE_WORKER_NETWORK_NAME:-runlane-workers}
+    internal: true
+  egress:
+    name: ${RUNLANE_WORKER_EGRESS_NETWORK_NAME:-runlane-worker-egress}

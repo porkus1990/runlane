@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { attention, unpackWork, type WorkCard, type WorkRow } from '@werkbank/shared/workspace';
+import { attention, unpackWork, type WorkCard, type WorkRow } from '@runlane/shared/workspace';
 import { api } from '../lib/api.ts';
 import { isWorking } from '../runs/format.ts';
 export { attention, type WorkCard };

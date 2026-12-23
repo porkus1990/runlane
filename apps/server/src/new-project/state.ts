@@ -4,7 +4,7 @@
  * may get a first commit on its default branch.
  */
 import { z } from 'zod';
-import { cardRepository, type Card, type ProjectRepo } from '@werkbank/shared';
+import { cardRepository, type Card, type ProjectRepo } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 
 const stateSchema = z.object({

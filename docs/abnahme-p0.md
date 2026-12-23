@@ -40,7 +40,7 @@ Die Messung verwendet feste Beispieldaten. Die App rendert die Seiten selbst. Da
 - **GitHub-Checks sind standardmäßig Pflicht**, auch in bestehenden Projekten. Das Besitzerkonto kann fehlende Checks für ein Projekt ausdrücklich zulassen. Fehlgeschlagene oder laufende Prüfungen blockieren weiterhin.
 - **Unabhängige Freigabe ist optional** und zunächst aus. Bei aktivierter Regel darf ein Benutzer, der den Lauf oder einen Vorgänger eingereiht hat, die betroffene externe Aktion nicht selbst genehmigen. Das ist keine umfassende Trennung aller Rollen.
 - **Unbekannte externe Wirkung sperrt die Wiederholung.** Das Besitzerkonto prüft den Vorgang beim Anbieter. Bis zur Klärung bleibt er offen. Ein manueller Abgleich wird protokolliert.
-- Die Aufbewahrung des Audit-Protokolls bleibt über `WERKBANK_AUDIT_RETENTION_DAYS` konfigurierbar. Ohne Wert erfolgt keine automatische Löschung. Eine verbindliche Frist braucht die betrieblichen Vorgaben.
+- Die Aufbewahrung des Audit-Protokolls bleibt über `RUNLANE_AUDIT_RETENTION_DAYS` konfigurierbar. Ohne Wert erfolgt keine automatische Löschung. Eine verbindliche Frist braucht die betrieblichen Vorgaben.
 
 ## Tests und Betrieb
 

@@ -3,7 +3,7 @@ import {
   type BudgetHold,
   type PriceVersion,
   type Repositories,
-} from '@werkbank/db';
+} from '@runlane/db';
 import {
   USD_MICROS,
   microsSchema,
@@ -13,8 +13,8 @@ import {
   type Project,
   type Run,
   type Runner,
-} from '@werkbank/shared';
-import { STRICT_COST_FIXTURE } from '@werkbank/runner-core';
+} from '@runlane/shared';
+import { STRICT_COST_FIXTURE } from '@runlane/runner-core';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 

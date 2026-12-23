@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/plugin-template",
+  "name": "@runlane/plugin-template",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,8 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@werkbank/plugin-sdk": "workspace:*",
+    "@runlane/plugin-sdk": "workspace:*",
+    "@runlane/sync-sdk": "workspace:*",
     "zod": "^4.6.7"
   }
 }

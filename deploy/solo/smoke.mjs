@@ -43,15 +43,15 @@ const data = join(stage, 'isolated data ü');
 const systemTools = join(stage, 'system-tools');
 const baseEnv = { ...process.env };
 for (const key of Object.keys(baseEnv)) {
-  if (/^(WERKBANK_|NODE_OPTIONS$|NODE_PATH$|PATH$)/i.test(key)) delete baseEnv[key];
+  if (/^(RUNLANE_|NODE_OPTIONS$|NODE_PATH$|PATH$)/i.test(key)) delete baseEnv[key];
 }
 const env = {
   ...baseEnv,
   PATH: systemTools,
-  WERKBANK_DATA: data,
-  WERKBANK_PORT: String(port),
-  WERKBANK_LOG_LEVEL: 'debug',
-  WERKBANK_BACKUP: '0',
+  RUNLANE_DATA: data,
+  RUNLANE_PORT: String(port),
+  RUNLANE_LOG_LEVEL: 'debug',
+  RUNLANE_BACKUP: '0',
 };
 
 function run(args, overrides = {}) {
@@ -86,7 +86,7 @@ try {
   const runtime = runtimePath(app);
   const bundledNode = await exec(runtime, ['--version'], { env, cwd: stage });
   assert.equal(bundledNode.stdout.trim(), 'v' + release.node);
-  const runner = await exec(runtime, ['apps/runner/dist/werkbank-runner.mjs', '--version'], {
+  const runner = await exec(runtime, ['apps/runner/dist/runlane-runner.mjs', '--version'], {
     env,
     cwd: app,
   });
@@ -181,8 +181,8 @@ try {
     const usedPort = String(occupied.address().port);
     await assert.rejects(
       run(['start', '--no-browser'], {
-        WERKBANK_PORT: usedPort,
-        WERKBANK_DATA: join(stage, 'occupied data'),
+        RUNLANE_PORT: usedPort,
+        RUNLANE_DATA: join(stage, 'occupied data'),
       }),
       (error) => error.stderr.includes('port ' + usedPort),
     );
@@ -195,13 +195,13 @@ try {
   await assert.rejects(run(['runner', 'setup']), (error) =>
     error.stderr.includes('Start Runlane first'),
   );
-  assert.ok(existsSync(join(data, 'werkbank.db')));
+  assert.ok(existsSync(join(data, 'runlane.db')));
   await run(['start', '--no-browser']);
   assert.deepEqual(await (await fetch(origin + '/api/auth/status')).json(), {
     setup_required: false,
   });
   await run(['stop']);
-  assert.ok(existsSync(join(data, 'werkbank.db')));
+  assert.ok(existsSync(join(data, 'runlane.db')));
   console.log(
     `Solo smoke passed on ${process.platform}/${process.arch} (bundled Node ${release.node}, runner ${runner.stdout.trim()}, revision ${release.revision}).`,
   );

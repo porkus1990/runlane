@@ -4,8 +4,8 @@ import { mkdtemp, mkdir, readFile, rm, writeFile, symlink } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createFakeProvider, type FakeGitProvider } from '@werkbank/providers';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { createFakeProvider, type FakeGitProvider } from '@runlane/providers';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 import { gitService, type GitService } from './service.ts';
 
@@ -28,6 +28,8 @@ beforeEach(async () => {
   cookies = await loginOwner(app);
   provider = createFakeProvider();
   service = gitService(app.ctx);
+  // The throttle has its own test below.
+  service.webhookThrottleMs = 0;
   tokens = [];
   service.setProviderFactory((token) => {
     tokens.push(token);
@@ -48,7 +50,7 @@ async function setup() {
   const newCard = async () => {
     const { card } = await post('/api/projects/demo/cards', { column_id: running, title: 'X' });
     const pr = await provider.openPullRequest(repo, {
-      head: `werkbank/demo-${card.number}`,
+      head: `runlane/demo-${card.number}`,
       base: 'main',
       title: 'X',
       body: '',
@@ -396,6 +398,7 @@ describe('pull requests', () => {
     const { connection } = await setup();
     const projectRepo = app.ctx.repos.projectRepos.list()[0]!;
     expect(service.runSecrets(projectRepo, 'run1')).toEqual({
+      RUNLANE_GIT_TOKEN: 'github_pat_test_value',
       WERKBANK_GIT_TOKEN: 'github_pat_test_value',
     });
     expect(service.runSecrets({ ...projectRepo, provider: 'local' }, 'run1')).toEqual({});
@@ -434,7 +437,7 @@ describe('pull requests', () => {
       status: 'succeeded',
     });
     const newerPr = await provider.openPullRequest(repo, {
-      head: 'werkbank/newer',
+      head: 'runlane/newer',
       base: 'main',
       title: 'X',
       body: '',
@@ -476,7 +479,7 @@ describe('pull requests', () => {
       const { id, pr } = await newCard();
       const hook = await post(`/api/connections/${connection.id}/webhook`);
       const path = new URL(hook.url).pathname;
-      const { signWebhook } = await import('@werkbank/providers');
+      const { signWebhook } = await import('@runlane/providers');
       const body = JSON.stringify({
         action: 'closed',
         repository: { name: 'demo', owner: { login: 'Octo' } },
@@ -513,4 +516,95 @@ describe('pull requests', () => {
       ).toHaveLength(1);
     },
   );
+});
+
+describe('github webhook delivery', () => {
+  afterEach(() => vi.useRealTimers());
+
+  async function hook() {
+    const { connection, newCard } = await setup();
+    const { pr } = await newCard();
+    const made = await post(`/api/connections/${connection.id}/webhook`);
+    const { signWebhook } = await import('@runlane/providers');
+    const body = JSON.stringify({
+      repository: { name: 'demo', owner: { login: 'octo' } },
+      pull_request: { number: pr.number },
+    });
+    const deliver = (delivery: string | null, secret = made.secret) =>
+      app.inject({
+        method: 'POST',
+        url: new URL(made.url).pathname,
+        headers: {
+          'content-type': 'application/json',
+          'x-github-event': 'pull_request',
+          'x-hub-signature-256': signWebhook(secret, body),
+          ...(delivery ? { 'x-github-delivery': delivery } : {}),
+        },
+        payload: body,
+      });
+    return { deliver };
+  }
+
+  test('a repeated delivery id is acknowledged but triggers nothing', async () => {
+    const { deliver } = await hook();
+    let triggered = 0;
+    service.onWebhook(() => triggered++);
+    const first = await deliver('d-1');
+    expect(first.statusCode).toBe(202);
+    expect(first.json()).toEqual({ accepted: true });
+    const again = await deliver('d-1');
+    expect(again.statusCode).toBe(202);
+    expect(again.json()).toEqual({ accepted: false });
+    expect(triggered).toBe(1);
+    await deliver('d-2');
+    expect(triggered).toBe(2);
+  });
+
+  test('a wrong signature is refused and does not use up the delivery id', async () => {
+    const { deliver } = await hook();
+    let triggered = 0;
+    service.onWebhook(() => triggered++);
+    expect((await deliver('d-9', 'wrong')).statusCode).toBe(401);
+    expect((await deliver('d-9')).statusCode).toBe(202);
+    expect(triggered).toBe(1);
+  });
+
+  test('the delivery cache forgets old ids', async () => {
+    const { deliver } = await hook();
+    let now = 1_000;
+    service.now = () => now;
+    let triggered = 0;
+    service.onWebhook(() => triggered++);
+    await deliver('d-1');
+    now += 25 * 60 * 60_000;
+    await deliver('d-1');
+    expect(triggered).toBe(2);
+  });
+
+  test('at most one pass per window per connection, the rest is merged', async () => {
+    const { deliver } = await hook();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    service.webhookThrottleMs = 10_000;
+    let now = 1_000_000;
+    service.now = () => now;
+    const batches: number[] = [];
+    service.onWebhook((filters) => batches.push(filters.length));
+    const held: number[] = [];
+    service.onWebhookSync = (filters) => held.push(filters.length);
+
+    expect((await deliver('t-1')).json()).toEqual({ accepted: true });
+    expect(batches).toEqual([1]);
+    now += 2_000;
+    expect((await deliver('t-2')).json()).toEqual({ accepted: true });
+    now += 2_000;
+    await deliver('t-3');
+    expect(batches).toEqual([1]);
+    expect(held).toEqual([]);
+    // The window ends: one merged pass for both held deliveries.
+    now += 10_000;
+    vi.advanceTimersByTime(10_000);
+    expect(held).toEqual([1]);
+    expect(batches).toEqual([1, 1]);
+    vi.useRealTimers();
+  });
 });

@@ -1,6 +1,5 @@
 /** Cards, comments and history (PLAN 5.2). The logic lives in `board/cards.ts`. */
 import { unresolved } from '../runs/external.ts';
-import { visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import {
@@ -9,10 +8,12 @@ import {
   cardUpdateSchema,
   commentCreateSchema,
   type Card,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { actorOf, assertOwnerChange } from '../auth/guard.ts';
 import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
-import { apiCard, apiCards, cardRef, findCard, findProject } from '../board/common.ts';
+import { assertWithinLimits } from '../board/exec-limits.ts';
+import { apiCard, cardRef, findCard, findProject } from '../board/common.ts';
+import { decodeCursor, encodeCursor, pageQuerySchema, visibleProjects } from '../board/listing.ts';
 import {
   cardAddSchema,
   cardListQuerySchema,
@@ -35,28 +36,37 @@ const cards: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
   const { repos } = ctx;
 
-  const list = (query: CardListQuery, project_id?: string) => {
+  const filterOf = (query: CardListQuery, project_id?: string) => {
     const { label, q, archived, ...filter } = query;
-    const found = repos.cards.search({ ...filter, project_id, archived: toArchived(archived) });
-    const needle = q?.trim().toLowerCase();
-    return apiCards(ctx, found).filter(
-      (card) =>
-        label.every((l) => card.labels.includes(l)) &&
-        (!needle ||
-          [card.ref, card.title, card.body].some((text) => text.toLowerCase().includes(needle))),
-    );
+    return { ...filter, project_id, labels: label, q, archived: toArchived(archived) };
   };
 
-  /** Across all projects that are not archived, e.g. `?role=waiting` for the start page. */
+  /** Cards of one project, all of them (the board needs the whole column set). */
+  const list = (query: CardListQuery, project_id: string) =>
+    repos.cards
+      .page(filterOf(query, project_id))
+      .rows.map(({ card, slug }) => apiCard({ slug }, card));
+
+  /**
+   * Across all projects that are not archived, e.g. `?role=waiting` for the start page. Filtering,
+   * visibility and paging happen in SQL; `next_cursor` is `null` after the last page.
+   */
   app.get('/api/cards', async (request) => {
-    const hidden = new Set(
-      repos.projects
-        .list()
-        .filter((p) => p.archived || !visible(ctx, request.auth, p.id))
-        .map((p) => p.id),
-    );
-    const all = list(parse(cardListQuerySchema, request.query));
-    return { cards: all.filter((c) => !hidden.has(c.project_id)) };
+    const query = parse(cardListQuerySchema, request.query);
+    const { limit, cursor } = parse(pageQuerySchema, request.query);
+    const [sort, id] = cursor ? decodeCursor(cursor, 2) : [];
+    const { rows, more } = repos.cards.page({
+      ...filterOf(query),
+      visible_projects: visibleProjects(ctx, request.auth),
+      skip_archived_projects: true,
+      after: sort !== undefined && id !== undefined ? { sort, id } : undefined,
+      limit,
+    });
+    const last = rows.at(-1);
+    return {
+      cards: rows.map(({ card, slug }) => apiCard({ slug }, card)),
+      next_cursor: more && last ? encodeCursor([last.card.sort, last.card.id]) : null,
+    };
   });
 
   app.get<Id>('/api/projects/:id/cards', async (request) => {
@@ -72,6 +82,7 @@ const cards: FastifyPluginAsync = async (app) => {
     const project = findProject(ctx, request.params.id);
     assertOwnerChange(request, undefined, input.agent_config?.review_after_success);
     assertOwnerChange(request, undefined, input.agent_config?.approval_level);
+    assertWithinLimits(ctx, request, project, {}, input);
     const card = createCard(ctx, project, input, actorOf(request));
     return reply.status(201).send({ card });
   });
@@ -109,6 +120,13 @@ const cards: FastifyPluginAsync = async (app) => {
 
   app.patch<Id>('/api/cards/:id', async (request) => {
     const patch = parse(cardUpdateSchema, request.body);
+    if (patch.agent_config || patch.schedule !== undefined) {
+      const { card, project } = findCard(ctx, request.params.id);
+      assertWithinLimits(ctx, request, project, card, {
+        agent_config: patch.agent_config ?? card.agent_config,
+        schedule: patch.schedule === undefined ? card.schedule : patch.schedule,
+      });
+    }
     if (patch.agent_config) {
       const { card } = findCard(ctx, request.params.id);
       assertOwnerChange(
@@ -131,7 +149,7 @@ const cards: FastifyPluginAsync = async (app) => {
    */
   app.patch<Id>('/api/cards/:id/agent-config', async (request) => {
     const patch = parse(agentPatchSchema, request.body);
-    const { card } = findCard(ctx, request.params.id);
+    const { card, project } = findCard(ctx, request.params.id);
     const next: Record<string, unknown> = merge(card.agent_config, patch);
     if (patch.runner_selector) {
       const selector = merge(
@@ -142,6 +160,7 @@ const cards: FastifyPluginAsync = async (app) => {
       else delete next.runner_selector;
     }
     const agent_config = parse(agentConfigSchema, next);
+    assertWithinLimits(ctx, request, project, card, { agent_config, schedule: card.schedule });
     assertOwnerChange(
       request,
       card.agent_config.review_after_success,

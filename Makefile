@@ -1,4 +1,4 @@
-.PHONY: install hooks dev test build lint typecheck e2e e2e-parallel docker
+.PHONY: load install hooks dev test coverage build lint typecheck e2e e2e-parallel docker
 
 LOCK := flock /tmp/flutter-build.lock
 
@@ -17,11 +17,17 @@ typecheck:
 test:
 	$(LOCK) pnpm test
 
+coverage:
+	$(LOCK) pnpm test:coverage
+
 lint:
 	pnpm lint
 
 build:
 	$(LOCK) pnpm build
+
+load:
+	$(LOCK) pnpm load:test
 
 e2e:
 	$(LOCK) pnpm e2e

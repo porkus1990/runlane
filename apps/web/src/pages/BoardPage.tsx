@@ -11,6 +11,9 @@ import { Glyph } from '../components/Glyph.tsx';
 import '../styles/project-board.css';
 import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
 import { api, errorText } from '../lib/api.ts';
+import { resolvePermissions } from '../lib/permissions.ts';
+import { LimitsButton } from '../components/project/ProjectLimits.tsx';
+import { ProjectSync } from '../components/sync/ProjectSync.tsx';
 import { useAutomation, useLiveRuns } from '../runs/api.ts';
 
 const TaskDrawer = lazy(() => import('../components/card/TaskDrawer.tsx'));
@@ -39,7 +42,8 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
     [filters, search.data],
   );
   useLiveRuns();
-  const paused = useAutomation(!!board.data && !board.data.permissions).data?.paused;
+  const rights = resolvePermissions(board.data?.permissions);
+  const paused = useAutomation(rights.admin).data?.paused;
 
   const open = useCallback(
     (ref: string) =>
@@ -124,10 +128,16 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
               <Glyph name="BookOpen" size={16} />
               {t('planning:knowledgeTitle')}
             </Link>
-            {!board.data.permissions && (
+            {rights.admin ? (
               <>
                 <IssueSync project={board.data.project} />
+                <ProjectSync project={board.data.project} />
                 <ProjectSettings project={board.data.project} repos={board.data.repos} />
+              </>
+            ) : (
+              <>
+                {rights.manage && <LimitsButton project={board.data.project} />}
+                <ProjectSync project={board.data.project} />
               </>
             )}
           </>
@@ -135,7 +145,7 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
       >
         {/* Plugins of the project view; takes no room without any. */}
         <div className="flex max-h-[35dvh] shrink-0 flex-col gap-2 overflow-y-auto px-4 empty:hidden">
-          {!board.data.permissions && (
+          {rights.admin && (
             <PluginSlot slot="project-tab" context={{ project_id: board.data.project.id }} />
           )}
         </div>

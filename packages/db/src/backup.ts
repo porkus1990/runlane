@@ -1,5 +1,6 @@
 /** Low-level SQLite helpers for backup and restore (PLAN 13, AP 6.3). */
 import Database from 'better-sqlite3';
+import { migrationStatus } from './database.ts';
 
 /**
  * Consistent copy of a database with SQLite's online backup API; safe while others write. The source
@@ -79,5 +80,18 @@ export function moveInventory(file: string) {
     return { counts, active, queued, paused };
   } finally {
     db.close();
+  }
+}
+
+/** Schema version (newest applied migration) of a database file, without opening it for writing. */
+export function readSchemaVersion(file: string): number | null {
+  const client = new Database(file, { fileMustExist: true, readonly: true });
+  try {
+    const table = client
+      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '__drizzle_migrations'")
+      .get();
+    return table ? migrationStatus(client).applied : null;
+  } finally {
+    client.close();
   }
 }

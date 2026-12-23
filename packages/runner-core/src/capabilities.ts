@@ -31,7 +31,13 @@ export const READ_ONLY_CAPABILITY = 'read-only';
  * Card field that makes a run read-only: no setup command, no publishing, the worktree is removed
  * afterwards. In `card.fields` because `assign` has no field for it yet (docs/handoff/4.2.md).
  */
-export const READ_ONLY_FIELD = 'werkbank_read_only';
+export const READ_ONLY_FIELD = 'runlane_read_only';
+/** Field name of the Werkbank era: cards imported before the rename carry it. */
+export const LEGACY_READ_ONLY_FIELD = 'werkbank_read_only';
+
+/** True if a card's fields mark it as imported read-only (either name). */
+export const isReadOnlyCard = (fields: Record<string, unknown>): boolean =>
+  fields[READ_ONLY_FIELD] === true || fields[LEGACY_READ_ONLY_FIELD] === true;
 
 /** Looks on the PATH without starting anything. */
 export function onPath(program: string, path = process.env.PATH ?? ''): boolean {

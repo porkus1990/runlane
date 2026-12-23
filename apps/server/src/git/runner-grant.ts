@@ -1,4 +1,4 @@
-import { isFinalStatus, type ProjectRepo } from '@werkbank/shared';
+import { isFinalStatus, type ProjectRepo } from '@runlane/shared';
 import { hashToken, randomToken, safeEqual } from '../auth/tokens.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';

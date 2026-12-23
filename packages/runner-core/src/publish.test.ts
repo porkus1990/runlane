@@ -2,9 +2,9 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createFakeProvider, type FakeGitProvider } from '@werkbank/providers';
-import { runFixture } from '@werkbank/shared/fixtures/entities';
-import type { Project, ProjectRepo, RunEventData } from '@werkbank/shared';
+import { createFakeProvider, type FakeGitProvider } from '@runlane/providers';
+import { runFixture } from '@runlane/shared/fixtures/entities';
+import type { Project, ProjectRepo, RunEventData } from '@runlane/shared';
 import type { RunOutcome } from './executor.ts';
 import { ReportWatch } from './mcp.ts';
 import { createPublishStep } from './publish.ts';
@@ -34,13 +34,17 @@ const githubRepo = (): ProjectRepo => ({ ...testRepo(box.remote), provider: 'git
 const card = { ...testCard, title: 'Neue Funktion' };
 
 async function prepare(repo: ProjectRepo, attempt = 1): Promise<Workspace> {
-  return new Worktrees(join(box.root, 'data')).prepare({
+  const trees = new Worktrees(join(box.root, 'data'));
+  const workspace = await trees.prepare({
     repo,
     project: testProject,
     card,
     attempt,
     runnerId: 'r',
   });
+  // The run is over once it is prepared: free the worktree lock like the runner does.
+  trees.release(workspace.workdir);
+  return workspace;
 }
 
 function publish(

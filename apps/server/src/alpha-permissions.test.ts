@@ -12,7 +12,7 @@ let dataDir: string;
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), 'alpha-permissions-'));
-  app = await createTestApp({ WERKBANK_DATA: dataDir });
+  app = await createTestApp({ RUNLANE_DATA: dataDir });
 });
 afterEach(async () => {
   await app.close();
@@ -42,9 +42,11 @@ async function createToken(cookies: Record<string, string>, scopes: string[]) {
     method: 'POST',
     url: '/api/api-tokens',
     cookies,
+    // Global write and global runner access need separate confirmations (HS-4).
     payload: {
       name: 'synthetic-alpha-permission-token',
       scopes,
+      confirm_global_write: true,
       allow_global: scopes.includes('runner'),
     },
   });
@@ -206,4 +208,32 @@ test('the workspace only includes authorized, active projects and omits card bod
   expect(data.body).not.toContain('private');
   expect(data.json().cards).toEqual([expect.objectContaining({ title: 'public', blocked: false })]);
   expect((await app.inject({ url, cookies })).json().cards).toHaveLength(2);
+});
+
+test('board answers always carry permissions: full for the owner, role-based for members', async () => {
+  const owner = await loginOwner(app);
+  const created = await app.inject({
+    method: 'POST',
+    url: '/api/projects',
+    cookies: owner,
+    payload: { name: 'Rights Demo', slug: 'rights-demo' },
+  });
+  expect(created.statusCode).toBe(201);
+  const full = await app.inject({ url: '/api/projects/rights-demo/board', cookies: owner });
+  expect(full.json().permissions).toEqual({ edit: true, manage: true, review: true, admin: true });
+
+  const member = memberCookies();
+  const user = app.ctx.repos.users.list().find((u) => u.email === 'member@example.org')!;
+  app.ctx.repos.access.members.create({
+    user_id: user.id,
+    project_id: created.json().project.id as string,
+    role: 'viewer',
+  });
+  const limited = await app.inject({ url: '/api/projects/rights-demo/board', cookies: member });
+  expect(limited.json().permissions).toEqual({
+    edit: false,
+    manage: false,
+    review: false,
+    admin: false,
+  });
 });

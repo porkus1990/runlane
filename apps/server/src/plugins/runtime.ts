@@ -3,17 +3,18 @@
  * released tools. It holds the resolved secrets, so it never leaves the server process
  * (`plugins/host.ts`).
  */
+import { chmodSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { GatewayConfig, Upstream } from '@werkbank/mcp-gateway';
-import { tokenMarker } from '@werkbank/mcp-gateway/token';
-import { PLACEHOLDER } from '@werkbank/plugin-sdk';
-import type { ApprovalLevel, PluginManifest, PublicConnection } from '@werkbank/shared';
-import { GRAPH_CONNECTION_TYPE } from '@werkbank/shared';
+import type { GatewayConfig, Upstream } from '@runlane/mcp-gateway';
+import { tokenMarker } from '@runlane/mcp-gateway/token';
+import { PLACEHOLDER } from '@runlane/plugin-sdk';
+import type { ApprovalLevel, PluginManifest, PublicConnection } from '@runlane/shared';
+import { GRAPH_CONNECTION_TYPE } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { includesDocuments } from '../connections/google.ts';
 import { workspaceTypes } from '../connections/workspace.ts';
 import { revision } from '../flows/http.ts';
-import { createPluginService, type PluginService } from './service.ts';
+import { createPluginService, pluginWorkDir, type PluginService } from './service.ts';
 import { pluginTokens, tokenUrls } from './tokens.ts';
 
 export interface RunPluginRequest {
@@ -41,6 +42,14 @@ export const toolStillGranted = (config: GatewayConfig, tool: string) =>
   liveGrants.get(config)?.(tool) ?? true;
 export const toolGrantBinding = (config: GatewayConfig, tool: string) =>
   grantBindings.get(config)?.get(tool);
+
+/** `<data>/plugins/<id>/work`, owner only: HOME and TMPDIR of the plugin server. */
+function ensureWorkDir(dataDir: string, pluginId: string): string {
+  const dir = pluginWorkDir(dataDir, pluginId);
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
+  return dir;
+}
 
 export function createPluginRuntime(ctx: AppContext, service: PluginService) {
   /** Fills `${connection.<type>.<field>}` from the first connection of that type. */
@@ -193,6 +202,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
             id,
             dir: active.dir,
             builtin: active.record.source === 'builtin',
+            work_dir: ensureWorkDir(ctx.config.dataDir, id),
             server: server(active.manifest, runId, secrets, google, grant),
             tools: active.manifest.tools,
           });

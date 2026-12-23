@@ -1,5 +1,5 @@
 {
-  "name": "@werkbank/runner-core",
+  "name": "@runlane/runner-core",
   "version": "0.5.1",
   "private": true,
   "type": "module",
@@ -11,9 +11,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@werkbank/mcp-gateway": "workspace:*",
-    "@werkbank/providers": "workspace:*",
-    "@werkbank/shared": "workspace:*",
+    "@runlane/mcp-gateway": "workspace:*",
+    "@runlane/providers": "workspace:*",
+    "@runlane/shared": "workspace:*",
     "ws": "^8.18.3",
     "zod": "^4.6.7"
   },

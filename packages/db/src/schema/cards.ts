@@ -7,7 +7,7 @@ import {
   type JsonRecord,
   type PullRequestState,
   type Schedule,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { columns } from './columns.ts';
 import { baseColumns } from './common.ts';
 import { projects } from './projects.ts';

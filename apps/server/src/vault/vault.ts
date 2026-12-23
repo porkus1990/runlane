@@ -1,7 +1,7 @@
 /** AES-256-GCM encryption of the values in the `secrets` table (PLAN 5.5, 8.4). */
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
-import type { Repositories } from '@werkbank/db';
-import type { Redactor, Secret } from '@werkbank/shared';
+import type { Repositories } from '@runlane/db';
+import type { Redactor, Secret } from '@runlane/shared';
 import type { KeySource, MasterKey } from './keys.ts';
 
 export type Sealed = Pick<Secret, 'ciphertext' | 'iv' | 'tag' | 'key_version'>;

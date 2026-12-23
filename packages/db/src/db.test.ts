@@ -5,8 +5,8 @@ import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import * as f from '@werkbank/shared/fixtures/entities';
-import * as s from '@werkbank/shared';
+import * as f from '@runlane/shared/fixtures/entities';
+import * as s from '@runlane/shared';
 import { openDatabase, type DatabaseHandle } from './database.ts';
 import { createRepositories, type Repositories } from './repositories/index.ts';
 import { seedDemo } from './seed.ts';
@@ -52,7 +52,14 @@ describe('migrations', () => {
           project_id: project.id,
           column_id: column.id,
         });
-        const run = before.runs.create({ ...f.runFixture, card_id: card.id, runner_id: runner.id });
+        // Plain SQL: the repository already writes columns that this old schema does not have.
+        const run = { id: 'legacy-run' };
+        legacy
+          .prepare(
+            `INSERT INTO runs (id, created_at, updated_at, card_id, attempt, status, runner_id, executor, prompt)
+             VALUES (?, 't', 't', ?, 1, 'succeeded', ?, 'fake', '')`,
+          )
+          .run(run.id, card.id, runner.id);
         const plan = before.plans.create({
           project_id: project.id,
           current_revision: 1,
@@ -123,9 +130,9 @@ describe('migrations', () => {
   });
 
   test('create every table of PLAN 5 on an empty database and are idempotent', () => {
-    const dir = mkdtempSync(join(process.env['TMPDIR'] ?? tmpdir(), 'werkbank-db-'));
+    const dir = mkdtempSync(join(process.env['TMPDIR'] ?? tmpdir(), 'runlane-db-'));
     try {
-      const file = join(dir, 'nested', 'werkbank.db');
+      const file = join(dir, 'nested', 'runlane.db');
       openDatabase(file).$client.close();
       const again = openDatabase(file);
       const tables = again.$client
@@ -138,6 +145,7 @@ describe('migrations', () => {
         'approvals',
         'attachments',
         'audit_log',
+        'auth_pending',
         'budget_holds',
         'card_comments',
         'card_events',
@@ -148,7 +156,10 @@ describe('migrations', () => {
         'cost_incidents',
         'identities',
         'jobs',
+        'login_attempts',
         'memberships',
+        'notification_deliveries',
+        'password_resets',
         'plan_edges',
         'plan_handoffs',
         'plan_revisions',
@@ -169,6 +180,13 @@ describe('migrations', () => {
         'secrets',
         'sessions',
         'settings',
+        'sync_boards',
+        'sync_conflicts',
+        'sync_items',
+        'sync_links',
+        'sync_outbox',
+        'sync_runs',
+        'sync_sources',
         'users',
       ]);
     } finally {

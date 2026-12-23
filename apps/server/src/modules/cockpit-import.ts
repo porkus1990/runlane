@@ -1,21 +1,19 @@
 /**
- * Import of Personal Cockpit boards (AP 6.6, PLAN 17), available while the plugin
- * `personal-cockpit` is enabled. The mapping lives in the plugin. Imported cards only land in
- * columns that do not start runs, so nothing ever starts by itself.
+ * Import of Personal Cockpit boards from uploaded files (AP 6.6, PLAN 17), available while the plugin
+ * `personal-cockpit` is enabled. DEPRECATED alias (SY-8): the files are read with the preset and mapping of the
+ * `git-files` connector (`sync/cockpit-upload.ts`), the same ones a synchronised source uses; the answers keep
+ * their shape and carry a `Deprecation` header. Imported cards only land in columns that do not start runs, so
+ * nothing ever starts by itself.
  */
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { createRepositories, sortKeyBetween } from '@werkbank/db';
-import { DEFAULT_COLUMNS, type Column, type Project } from '@werkbank/shared';
-import {
-  parseBoards,
-  type ImportBoard,
-  type ImportRole,
-} from '../../../../plugins/personal-cockpit/src/boards.ts';
+import { createRepositories, sortKeyBetween } from '@runlane/db';
+import { DEFAULT_COLUMNS, type Column, type Project } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { createCard } from '../board/cards.ts';
 import { AppError, parse } from '../errors.ts';
 import { pluginService } from '../plugins/runtime.ts';
+import { parseBoards, type ImportBoard, type ImportRole } from '../sync/cockpit-upload.ts';
 
 const PROVIDER = 'cockpit';
 const BODY_LIMIT = 8 * 1024 * 1024;
@@ -29,6 +27,12 @@ const filesSchema = z.object({
 const applySchema = filesSchema.extend({ cards: z.array(z.string()).min(1) });
 
 const config = { sessionOnly: true };
+
+/** Marks the old routes as replaced by the `git-files` source with the profile "personal-cockpit". */
+const deprecate = (reply: FastifyReply) => {
+  reply.header('Deprecation', 'true');
+  reply.header('Link', '</api/sync/connectors>; rel="successor-version"');
+};
 
 const cockpitImport: FastifyPluginAsync = async (app) => {
   const { ctx } = app;
@@ -97,31 +101,37 @@ const cockpitImport: FastifyPluginAsync = async (app) => {
     return column;
   };
 
-  app.post('/api/cockpit-import/preview', { config, bodyLimit: BODY_LIMIT }, async (request) => {
-    requirePlugin();
-    const { boards, ignored } = parseBoards(parse(filesSchema, request.body).files);
-    const known = imported();
-    return {
-      ignored,
-      boards: boards.map((board) => {
-        const project = projectOf(board, known);
-        return {
-          slug: board.slug,
-          name: project?.name ?? board.name,
-          project: !project ? 'new' : project.archived ? 'archived' : 'existing',
-          cards: board.cards.map(({ key, title, role, priority }) => ({
-            key,
-            title,
-            role,
-            priority,
-            exists: known.has(key),
-          })),
-        };
-      }),
-    };
-  });
+  app.post(
+    '/api/cockpit-import/preview',
+    { config, bodyLimit: BODY_LIMIT },
+    async (request, reply) => {
+      deprecate(reply);
+      requirePlugin();
+      const { boards, ignored } = parseBoards(parse(filesSchema, request.body).files);
+      const known = imported();
+      return {
+        ignored,
+        boards: boards.map((board) => {
+          const project = projectOf(board, known);
+          return {
+            slug: board.slug,
+            name: project?.name ?? board.name,
+            project: !project ? 'new' : project.archived ? 'archived' : 'existing',
+            cards: board.cards.map(({ key, title, role, priority }) => ({
+              key,
+              title,
+              role,
+              priority,
+              exists: known.has(key),
+            })),
+          };
+        }),
+      };
+    },
+  );
 
-  app.post('/api/cockpit-import', { config, bodyLimit: BODY_LIMIT }, async (request) => {
+  app.post('/api/cockpit-import', { config, bodyLimit: BODY_LIMIT }, async (request, reply) => {
+    deprecate(reply);
     requirePlugin();
     const input = parse(applySchema, request.body);
     const selected = new Set(input.cards);

@@ -47,7 +47,7 @@ export async function checkGithub(
       headers: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
-        'User-Agent': 'werkbank',
+        'User-Agent': 'runlane',
         'X-GitHub-Api-Version': API_VERSION,
         ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
       },

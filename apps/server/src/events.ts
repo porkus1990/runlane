@@ -1,4 +1,4 @@
-import type { ServerEvent } from '@werkbank/shared';
+import type { ServerEvent } from '@runlane/shared';
 
 type Listener = { send(event: ServerEvent): void; close(): void };
 

@@ -3,7 +3,7 @@
  * An approval of a tool call is bound to the hash of exactly that call and can be used once.
  */
 import { z } from 'zod';
-import { callHash, hardLock, type ApprovedCall } from '@werkbank/mcp-gateway';
+import { callHash, hardLock, type ApprovedCall } from '@runlane/mcp-gateway';
 import {
   isFinalStatus,
   toolEffectSchema,
@@ -11,11 +11,12 @@ import {
   type Approval,
   type JsonRecord,
   type Run,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import { runService } from '../runs/service.ts';
+import { assertFourEyes } from './four-eyes.ts';
 import { announce, approvalsOfChain, planApproved } from './store.ts';
 
 export const gateRequestSchema = z.object({
@@ -196,6 +197,17 @@ export function createApprovalService(ctx: AppContext) {
           source = source.parent_run_id ? ctx.repos.runs.get(source.parent_run_id) : undefined;
         }
       }
+      // HS-12: with four eyes, the person who started the run may reject but not approve.
+      const four =
+        decision.decision === 'approved'
+          ? assertFourEyes(
+              ctx,
+              ctx.repos.projects.get(card.project_id)!,
+              runs.get(approval.run_id),
+              actor,
+            )
+          : undefined;
+
       let request = approval.request;
       if (decision.decision === 'approved' && decision.input) {
         const input = ctx.redactor.redactDeep(decision.input);
@@ -235,8 +247,18 @@ export function createApprovalService(ctx: AppContext) {
           title: str(request.title) || str(request.tool),
           hash: str(request.hash),
           changed: request !== approval.request,
+          started_by: four?.starters ?? [],
+          decided_by: actor,
         },
       });
+      if (four?.selfApproved) {
+        ctx.repos.auditLog.create({
+          actor,
+          action: 'approval.self_approved_no_peer',
+          target: id,
+          details: { run_id: approval.run_id, started_by: four.starters },
+        });
+      }
       announce(ctx, 'decided', decided);
       runs.decided(decided, actor);
       return decided;

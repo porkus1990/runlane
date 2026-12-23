@@ -1,4 +1,4 @@
-import { createRepositories, newId } from '@werkbank/db';
+import { createRepositories, newId } from '@runlane/db';
 import {
   idSchema,
   knowledgeActionSchema,
@@ -10,7 +10,7 @@ import {
   planDispatchSchema,
   planPauseSchema,
   planReviseSchema,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { permissions, visible } from '../auth/access.ts';

@@ -12,15 +12,16 @@ import {
   type Connection,
   type FakeScript,
   type RunnerOptions,
-} from '@werkbank/runner-core';
+} from '@runlane/runner-core';
 import {
   createSandbox,
   testCard,
   testProject,
   testRepo,
   type Sandbox,
-} from '@werkbank/runner-core/testing/git';
-import { runFixture } from '@werkbank/shared/fixtures/entities';
+} from '@runlane/runner-core/testing/git';
+import type { RunUsage } from '@runlane/shared';
+import { runFixture } from '@runlane/shared/fixtures/entities';
 import { hashToken, randomToken } from '../auth/tokens.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 import type { Assignment } from './dispatcher.ts';
@@ -40,7 +41,7 @@ beforeEach(async () => {
   logs = [];
   agents = [];
   app = await createTestApp(
-    { WERKBANK_DATA: join(box.root, 'server'), WERKBANK_LOG_LEVEL: 'trace' },
+    { RUNLANE_DATA: join(box.root, 'server'), RUNLANE_LOG_LEVEL: 'trace' },
     { write: (line) => logs.push(line) },
   );
   dispatcher = new MemoryDispatcher();
@@ -63,7 +64,7 @@ function assignment(script: FakeScript, patch: Partial<Assignment> = {}): Assign
     card: { ...testCard, number: n },
     project: testProject,
     repo: testRepo(box.remote),
-    prompt: `Tu was.\n\`\`\`werkbank-fake\n${JSON.stringify(script)}\n\`\`\``,
+    prompt: `Tu was.\n\`\`\`runlane-fake\n${JSON.stringify(script)}\n\`\`\``,
     mcp_config: null,
     secrets: {},
     limits: { max_runtime_min: 1, max_cost_usd: 5 },
@@ -146,7 +147,7 @@ describe('embedded runner', () => {
     await until(() => run.status === 'succeeded');
     expect(dispatcher.messages(run.assignment.run.id)).toEqual(['Los.']);
     expect([...run.events.keys()]).toEqual([0, 1, 2]);
-    expect(run.workspace?.branch).toContain('werkbank/demo-');
+    expect(run.workspace?.branch).toContain('runlane/demo-');
     expect(existsSync(join(run.workspace!.workdir, 'x.txt'))).toBe(true);
     expect(run.finished).toMatchObject({ session_ref: 'fake-session' });
     expect(app.ctx.repos.runners.list()).toMatchObject([
@@ -199,6 +200,36 @@ describe('embedded runner', () => {
     await until(() => slow.finished && costly.finished);
     expect(slow.status).toBe('timed_out');
     expect(costly.finished).toMatchObject({ status: 'failed', exit_reason: 'budget_exceeded' });
+  });
+
+  test('the runner stops a run at its token or turn limit (HL-4)', async () => {
+    await embedded();
+    const usage = (payload: RunUsage): FakeScript['steps'] => [
+      { event: { type: 'usage', payload } },
+      { sleep_ms: 60_000 },
+    ];
+    const tokens = enqueue(
+      assignment(
+        { steps: usage({ input_tokens: 70, output_tokens: 40 }) },
+        { limits: { max_runtime_min: 1, max_cost_usd: null, max_tokens: 100 } },
+      ),
+    );
+    const turns = enqueue(
+      assignment(
+        { steps: usage({ turns: 6 }) },
+        { limits: { max_runtime_min: 1, max_cost_usd: null, max_turns: 5 } },
+      ),
+    );
+    const within = enqueue(
+      assignment(
+        { steps: [{ event: { type: 'usage', payload: { turns: 5, output_tokens: 100 } } }] },
+        { limits: { max_runtime_min: 1, max_cost_usd: null, max_turns: 5, max_tokens: 100 } },
+      ),
+    );
+    await until(() => tokens.finished && turns.finished && within.finished);
+    expect(tokens.finished).toMatchObject({ status: 'failed', exit_reason: 'tokens_exceeded' });
+    expect(turns.finished).toMatchObject({ status: 'failed', exit_reason: 'turns_exceeded' });
+    expect(within.finished).toMatchObject({ status: 'succeeded' });
   });
 
   test('runs the setup command and fails the run if it fails', async () => {
@@ -315,19 +346,23 @@ describe('remote runner', () => {
     expect(fatal[0]).toContain('Token');
   });
 
-  test('a second runner with the same token replaces the first', async () => {
+  test('a second runner with the same token is refused while the first is alive', async () => {
     const { url, secret, fatal } = await remote();
     await until(() => app.ctx.repos.runners.list()[0]?.status === 'online');
+    const logs: string[] = [];
     const second = new RunnerAgent({
       connect: () => connectWebSocket(url, secret),
       executors: [],
       dataDir: join(box.root, 'second'),
       limits: { max_parallel: 1, resources: {} },
+      log: (_level, message) => logs.push(message),
+      reconnectMinMs: 5_000,
     });
     agents.push(second);
     await second.start();
-    await until(() => fatal.length > 0);
-    expect(fatal[0]).toContain('selben Token');
+    await until(() => logs.some((line) => line.includes('schon ein Runner verbunden')));
+    expect(fatal).toEqual([]);
+    expect(app.ctx.repos.runners.list()[0]?.status).toBe('online');
   });
 });
 

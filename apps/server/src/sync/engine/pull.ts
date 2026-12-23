@@ -1,0 +1,605 @@
+/**
+ * Pull of one link (SY-3a): pages from the connector, mapping, cards created and changed only through the board
+ * functions under the actor `sync:<link id>`, field-level comparison against the stored base hashes.
+ * Push and conflict resolution are SY-3b.
+ *
+ * Rules: nothing starts by itself (trigger columns are avoided, the actor never
+ * starts a run), no silent overwrite (both sides changed: conflict rule), no echo (the hashes of what the sync
+ * wrote become the new base, so its own writes never count as local changes), external deletion archives.
+ */
+import type { SyncBoardRow, SyncItemRow, SyncLinkRow, SyncSourceRow } from '@runlane/db';
+import type { Card, Column, ExternalRef, Project, ServerEvent } from '@runlane/shared';
+import {
+  pullPageSchema,
+  SyncError,
+  type Connector,
+  type ConnectorContext,
+} from '@runlane/sync-sdk';
+import type { ExternalItem } from '@runlane/sync-sdk';
+import { addComment, createCard, moveCard, updateCard } from '../../board/cards.ts';
+import type { AppContext } from '../../context.ts';
+import { syncActorFor } from '../actor.ts';
+import {
+  defaultColumn,
+  hashValue,
+  localValue,
+  mapFields,
+  resolveStatusColumn,
+  type Target,
+  type TargetValue,
+} from './mapping.ts';
+
+/** Guard against a connector that never ends. */
+const MAX_PAGES = 10_000;
+/** Overlap for `since`, so items changed while the last run was reading are seen again (unchanged ones are skipped). */
+const SINCE_OVERLAP_MS = 5 * 60_000;
+const MAX_COMMENT_BODY = 60_000;
+
+export type PullCounts = Record<string, number>;
+
+export interface PullEnv {
+  ctx: AppContext;
+  now: () => Date;
+  signal: AbortSignal;
+  /** Called after every page (lease renewal, progress). */
+  heartbeat: () => void;
+}
+
+export interface PullResult {
+  counts: PullCounts;
+  truncated: boolean;
+}
+
+function bump(counts: PullCounts, key: string, by = 1): void {
+  counts[key] = (counts[key] ?? 0) + by;
+}
+
+export async function pullLink(
+  env: PullEnv,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  board: SyncBoardRow,
+  connector: Connector,
+  connectorContext: ConnectorContext,
+): Promise<PullResult> {
+  const { ctx } = env;
+  const project = ctx.repos.projects.get(link.project_id);
+  if (!project) throw new SyncError('permanent', 'Target project is gone.');
+  const counts: PullCounts = {};
+  let truncated = false;
+  let cursor = link.cursor;
+  const since = link.last_run_at
+    ? new Date(Date.parse(link.last_run_at) - SINCE_OVERLAP_MS).toISOString()
+    : null;
+  const seenCursors = new Set<string>();
+
+  for (let pageNo = 0; pageNo < MAX_PAGES; pageNo += 1) {
+    if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
+    const raw = await connector.pull(
+      { boardId: board.external_board_id, cursor, since },
+      connectorContext,
+    );
+    const parsed = pullPageSchema.safeParse(raw);
+    if (!parsed.success)
+      throw new SyncError('permanent', 'The connector returned an invalid page.');
+    const page = parsed.data;
+    if (page.truncated) truncated = true;
+    if (page.skipped) bump(counts, 'skipped_invalid', page.skipped);
+    await processPage(env, link, source, project, page.items, counts);
+    env.heartbeat();
+    cursor = page.nextCursor;
+    // The cursor is stored per page: an interrupted run continues here instead of starting over.
+    ctx.repos.syncLinks.update(link.id, { cursor });
+    if (cursor === null) break;
+    if (seenCursors.has(cursor))
+      throw new SyncError('permanent', 'The connector repeated a cursor.');
+    seenCursors.add(cursor);
+  }
+  if (truncated) bump(counts, 'truncated');
+  return { counts, truncated };
+}
+
+/** Items per transaction: one commit (one disk sync) per chunk instead of several per card, short blocks of the loop. */
+export const PULL_CHUNK = 20;
+/** More changed cards than this in one chunk are announced as one event (the board reloads) instead of one each. */
+const EVENT_BUNDLE_OVER = 10;
+
+/** Lets other work (requests, timers) run between two chunks. */
+const yieldLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+async function processPage(
+  env: PullEnv,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  project: Project,
+  items: ExternalItem[],
+  counts: PullCounts,
+): Promise<void> {
+  const { ctx } = env;
+  // Columns are read once per page; they only change through a person, never through the sync.
+  const columns = ctx.repos.columns.listByProject(project.id);
+  for (let start = 0; start < items.length; start += PULL_CHUNK) {
+    if (start > 0) await yieldLoop();
+    processChunk(
+      env,
+      link,
+      source,
+      project,
+      columns,
+      items.slice(start, start + PULL_CHUNK),
+      counts,
+    );
+  }
+}
+
+function processChunk(
+  env: PullEnv,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  project: Project,
+  columns: Column[],
+  items: ExternalItem[],
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  // Events of the chunk wait until it is committed (nothing is announced that a rollback takes back).
+  const buffered: ServerEvent[] = [];
+  const chunkCtx: AppContext = Object.create(ctx, {
+    events: { value: { publish: (event: ServerEvent) => void buffered.push(event) } },
+  });
+  const chunkEnv: PullEnv = { ...env, ctx: chunkCtx };
+  const known = new Map(
+    ctx.repos.syncItems
+      .listByExternalIds(
+        link.id,
+        items.map((i) => i.externalId),
+      )
+      .map((row) => [row.external_id, row]),
+  );
+  ctx.db.transaction(() => {
+    for (const item of items) {
+      if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
+      try {
+        // A savepoint per item: one broken item (e.g. a rejected card value) rolls back alone.
+        ctx.db.transaction(() =>
+          processItem(
+            chunkEnv,
+            link,
+            source,
+            project,
+            columns,
+            item,
+            known.get(item.externalId),
+            counts,
+          ),
+        );
+      } catch (error) {
+        if (error instanceof SyncError) throw error;
+        bump(counts, 'item_errors');
+        buffered.push({
+          type: 'sync.item_failed',
+          project_id: project.id,
+          data: { link_id: link.id },
+        });
+      }
+    }
+  });
+  const cardEvents = buffered.filter((e) => e.type.startsWith('card.'));
+  if (cardEvents.length <= EVENT_BUNDLE_OVER) {
+    for (const event of buffered) ctx.events.publish(event);
+  } else {
+    for (const event of buffered) if (!event.type.startsWith('card.')) ctx.events.publish(event);
+    ctx.events.publish({
+      type: 'card.bulk_changed',
+      project_id: project.id,
+      data: { count: cardEvents.length, link_id: link.id },
+    });
+  }
+}
+
+function processItem(
+  env: PullEnv,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  project: Project,
+  columns: Column[],
+  item: ExternalItem,
+  existing: SyncItemRow | undefined,
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  const actor = syncActorFor(link.id);
+  const mapped = mapFields(item.fields, link.mapping);
+  for (const issue of mapped.issues) bump(counts, issue);
+
+  if (item.deleted) {
+    archiveDeleted(env, link, item, existing, actor, counts);
+    return;
+  }
+  if (existing?.card_id && existing.external_version === item.version) {
+    bump(counts, 'unchanged');
+    return;
+  }
+
+  const card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
+  if (!existing || !card) {
+    createFromItem(env, link, source, project, columns, item, existing, mapped, counts);
+    return;
+  }
+  if (card.archived) {
+    // A person archived it (or an earlier deletion did): it is not brought back by the sync.
+    bump(counts, 'skipped_archived');
+    return;
+  }
+  updateFromItem(env, link, source, columns, item, existing, card, mapped, counts);
+}
+
+function externalRef(
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  externalBoardId: string | undefined,
+  item: ExternalItem,
+  url: string | null,
+): ExternalRef {
+  // Origin: source, board (link) and external ID together; two boards with equal IDs never collide.
+  return {
+    provider: 'sync',
+    type: source.connector,
+    id: item.externalId,
+    ...(url ? { url } : {}),
+    source_id: source.id,
+    link_id: link.id,
+    board_id: link.board_id,
+    ...(externalBoardId ? { external_board_id: externalBoardId } : {}),
+  };
+}
+
+function createFromItem(
+  env: PullEnv,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  project: Project,
+  columns: Column[],
+  item: ExternalItem,
+  existing: SyncItemRow | undefined,
+  mapped: ReturnType<typeof mapFields>,
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  const actor = syncActorFor(link.id);
+  const syncBoard = ctx.repos.syncBoards.get(link.board_id);
+
+  const status = mapped.values.get('status');
+  let column: Column | null = null;
+  if (typeof status === 'string') {
+    const choice = resolveStatusColumn(columns, link.mapping, status);
+    if (choice) {
+      column = choice.column;
+      if (choice.trigger === 'replaced') bump(counts, 'trigger_replaced');
+      if (choice.trigger === 'allowed') bump(counts, 'trigger_allowed');
+    } else bump(counts, 'unmapped_status');
+  }
+  column ??= defaultColumn(columns);
+  if (!column) {
+    bump(counts, 'skipped_no_column');
+    return;
+  }
+
+  // The item row comes first (without a card): a crash right after the card was created is then repaired
+  // by `findOrphan` instead of creating a second card.
+  const row =
+    existing ??
+    ctx.repos.syncItems.upsert({
+      link_id: link.id,
+      external_id: item.externalId,
+      card_id: null,
+      external_version: null,
+      now: env.now().toISOString(),
+    }).row;
+
+  const orphan = existing ? findOrphan(project, ctx, link, item.externalId) : undefined;
+  const title =
+    typeof mapped.values.get('title') === 'string'
+      ? (mapped.values.get('title') as string)
+      : item.externalId.slice(0, 300);
+  const body =
+    typeof mapped.values.get('text') === 'string' ? (mapped.values.get('text') as string) : '';
+  const priority = mapped.values.get('priority');
+  const labels = mapped.values.get('labels');
+  const type = mapped.values.get('type');
+  const custom: Record<string, TargetValue> = {};
+  for (const [target, value] of mapped.values) {
+    if (target.startsWith('custom:')) custom[target.slice('custom:'.length)] = value;
+  }
+
+  let created: Card;
+  if (orphan) {
+    created = orphan;
+    bump(counts, 'repaired');
+  } else {
+    const result = createCard(
+      ctx,
+      project,
+      {
+        column_id: column.id,
+        title,
+        body,
+        ...(typeof priority === 'string' ? { priority: priority as Card['priority'] } : {}),
+        ...(Array.isArray(labels) ? { labels: labels as string[] } : {}),
+        ...(typeof type === 'string' ? { kind: type as Card['kind'] } : {}),
+        fields: custom as Card['fields'],
+      },
+      actor,
+    );
+    created = ctx.repos.cards.update(result.id, {
+      external_ref: externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
+    })!;
+    ctx.repos.cardEvents.create({
+      card_id: created.id,
+      type: 'sync_imported',
+      actor,
+      payload: { source_id: source.id, link_id: link.id },
+    });
+    bump(counts, 'created');
+  }
+
+  const hashes: Record<string, string> = { ...row.base_hashes };
+  const statusValue: TargetValue = created.column_id;
+  for (const [target, value] of mapped.values) {
+    const ext = target === 'status' ? statusValue : value;
+    const local = localValue(created, target);
+    // Both sides start from what the card holds now (a rejected or clamped value is not "changed").
+    hashes[`e:${target}`] = hashValue(ext);
+    hashes[`l:${target}`] = hashValue(local);
+  }
+  importComments(env, created.id, item, hashes, counts, source.connector);
+  ctx.repos.syncItems.upsert({
+    link_id: link.id,
+    external_id: item.externalId,
+    card_id: created.id,
+    external_version: item.version,
+    local_version: ctx.repos.cards.get(created.id)!.updated_at,
+    base_hashes: hashes,
+    now: env.now().toISOString(),
+  });
+}
+
+/**
+ * Card of this link and external ID that exists without a stored mapping: a crash between creating the card and
+ * storing its ID. Only looked for when an item row without a card is found, never on the normal path.
+ */
+function findOrphan(
+  project: Project,
+  ctx: AppContext,
+  link: SyncLinkRow,
+  externalId: string,
+): Card | undefined {
+  const all = [
+    ...ctx.repos.cards.listByProject(project.id, { archived: false }),
+    ...ctx.repos.cards.listByProject(project.id, { archived: true }),
+  ];
+  return all.find(
+    (c) =>
+      c.external_ref?.['provider'] === 'sync' &&
+      c.external_ref['link_id'] === link.id &&
+      c.external_ref.id === externalId,
+  );
+}
+
+function updateFromItem(
+  env: PullEnv,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  columns: Column[],
+  item: ExternalItem,
+  existing: SyncItemRow,
+  card: Card,
+  mapped: ReturnType<typeof mapFields>,
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  const actor = syncActorFor(link.id);
+  const hashes: Record<string, string> = { ...existing.base_hashes };
+  const openConflicts = ctx.repos.syncConflicts
+    .listByItem(existing.id)
+    .filter((c) => c.state === 'open');
+  const apply: { target: Target; value: TargetValue; extHash: string }[] = [];
+  let conflicts = 0;
+
+  for (const [target, value] of mapped.values) {
+    let ext: TargetValue = value;
+    if (target === 'status') {
+      const choice = resolveStatusColumn(columns, link.mapping, value as string);
+      if (!choice) {
+        bump(counts, 'unmapped_status');
+        continue;
+      }
+      if (choice.trigger === 'replaced') bump(counts, 'trigger_replaced');
+      if (choice.trigger === 'allowed') bump(counts, 'trigger_allowed');
+      ext = choice.column.id;
+    }
+    const extHash = hashValue(ext);
+    const locHash = hashValue(localValue(card, target));
+    const baseExt = hashes[`e:${target}`];
+    const baseLoc = hashes[`l:${target}`];
+    const openConflict = openConflicts.find((c) => c.field === target);
+
+    if (extHash === baseExt && !openConflict) continue; // the external side did not change this field
+    const localChanged = baseLoc === undefined ? locHash !== extHash : locHash !== baseLoc;
+    let take = false;
+    if (extHash === locHash) {
+      hashes[`e:${target}`] = extHash;
+      hashes[`l:${target}`] = locHash;
+      if (openConflict)
+        ctx.repos.syncConflicts.resolve(openConflict.id, 'manual', env.now().toISOString());
+      continue;
+    }
+    if (!localChanged) take = true;
+    else {
+      switch (link.conflict_rule) {
+        case 'external_wins':
+          take = true;
+          break;
+        case 'local_wins':
+          // The external value is acknowledged, the local one stays (and is pushed later, SY-3b).
+          hashes[`e:${target}`] = extHash;
+          bump(counts, 'local_kept');
+          if (openConflict)
+            ctx.repos.syncConflicts.resolve(openConflict.id, 'local', env.now().toISOString());
+          continue;
+        case 'latest_wins':
+          take = Date.parse(item.updatedAt) >= Date.parse(card.updated_at);
+          if (!take) {
+            hashes[`e:${target}`] = extHash;
+            bump(counts, 'local_kept');
+          }
+          break;
+        case 'manual': {
+          const { created } = ctx.repos.syncConflicts.open({
+            link_id: link.id,
+            item_id: existing.id,
+            field: target,
+            local_hash: locHash,
+            external_hash: extHash,
+            external_version: item.version,
+          });
+          if (created) {
+            conflicts += 1;
+            ctx.repos.cardEvents.create({
+              card_id: card.id,
+              type: 'sync_conflict',
+              actor,
+              payload: { field: target, link_id: link.id },
+            });
+          }
+          continue;
+        }
+      }
+    }
+    if (take) {
+      apply.push({ target, value: ext, extHash });
+      if (openConflict)
+        ctx.repos.syncConflicts.resolve(openConflict.id, 'external', env.now().toISOString());
+    }
+  }
+
+  let latest = card;
+  const patch: Record<string, unknown> = {};
+  let columnId: string | null = null;
+  const custom: Record<string, unknown> = { ...card.fields };
+  let customChanged = false;
+  for (const { target, value } of apply) {
+    switch (target) {
+      case 'title':
+        patch['title'] = value;
+        break;
+      case 'text':
+        patch['body'] = value;
+        break;
+      case 'priority':
+        patch['priority'] = value;
+        break;
+      case 'labels':
+        patch['labels'] = value;
+        break;
+      case 'type':
+        patch['kind'] = value;
+        break;
+      case 'status':
+        columnId = value as string;
+        break;
+      default:
+        custom[target.slice('custom:'.length)] = value;
+        customChanged = true;
+    }
+  }
+  if (customChanged) patch['fields'] = custom;
+  if (Object.keys(patch).length > 0) {
+    latest = updateCard(ctx, card.id, patch, actor);
+  }
+  if (columnId !== null && columnId !== card.column_id) {
+    latest = moveCard(ctx, card.id, { column_id: columnId }, actor);
+  }
+  for (const { target, extHash } of apply) {
+    hashes[`e:${target}`] = extHash;
+    // What the card holds after the write is the local base: this is what keeps the sync's own write out of
+    // later "local change" checks (no echo).
+    hashes[`l:${target}`] = hashValue(localValue(latest, target));
+  }
+
+  importComments(env, card.id, item, hashes, counts, source.connector);
+  if (apply.length > 0) bump(counts, 'updated');
+  else if (conflicts === 0) bump(counts, 'unchanged');
+  if (conflicts > 0) bump(counts, 'conflicts', conflicts);
+
+  // With an open conflict the version is not stored as seen, so the next run looks at the item again.
+  const stillOpen = ctx.repos.syncConflicts.listByItem(existing.id).some((c) => c.state === 'open');
+  ctx.repos.syncItems.upsert({
+    link_id: link.id,
+    external_id: item.externalId,
+    card_id: card.id,
+    external_version: stillOpen ? (existing.external_version ?? null) : item.version,
+    local_version: ctx.repos.cards.get(card.id)!.updated_at,
+    base_hashes: hashes,
+    now: env.now().toISOString(),
+  });
+}
+
+function archiveDeleted(
+  env: PullEnv,
+  link: SyncLinkRow,
+  item: ExternalItem,
+  existing: SyncItemRow | undefined,
+  actor: string,
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  const card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
+  if (!existing || !card) {
+    bump(counts, 'unchanged');
+    return;
+  }
+  if (!card.archived) {
+    // Never deleted: the card is archived and the history says why.
+    updateCard(ctx, card.id, { archived: true }, actor);
+    ctx.repos.cardEvents.create({
+      card_id: card.id,
+      type: 'sync_deleted',
+      actor,
+      payload: { link_id: link.id },
+    });
+    bump(counts, 'archived');
+  } else bump(counts, 'unchanged');
+  ctx.repos.syncItems.upsert({
+    link_id: link.id,
+    external_id: item.externalId,
+    card_id: card.id,
+    external_version: item.version,
+    // Marks "archived because the external item is gone": that is not a local deletion to pass on (SY-3b).
+    base_hashes: { ...existing.base_hashes, 'x:archived': '1' },
+    now: env.now().toISOString(),
+  });
+}
+
+/** External comments as `system` comments with a visible "foreign text" header; each one only once. */
+function importComments(
+  env: PullEnv,
+  cardId: string,
+  item: ExternalItem,
+  hashes: Record<string, string>,
+  counts: PullCounts,
+  origin: string,
+): void {
+  for (const comment of item.comments ?? []) {
+    const key = `c:${comment.externalId}`;
+    if (hashes[key] !== undefined) continue;
+    const author = (comment.author ?? 'unknown').replace(/[\r\n`*_]/g, ' ').slice(0, 100);
+    const body = `**${author} (external, ${origin}):**\n\n${comment.body}`.slice(
+      0,
+      MAX_COMMENT_BODY,
+    );
+    addComment(env.ctx, cardId, { body, kind: 'comment' }, 'system');
+    hashes[key] = '1';
+    bump(counts, 'comments');
+  }
+}

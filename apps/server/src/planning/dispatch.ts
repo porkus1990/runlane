@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
-import { READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE } from '@werkbank/runner-core';
-import type { Repositories } from '@werkbank/db';
+import { READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE } from '@runlane/runner-core';
+import type { Repositories } from '@runlane/db';
 import {
   isFinalStatus,
   RUN_STATUSES,
@@ -8,7 +8,7 @@ import {
   type Card,
   type Project,
   type Runner,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { runnerAuthorized, supportsNoShell } from '../runners/execution.ts';

@@ -1,4 +1,3 @@
-import { useConfirm } from '../components/Confirmation.tsx';
 import { useState } from 'react';
 import { Glyph } from '../components/Glyph.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -6,26 +5,20 @@ import { useTranslation } from 'react-i18next';
 import { defineSection } from '../app/section.ts';
 import { projectsQuery } from '../board/api.ts';
 import { Button } from '../components/Button.tsx';
+import { AccessBanner } from '../components/team/AccessBanner.tsx';
+import { MemberRow, type Member } from '../components/team/MemberRow.tsx';
 import { Field } from '../components/Field.tsx';
 import { api, errorText } from '../lib/api.ts';
 
-const roles = ['viewer', 'developer', 'reviewer', 'lead'] as const;
-interface Member {
-  id: string;
-  name: string;
-  email: string;
-  disabled: boolean;
-  projects: { project_id: string; role: (typeof roles)[number] }[];
-}
 interface TeamData {
   members: Member[];
   teamProfile?: boolean;
   oidc: boolean;
   required: boolean;
+  without_access?: string[];
 }
 function Team() {
   const { t } = useTranslation('settings');
-  const ask = useConfirm();
   const [adding, setAdding] = useState(false);
   const team = useQuery({ queryKey: ['team'], queryFn: () => api<TeamData>('/team') });
   const projects = useQuery(projectsQuery);
@@ -56,6 +49,13 @@ function Team() {
         </Button>
       )}
       <p className="text-sm text-muted">{t('team.intro')}</p>
+      {team.data && (team.data.without_access?.length ?? 0) > 0 && (
+        <AccessBanner
+          count={team.data.without_access!.length}
+          projects={projects.data}
+          onDone={() => team.refetch()}
+        />
+      )}
       {team.data?.teamProfile && <p className="text-sm">{t('team.profile')}</p>}
       {team.data &&
         projects.data
@@ -98,8 +98,8 @@ function Team() {
               autoComplete="new-password"
               label={t('team.password')}
               name="password"
-              minLength={10}
-              maxLength={200}
+              minLength={12}
+              maxLength={256}
               required
             />
           )}
@@ -120,54 +120,7 @@ function Team() {
         )
       )}
       {team.data?.members.map((member) => (
-        <div key={member.id} className="grid gap-3 border-t border-border pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0 break-words">
-              <p className="font-medium">{member.name}</p>
-              <p className="text-sm text-muted">{member.email}</p>
-            </div>
-            <Button
-              variant="secondary"
-              disabled={change.isPending}
-              onClick={async () => {
-                if (member.disabled || (await ask(t('team.confirm', { name: member.name }))))
-                  change.mutate({
-                    path: '/' + member.id,
-                    method: 'PATCH',
-                    body: { disabled: !member.disabled },
-                  });
-              }}
-            >
-              {t(member.disabled ? 'team.enable' : 'team.disable')}
-            </Button>
-          </div>
-          {projects.data?.length === 0 && <p className="text-sm text-muted">{t('team.empty')}</p>}
-          {projects.data?.map((p) => (
-            <label key={p.id} className="grid items-center gap-2 text-sm sm:grid-cols-2">
-              <span className="break-words">{p.name}</span>
-              <select
-                aria-label={member.name + ' · ' + p.name}
-                className="min-h-11 rounded-control border border-border bg-bg px-3"
-                disabled={change.isPending}
-                value={member.projects.find((m) => m.project_id === p.id)?.role ?? ''}
-                onChange={(event) =>
-                  change.mutate({
-                    path: '/' + member.id + '/projects/' + p.id,
-                    method: 'PUT',
-                    body: { role: event.target.value || null },
-                  })
-                }
-              >
-                <option value="">{t('team.none')}</option>
-                {roles.map((r) => (
-                  <option key={r} value={r}>
-                    {t('team.' + r)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
+        <MemberRow key={member.id} member={member} projects={projects.data} oidc={team.data.oidc} />
       ))}
     </>
   );

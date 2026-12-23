@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import type { Schedule } from '@werkbank/shared';
+import type { Schedule } from '@runlane/shared';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../lib/api.ts';

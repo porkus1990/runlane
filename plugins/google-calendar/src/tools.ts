@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineTool, type PluginServerOptions } from '@werkbank/plugin-sdk';
+import { defineTool, type PluginServerOptions } from '@runlane/plugin-sdk';
 import {
   createEvent,
   deleteEvent,

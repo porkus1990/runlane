@@ -43,6 +43,31 @@ export interface IssueInfo {
   updated_at?: string;
 }
 
+export interface IssueSyncOptions {
+  state?: 'open' | 'closed' | 'all';
+  /** Only issues changed since then (ISO time). */
+  since?: string;
+  /** First page to read (1-based); used to continue a truncated pass. */
+  page?: number;
+  /** ETag of the first page from an earlier answer to exactly this request. */
+  etag?: string | null;
+  /** Upper bound of pages per call. */
+  maxPages?: number;
+}
+
+export interface IssueSyncPage {
+  issues: IssueInfo[];
+  /** The host answered 304: nothing changed since `etag`. */
+  notModified: boolean;
+  /** ETag of the first page, if the host sent one. */
+  etag: string | null;
+  /** More pages exist than were read; continue at `nextPage`. Never silent. */
+  truncated: boolean;
+  nextPage: number | null;
+  /** Items read in this call (pull requests included), for the notice. */
+  loaded: number;
+}
+
 export interface IssueComment {
   id: number;
   body: string;
@@ -115,6 +140,8 @@ export interface GitProvider {
   getRepo(owner: string, name: string): Promise<RepoInfo>;
   createRepo(options: CreateRepoOptions): Promise<RepoInfo>;
   listIssues(repo: RepoRef, options?: { state?: 'open' | 'closed' | 'all' }): Promise<IssueInfo[]>;
+  /** Optional: incremental and resumable listing with conditional requests (GitHub). */
+  syncIssues?(repo: RepoRef, options?: IssueSyncOptions): Promise<IssueSyncPage>;
   getReadme(repo: RepoRef): Promise<string | null>;
   getFile(repo: RepoRef, path: string): Promise<string | null>;
   /** Optional: hosts that can list them name the open pull requests (import analysis). */
@@ -169,11 +196,19 @@ export type ProviderErrorCode =
 export class ProviderError extends Error {
   code: ProviderErrorCode;
   status: number | null;
+  /** Rate limits only: how long the host asks to wait. Never slept here, see `fetchWithRetry`. */
+  retry_after_ms: number | null;
 
-  constructor(code: ProviderErrorCode, message: string, status: number | null = null) {
+  constructor(
+    code: ProviderErrorCode,
+    message: string,
+    status: number | null = null,
+    retryAfterMs: number | null = null,
+  ) {
     super(message);
     this.name = 'ProviderError';
     this.code = code;
     this.status = status;
+    this.retry_after_ms = retryAfterMs;
   }
 }

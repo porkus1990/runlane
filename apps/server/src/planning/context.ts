@@ -1,5 +1,5 @@
-import type { Card, KnowledgeVersion, PlanReference } from '@werkbank/shared';
-import type { Repositories } from '@werkbank/db';
+import type { Card, KnowledgeVersion, PlanReference } from '@runlane/shared';
+import type { Repositories } from '@runlane/db';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 

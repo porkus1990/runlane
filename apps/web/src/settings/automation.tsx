@@ -29,12 +29,16 @@ function Limits({ state }: { state: Automation }) {
   const [budget, setBudget] = useState(state.daily_budget_usd?.toString() ?? '');
   const [parallel, setParallel] = useState(state.max_parallel.toString());
   const [perCard, setPerCard] = useState(state.max_runs_per_card_per_day.toString());
+  const [turns, setTurns] = useState(state.max_turns_per_run?.toString() ?? '');
+  const [tokens, setTokens] = useState(state.max_tokens_per_run?.toString() ?? '');
   const submit = (event: FormEvent) => {
     event.preventDefault();
     save.mutate({
       daily_budget_usd: budget === '' ? null : Number(budget),
       max_parallel: Number(parallel),
       max_runs_per_card_per_day: Number(perCard),
+      max_turns_per_run: turns === '' ? null : Number(turns),
+      max_tokens_per_run: tokens === '' ? null : Number(tokens),
     });
   };
   return (
@@ -66,6 +70,24 @@ function Limits({ state }: { state: Automation }) {
           required
           value={perCard}
           onChange={(e) => setPerCard(e.target.value)}
+        />
+        <Field
+          label={t('maxTurns')}
+          type="number"
+          min={1}
+          step={1}
+          hint={t('capHint')}
+          value={turns}
+          onChange={(e) => setTurns(e.target.value)}
+        />
+        <Field
+          label={t('maxTokens')}
+          type="number"
+          min={1}
+          step={1}
+          hint={t('capHint')}
+          value={tokens}
+          onChange={(e) => setTokens(e.target.value)}
         />
       </div>
       {save.error && <p role="alert">{errorText(t, save.error)}</p>}

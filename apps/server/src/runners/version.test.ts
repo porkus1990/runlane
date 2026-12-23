@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
-import { isOlderVersion } from '@werkbank/runner-core/version';
-import { connectionPair } from '@werkbank/runner-core';
-import { RUNNER_PROTOCOL_VERSION } from '@werkbank/shared';
+import { isOlderVersion } from '@runlane/runner-core/version';
+import { connectionPair } from '@runlane/runner-core';
+import { RUNNER_PROTOCOL_VERSION } from '@runlane/shared';
 import { createTestApp } from '../testing/app.ts';
 import { runnerHub } from './hub.ts';
 
@@ -13,7 +13,7 @@ test('compares versions', () => {
 });
 
 test('tells an outdated runner after welcoming it', async () => {
-  const app = await createTestApp({ WERKBANK_LOG_LEVEL: 'silent' });
+  const app = await createTestApp({ RUNLANE_LOG_LEVEL: 'silent' });
   await app.ready();
   const [runner, server] = connectionPair();
   const received: { type: string; code?: string }[] = [];

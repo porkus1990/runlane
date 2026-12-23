@@ -3,10 +3,10 @@
  * Entry point of the runner program, also of the single-file build: `install`, the hooks and the
  * terminal launcher of `claude-code`, `--version` and `--token-file`; everything else is `index.ts`.
  */
-import { runGuard } from '@werkbank/runner-core/executors/claude-code-guard';
-import { runLaunch } from '@werkbank/runner-core/executors/claude-code-launch';
-import { runReport } from '@werkbank/runner-core/executors/claude-code-report';
-import { RUNNER_VERSION } from '@werkbank/runner-core/version';
+import { runGuard } from '@runlane/runner-core/executors/claude-code-guard';
+import { runLaunch } from '@runlane/runner-core/executors/claude-code-launch';
+import { runReport } from '@runlane/runner-core/executors/claude-code-report';
+import { RUNNER_VERSION } from '@runlane/runner-core/version';
 import { runInstall, runUnpair } from './install.ts';
 import { takeTokenFile } from './token-file.ts';
 
@@ -25,7 +25,7 @@ if (args[0] === 'guard-hook') {
     if (args[0] === 'runner' && args[1] === 'install') {
       await runInstall(args.slice(2));
     } else if (args[0] === 'runner' && args[1] === 'unpair') {
-      if (args.length !== 2) throw new Error('Verwendung: werkbank runner unpair');
+      if (args.length !== 2) throw new Error('Verwendung: runlane runner unpair');
       await runUnpair();
     } else {
       // No debugger on SIGUSR1: an agent of the same user could read the runner's secrets with it.

@@ -123,7 +123,7 @@ const fetcher: typeof fetch = async (input, init) => {
 
 beforeAll(async () => {
   dir = await mkdtemp(join(tmpdir(), 'runlane-azure-'));
-  app = await createTestApp({ WERKBANK_DATA: dir, WERKBANK_BACKUP: '0' }, undefined, fetcher);
+  app = await createTestApp({ RUNLANE_DATA: dir, RUNLANE_BACKUP: '0' }, undefined, fetcher);
   cookies = await loginOwner(app);
 }, 60_000);
 

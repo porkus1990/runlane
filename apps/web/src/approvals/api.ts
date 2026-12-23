@@ -1,11 +1,13 @@
 /** Approvals: what waits for the owner, and the decisions. Live via `approval.*` events. */
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Approval } from '@werkbank/shared';
+import type { Approval } from '@runlane/shared';
 import { api } from '../lib/api.ts';
 import { useServerEvent } from '../lib/events.ts';
 
 export type ApiApproval = Approval & {
   can_decide?: boolean;
+  /** Four eyes (HS-12): the caller started the run and may not approve. */
+  four_eyes_blocked?: boolean;
   /** Expired while its run still waits. */
   paused: boolean;
   card: { id: string; ref: string; title: string };
@@ -15,9 +17,12 @@ export type ApiApproval = Approval & {
 const list = (query: string) =>
   api<{ approvals: ApiApproval[] }>(`/approvals?${query}`).then((r) => r.approvals);
 
+/** The open list is read with this limit; the server has no cursor for approvals. */
+export const APPROVAL_LIMIT = 200;
+
 export const openApprovalsQuery = queryOptions({
   queryKey: ['approvals', 'open'],
-  queryFn: () => list('open=1&limit=200'),
+  queryFn: () => list(`open=1&limit=${APPROVAL_LIMIT}`),
 });
 
 export const cardApprovalsQuery = (ref: string) =>

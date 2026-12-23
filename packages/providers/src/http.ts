@@ -1,5 +1,6 @@
 /** HTTP for the self-hosted providers. Redirects are never followed: they could lead elsewhere. */
 import { timingSafeEqual } from 'node:crypto';
+import { fetchWithRetry, rateLimitWaitMs, type RetryOptions } from './retry.ts';
 import { ProviderError } from './types.ts';
 
 export interface HttpOptions {
@@ -9,26 +10,42 @@ export interface HttpOptions {
   api: string;
   headers: Record<string, string>;
   fetcher: typeof fetch;
+  /** Retry behaviour; tests inject sleep/random. */
+  retry?: RetryOptions;
+  /** Per attempt. Default 20 s. */
+  timeoutMs?: number;
 }
 
 const MAX_PAGES = 20;
 
-export function createHttp({ label, api, headers, fetcher }: HttpOptions) {
+export function createHttp({
+  label,
+  api,
+  headers,
+  fetcher,
+  retry,
+  timeoutMs = 20_000,
+}: HttpOptions) {
   async function send(method: string, path: string, body?: unknown): Promise<Response> {
     let response: Response;
     try {
-      response = await fetcher(`${api}${path}`, {
+      response = await fetchWithRetry(
         method,
-        headers: {
-          Accept: 'application/json',
-          'User-Agent': 'werkbank',
-          ...headers,
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        redirect: 'manual',
-        signal: AbortSignal.timeout(20_000),
-      });
+        () =>
+          fetcher(`${api}${path}`, {
+            method,
+            headers: {
+              Accept: 'application/json',
+              'User-Agent': 'runlane',
+              ...headers,
+              ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            redirect: 'manual',
+            signal: AbortSignal.timeout(timeoutMs),
+          }),
+        retry,
+      );
     } catch {
       // The error text of the HTTP client is not passed on.
       throw new ProviderError('network', `${label} ist nicht erreichbar.`);
@@ -42,8 +59,9 @@ export function createHttp({ label, api, headers, fetcher }: HttpOptions) {
         status,
       );
     }
-    if (status === 429) {
-      throw new ProviderError('rate_limited', `${label}-Limit erreicht.`, status);
+    const wait = rateLimitWaitMs(response, retry?.now?.());
+    if (wait !== null) {
+      throw new ProviderError('rate_limited', `${label}-Limit erreicht.`, status, wait);
     }
     const code =
       status === 401
@@ -83,9 +101,13 @@ export function createHttp({ label, api, headers, fetcher }: HttpOptions) {
     for (let page = 1; page <= MAX_PAGES; page++) {
       const response = await send('GET', `${path}${separator}${size}&page=${page}`);
       items.push(...((await response.json()) as T[]));
-      if (!/rel="next"/.test(response.headers.get('link') ?? '')) break;
+      if (!/rel="next"/.test(response.headers.get('link') ?? '')) return items;
     }
-    return items;
+    // Never cut a list silently.
+    throw new ProviderError(
+      'rejected',
+      `${label}: Die Liste hat mehr als ${MAX_PAGES} Seiten und wird nicht vollständig geladen.`,
+    );
   }
 
   /** `null` if it does not exist. */

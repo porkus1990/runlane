@@ -1,7 +1,7 @@
 import { claudeLogin } from '../connections/claude-login.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { connectionCreateSchema, GRAPH_CONNECTION_TYPE, jsonRecordSchema } from '@werkbank/shared';
+import { connectionCreateSchema, GRAPH_CONNECTION_TYPE, jsonRecordSchema } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { codexLogin } from '../connections/codex-login.ts';
 import { AppError, parse } from '../errors.ts';

@@ -25,9 +25,9 @@ trap 'exit 143' TERM
 git archive --format=tar --output="$context/source.tar" "$revision"
 mkdir "$context/source"
 tar -xf "$context/source.tar" -C "$context/source"
-flock /tmp/flutter-build.lock docker build --build-arg "WERKBANK_VERSION=$version" \
-  --build-arg "WERKBANK_REVISION=$revision" --tag "$image" "$context/source"
-container=$(docker create --network none --env WERKBANK_EMBEDDED_RUNNER=0 "$image")
+flock /tmp/flutter-build.lock docker build --build-arg "RUNLANE_VERSION=$version" \
+  --build-arg "RUNLANE_REVISION=$revision" --tag "$image" "$context/source"
+container=$(docker create --network none --env RUNLANE_EMBEDDED_RUNNER=0 "$image")
 docker start "$container" >/dev/null
 tries=0
 while [ "$(docker inspect --format '{{.State.Health.Status}}' "$container")" != healthy ]; do
@@ -47,13 +47,13 @@ docker exec "$container" node --input-type=module -e '
   assert.deepEqual([VERSION,REVISION],process.argv.slice(1));
   const {execFileSync}=await import("node:child_process");
   const {RUNNER_VERSION}=await import("./packages/runner-core/src/version.ts");
-  const runner="apps/runner/dist/werkbank-runner.mjs";
+  const runner="apps/runner/dist/runlane-runner.mjs";
   assert.equal(execFileSync(process.execPath,[runner,"--version"],{encoding:"utf8"}).trim(),RUNNER_VERSION);
 ' "$version" "$revision"
-docker cp "$container:/app/apps/runner/dist/werkbank-runner.mjs" "$output/werkbank-runner.mjs"
+docker cp "$container:/app/apps/runner/dist/runlane-runner.mjs" "$output/runlane-runner.mjs"
 docker cp "$container:/app/deploy/enterprise/runner-account.sh" "$output/runner-account.sh"
-(cd "$context"; node "$output/werkbank-runner.mjs" runner --help >/dev/null)
-docker image save --output "$output/werkbank-image.tar" "$image"
+(cd "$context"; node "$output/runlane-runner.mjs" runner --help >/dev/null)
+docker image save --output "$output/runlane-image.tar" "$image"
 platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")
 node deploy/alpha/release-check.mjs write "$output" "$version" "$revision" "$platform"
 node deploy/alpha/release-check.mjs verify "$output" "$version" "$revision"

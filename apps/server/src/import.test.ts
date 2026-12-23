@@ -3,9 +3,9 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { createFakeProvider } from '@werkbank/providers';
-import { createFakeExecutor, type RunnerAgent } from '@werkbank/runner-core';
-import { createSandbox, git, type Sandbox } from '@werkbank/runner-core/testing/git';
+import { createFakeProvider } from '@runlane/providers';
+import { createFakeExecutor, type RunnerAgent } from '@runlane/runner-core';
+import { createSandbox, git, type Sandbox } from '@runlane/runner-core/testing/git';
 import { importKind, parseProposal, proposedColumns } from './import/proposal.ts';
 import { importService, type ImportView } from './import/service.ts';
 import { clusterByName, parseGithubRepo, slugify } from './import/sources.ts';
@@ -21,7 +21,7 @@ const provider = createFakeProvider();
 
 beforeEach(async () => {
   box = createSandbox();
-  app = await createTestApp({ WERKBANK_DATA: join(box.root, 'server') });
+  app = await createTestApp({ RUNLANE_DATA: join(box.root, 'server') });
   await app.ready();
   cookies = await loginOwner(app);
   importService(app.ctx).setProviderFactory(() => provider);
@@ -74,7 +74,7 @@ const PROPOSAL = {
 
 /** The fake executor reads its script from the owner's notes in the prompt. */
 const hint = (summary: unknown, steps: object[] = []) =>
-  `\`\`\`werkbank-fake\n${JSON.stringify({
+  `\`\`\`runlane-fake\n${JSON.stringify({
     steps,
     outcome: {
       result: { summary: `\`\`\`json\n${JSON.stringify(summary)}\n\`\`\`` },

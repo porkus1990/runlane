@@ -3,12 +3,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  cardFixture,
-  projectFixture,
-  projectRepoFixture,
-} from '@werkbank/shared/fixtures/entities';
-import type { Card, Project, ProjectRepo } from '@werkbank/shared';
+import { cardFixture, projectFixture, projectRepoFixture } from '@runlane/shared/fixtures/entities';
+import type { Card, Project, ProjectRepo } from '@runlane/shared';
 
 export function git(cwd: string, ...args: string[]): string {
   const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.org'];

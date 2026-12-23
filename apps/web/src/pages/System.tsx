@@ -24,7 +24,7 @@ export default function System() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'werkbank-diagnostics.json';
+    anchor.download = 'runlane-diagnostics.json';
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -136,7 +136,13 @@ export default function System() {
                   {data.notices.map((notice) => (
                     <li key={notice}>
                       <Glyph name="CircleAlert" size={16} />
-                      {t('notice.' + notice, { defaultValue: t('notice.partial') })}
+                      {t('notice.' + notice, {
+                        defaultValue: t('notice.partial'),
+                        n:
+                          notice === 'members_without_access'
+                            ? (data.membersWithoutAccess ?? 0)
+                            : (data.notificationsFailed24h ?? 0),
+                      })}
                     </li>
                   ))}
                 </ul>

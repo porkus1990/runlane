@@ -1,9 +1,10 @@
 import { api } from '../lib/api.ts';
+import { resolvePermissions } from '../lib/permissions.ts';
 import { ExternalReview } from '../components/card/ExternalReview.tsx';
 import { StartCost, costBlocksStart } from '../components/run/CostPreview.tsx';
 import { isPractice } from '../lib/practice.ts';
 import { useNotice } from '../app/notice.ts';
-import { executionProfileOf, isFinalStatus } from '@werkbank/shared';
+import { executionProfileOf, isFinalStatus } from '@runlane/shared';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { TaskAgent } from '../components/card/TaskAgent.tsx';
 import { TaskTitle } from '../components/card/TaskTitle.tsx';
@@ -101,13 +102,14 @@ function Task() {
     capacity &&
     capacity.status !== 'offline';
   const task = '/tasks/' + slug + '/' + ref;
-  const canEdit = board.data.permissions?.edit !== false;
+  const rights = resolvePermissions(board.data.permissions);
+  const canEdit = rights.edit;
   const review =
     item &&
     (attention(item) === 'review' || requestedReview || keepReview) &&
     card.pr?.state === 'open' &&
     /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(card.pr.url) &&
-    (!board.data.permissions || board.data.permissions.review);
+    rights.review;
   return (
     <>
       <button className="quiet back" onClick={back}>
@@ -169,7 +171,7 @@ function Task() {
         <h1>{card.title}</h1>
       )}
       {!!detail.data.external_pending?.length && (
-        <ExternalReview detail={detail.data} owner={!board.data.permissions} />
+        <ExternalReview detail={detail.data} owner={rights.admin} />
       )}
       {editing ? (
         <Suspense fallback={<p role="status">{t('common:loading')}</p>}>
@@ -213,8 +215,9 @@ function TaskBody({
   const notify = useNotice();
   const task = '/tasks/' + board.project.slug + '/' + card.ref;
   const source = useLocation({ select: (location) => location.state.fromWorkspace });
-  const canEdit = board.permissions?.edit !== false;
-  const owner = !board.permissions;
+  const rights = resolvePermissions(board.permissions);
+  const canEdit = rights.edit;
+  const owner = rights.admin;
   const [dialog, setDialog] = useState('');
   const [text, setText] = useState('');
   const runs = useQuery({ ...cardRunsQuery(card.ref), refetchInterval: 15000 });
@@ -265,7 +268,7 @@ function TaskBody({
       (e) => e.type === 'question_options' && e.payload.question_id === question.id,
     );
   const choices = optionEvent?.payload.choices as
-    import('@werkbank/shared').QuestionChoices | undefined;
+    import('@runlane/shared').QuestionChoices | undefined;
   const [picked, setPicked] = useState<{ questionId: string; optionId: string }>();
   const chosen = choices?.options.find(
     (o) => o.id === picked?.optionId && question?.id === picked?.questionId,

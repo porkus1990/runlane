@@ -7,7 +7,7 @@ import {
   knowledgeContentSchema,
   type KnowledgeContent,
   type KnowledgeVersion,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { Button } from '../components/Button.tsx';
 import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';

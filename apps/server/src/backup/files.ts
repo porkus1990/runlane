@@ -2,7 +2,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const DATABASE_FILE = 'werkbank.db';
+import { DATABASE_FILE, LEGACY_DATABASE_FILE } from '@runlane/db';
+export { DATABASE_FILE, LEGACY_DATABASE_FILE };
+
+/** Name of the database file inside a backup folder (backups from before the rename have the old name). */
+export function backupDatabaseName(path: string): string | null {
+  if (existsSync(join(path, DATABASE_FILE))) return DATABASE_FILE;
+  if (existsSync(join(path, LEGACY_DATABASE_FILE))) return LEGACY_DATABASE_FILE;
+  return null;
+}
 export const KEY_FILE = 'master.key';
 export const MANIFEST_FILE = 'manifest.json';
 /** Folders of the data directory that are part of a backup; `repos` and `worktrees` are not. */
@@ -18,6 +26,8 @@ export interface Manifest {
   kind: BackupKind;
   includes_master_key: boolean;
   folders: string[];
+  /** Newest applied migration (journal timestamp) in the database of this backup; absent in older backups. */
+  schema_version?: number | null;
 }
 
 export interface BackupEntry {
@@ -36,7 +46,7 @@ export const timestamp = (date: Date): string =>
 
 export function readManifest(path: string): Manifest {
   const file = join(path, MANIFEST_FILE);
-  if (!existsSync(file) || !existsSync(join(path, DATABASE_FILE))) {
+  if (!existsSync(file) || backupDatabaseName(path) === null) {
     throw new Error(`${path} ist keine Sicherung (${MANIFEST_FILE} oder ${DATABASE_FILE} fehlt).`);
   }
   const manifest = JSON.parse(readFileSync(file, 'utf8')) as Manifest;
@@ -50,7 +60,13 @@ export function readManifest(path: string): Manifest {
 export function listBackups(backupDir: string): BackupEntry[] {
   if (!existsSync(backupDir)) return [];
   const entries: BackupEntry[] = [];
-  for (const name of readdirSync(backupDir)) {
+  let names: string[];
+  try {
+    names = readdirSync(backupDir);
+  } catch {
+    return []; // not a folder (misconfigured target): nothing to list
+  }
+  for (const name of names) {
     if (!/^(auto|manual)-\d{8}-\d{6}Z(-\d+)?$/.test(name)) continue;
     const path = join(backupDir, name);
     try {

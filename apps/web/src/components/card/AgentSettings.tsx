@@ -1,10 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { runnersQuery } from '../../runs/api.ts';
-import { APPROVAL_LEVELS, type AgentConfig, type ApprovalLevel } from '@werkbank/shared';
+import {
+  APPROVAL_LEVELS,
+  type AgentConfig,
+  type ApprovalLevel,
+  type ProjectLimits,
+} from '@runlane/shared';
 import { useTranslation } from 'react-i18next';
 import { LastRunModel } from '../models/LastRunModel.tsx';
 
 import { Select } from '../Select.tsx';
+import { ChoiceList } from './ChoiceList.tsx';
 import { TextField } from './TextField.tsx';
 import { toList } from './values.ts';
 
@@ -17,14 +23,15 @@ export function AgentSettings({
   cardId,
   code,
   config,
-
+  limits,
   onSave,
 }: {
   owner: boolean;
   cardId?: string;
   code?: boolean;
   config: AgentConfig;
-
+  /** Project bounds that apply to this user (HS-5); missing for lead and owner. */
+  limits?: ProjectLimits | undefined;
   onSave: (patch: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation('card');
@@ -42,6 +49,8 @@ export function AgentSettings({
   const runners = useQuery({ ...runnersQuery, enabled: owner, refetchInterval: 15000 });
   const selector = config.runner_selector ?? {};
   const setRunner = (patch: Record<string, unknown>) => onSave({ runner_selector: cleared(patch) });
+  const bound = (max: number | undefined) =>
+    max === undefined ? undefined : t('agent.projectLimit', { max });
   const positive = (value: string) => (Number(value) > 0 ? Number(value) : undefined);
 
   return (
@@ -117,16 +126,27 @@ export function AgentSettings({
           </option>
         ))}
       </Select>
-      <TextField
-        label={t('agent.tools')}
-        hint={t('agent.toolsHint')}
-        value={config.tools?.join(', ') ?? ''}
-        onSave={(value) => set({ tools: toList(value) })}
-      />
+      {limits?.allowed_tools ? (
+        <ChoiceList
+          label={t('agent.tools')}
+          hint={t('agent.allowedHint')}
+          allowed={limits.allowed_tools}
+          value={config.tools ?? []}
+          onChange={(tools) => set({ tools })}
+        />
+      ) : (
+        <TextField
+          label={t('agent.tools')}
+          hint={t('agent.toolsHint')}
+          value={config.tools?.join(', ') ?? ''}
+          onSave={(value) => set({ tools: toList(value) })}
+        />
+      )}
       <Select
         label={t('agent.runner')}
         value={selector.runner_id ?? ''}
         onChange={(e) => setRunner({ runner_id: e.target.value })}
+        disabled={!!limits?.allowed_runner_labels}
       >
         <option value="">{t('agent.autoRunner')}</option>
         {selector.runner_id && !runners.data?.some((r) => r.id === selector.runner_id) && (
@@ -144,23 +164,37 @@ export function AgentSettings({
           );
         })}
       </Select>
-      <TextField
-        label={t('agent.runnerLabels')}
-        hint={t('agent.commaHint')}
-        value={selector.labels?.join(', ') ?? ''}
-        onSave={(value) => setRunner({ labels: toList(value) })}
-      />
+      {limits?.allowed_runner_labels ? (
+        <ChoiceList
+          label={t('agent.runnerLabels')}
+          hint={t('agent.allowedHint')}
+          allowed={limits.allowed_runner_labels}
+          value={selector.labels ?? []}
+          onChange={(labels) => setRunner({ labels })}
+        />
+      ) : (
+        <TextField
+          label={t('agent.runnerLabels')}
+          hint={t('agent.commaHint')}
+          value={selector.labels?.join(', ') ?? ''}
+          onSave={(value) => setRunner({ labels: toList(value) })}
+        />
+      )}
       <TextField
         label={t('agent.maxRuntime')}
+        hint={bound(limits?.max_runtime_min)}
         type="number"
         min={1}
+        max={limits?.max_runtime_min}
         value={config.max_runtime_min?.toString() ?? ''}
         onSave={(value) => set({ max_runtime_min: positive(value) && Math.ceil(Number(value)) })}
       />
       <TextField
         label={t('agent.maxCost')}
+        hint={bound(limits?.max_cost_usd)}
         type="number"
         min={0}
+        max={limits?.max_cost_usd}
         step="0.5"
         value={config.max_cost_usd?.toString() ?? ''}
         onSave={(value) => set({ max_cost_usd: positive(value) })}

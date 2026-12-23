@@ -1,4 +1,4 @@
-import { isFinalStatus, type Actor, type Run } from '@werkbank/shared';
+import { isFinalStatus, type Actor, type Run } from '@runlane/shared';
 import { z } from 'zod';
 import { createCard, updateCard } from '../board/cards.ts';
 import { cardRef, findProject } from '../board/common.ts';

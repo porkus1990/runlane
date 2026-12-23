@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { open, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import { idSchema } from '@werkbank/shared';
+import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 
 const proof = z.object({

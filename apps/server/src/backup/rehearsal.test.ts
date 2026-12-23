@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { openDatabase } from '@werkbank/db';
-import { createFakeExecutor } from '@werkbank/runner-core';
-import { createSandbox } from '@werkbank/runner-core/testing/git';
+import { databasePathIn, openDatabase } from '@runlane/db';
+import { createFakeExecutor } from '@runlane/runner-core';
+import { createSandbox } from '@runlane/runner-core/testing/git';
 import { expect, test } from 'vitest';
 import { buildApp } from '../app.ts';
 import { hashToken, randomToken } from '../auth/tokens.ts';
@@ -11,7 +11,7 @@ import { loadConfig } from '../config.ts';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { reserveExternal, unresolved } from '../runs/external.ts';
 import { runService } from '../runs/service.ts';
-import { loginOwner, OWNER } from '../testing/app.ts';
+import { loginOwner, OWNER, withBrowserOrigin } from '../testing/app.ts';
 import { createBackup } from './create.ts';
 import { restoreBackup } from './restore.ts';
 
@@ -25,18 +25,19 @@ test('a cold restore retains pending effects and can resume work from a separate
   const key = randomBytes(32).toString('base64');
   const start = async (dir: string) => {
     const config = loadConfig({
-      WERKBANK_DATA: dir,
-      WERKBANK_LOG_LEVEL: 'silent',
-      WERKBANK_MASTER_KEY: key,
-      WERKBANK_METRICS_TOKEN: 'x'.repeat(32),
-      WERKBANK_OWNER_EMAIL: OWNER.email,
-      WERKBANK_OWNER_PASSWORD: OWNER.password,
-      WERKBANK_BACKUP: '0',
-      WERKBANK_WEB_DIST: 'does-not-exist',
+      RUNLANE_DATA: dir,
+      RUNLANE_LOG_LEVEL: 'silent',
+      RUNLANE_MASTER_KEY: key,
+      RUNLANE_METRICS_TOKEN: 'x'.repeat(32),
+      RUNLANE_OWNER_EMAIL: OWNER.email,
+      RUNLANE_OWNER_PASSWORD: OWNER.password,
+      RUNLANE_BACKUP: '0',
+      RUNLANE_WEB_DIST: 'does-not-exist',
     });
-    const db = openDatabase(join(dir, 'werkbank.db'));
+    const db = openDatabase(databasePathIn(dir));
     const app = await buildApp({ config, db });
     app.addHook('onClose', async () => db.$client.close());
+    withBrowserOrigin(app, config.publicUrl);
     await app.ready();
     return app;
   };

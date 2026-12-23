@@ -1,4 +1,4 @@
-import { DEFAULT_COLUMNS, projectSchema, type ProjectCreate } from '@werkbank/shared';
+import { DEFAULT_COLUMNS, projectSchema, type ProjectCreate } from '@runlane/shared';
 import { asc } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openDatabase } from './database.ts';

@@ -58,19 +58,19 @@ async function record(output, webDist) {
   ]);
   await access(join(webDist, 'index.html'));
   await mkdir(output, { recursive: true });
-  const scratch = await mkdtemp(join(tmpdir(), 'werkbank-demo-film-'));
+  const scratch = await mkdtemp(join(tmpdir(), 'runlane-demo-film-'));
   const password = randomUUID();
   const email = 'demo@example.org';
   const config = loadConfig({
-    WERKBANK_PORT: '0',
-    WERKBANK_DATA: scratch,
-    WERKBANK_WEB_DIST: webDist,
-    WERKBANK_BACKUP: '0',
-    WERKBANK_OWNER_EMAIL: email,
-    WERKBANK_OWNER_PASSWORD: password,
-    WERKBANK_LOG_LEVEL: 'silent',
+    RUNLANE_PORT: '0',
+    RUNLANE_DATA: scratch,
+    RUNLANE_WEB_DIST: webDist,
+    RUNLANE_BACKUP: '0',
+    RUNLANE_OWNER_EMAIL: email,
+    RUNLANE_OWNER_PASSWORD: password,
+    RUNLANE_LOG_LEVEL: 'silent',
   });
-  const db = openDatabase(join(scratch, 'werkbank.db'));
+  const db = openDatabase(join(scratch, 'runlane.db'));
   let app;
   let browser;
   try {
@@ -100,7 +100,7 @@ async function record(output, webDist) {
     await capture.route('**/*', (route) =>
       new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
     );
-    await capture.addInitScript(() => localStorage.setItem('werkbank.language', 'de'));
+    await capture.addInitScript(() => localStorage.setItem('runlane.language', 'de'));
     const page = await capture.newPage();
     const video = page.video();
     const started = performance.now();

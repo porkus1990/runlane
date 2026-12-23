@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
-import { lockServer } from '@werkbank/db/server-lock';
-import { connectionPair, RunnerAgent, createFakeExecutor } from '@werkbank/runner-core';
+import { lockServer } from '@runlane/db/server-lock';
+import { connectionPair, RunnerAgent, createFakeExecutor } from '@runlane/runner-core';
 import { runnerHub } from './runners/hub.ts';
 import { createTestApp, loginOwner } from './testing/app.ts';
 import { loadConfig } from './config.ts';
@@ -23,12 +23,12 @@ test('a scheduler lock survives a second startup attempt and is reusable on shut
 });
 
 test('team profile requires TLS and a separate runner', () => {
-  expect(() => loadConfig({ WERKBANK_TEAM: '1' })).toThrow('HTTPS');
+  expect(() => loadConfig({ RUNLANE_TEAM: '1' })).toThrow('HTTPS');
   expect(() =>
     loadConfig({
-      WERKBANK_TEAM: '1',
-      WERKBANK_PUBLIC_URL: 'https://test.example',
-      WERKBANK_EMBEDDED_RUNNER: '1',
+      RUNLANE_TEAM: '1',
+      RUNLANE_PUBLIC_URL: 'https://test.example',
+      RUNLANE_EMBEDDED_RUNNER: '1',
     }),
   ).toThrow();
 });
@@ -36,7 +36,7 @@ test('team profile requires TLS and a separate runner', () => {
 test('two projects, individual accounts and two scoped runners cannot cross project boundaries', async () => {
   const root = mkdtempSync(join(tmpdir(), 'runlane-team-'));
   const app = await createTestApp(
-    { WERKBANK_DATA: root, WERKBANK_TEAM: '1', WERKBANK_PUBLIC_URL: 'https://local.example' },
+    { RUNLANE_DATA: root, RUNLANE_TEAM: '1', RUNLANE_PUBLIC_URL: 'https://local.example' },
     undefined,
     async () => {
       throw new Error('offline');
@@ -66,6 +66,8 @@ test('two projects, individual accounts and two scoped runners cannot cross proj
         const email = 'synthetic-account-' + name + '@example.invalid';
         const password = 'local-example-' + name + '-password';
         const { id } = await post('team', { name, email, password });
+        // Stands for the first login, where the account replaces the password set by the owner.
+        app.ctx.repos.users.update(id, { must_change_password: false });
         const memberPath = '/api/team/' + id + '/projects/' + project.id;
         const grant = async (role: string | null) =>
           expect(

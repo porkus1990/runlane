@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
-import type { Actor, CardComment, Job, Run, ServerEvent } from '@werkbank/shared';
+import type { Actor, CardComment, Job, Run, ServerEvent } from '@runlane/shared';
 import { z } from 'zod';
 import { randomToken } from '../auth/tokens.ts';
 import { createCard } from '../board/cards.ts';

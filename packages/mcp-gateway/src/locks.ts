@@ -4,7 +4,7 @@
  * A plugin tool is judged by the words of its name and by its arguments. The gateway applies them
  * before anything else, the server again when it is asked for an approval.
  */
-import type { ToolEffect } from '@werkbank/shared';
+import type { ToolEffect } from '@runlane/shared';
 
 const words = (name: string) =>
   name

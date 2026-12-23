@@ -1,5 +1,5 @@
-import { RUNNER_LOST_AFTER_MS, onPath } from '@werkbank/runner-core';
-import type { Runner } from '@werkbank/shared';
+import { RUNNER_LOST_AFTER_MS, onPath } from '@runlane/runner-core';
+import type { Runner } from '@runlane/shared';
 import { claudeLogin } from '../connections/claude-login.ts';
 import { codexLogin } from '../connections/codex-login.ts';
 import type { AppContext } from '../context.ts';

@@ -1,4 +1,4 @@
-import { type PlanDraft, planDraftSchema } from '@werkbank/shared';
+import { type PlanDraft, planDraftSchema } from '@runlane/shared';
 import { AppError } from '../errors.ts';
 import { orderSteps } from './graph.ts';
 

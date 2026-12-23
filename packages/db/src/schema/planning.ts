@@ -13,7 +13,7 @@ import type {
   PlanHandoffInput,
   PlanReference,
   PlanStep,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { baseColumns } from './common.ts';
 import { cards } from './cards.ts';
 import { projects } from './projects.ts';

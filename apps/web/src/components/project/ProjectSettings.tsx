@@ -10,7 +10,7 @@ import {
   type Project,
   type ProjectRepo,
   type PublicConnection,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import { Button } from '../Button.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Field } from '../Field.tsx';
 import { Select } from '../Select.tsx';
+import { LimitsForm } from './ProjectLimits.tsx';
 
 const PROVIDERS = ['github', 'gitea', 'gitlab', 'local'] as const;
 
@@ -169,6 +170,68 @@ function Commands({ project }: { project: Project }) {
       />
       <Button type="submit" variant="secondary" disabled={save.isPending || profile === null}>
         {t('saveCommands')}
+      </Button>
+      {save.isSuccess && (
+        <p role="status" className="text-sm text-success">
+          {t('saved')}
+        </p>
+      )}
+      {save.error && (
+        <p role="alert" className="text-danger">
+          {errorText(t, save.error)}
+        </p>
+      )}
+    </form>
+  );
+}
+
+const LIMIT_KEYS = ['daily_budget_usd', 'max_cost_usd', 'max_turns', 'max_tokens'] as const;
+
+function Budget({ project }: { project: Project }) {
+  const { t } = useTranslation('project');
+  const client = useQueryClient();
+  const initial = (key: (typeof LIMIT_KEYS)[number]) => project.defaults[key]?.toString() ?? '';
+  const [values, setValues] = useState({
+    daily_budget_usd: initial('daily_budget_usd'),
+    max_cost_usd: initial('max_cost_usd'),
+    max_turns: initial('max_turns'),
+    max_tokens: initial('max_tokens'),
+  });
+  const save = useMutation({
+    mutationFn: () => {
+      const rest: Record<string, unknown> = { ...project.defaults };
+      for (const key of LIMIT_KEYS) {
+        delete rest[key];
+        if (values[key].trim() !== '') rest[key] = Number(values[key]);
+      }
+      return api(`/projects/${project.id}`, { method: 'PATCH', body: { defaults: rest } });
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['board'] }),
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    save.mutate();
+  };
+  const field = (key: (typeof LIMIT_KEYS)[number], label: string, step: string) => (
+    <Field
+      label={label}
+      type="number"
+      min={0}
+      step={step}
+      value={values[key]}
+      onChange={(e) => setValues({ ...values, [key]: e.target.value })}
+    />
+  );
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <h3 className="font-semibold">{t('budget')}</h3>
+      <p className="text-sm text-muted">{t('budgetHint')}</p>
+      {field('daily_budget_usd', t('dailyBudget'), '0.01')}
+      {field('max_cost_usd', t('maxCost'), '0.01')}
+      {field('max_turns', t('maxTurns'), '1')}
+      {field('max_tokens', t('maxTokens'), '1')}
+      <Button type="submit" variant="secondary" disabled={save.isPending}>
+        {t('saveBudget')}
       </Button>
       {save.isSuccess && (
         <p role="status" className="text-sm text-success">
@@ -365,6 +428,8 @@ export function ProjectSettings({ project, repos }: { project: Project; repos: P
         <Dialog title={t('title')} onClose={() => setOpen(false)}>
           <Repositories project={project} repos={repos} />
           <Commands project={project} />
+          <Budget project={project} />
+          <LimitsForm project={project} />
         </Dialog>
       )}
     </>

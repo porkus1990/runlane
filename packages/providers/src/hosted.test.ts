@@ -88,7 +88,7 @@ describe('gitea', () => {
     state: 'open',
     title: 'T',
     merged: false,
-    head: { ref: 'werkbank/x', sha: 'abc', repo: { full_name: 'me/demo' } },
+    head: { ref: 'runlane/x', sha: 'abc', repo: { full_name: 'me/demo' } },
     base: { ref: 'main' },
   };
   const make = (answers: Record<string, Answer | Answer[]>) => {
@@ -109,7 +109,7 @@ describe('gitea', () => {
       [`GET ${api}/repos/me/demo/pulls?state=open&limit=50&page=1`]: list,
     });
     const pr = await provider.openPullRequest(repo, {
-      head: 'werkbank/x',
+      head: 'runlane/x',
       base: 'main',
       title: 'T',
       body: 'B',
@@ -205,7 +205,7 @@ describe('gitlab', () => {
     iid: 7,
     state: 'opened',
     title: 'T',
-    source_branch: 'werkbank/x',
+    source_branch: 'runlane/x',
     target_branch: 'main',
     sha: 'abc',
     source_project_id: 1,
@@ -229,7 +229,7 @@ describe('gitlab', () => {
       [`GET ${project}/merge_requests/7`]: [200, { ...mr, state: 'merged' }],
     });
     const pr = await provider.openPullRequest(nested, {
-      head: 'werkbank/x',
+      head: 'runlane/x',
       base: 'main',
       title: 'T',
       body: 'B',
@@ -238,7 +238,7 @@ describe('gitlab', () => {
     expect(pr.state).toBe('open');
     expect(calls[0]!.headers['PRIVATE-TOKEN']).toBe('tok-gitlab');
     expect(calls[0]!.body).toEqual({
-      source_branch: 'werkbank/x',
+      source_branch: 'runlane/x',
       target_branch: 'main',
       title: 'T',
       description: 'B',
@@ -249,11 +249,11 @@ describe('gitlab', () => {
   });
 
   test('ignores the merge request of a fork', async () => {
-    const query = 'state=opened&source_branch=werkbank%2Fx';
+    const query = 'state=opened&source_branch=runlane%2Fx';
     const { provider } = make({
       [`GET ${project}/merge_requests?${query}`]: [200, [{ ...mr, source_project_id: 2 }]],
     });
-    expect(await provider.findPullRequest(nested, 'werkbank/x')).toBeNull();
+    expect(await provider.findPullRequest(nested, 'runlane/x')).toBeNull();
   });
 
   test('commit statuses become checks', async () => {

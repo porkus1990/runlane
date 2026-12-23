@@ -23,11 +23,12 @@ import { homedir, tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import type { RunEventData } from '@werkbank/shared';
+import type { RunEventData } from '@runlane/shared';
 import { AsyncQueue } from '../async-queue.ts';
 import { agentEnv } from '../env.ts';
 import type { Executor, RunContext, RunHandle, RunOutcome } from '../executor.ts';
 import { exec } from '../process.ts';
+import { applyAgentLimits } from '../resources.ts';
 import { terminalHost, type TerminalHost, type TerminalKind } from '../terminal/hosts.ts';
 import { loadPty, ptyHost, type PtyModule } from '../terminal/pty.ts';
 import { startInTerminal, terminalHooks, type TerminalTimings } from './claude-code-terminal.ts';
@@ -104,13 +105,13 @@ export function claudeEnv(
   }
   env.CLAUDE_CODE_DISABLE_AUTO_MEMORY = '1';
   env.GIT_TERMINAL_PROMPT = '0';
-  env.GH_CONFIG_DIR = join(tmpdir(), 'werkbank-no-gh');
+  env.GH_CONFIG_DIR = join(tmpdir(), 'runlane-no-gh');
 
   // `pushInsteadOf` rewrites push addresses only, so fetching keeps working. The empty
   // `credential.helper` resets the helpers of the user's git configuration.
   const config: [string, string][] = [
     ...['https://', 'http://', 'ssh://', 'git://', 'file://', 'git@', '/', '.'].map(
-      (prefix): [string, string] => ['url.werkbank-push-gesperrt://.pushInsteadOf', prefix],
+      (prefix): [string, string] => ['url.runlane-push-gesperrt://.pushInsteadOf', prefix],
     ),
     ['credential.helper', ''],
   ];
@@ -222,7 +223,7 @@ async function mcpServerNames(path: string | null): Promise<string[]> {
 export function costFile(env: Record<string, string>, sessionId: string): string | null {
   if (!/^[\w-]+$/.test(sessionId)) return null;
   const home = env.CLAUDE_CONFIG_DIR ?? join(env.HOME ?? homedir(), '.claude');
-  return join(home, 'werkbank-costs', sessionId);
+  return join(home, 'runlane-costs', sessionId);
 }
 
 export async function readCost(file: string | null): Promise<number | null> {
@@ -375,7 +376,10 @@ async function start(
     builtinTools: ctx.builtinTools,
   });
 
-  const child = spawn(command, args, {
+  // HL-10: optional resource limits; warnings are logged into the run once the queue exists.
+  const limitWarnings: string[] = [];
+  const launch = applyAgentLimits(command, args, (message) => limitWarnings.push(message));
+  const child = spawn(launch.command, launch.args, {
     cwd: ctx.workdir,
     env,
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -389,6 +393,7 @@ async function start(
   });
   child.on('error', () => {});
   running.add(child);
+  if (child.pid) ctx.onSpawn?.(child.pid);
   if (!exitHook) {
     exitHook = true;
     process.on('exit', () => running.forEach((c) => signal(c, 'SIGKILL', true)));
@@ -398,6 +403,7 @@ async function start(
 
   const events = new AsyncQueue<RunEventData>();
   if (notice) events.push(warn(notice));
+  for (const message of limitWarnings) events.push(warn(message));
   const parser = new ClaudeStreamParser();
   let stderr = '';
   child.stderr.setEncoding('utf8').on('data', (d) => (stderr = (stderr + d).slice(-4000)));

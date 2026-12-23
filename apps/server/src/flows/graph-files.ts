@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Actor } from '@werkbank/shared';
+import type { Actor } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { denied, digest, invalid, revision, stale, unavailable } from './http.ts';

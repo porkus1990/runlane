@@ -1,5 +1,5 @@
 /**
- * The Werkbank MCP server (PLAN 3 and 6.3, AP 2.4): the tools of one run. Everything is bound to
+ * The Runlane MCP server (PLAN 3 and 6.3, AP 2.4): the tools of one run. Everything is bound to
  * the run of the token: its card, and other cards of the same project only.
  *
  * `ask_user` and `request_approval` return at once and the agent ends its turn. A call that waits
@@ -9,8 +9,8 @@
  */
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { callHash } from '@werkbank/mcp-gateway';
-import { FOREIGN_NOTICE, isForeignCard, isForeignComment } from '@werkbank/prompts';
+import { callHash } from '@runlane/mcp-gateway';
+import { FOREIGN_NOTICE, isForeignCard, isForeignComment } from '@runlane/prompts';
 import {
   approvalKindSchema,
   questionChoicesSchema,
@@ -18,7 +18,7 @@ import {
   isFinalStatus,
   type Card,
   type Run,
-} from '@werkbank/shared';
+} from '@runlane/shared';
 import { addComment, createCard } from '../board/cards.ts';
 import { cardRef, findCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';

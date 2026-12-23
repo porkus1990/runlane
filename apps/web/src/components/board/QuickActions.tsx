@@ -1,7 +1,7 @@
 import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { isFinalStatus } from '@werkbank/shared';
+import { isFinalStatus } from '@runlane/shared';
 import { boardQuery, useMoveCard } from '../../board/api.ts';
 import type { BoardCard } from '../../board/types.ts';
 import { cardRunsQuery, useRunAction } from '../../runs/api.ts';

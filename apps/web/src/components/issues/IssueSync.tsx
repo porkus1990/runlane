@@ -1,5 +1,5 @@
 /** Project setting for issue mirroring (PLAN 10.3): a button on the board and its dialog. */
-import type { Project, ProjectDefaults } from '@werkbank/shared';
+import type { Project, ProjectDefaults } from '@runlane/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +26,12 @@ function IssueSyncDialog({ project, onClose }: { project: Project; onClose: () =
   });
   const sync = useMutation({
     mutationFn: () =>
-      api<{ imported: number; errors: string[] }>(`/projects/${project.id}/issues/sync`, {
+      api<{
+        imported: number;
+        errors: string[];
+        truncated: { repo: string; count: number }[];
+        paused_until: string | null;
+      }>(`/projects/${project.id}/issues/sync`, {
         method: 'POST',
       }),
     onSuccess: refresh,
@@ -59,6 +64,12 @@ function IssueSyncDialog({ project, onClose }: { project: Project; onClose: () =
       {sync.data && (
         <div role="status" className="text-sm">
           <p>{t('imported', { count: sync.data.imported })}</p>
+          {sync.data.truncated.map(({ repo, count }) => (
+            <p key={repo}>{t('truncated', { repo, count })}</p>
+          ))}
+          {sync.data.paused_until && (
+            <p>{t('paused', { time: new Date(sync.data.paused_until).toLocaleTimeString() })}</p>
+          )}
           {sync.data.errors.map((message) => (
             <p key={message} className="text-danger">
               {message}

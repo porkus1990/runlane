@@ -3,7 +3,7 @@
   "intro": "Für Plugins wie Gmail verbindest du Runlane mit deinem Google-Konto über einen eigenen OAuth-Client. Entfernen und den Client-Schlüssel ersetzen geht unter „Verbindungen“.",
   "redirect": {
     "label": "Weiterleitungs-URL",
-    "hint": "Genau so bei Google unter „Autorisierte Weiterleitungs-URIs“ eintragen. Google erlaubt https und http://localhost, aber keine IP-Adressen; die Adresse kommt aus WERKBANK_PUBLIC_URL.",
+    "hint": "Genau so bei Google unter „Autorisierte Weiterleitungs-URIs“ eintragen. Google erlaubt https und http://localhost, aber keine IP-Adressen; die Adresse kommt aus RUNLANE_PUBLIC_URL.",
     "copy": "Kopieren",
     "copied": "Kopiert"
   },

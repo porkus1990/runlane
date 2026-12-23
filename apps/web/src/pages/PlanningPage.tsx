@@ -2,7 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { PlanDraft, PlanRevision, ProjectPlan } from '@werkbank/shared';
+import type { PlanDraft, PlanRevision, ProjectPlan } from '@runlane/shared';
 import { cardQuery } from '../board/api.ts';
 import { Button } from '../components/Button.tsx';
 import { Glyph } from '../components/Glyph.tsx';

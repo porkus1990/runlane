@@ -6,7 +6,7 @@
  * https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/create
  * https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.drafts/send
  */
-import { createGoogleClient, type GoogleClient } from '@werkbank/plugin-sdk';
+import { createGoogleClient, type GoogleClient } from '@runlane/plugin-sdk';
 
 const BASE = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const HEADERS = ['From', 'To', 'Subject', 'Date'];

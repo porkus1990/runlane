@@ -2,7 +2,7 @@
 
 ## Deutsch
 
-Im angemeldeten Runlane unter **Einstellungen → Microsoft Graph** eine separate Outlook-Verbindung pro Dienst anlegen. Microsoft Graph ist standardmäßig deaktiviert. `WERKBANK_GRAPH_ENABLED=1` aktiviert die Einstellung. Für die Bedienung sind eine Runlane-Eigentümersitzung und die delegierte Zustimmung des gebundenen Microsoft-Kontos erforderlich. Die Schreibrechte separat für den jeweiligen Dienst erteilen.
+Im angemeldeten Runlane unter **Einstellungen → Microsoft Graph** eine separate Outlook-Verbindung pro Dienst anlegen. Microsoft Graph ist standardmäßig deaktiviert. `RUNLANE_GRAPH_ENABLED=1` aktiviert die Einstellung. Für die Bedienung sind eine Runlane-Eigentümersitzung und die delegierte Zustimmung des gebundenen Microsoft-Kontos erforderlich. Die Schreibrechte separat für den jeweiligen Dienst erteilen.
 
 | Dienst | Lesen und Vorschau | Ausführung |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Im angemeldeten Runlane unter **Einstellungen → Microsoft Graph** eine separat
 
 After granting permission to send, reload the inbox for the same connection. Under **Review saved draft**, select a creation time. Runlane reads the actual draft from Outlook and compares it with the original approval.
 
-In the signed-in Runlane app, open **Settings → Microsoft Graph** and set up a separate Outlook connection for each service. Microsoft Graph is disabled by default. `WERKBANK_GRAPH_ENABLED=1` enables the setting. Use a Runlane owner session and delegated consent from the bound Microsoft account. Grant write access separately for each service.
+In the signed-in Runlane app, open **Settings → Microsoft Graph** and set up a separate Outlook connection for each service. Microsoft Graph is disabled by default. `RUNLANE_GRAPH_ENABLED=1` enables the setting. Use a Runlane owner session and delegated consent from the bound Microsoft account. Grant write access separately for each service.
 
 | Service | Reading and preview | Execution |
 | --- | --- | --- |

@@ -1,4 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { commitFile, createSandbox, git, testCard, testProject, testRepo } from './testing/git.ts';
@@ -41,7 +48,7 @@ describe('worktrees', () => {
 
   test('creates a worktree on a new branch from the default branch', async () => {
     const ws = await trees.prepare(input());
-    expect(ws.branch).toBe('werkbank/demo-1-ueber-den-fehler-groesse-pruefen');
+    expect(ws.branch).toBe('runlane/demo-1-ueber-den-fehler-groesse-pruefen');
     expect(ws.workdir).toBe(join(box.root, 'data', 'worktrees', 'DEMO-1-1'));
     expect(readFileSync(join(ws.workdir, 'README.md'), 'utf8')).toBe('Demo\n');
     expect(git(ws.workdir, 'branch', '--show-current')).toBe(ws.branch);
@@ -150,5 +157,93 @@ describe('worktrees', () => {
     expect(env.GIT_CONFIG_KEY_0).toBe('http.https://github.com/.extraheader');
     expect(env.GIT_CONFIG_VALUE_0).not.toContain('tok123456');
     expect(authEnv('/local/path', 'tok123456')).toEqual({});
+  });
+});
+
+describe('worktree lock', () => {
+  test('a second prepare for the same worktree fails, release frees it', async () => {
+    const ws = await trees.prepare(input({ runId: 'run-a' }));
+    expect(existsSync(join(box.root, 'data', 'locks', 'DEMO-1-1.lock'))).toBe(true);
+    // A second Worktrees on the same data folder (another runner process) is locked out too.
+    const other = new Worktrees(join(box.root, 'data'));
+    await expect(other.prepare(input({ runId: 'run-b' }))).rejects.toThrow(/run-a/);
+    trees.release(ws.workdir);
+    expect(existsSync(join(box.root, 'data', 'locks', 'DEMO-1-1.lock'))).toBe(false);
+    await other.prepare(input({ runId: 'run-b' }));
+  });
+});
+
+describe('space (HL-9)', () => {
+  test('listFinished names only worktrees without a run, removeFinished keeps open changes', async () => {
+    const ws = await trees.prepare(input());
+    writeFileSync(join(ws.workdir, 'offen.txt'), 'offen');
+    expect(await trees.listFinished()).toEqual([]);
+
+    trees.release(ws.workdir);
+    const [item] = await trees.listFinished();
+    expect(item).toMatchObject({ workdir: ws.workdir, mirror: ws.mirror });
+    expect(await trees.removeFinished(item!)).toBe(true);
+    expect(existsSync(ws.workdir)).toBe(false);
+    expect(git(ws.mirror, 'show', `${ws.branch}:offen.txt`)).toBe('offen');
+  });
+
+  test('removeFinished refuses a worktree that is in use again', async () => {
+    const ws = await trees.prepare(input());
+    trees.release(ws.workdir);
+    const [item] = await trees.listFinished();
+    const again = await trees.prepare(input({ card: { ...testCard, branch: ws.branch } }));
+    expect(again.workdir).toBe(ws.workdir);
+    expect(await trees.removeFinished(item!)).toBe(false);
+    expect(existsSync(ws.workdir)).toBe(true);
+  });
+
+  test('an unused mirror is removed by age, one with a worktree or an unpushed branch never', async () => {
+    const ws = await trees.prepare(input());
+    // A worktree exists: not idle.
+    expect(await trees.listIdleMirrors()).toEqual([]);
+
+    // Open changes are kept on the branch by removing the worktree; that branch is not pushed.
+    commitFile(ws.workdir, 'lokal.txt', 'l');
+    trees.release(ws.workdir);
+    await trees.removeFinished((await trees.listFinished())[0]!);
+    expect(await trees.listIdleMirrors()).toEqual([]);
+    expect(await trees.removeMirror({ mirror: ws.mirror, mtimeMs: 0 })).toBe(false);
+    expect(existsSync(ws.mirror)).toBe(true);
+  });
+
+  test('a mirror without worktree and local work is idle and removed once old enough', async () => {
+    const ws = await trees.prepare(input());
+    trees.release(ws.workdir);
+    await trees.removeFinished((await trees.listFinished())[0]!);
+    // The branch of the run equals the default branch's commit, which the remote contains.
+    const [idle] = await trees.listIdleMirrors();
+    expect(idle?.mirror).toBe(ws.mirror);
+
+    // Used just now: stays when the cut-off lies before its last use.
+    expect(await trees.removeMirror(idle!, Date.now() - 60_000)).toBe(false);
+    const old = new Date(Date.now() - 90 * 24 * 60 * 60_000);
+    utimesSync(ws.mirror, old, old);
+    const [aged] = await trees.listIdleMirrors();
+    expect(aged!.mtimeMs).toBeLessThan(Date.now() - 80 * 24 * 60 * 60_000);
+    expect(await trees.removeMirror(aged!, Date.now() - 60 * 24 * 60 * 60_000)).toBe(true);
+    expect(existsSync(ws.mirror)).toBe(false);
+    // The data folder's `repos` stays.
+    expect(existsSync(join(box.root, 'data', 'repos'))).toBe(true);
+  });
+
+  test('preparing again touches the mirror so it counts as used', async () => {
+    const ws = await trees.prepare(input());
+    const old = new Date(Date.now() - 90 * 24 * 60 * 60_000);
+    utimesSync(ws.mirror, old, old);
+    trees.release(ws.workdir);
+    await trees.prepare(input({ attempt: 2 }));
+    const { statSync } = await import('node:fs');
+    expect(statSync(ws.mirror).mtimeMs).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  test('maintain packs refs and runs gc for every mirror', async () => {
+    const ws = await trees.prepare(input());
+    expect(await trees.maintain()).toBe(1);
+    expect(existsSync(join(ws.mirror, 'packed-refs'))).toBe(true);
   });
 });

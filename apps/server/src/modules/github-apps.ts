@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { createGithubProvider } from '@werkbank/providers';
+import { createGithubProvider } from '@runlane/providers';
 import { actorOf } from '../auth/guard.ts';
 import { apiCard, findProject } from '../board/common.ts';
 import { AppError, notFound, parse } from '../errors.ts';

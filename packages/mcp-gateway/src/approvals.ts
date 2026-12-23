@@ -2,7 +2,7 @@
  * Where the gateway asks for approvals. AP 3.1 implements it; without a requester every call that
  * needs one is rejected.
  */
-import type { ToolEffect } from '@werkbank/shared';
+import type { ToolEffect } from '@runlane/shared';
 
 export interface ApprovalRequest {
   run_id: string;
@@ -41,6 +41,8 @@ export interface ApprovalRequester {
 }
 
 /** In the answer to the agent; the runner recognises it and does not publish the run yet. */
-export const PENDING_MARKER = 'WERKBANK_APPROVAL_PENDING';
+export const PENDING_MARKER = 'RUNLANE_APPROVAL_PENDING';
+/** Marker of the Werkbank era; the runner still recognises it. */
+export const LEGACY_PENDING_MARKER = 'WERKBANK_APPROVAL_PENDING';
 /** The gateway tool that runs an approved call. */
 export const EXECUTE_TOOL = 'freigabe_ausfuehren';

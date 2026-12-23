@@ -3,11 +3,13 @@ import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import type { RunEventData } from '@werkbank/shared';
+import type { RunEventData } from '@runlane/shared';
 import { AsyncQueue } from '../async-queue.ts';
+import { readEnv } from '../env-alias.ts';
 import { agentEnv } from '../env.ts';
 import type { Executor, ModelInfo, RunContext, RunHandle, RunOutcome } from '../executor.ts';
 import { exec } from '../process.ts';
+import { applyAgentLimits } from '../resources.ts';
 import { setupMcp, type McpSetup } from './template-mcp.ts';
 import { matches, OutputParser, pick, stripAnsi } from './template-parser.ts';
 import type { CliTemplate } from './template.ts';
@@ -102,10 +104,12 @@ export function createTemplateExecutor(
 
   async function start(ctx: RunContext): Promise<RunHandle> {
     const optIn = template.opt_in?.env;
-    if (optIn && (options.optIns ?? process.env)[optIn] !== '1') {
+    // The template may name either spelling; both are read through the alias rule (E-01).
+    const optInName = optIn?.replace(/^(RUNLANE|WERKBANK)_/, '');
+    if (optIn && readEnv(options.optIns ?? process.env, optInName!) !== '1') {
       throw new Error(
         `${template.label} arbeitet ohne Sandbox und ohne Rückfragen. Das ist auf diesem Runner ` +
-          `nicht freigegeben. Wer das Risiko annimmt, startet Server bzw. Runner mit ${optIn}=1.`,
+          `nicht freigegeben. Wer das Risiko annimmt, startet Server bzw. Runner mit RUNLANE_${optInName}=1.`,
       );
     }
     const model = ctx.model && ctx.model !== 'auto' ? ctx.model : '';
@@ -138,6 +142,14 @@ export function createTemplateExecutor(
         );
       }
     }
+    // HL-4: without a reported cost only the time limit stops this CLI; say so in the run.
+    const measuresCost = template.rules.some((rule) => rule.emit === 'usage' && rule.cost_usd);
+    if (ctx.maxCostUsd !== null && !measuresCost) {
+      log(
+        'warn',
+        `${template.label} meldet keine Kosten; das Kostenlimit greift nicht, nur das Zeitlimit von ${ctx.maxRuntimeMin} min.`,
+      );
+    }
     if (ctx.resumeSessionRef && !session) {
       log('warn', `${template.label} kann Sitzungen nicht fortsetzen; neuer Anfang.`);
     }
@@ -153,12 +165,15 @@ export function createTemplateExecutor(
     );
     const parser = new OutputParser(template, session !== '', (event) => events.push(event));
     const posix = process.platform !== 'win32';
-    const child = spawn(template.command, args, {
+    // HL-10: optional resource limits; warnings become run events.
+    const launch = applyAgentLimits(template.command, args, (message) => log('warn', message));
+    const child = spawn(launch.command, launch.args, {
       cwd: ctx.workdir,
       env,
       detached: posix,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
+    if (child.pid) ctx.onSpawn?.(child.pid);
 
     const signal = (name: NodeJS.Signals) => {
       try {

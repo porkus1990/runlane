@@ -5,12 +5,12 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
-const tmp = mkdtempSync(join(tmpdir(), 'werkbank-cockpit-'));
+const tmp = mkdtempSync(join(tmpdir(), 'runlane-cockpit-'));
 let app: FastifyInstance;
 let cookies: Record<string, string>;
 
 beforeAll(async () => {
-  app = await createTestApp({ WERKBANK_DATA: join(tmp, 'data') });
+  app = await createTestApp({ RUNLANE_DATA: join(tmp, 'data') });
   cookies = await loginOwner(app);
 });
 afterAll(async () => {
@@ -50,6 +50,14 @@ describe('cockpit import', () => {
       permissions: plugin.permissions,
     });
     expect(enabled.json().plugin.problem).toBeNull();
+  });
+
+  test('the old routes are deprecated aliases', async () => {
+    const preview = await call('POST', '/api/cockpit-import/preview', { files });
+    expect(preview.headers['deprecation']).toBe('true');
+    expect(preview.headers['link']).toContain('successor-version');
+    const apply = await call('POST', '/api/cockpit-import', { files, cards: [] });
+    expect(apply.headers['deprecation']).toBe('true');
   });
 
   test('previews without creating anything', async () => {

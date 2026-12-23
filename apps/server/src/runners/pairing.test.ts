@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { RUNNER_PROTOCOL_VERSION, RUNNER_VERSION } from '@werkbank/runner-core/version';
+import { RUNNER_PROTOCOL_VERSION, RUNNER_VERSION } from '@runlane/runner-core/version';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { SESSION_COOKIE } from '../auth/session.ts';
@@ -19,7 +19,7 @@ beforeEach(async () => {
   logs = [];
   temporary = mkdtempSync(join(tmpdir(), 'runner-pairing-'));
   app = await createTestApp(
-    { WERKBANK_RUNNER_DIST: join(temporary, 'runner.mjs') },
+    { RUNLANE_RUNNER_DIST: join(temporary, 'runner.mjs') },
     { write: (line) => logs.push(line) },
   );
   owner = await loginOwner(app);
@@ -194,7 +194,7 @@ test('requires explicit global runner access and serves only the matching standa
     setup_url: '/api/runners/setup',
   });
   const download = await app.inject({ url: '/api/runners/download', cookies: owner });
-  expect(download.headers['content-disposition']).toContain('werkbank-runner.mjs');
+  expect(download.headers['content-disposition']).toContain('runlane-runner.mjs');
   expect(download.body).toBe(marker);
   expect(
     (await app.inject({ url: '/api/runners/setup', cookies: owner })).headers[
