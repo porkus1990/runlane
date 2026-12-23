@@ -14,6 +14,7 @@ import type { AppContext } from '../context.ts';
 import { includesDocuments } from '../connections/google.ts';
 import { workspaceTypes } from '../connections/workspace.ts';
 import { revision } from '../flows/http.ts';
+import { activeGrant, connectionTypes } from './grants.ts';
 import { createPluginService, pluginWorkDir, type PluginService } from './service.ts';
 import { pluginTokens, tokenUrls } from './tokens.ts';
 
@@ -60,6 +61,8 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
     secrets: Set<string>,
     google?: PublicConnection,
     grant?: () => boolean,
+    released: (connectionId: string) => boolean = () => true,
+    used?: Set<string>,
   ): string {
     return value.replace(PLACEHOLDER, (placeholder, path: string) => {
       const [, type = '', field = ''] = path.split('.');
@@ -79,6 +82,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       const needed = manifest.connections.find((c) => c.type === type)?.scopes ?? [];
       const connections = ctx.connections
         .list(type)
+        .filter((c) => released(c.id))
         .filter(
           (c) =>
             type !== 'google' ||
@@ -93,6 +97,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
           'Google ist nicht verbunden oder es fehlen Rechte. Bitte unter Einstellungen verbinden.',
         );
       if (!connection) throw new Unavailable(`Es gibt keine Verbindung vom Typ „${type}“.`);
+      used?.add(connection.id);
       // The token itself must not end up in the MCP config, which the agent can read: the gateway
       // gets a one-time ticket and fetches the token when it starts the plugin.
       if (type === 'google' && field === 'access_token') {
@@ -124,13 +129,15 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
     secrets: Set<string>,
     google?: PublicConnection,
     grant?: () => boolean,
+    released?: (connectionId: string) => boolean,
+    used?: Set<string>,
   ): Upstream['server'] {
     const mcp = manifest.mcp!;
     const fill = (values: Record<string, string>) =>
       Object.fromEntries(
         Object.entries(values).map(([k, v]) => [
           k,
-          resolve(v, manifest, runId, secrets, google, grant),
+          resolve(v, manifest, runId, secrets, google, grant, released, used),
         ]),
       );
     return 'url' in mcp
@@ -146,6 +153,8 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       const guards = new Map<string, () => boolean>();
       const bindings = new Map<string, string>();
       const allowed = new Set(tools);
+      const projectId = cardId ? ctx.repos.cards.get(cardId)?.project_id : undefined;
+      const release = () => activeGrant(ctx, projectId);
       for (const id of new Set(tools.map((tool) => tool.split('.')[0]!))) {
         const active = service.active(id);
         if (!active?.manifest.mcp) {
@@ -154,7 +163,22 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
         }
         try {
           const scoped = Object.values(active.manifest.tools).some((tool) => tool.google_scopes);
-          const requested = tools.filter((tool) => tool.startsWith(`${id}.`));
+          let requested = tools.filter((tool) => tool.startsWith(`${id}.`));
+          const types = connectionTypes(active.manifest);
+          const limited = types.size > 0 ? release() : null;
+          const released = limited
+            ? (connectionId: string) => limited.connections.includes(connectionId)
+            : undefined;
+          if (limited) {
+            for (const tool of requested.filter((tool) => !limited.tools.includes(tool))) {
+              allowed.delete(tool);
+              skipped.push(
+                `${tool}: vom Besitzer nicht für dieses Projekt freigegeben. / not released for this project by the owner.`,
+              );
+            }
+            requested = requested.filter((tool) => limited.tools.includes(tool));
+            if (requested.length === 0) continue;
+          }
           const permits = (tool: string, connection: PublicConnection) => {
             const scopes = active.manifest.tools[tool]?.google_scopes;
             return scopes?.some((scope) => connection.scopes.includes(scope)) ?? false;
@@ -165,6 +189,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
                 .find(
                   (connection) =>
                     connection.status === 'ok' &&
+                    (released?.(connection.id) ?? true) &&
                     !includesDocuments(connection.scopes) &&
                     requested.some((tool) => permits(tool, connection)),
                 )
@@ -198,12 +223,27 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
               bindings.set(tool, stamp);
             }
           }
+          const used = new Set<string>(google ? [google.id] : []);
+          const upstream = server(active.manifest, runId, secrets, google, grant, released, used);
+          if (limited) {
+            // A release the owner withdraws later also stops the tools of a running gateway.
+            for (const tool of requested) {
+              const earlier = guards.get(tool);
+              guards.set(tool, () => {
+                const now = release();
+                const still =
+                  !now ||
+                  (now.tools.includes(tool) && [...used].every((c) => now.connections.includes(c)));
+                return still && (earlier?.() ?? true);
+              });
+            }
+          }
           plugins.push({
             id,
             dir: active.dir,
             builtin: active.record.source === 'builtin',
             work_dir: ensureWorkDir(ctx.config.dataDir, id),
-            server: server(active.manifest, runId, secrets, google, grant),
+            server: upstream,
             tools: active.manifest.tools,
           });
         } catch (error) {

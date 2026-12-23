@@ -7,10 +7,13 @@ import {
   cardMoveSchema,
   cardUpdateSchema,
   commentCreateSchema,
+  type Project,
 } from '@runlane/shared';
 import { actorOf, assertOwnerChange } from '../auth/guard.ts';
 import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
 import { assertWithinLimits } from '../board/exec-limits.ts';
+import { assertToolsReleased } from '../plugins/grants.ts';
+import { pluginService } from '../plugins/runtime.ts';
 import { apiCard, cardRef, findCard, findProject } from '../board/common.ts';
 import { decodeCursor, encodeCursor, pageQuerySchema, visibleProjects } from '../board/listing.ts';
 import {
@@ -39,6 +42,12 @@ const cards: FastifyPluginAsync = async (app) => {
     const { label, q, archived, ...filter } = query;
     return { ...filter, project_id, labels: label, q, archived: toArchived(archived) };
   };
+
+  /** Newly added plugin tools need the owner's release in a shared project. */
+  const released = (project: Project, before: string[] | undefined, next: string[] | undefined) =>
+    assertToolsReleased(ctx, project, before, next, (id) => {
+      return pluginService(ctx).active(id)?.manifest ?? null;
+    });
 
   /** Cards of one project, all of them (the board needs the whole column set). */
   const list = (query: CardListQuery, project_id: string) =>
@@ -82,6 +91,7 @@ const cards: FastifyPluginAsync = async (app) => {
     assertOwnerChange(request, undefined, input.agent_config?.review_after_success);
     assertOwnerChange(request, undefined, input.agent_config?.approval_level);
     assertWithinLimits(ctx, request, project, {}, input);
+    released(project, undefined, input.agent_config?.tools);
     const card = createCard(ctx, project, input, actorOf(request));
     return reply.status(201).send({ card });
   });
@@ -130,6 +140,7 @@ const cards: FastifyPluginAsync = async (app) => {
         agent_config: patch.agent_config ?? card.agent_config,
         schedule: patch.schedule === undefined ? card.schedule : patch.schedule,
       });
+      released(project, card.agent_config.tools, patch.agent_config?.tools);
     }
     if (patch.agent_config) {
       const { card } = findCard(ctx, request.params.id);
@@ -165,6 +176,7 @@ const cards: FastifyPluginAsync = async (app) => {
     }
     const agent_config = parse(agentConfigSchema, next);
     assertWithinLimits(ctx, request, project, card, { agent_config, schedule: card.schedule });
+    released(project, card.agent_config.tools, agent_config.tools);
     assertOwnerChange(
       request,
       card.agent_config.review_after_success,

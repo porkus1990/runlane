@@ -105,6 +105,12 @@ The upgrade adds `users.must_change_password` and the `password_resets` table (a
 
 The runner protocol gained additive fields for fencing against double execution (an epoch per assignment). Update all runners first, then the server. A new runner against an older server works as before. An older runner against a new server is still served but receives `cancel` once the server has given up its run. The migration adds `runs.epoch` with default 0; runs that were already assigned stay valid. New runner variable: `RUNLANE_RUNNER_SELF_FENCE_SECONDS` (see [Operations](operations.md)).
 
+## Plugin release per project
+
+If members other than the owner work in a project, plugin tools that use a connection are blocked there after the update until the owner releases tools and connections: `PUT /api/projects/:id/plugin-grants` with `{"tools": ["gmail.send"], "connections": ["<connection id>"]}` (owner browser session only; empty lists withdraw the release). Affected runs start without these tools and name the reason in the run log. Installations where only the owner works are unchanged.
+
+Migration 0008 builds the search index at start (the first start takes longer with very large data) and moves the marks of processed Stripe and webhook events into their own table. From this version on, plugin call logs older than 30 days are deleted (`RUNLANE_RETENTION_PLUGIN_CALLS_DAYS=0` keeps them).
+
 ## Rollback after an update
 
 Do not start the older version on a database the newer version has migrated. The server detects this (database schema newer than the code), exits with code 1 and changes nothing. To roll back:

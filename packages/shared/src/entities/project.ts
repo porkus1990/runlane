@@ -28,6 +28,16 @@ export const projectLimitsSchema = z.object({
 });
 export type ProjectLimits = z.infer<typeof projectLimitsSchema>;
 
+/**
+ * What the owner released for plugins of a project that other members work in: tools
+ * (`gmail.send`) and the connections they may use. Only the owner can change it.
+ */
+export const pluginGrantSchema = z.object({
+  tools: z.array(limitName).max(200),
+  connections: z.array(limitName).max(100),
+});
+export type PluginGrant = z.infer<typeof pluginGrantSchema>;
+
 export const projectDefaultsSchema = z.object({
   runner: z.string().optional(),
   executor: z.string().optional(),
@@ -69,6 +79,8 @@ export const projectDefaultsSchema = z.object({
   max_tokens: z.number().int().positive().optional(),
   /** Upper bounds for developers (HS-5); leads and owners are not bound by them. */
   limits: projectLimitsSchema.optional(),
+  /** Plugin release of the owner (see `pluginGrantSchema`); missing means nothing released. */
+  plugin_grant: pluginGrantSchema.optional(),
   /** Four eyes (HS-12): who started a run may not approve or merge it; missing means off. */
   four_eyes: z.boolean().optional(),
   /** Overrides the standard card movement (PLAN 7.2), e.g. `{ "failed": "todo" }`. */

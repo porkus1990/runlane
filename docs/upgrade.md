@@ -37,6 +37,12 @@ Standard bleibt der alte Issue-Abgleich. Mit `RUNLANE_ISSUE_SYNC_ENGINE=1` über
 
 `POST /api/cockpit-import/preview` und `POST /api/cockpit-import` (hochgeladene Board-Dateien) bleiben mit gleicher Antwort erhalten, tragen aber die Header `Deprecation: true` und `Link: </api/sync/connectors>; rel="successor-version"`. Sie nutzen intern dieselbe Zuordnung wie die neue Quelle (Konnektor `git-files`, Voreinstellung `personal-cockpit`). Der Server liest keine Plugin-Datei mehr; das Plugin „Personal Cockpit“ muss für den alten Weg weiter aktiv sein. Empfehlung: Skripte auf eine Quelle umstellen ([Cockpit](sync/cockpit.md)).
 
+## Plugin-Freigabe je Projekt
+
+Arbeiten in einem Projekt außer dem Besitzer weitere Mitglieder, sind Plugin-Werkzeuge, die eine Verbindung nutzen, nach dem Update dort gesperrt, bis der Besitzer Werkzeuge und Verbindungen freigibt: `PUT /api/projects/:id/plugin-grants` mit `{"tools": ["gmail.send"], "connections": ["<Verbindungs-ID>"]}` (nur Browser-Sitzung des Besitzers; leere Listen heben die Freigabe auf). Betroffene Läufe starten ohne diese Werkzeuge und nennen den Grund im Laufprotokoll. Installationen, in denen nur der Besitzer arbeitet, ändern sich nicht.
+
+Die Migration 0008 legt beim Start den Suchindex an (bei sehr großen Datenbeständen dauert der erste Start entsprechend länger) und verschiebt die Merker verarbeiteter Stripe- und Webhook-Ereignisse in eine eigene Tabelle. Plugin-Aufrufprotokolle älter als 30 Tage werden ab diesem Stand gelöscht (`RUNLANE_RETENTION_PLUGIN_CALLS_DAYS=0` behält sie).
+
 ## Alpha-Trockenlauf
 
 `deploy/alpha/upgrade.sh` verlangt zwei ausdrücklich benannte Images, absolute Pfade und eine Datei

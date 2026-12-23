@@ -34,6 +34,7 @@ test('read-only OAuth scopes exclude writes and Calendar disable leaves the same
     config: { publicUrl: 'http://127.0.0.1:1000', port: 1000, dataDir: '/tmp/unused' },
     connections: { get: () => row, list: () => [row] },
     repos: {
+      access: { sharedProject: () => false },
       connections: { get: () => row },
       secrets: { get: () => ({ iv: 'fixture' }) },
       runs: { get: () => ({ status: 'running' }) },

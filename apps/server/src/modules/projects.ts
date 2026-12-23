@@ -76,6 +76,8 @@ const projects: FastifyPluginAsync = async (app) => {
 
   app.post('/api/projects', async (request, reply) => {
     const input = parse(projectCreateSchema, request.body);
+    // The plugin release changes only through its own owner route.
+    delete input.defaults?.plugin_grant;
     if (ctx.config.team && input.defaults?.independent_approval === undefined) {
       input.defaults = { ...input.defaults, independent_approval: true };
     }
@@ -140,6 +142,9 @@ const projects: FastifyPluginAsync = async (app) => {
       if (!('limits' in patch.defaults) && project.defaults.limits) {
         patch.defaults.limits = project.defaults.limits;
       }
+      // Same for the plugin release of the owner.
+      if (project.defaults.plugin_grant === undefined) delete patch.defaults.plugin_grant;
+      else patch.defaults.plugin_grant = project.defaults.plugin_grant;
       // Four eyes changes only through its own route (HS-12), by a session of lead or owner.
       if (project.defaults.four_eyes === undefined) delete patch.defaults.four_eyes;
       else patch.defaults.four_eyes = project.defaults.four_eyes;

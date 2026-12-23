@@ -26,6 +26,12 @@ curl -X PUT -H "Authorization: Bearer rl_beispiel" -H "Content-Type: application
   -d '{"max_cost_usd":5}' https://run.example.org/api/v1/projects/01JF0000000000000000000002/limits
 ```
 
+## `PUT /api/projects/:id/plugin-grants`
+
+Freigabe von Plugin-Werkzeugen je Projekt: Body `{ "tools": ["gmail.send"], "connections": ["<Verbindungs-ID>"] }`, die ganze Freigabe wird ersetzt, leere Listen heben sie auf. Nur der Besitzer in der Browser-Sitzung; die Änderung steht im Audit-Log (`project.plugin_grant_updated`). Antwort `{ "project": ... }`, der Stand steht in `project.defaults.plugin_grant`. `PATCH /api/projects/:id` ändert ihn nicht.
+
+Arbeiten außer dem Besitzer weitere Mitglieder im Projekt, sind Werkzeuge von Plugins mit Verbindung ohne diese Freigabe gesperrt: Speichern einer Karte antwortet mit 403 `plugins.not_released` (`details.tools`), ein Lauf startet ohne das Werkzeug und nennt den Grund im Laufprotokoll. Ohne weitere Mitglieder ist keine Freigabe nötig.
+
 ## `PUT /api/projects/:id/four-eyes`
 
 Vieraugenprinzip je Projekt: Body `{ "enabled": true }`. Nur Leitung und Besitzer in der Browser-Sitzung, kein Token; die Änderung steht im Audit-Log (`project.four_eyes_updated`). Antwort `{ "project": ... }`.

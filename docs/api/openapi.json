@@ -12635,6 +12635,34 @@
                                 },
                                 "additionalProperties": false
                               },
+                              "plugin_grant": {
+                                "type": "object",
+                                "properties": {
+                                  "tools": {
+                                    "maxItems": 200,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
+                                  },
+                                  "connections": {
+                                    "maxItems": 100,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "tools",
+                                  "connections"
+                                ],
+                                "additionalProperties": false
+                              },
                               "four_eyes": {
                                 "type": "boolean"
                               },
@@ -12930,6 +12958,33 @@
                           }
                         }
                       },
+                      "plugin_grant": {
+                        "type": "object",
+                        "properties": {
+                          "tools": {
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          },
+                          "connections": {
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          }
+                        },
+                        "required": [
+                          "tools",
+                          "connections"
+                        ]
+                      },
                       "four_eyes": {
                         "type": "boolean"
                       },
@@ -13184,6 +13239,34 @@
                                   }
                                 }
                               },
+                              "additionalProperties": false
+                            },
+                            "plugin_grant": {
+                              "type": "object",
+                              "properties": {
+                                "tools": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                },
+                                "connections": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tools",
+                                "connections"
+                              ],
                               "additionalProperties": false
                             },
                             "four_eyes": {
@@ -13582,6 +13665,34 @@
                               },
                               "additionalProperties": false
                             },
+                            "plugin_grant": {
+                              "type": "object",
+                              "properties": {
+                                "tools": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                },
+                                "connections": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tools",
+                                "connections"
+                              ],
+                              "additionalProperties": false
+                            },
                             "four_eyes": {
                               "type": "boolean"
                             },
@@ -13892,6 +14003,33 @@
                           }
                         }
                       },
+                      "plugin_grant": {
+                        "type": "object",
+                        "properties": {
+                          "tools": {
+                            "maxItems": 200,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          },
+                          "connections": {
+                            "maxItems": 100,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 100
+                            }
+                          }
+                        },
+                        "required": [
+                          "tools",
+                          "connections"
+                        ]
+                      },
                       "four_eyes": {
                         "type": "boolean"
                       },
@@ -14144,6 +14282,34 @@
                                   }
                                 }
                               },
+                              "additionalProperties": false
+                            },
+                            "plugin_grant": {
+                              "type": "object",
+                              "properties": {
+                                "tools": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                },
+                                "connections": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tools",
+                                "connections"
+                              ],
                               "additionalProperties": false
                             },
                             "four_eyes": {
@@ -17168,6 +17334,34 @@
                               },
                               "additionalProperties": false
                             },
+                            "plugin_grant": {
+                              "type": "object",
+                              "properties": {
+                                "tools": {
+                                  "maxItems": 200,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                },
+                                "connections": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                  }
+                                }
+                              },
+                              "required": [
+                                "tools",
+                                "connections"
+                              ],
+                              "additionalProperties": false
+                            },
                             "four_eyes": {
                               "type": "boolean"
                             },
@@ -17678,6 +17872,91 @@
         "summary": "POST /api/projects/:id/plans",
         "description": "Rolle: Projektrolle Entwickler oder Leitung.",
         "x-runlane-class": "develop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ungültige Eingabe (`common.validation`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden (`common.not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/plugin-grants": {
+      "put": {
+        "operationId": "putProjectsIdPluginGrants",
+        "tags": [
+          "projects"
+        ],
+        "summary": "PUT /api/projects/:id/plugin-grants",
+        "description": "Rolle: nur Besitzer (angemeldete Sitzung).",
+        "x-runlane-class": "owner",
         "parameters": [
           {
             "name": "id",
