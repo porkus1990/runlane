@@ -139,14 +139,21 @@ test('rework, answer through the comments and cancel', async ({ page }) => {
 
   await panel.getByRole('button', { name: 'Lauf starten' }).click();
   await expect(runs.getByRole('link', { name: /Lauf 3.*Wartet auf Antwort/ })).toBeVisible();
-  await runs.getByRole('button', { name: 'Lauf abbrechen' }).click();
-  await page
-    .getByRole('dialog', { name: 'Aktion bestätigen' })
-    .getByRole('button', { name: 'Bestätigen', exact: true })
-    .click();
+  const cancel = async () => {
+    await runs.getByRole('button', { name: 'Lauf abbrechen' }).click();
+    await page
+      .getByRole('dialog', { name: 'Aktion bestätigen' })
+      .getByRole('button', { name: 'Bestätigen', exact: true })
+      .click();
+  };
+  await cancel();
   await expect(runs.getByRole('link', { name: /Lauf 3.*Abgebrochen/ })).toBeVisible();
 
-  // The daily limit of three runs per card is explained.
+  // The daily limit of three runs per card is explained. Rework (run 2) does not count.
+  await runs.getByRole('button', { name: 'Erneut versuchen' }).click();
+  await expect(runs.getByRole('link', { name: /Lauf 4.*Wartet auf Antwort/ })).toBeVisible();
+  await cancel();
+  await expect(runs.getByRole('link', { name: /Lauf 4.*Abgebrochen/ })).toBeVisible();
   await runs.getByRole('button', { name: 'Erneut versuchen' }).click();
   await expect(runs.getByRole('alert')).toContainText('Tageslimit erreicht');
 });
