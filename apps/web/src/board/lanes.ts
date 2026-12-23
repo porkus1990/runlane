@@ -8,7 +8,7 @@ export type Lane = (typeof lanes)[number];
 export const LANE_ROLES: Record<Lane, ColumnRole[]> = {
   open: ['backlog', 'todo', 'ready'],
   running: ['running'],
-  attention: ['review', 'waiting', 'blocked'],
+  attention: ['review'],
   done: ['done'],
 };
 

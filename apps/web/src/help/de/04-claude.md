@@ -48,7 +48,7 @@ Schlägt nach einem Lauf der Testbefehl fehl, arbeitet der Agent selbst nach: in
 
 Ist für eine Karte die automatische Prüfung gewählt, liest der prüfende Agent (Claude Code) den Code des Laufs, den Diff und die Testausgabe, ohne etwas zu ändern. Seine Befunde stehen als Kommentar an der geprüften Karte. Auf Wunsch (Projekteinstellung) folgt bei schweren Befunden einmal eine Nacharbeit.
 
-Der Agent beantwortet außerdem jedes Akzeptanzkriterium mit erfüllt, nicht erfüllt oder unklar; abgehakt wird nichts von selbst. Kriterien kannst du dir vorschlagen lassen (bisher über `POST /api/cards/:id/criteria/suggest`). Der Vorschlag erscheint als Kommentar und wird nicht übernommen.
+Der Agent beantwortet außerdem jedes Akzeptanzkriterium mit erfüllt, nicht erfüllt oder unklar; abgehakt wird nichts von selbst. Kriterien kannst du dir vorschlagen lassen: in der Karte über „Kriterien vorschlagen“. Der Vorschlag erscheint als Kommentar und in der Karte; übernommen wird er nur, wenn du „Vorschlag übernehmen“ wählst.
 
 ## Projektregeln
 

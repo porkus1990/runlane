@@ -48,7 +48,7 @@ If the test command fails after a run, the agent reworks the result itself: 0 to
 
 If the automatic review is selected for a card, the reviewing agent (Claude Code) reads the code of the run, the diff and the test output without changing anything. Its findings appear as a comment on the reviewed card. Optionally (project setting) serious findings start one rework.
 
-The agent also answers every acceptance criterion with met, not met or unclear; nothing is ticked off automatically. You can ask for criteria to be suggested (so far through `POST /api/cards/:id/criteria/suggest`). The suggestion appears as a comment and is not applied.
+The agent also answers every acceptance criterion with met, not met or unclear; nothing is ticked off automatically. You can ask for criteria to be suggested: use “Suggest criteria” in the card. The suggestion appears as a comment and in the card; it is only applied when you choose “Take over suggestion”.
 
 ## Project rules
 

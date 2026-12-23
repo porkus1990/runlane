@@ -1,24 +1,10 @@
 import { queryOptions } from '@tanstack/react-query';
 import { attention, unpackWork, type WorkCard, type WorkRow } from '@runlane/shared/workspace';
-import { api } from '../lib/api.ts';
+import { needsYou } from '../components/home/inbox.ts';
 import { isWorking } from '../runs/format.ts';
+import { api } from '../lib/api.ts';
 export { attention, type WorkCard };
 
-export const countQuery = queryOptions({
-  queryKey: ['projects', 'counts'],
-  queryFn: async ({ signal }) => {
-    const data = await api<{ count: number; queued: boolean } | { cards: WorkCard[] }>(
-      '/workspace?view=counts',
-      { signal },
-    );
-    return 'cards' in data
-      ? {
-          count: data.cards.filter(attention).length,
-          queued: data.cards.some((c) => c.status === 'queued'),
-        }
-      : data;
-  },
-});
 export const workspaceQuery = queryOptions({
   queryKey: ['projects', 'workspace'],
   queryFn: async ({ signal }) => {
@@ -42,23 +28,6 @@ export const workspaceQuery = queryOptions({
   },
 });
 
-/** The overview renders work that needs attention and active jobs, not every card. */
-export const overviewQuery = queryOptions({
-  queryKey: ['projects', 'workspace', 'overview'],
-  queryFn: async ({ signal }) => {
-    const data = await api<{ rows: WorkRow[] } | { cards: WorkCard[] }>(
-      '/workspace?view=overview',
-      { signal },
-    );
-    const work = indexWork('cards' in data ? data.cards : data.rows.map(unpackWork));
-    return {
-      ...work,
-      count: work.cards.filter(attention).length,
-      queued: work.cards.some((c) => c.status === 'queued'),
-    };
-  },
-});
-
 function indexWork(cards: WorkCard[]) {
   const byProject = new Map<string, WorkCard[]>();
   const byId = new Map<string, WorkCard>();
@@ -71,8 +40,9 @@ function indexWork(cards: WorkCard[]) {
   return { cards, byId, byProject };
 }
 
+/** The same rule as the inbox: a card that merely waits in a column is not "needs you". */
 export function lane(c: WorkCard) {
-  if (attention(c)) return 'attention';
+  if (needsYou(c)) return 'attention';
   if (c.status && (isWorking(c.status) || c.status === 'queued')) return 'running';
   return c.role === 'done' ? 'done' : 'open';
 }

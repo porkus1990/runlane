@@ -22,7 +22,8 @@ test('the column alone cannot imply a live run', () => {
   for (const queueReason of ['offline', 'busy', 'paused', 'budget'] as const) {
     const queued = { ...card, status: 'queued' as const, queueReason };
     expect(attention(queued)).toBe('waiting');
-    expect(lane(queued)).toBe('attention');
+    // A busy runner needs nobody; the other reasons hold the start until the owner acts.
+    expect(lane(queued)).toBe(queueReason === 'busy' ? 'running' : 'attention');
     expect(attention({ ...queued, status: 'running' })).toBeNull();
   }
   expect(lane({ ...card, status: 'claimed', role: 'review' })).toBe('running');
@@ -34,5 +35,5 @@ test('unstarted, waiting, failed and reviewed cards stay distinct', () => {
   expect(attention({ ...card, status: 'failed' })).toBe('failed');
   expect(attention({ ...card, role: 'review', status: 'succeeded' })).toBe('review');
   expect(lane({ ...card, role: 'done', status: 'failed' })).toBe('done');
-  expect(lane({ ...card, role: 'waiting' })).toBe('attention');
+  expect(lane({ ...card, role: 'waiting' })).toBe('open');
 });
