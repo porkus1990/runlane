@@ -1140,6 +1140,9 @@ body:has(.tk-drawer[open]) {
   gap: 8px;
 }
 
+.rl .tk-tabs ~ :is(.tk-note, .text-danger) {
+  margin-block: 12px;
+}
 .rl .tk-note {
   border: 1px solid currentcolor;
   border-radius: 8px;

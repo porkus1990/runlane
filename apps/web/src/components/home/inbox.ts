@@ -5,8 +5,7 @@
  * rules are applied here.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { unpackWork, type WorkRow } from '@runlane/shared/workspace';
-import { attention, type WorkCard } from '../../board/workspace.ts';
+import { attention, unpackWork, type WorkCard, type WorkRow } from '@runlane/shared/workspace';
 import { api } from '../../lib/api.ts';
 import { isWorking } from '../../runs/format.ts';
 

@@ -1,6 +1,6 @@
 /** Orderly shutdown (HO-2): runs of the embedded runner, streams, time limit, second signal. */
 import { Agent, get } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -224,4 +224,17 @@ describe('configuration', () => {
     expect(() => loadConfig({ RUNLANE_SHUTDOWN_TIMEOUT_SECONDS: '4' })).toThrow();
     expect(() => loadConfig({ RUNLANE_SHUTDOWN_TIMEOUT_SECONDS: '121' })).toThrow();
   });
+});
+
+test('a spare connection that never sent a request does not hold up closing', async () => {
+  const other = await createTestApp({ RUNLANE_DATA: join(box.root, 'spare') });
+  await other.listen({ port: 0, host: '127.0.0.1' });
+  const accepted = new Promise((done) => other.server.once('connection', done));
+  const socket = connect((other.server.address() as AddressInfo).port, '127.0.0.1');
+  socket.on('error', () => undefined);
+  await accepted;
+  const started = Date.now();
+  await other.close();
+  expect(Date.now() - started).toBeLessThan(3000);
+  socket.destroy();
 });

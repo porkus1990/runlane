@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The server also shuts down promptly while a browser keeps a spare connection open
 - “Needs you” is no longer cut off in the narrow sidebar next to a two-digit counter.
 - Help: explains automatic rework, the review with findings, suggested criteria and a lost runner connection.
 - Project settings: the owner can now release plugin tools and connections in the interface.

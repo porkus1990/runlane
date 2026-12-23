@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import type { Socket } from 'node:net';
 import { join } from 'node:path';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -180,9 +181,18 @@ export async function buildApp({
   });
   app.addHook('onClose', async () => httpMetrics.close());
   // `forceCloseConnections: 'idle'` looks only once. A connection whose last answer goes out after that
-  // would keep the server open until the client hangs up.
+  // would keep the server open until the client hangs up. Node also does not count a connection as idle
+  // that never sent a byte (browsers and fetch open spare ones), so those are closed here.
+  const sockets = new Set<Socket>();
+  app.server.on('connection', (socket: Socket) => {
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+  });
   app.addHook('preClose', async () => {
-    const timer = setInterval(() => app.server.closeIdleConnections(), 100);
+    const timer = setInterval(() => {
+      app.server.closeIdleConnections();
+      for (const socket of sockets) if (socket.bytesRead === 0) socket.destroy();
+    }, 100);
     app.server.once('close', () => clearInterval(timer));
     timer.unref();
   });
