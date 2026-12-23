@@ -3,24 +3,20 @@
  * server side of the runner protocol (`Dispatcher`). Every run owns one `run` job from queueing
  * until its end; while a runner works on it the job's lease is renewed, an expired lease fails the
  * run. Other modules get the service with `runService(app.ctx)`.
+ *
+ * This is the public face; the work is done in the files next to it:
+ * - `enqueue.ts`, `claim.ts`, `capacity.ts`: queueing and handing runs to runners
+ * - `dialogs.ts`: questions, approvals, waiting and going on
+ * - `content.ts`: repository, executor, prompt, plugins and secrets of a run
+ * - `reports.ts`: what the runner reports, up to the end; `run-costs.ts`: the money
+ * - `maintenance.ts`, `recovery.ts`: periodic care and lost runs
+ * - `ending.ts`, `journal.ts`, `state.ts`, `effects.ts`: shared by the above
  */
-import { ensureReconciled, unresolved } from './external.ts';
 import type { ErrLog } from '../log.ts';
-import { createRepositories } from '@runlane/db';
-import { GATEWAY_SERVER_NAME, type GatewayConfig } from '@runlane/mcp-gateway';
-import {
-  assertRunKnowledgeCurrent,
-  knowledgeFrom,
-  runKnowledgeEntries,
-} from '../planning/context.ts';
-import { assignmentRequired, dispatchPlan } from '../planning/dispatch.ts';
-import { digest, stale } from '../planning/service.ts';
-import { withPlanHandoffs } from '@runlane/prompts';
+import { type GatewayConfig } from '@runlane/mcp-gateway';
+import { runKnowledgeEntries } from '../planning/context.ts';
 import { runHandoffsCurrent } from '../planning/handoffs.ts';
-import { LEGACY_RESTRICT_KEY, RESTRICT_KEY } from '@runlane/runner-core/mcp';
 import {
-  executionProfileOf,
-  USD_MICROS,
   type CostPreview,
   type QuestionChoices,
   isFinalStatus,
@@ -28,19 +24,16 @@ import {
   type Approval,
   type ApprovalLevel,
   type Card,
-  type JsonRecord,
   type Project,
   type Run,
   type RunEventRecord,
   type Runner,
   type RunResult,
 } from '@runlane/shared';
-import { approvalLevel, CONTINUED, planApproved } from '../approvals/store.ts';
+import { approvalLevel } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
-import { issueRunToken } from '../mcp/access.ts';
-import type { RunPlugins } from '../plugins/runtime.ts';
 import type {
   Assignment,
   Dispatcher,
@@ -50,52 +43,23 @@ import type {
   RunWorkspaceMessage,
 } from '../runners/dispatcher.ts';
 import { runnerHub } from '../runners/hub.ts';
-import { runnerAuthorized, supportsNoShell } from '../runners/execution.ts';
-import { costBlocked, costPreview, rejectCost, reserveCost } from './costs.ts';
-import { modelFits } from './model-auto.ts';
-import { appSelection, isGithubApp } from '../git/github-app.ts';
-import { newProjectMarker } from '../new-project/service.ts';
-import { missingForNewProject } from '../new-project/fields.ts';
-import { newProjectPhase } from '../new-project/state.ts';
+import { costPreview } from './costs.ts';
 import { followRun } from './movement.ts';
 import { suggestCriteria } from './criteria.ts';
 import { atomically } from './transitions.ts';
-import { automationState, dayKey, maxRunsPerCard } from './settings.ts';
-import { RUN_LOST } from './lost.ts';
-import { projectBudgetSpent, runLimits } from './limits.ts';
-import {
-  LEASE_MS,
-  INTERRUPTED_BY_SHUTDOWN,
-  ACTIVE_STATUSES,
-  MCP_SERVER_NAME,
-  MCP_PATH,
-  PLUGINS_PATH,
-  OPEN_STATUSES,
-  RESTRICTABLE,
-  NO_SHELL_KINDS,
-  type ApprovalInput,
-  type EnqueueOptions,
-} from './common.ts';
+import { OPEN_STATUSES, RESTRICTABLE, type ApprovalInput, type EnqueueOptions } from './common.ts';
 import { RunJournal } from './journal.ts';
 import { getRun, openRunOf, levelOf, isParked, openQuestion } from './state.ts';
-import {
-  runRepository,
-  fallbackExecutor,
-  buildRunPrompt,
-  pluginTools,
-  runPlugins,
-  preparePlugins,
-  pluginConfig,
-  jobSecrets,
-} from './content.ts';
-import { runnerMatches, chooseRunModel, queueReasons, codeCapacity } from './capacity.ts';
-import { issueCost } from './run-costs.ts';
+import { fallbackExecutor, buildRunPrompt, pluginConfig } from './content.ts';
+import { chooseRunModel, queueReasons, codeCapacity } from './capacity.ts';
 import { trackRunnerStop } from './effects.ts';
 import { RunEnding } from './ending.ts';
 import { RunRecovery } from './recovery.ts';
 import { RunDialogs } from './dialogs.ts';
 import { RunReports } from './reports.ts';
 import { RunMaintenance } from './maintenance.ts';
+import { RunClaims } from './claim.ts';
+import { RunQueue } from './enqueue.ts';
 
 export {
   LEASE_MS,
@@ -109,33 +73,11 @@ export {
 } from './common.ts';
 export type { ApprovalInput, EnqueueOptions, RunSummary } from './common.ts';
 
-/**
- * Per-server `timeout` of Claude Code (https://code.claude.com/docs/en/mcp): above 60 s it also
- * raises the limit for the first response of an HTTP request.
- */
-const MCP_TIMEOUT_MS = 600_000;
-const executionBlocked = (code: 'unknown_profile' | 'vm_unavailable' | 'no_shell_executor') =>
-  new AppError(
-    422,
-    'execution.' + code,
-    {
-      unknown_profile: 'Das Ausführungsprofil dieses Projekts ist ungültig.',
-      vm_unavailable: 'Für dieses Projekt ist kein freigegebener kurzlebiger VM-Runner verfügbar.',
-      no_shell_executor: 'Der gewählte Agent unterstützt keine Läufe ohne Shell.',
-    }[code],
-  );
-
-/** An MCP server of this process as the agent reaches it. */
-const endpoint = (url: string, token: string): JsonRecord => ({
-  type: 'http',
-  url,
-  headers: { Authorization: `Bearer ${token}` },
-  timeout: MCP_TIMEOUT_MS,
-});
-
 export class RunService implements Dispatcher {
   #ctx: AppContext;
   #journal: RunJournal;
+  #queue: RunQueue;
+  #claims: RunClaims;
   #ending: RunEnding;
   #recovery: RunRecovery;
   #dialogs: RunDialogs;
@@ -161,6 +103,8 @@ export class RunService implements Dispatcher {
       this.#dialogs,
       this,
     );
+    this.#queue = new RunQueue(ctx, this.#journal);
+    this.#claims = new RunClaims(ctx, this.#journal, this.#ending, this);
     this.#maintenance = new RunMaintenance(ctx, this.#journal, this.#ending, this.#recovery, this);
   }
 
@@ -206,287 +150,6 @@ export class RunService implements Dispatcher {
     return getRun(this.#ctx, runId);
   }
 
-  /** Creates a queued run with its job and offers it to the runners. */
-  enqueue(cardId: string, options: EnqueueOptions): Run {
-    const ctx = this.#ctx;
-    const card = ctx.repos.cards.get(cardId);
-    if (!card) throw notFound();
-    const project = ctx.repos.projects.get(card.project_id)!;
-    if (card.archived || project.archived) {
-      throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
-    }
-    const assignment = options.planAssignment;
-    if (Boolean(ctx.repos.plans.stepForCard(card.id)) !== Boolean(assignment))
-      throw assignmentRequired();
-    const payloadDigest = assignment && digest(['dispatch', card.id, assignment]);
-    const replay = (repos: typeof ctx.repos) => {
-      if (!assignment) return undefined;
-      const operation = repos.planningOperations.find(
-        project.id,
-        options.actor,
-        assignment.operation_id,
-      );
-      if (!operation) return undefined;
-      if (operation.payload_digest !== payloadDigest) throw stale();
-      const run = repos.runs.get(operation.target_id);
-      if (!run || run.card_id !== card.id) throw stale();
-      return run;
-    };
-    const previous = replay(ctx.repos);
-    if (previous) return previous;
-    const knowledge = runKnowledgeEntries(ctx, card);
-    if (options.parent && (options.answer || options.approval || options.feedback !== undefined)) {
-      assertRunKnowledgeCurrent(ctx, options.parent.id, card);
-    }
-    const executionProfile = executionProfileOf(project.defaults);
-    if (!executionProfile) throw executionBlocked('unknown_profile');
-    if (executionProfile === 'isolated') throw executionBlocked('vm_unavailable');
-    if (openRunOf(this.#ctx, card.id)) {
-      throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
-    }
-    const repo = runRepository(this.#ctx, card);
-    if (
-      card.kind === 'code' &&
-      !repo &&
-      (card.agent_config.repo_id ||
-        ctx.repos.projectRepos.listByProject(card.project_id).length > 1)
-    )
-      throw new AppError(
-        409,
-        'runs.not_ready',
-        'Bitte ein eindeutiges Repository für diese Karte wählen.',
-        { missing: ['Repository'] },
-      );
-    if (repo?.provider === 'github' && repo.connection_id && isGithubApp(ctx, repo.connection_id)) {
-      appSelection(ctx, repo.connection_id, repo);
-    }
-    const parentId = options.parent?.id;
-    const stopping = parentId && runnerHub(ctx).hasAssignedRun(parentId) ? parentId : undefined;
-    ensureReconciled(ctx, card.id, stopping);
-    const earlier = ctx.repos.runs.listByCard(card.id);
-    if (earlier.some(({ id }) => ctx.repos.costs.hold(id)?.state === 'uncertain')) {
-      throw new AppError(
-        422,
-        'costs.unsettled',
-        'Für einen früheren Versuch fehlt die Endabrechnung.',
-      );
-    }
-    const zone = ctx.repos.settings.getValue('timezone');
-    const today = dayKey(new Date(), zone);
-    const limit = maxRunsPerCard(ctx);
-    // Answering a question is not a new attempt that could loop on its own.
-    const automatic = new Set(
-      ctx.repos.cardEvents
-        .listByCard(card.id)
-        .flatMap((e) => (e.type === 'run_queued' && e.payload.uncounted ? [e.payload.run_id] : [])),
-    );
-    const counted = earlier.filter(
-      (r) =>
-        dayKey(new Date(r.created_at), zone) === today &&
-        !automatic.has(r.id) &&
-        !(
-          r.parent_run_id &&
-          [...CONTINUED, INTERRUPTED_BY_SHUTDOWN].includes(
-            ctx.repos.runs.get(r.parent_run_id)?.exit_reason ?? '',
-          )
-        ),
-    );
-    const uncounted = Boolean(options.automaticRetry || options.repair || options.byPerson);
-    const free = options.answer || options.approval || options.requeue || uncounted;
-    if (!free && counted.length >= limit) {
-      throw new AppError(
-        409,
-        'runs.daily_limit',
-        `Für diese Karte sind heute schon ${limit} Läufe gestartet worden.`,
-        { limit },
-      );
-    }
-
-    const { parent = null, feedback, answer, approval, trigger } = options;
-    const requestedLevel = options.level ?? approvalLevel(card, project, trigger?.approval_level);
-    const level =
-      project.defaults.independent_approval && requestedLevel === 'none'
-        ? 'external'
-        : requestedLevel;
-    const config = card.agent_config;
-    const model =
-      config.model ??
-      trigger?.model ??
-      project.defaults.model ??
-      ctx.repos.settings.getValue('default_model');
-    const executor =
-      config.executor ??
-      trigger?.executor ??
-      project.defaults.executor ??
-      fallbackExecutor(this.#ctx, parent, card);
-    const prompt = buildRunPrompt(
-      this.#ctx,
-      card,
-      project,
-      level,
-      parent,
-      knowledge,
-      feedback,
-      answer,
-      approval,
-    );
-    if (executionProfile === 'no_shell' && !RESTRICTABLE.includes(executor)) {
-      throw executionBlocked('no_shell_executor');
-    }
-    const strictCostRequired = project.defaults.strict_budget === true;
-    if (costBlocked(ctx.repos, executor)) rejectCost('blocked');
-    // Rework, answers and decisions continue the agent's session. Skipping to a new
-    // project skeleton or explicitly retrying starts a new session.
-    const resumeSession =
-      (feedback !== undefined || answer || approval) && approval?.kind !== 'create_repo';
-    const { run, replayed } = ctx.db.transaction(
-      (tx) => {
-        const repos = createRepositories(tx);
-        const existing = replay(repos);
-        if (existing) return { run: existing, replayed: true };
-        const currentCard = repos.cards.get(card.id);
-        const currentProject = repos.projects.get(project.id);
-        const runner = assignment && repos.runners.get(assignment.runner_id);
-        if (assignment && (!currentCard || !currentProject || !runner)) throw notFound();
-        const dispatch =
-          assignment &&
-          dispatchPlan(
-            { ...ctx, repos },
-            currentCard!,
-            currentProject!,
-            runner!,
-            assignment.revision,
-          );
-        const selected = dispatch
-          ? {
-              ...dispatch.costCard,
-              agent_config: {
-                ...dispatch.costCard.agent_config,
-                runner_selector: { runner_id: runner!.id },
-              },
-            }
-          : card;
-        if (dispatch && !runnerMatches(this.#ctx, runner!, { executor }, selected, currentProject!))
-          throw assignmentRequired();
-        const { selection, cost } = chooseRunModel(
-          { ...ctx, repos },
-          selected,
-          currentProject ?? project,
-          executor,
-          model,
-          dispatch ? withPlanHandoffs(prompt, dispatch.handoffs) : prompt,
-        );
-        if (
-          cost.reason &&
-          (strictCostRequired || ['blocked', 'insufficient'].includes(cost.reason))
-        )
-          rejectCost(cost.reason);
-        if (selection.blocked)
-          throw new AppError(
-            422,
-            'models.ineligible',
-            'Für diesen Auftrag ist kein passendes Modell verfügbar.',
-          );
-        const created = repos.runs.create({
-          card_id: card.id,
-          attempt: (earlier.at(-1)?.attempt ?? 0) + 1,
-          executor,
-          model: selection.model,
-          prompt,
-          session_ref: resumeSession ? (parent?.session_ref ?? null) : null,
-          parent_run_id: parent?.id ?? null,
-          not_before: options.notBefore ?? null,
-        });
-        repos.jobs.create({
-          type: 'run',
-          run_id: created.id,
-          run_at: options.notBefore ?? new Date().toISOString(),
-          payload: {
-            approval_level: level,
-            execution_profile: executionProfile,
-            ...(card.kind === 'code' && repo ? { repo_id: repo.id } : {}),
-            ...(resumeSession && { resume_session: true }),
-            ...(feedback !== undefined && card.kind === 'code' ? { merge_base: true } : {}),
-            ...(strictCostRequired ? { strict_cost_required: true } : {}),
-            ...(dispatch && !strictCostRequired
-              ? { soft_max_cost_usd: dispatch.costCard.agent_config.max_cost_usd }
-              : {}),
-          },
-        });
-        // Something follows a run that was given up: its old assignment is stale from now on.
-        for (const event of repos.cardEvents.listByCard(card.id)) {
-          if (event.type !== RUN_LOST) continue;
-          const given = repos.runs.get(String(event.payload.run_id));
-          if (given && given.epoch === event.payload.epoch)
-            repos.runs.update(given.id, { epoch: (given.epoch ?? 0) + 1 });
-        }
-        repos.cardEvents.create({
-          card_id: card.id,
-          type: 'run_queued',
-          actor: options.actor,
-          payload: {
-            run_id: created.id,
-            attempt: created.attempt,
-            ...(uncounted ? { uncounted: true } : {}),
-            ...(options.repair ? { repair: options.repair } : {}),
-            ...(options.byPerson ? { person: true } : {}),
-            ...(selection.independent_review ? { independent_review: true } : {}),
-          },
-        });
-        if (knowledge.length)
-          repos.runKnowledge.create({ run_id: created.id, refs: knowledgeFrom(knowledge) });
-        if (assignment && dispatch) {
-          const now = new Date();
-          reserveCost(
-            repos,
-            dispatch.costCard,
-            currentProject!,
-            created,
-            runner!,
-            now,
-            new Date(now.getTime() + LEASE_MS).toISOString(),
-          );
-          if (!strictCostRequired) {
-            const usd = dispatch.costCard.agent_config.max_cost_usd!;
-            addComment(
-              { ...ctx, repos },
-              created.card_id,
-              {
-                kind: 'comment',
-                body: `Weiche Kostengrenze ${usd.toFixed(2)} USD aus der Planschätzung. Sie ist nicht garantiert: Der Lauf wird beendet, sobald die gemeldeten Kosten darüber liegen.`,
-              },
-              'system',
-            );
-          }
-          repos.plans.attempts.create({
-            plan_step_id: dispatch.step.id,
-            run_id: created.id,
-            runner_id: assignment.runner_id,
-            attempt_no: dispatch.attempt,
-            requested_by: options.actor,
-            handoff_inputs: dispatch.inputs,
-            inputs_received_at: now.toISOString(),
-          });
-          repos.planningOperations.create({
-            project_id: project.id,
-            actor: options.actor,
-            operation_id: assignment.operation_id,
-            payload_digest: payloadDigest!,
-            target_id: created.id,
-            version: assignment.revision,
-          });
-        }
-        return { run: created, replayed: false };
-      },
-      { behavior: 'immediate' },
-    );
-    if (replayed) return run;
-    this.#journal.publish(run);
-    // Not inside a surrounding transaction: a runner could claim what is not committed yet.
-    ctx.events.defer(() => runnerHub(ctx).wake());
-    return run;
-  }
-
   /** The gateway configuration of a working run as `claim` made it. */
   pluginConfig(run: Run): GatewayConfig | null {
     return pluginConfig(this.#ctx, run);
@@ -501,6 +164,11 @@ export class RunService implements Dispatcher {
   /** Dry check for a manual code run. Queueing remains possible while runners are offline. */
   codeCapacity(card: Card) {
     return codeCapacity(this.#ctx, card);
+  }
+
+  /** Creates a queued run with its job and offers it to the runners. */
+  enqueue(cardId: string, options: EnqueueOptions): Run {
+    return this.#queue.enqueue(cardId, options);
   }
 
   /** "Erneut": a fresh run after one that did not succeed. */
@@ -562,9 +230,8 @@ export class RunService implements Dispatcher {
     return cancelled;
   }
 
-  // Werkzeuge of the agent (MCP, AP 2.4)
-
-  // Rückfragen und Freigaben, see `dialogs.ts`
+  // Rückfragen und Freigaben, see `dialogs.ts`; `askUser` and `requestApproval` are tools of the
+  // agent (MCP, AP 2.4)
 
   /** Answer to a question of the agent. */
   answer(
@@ -636,349 +303,8 @@ export class RunService implements Dispatcher {
 
   // Dispatcher
 
-  async claim(runner: Runner): Promise<Assignment | null> {
-    const ctx = this.#ctx;
-    const state = automationState(ctx);
-    if (state.paused) return null;
-    const active = ctx.repos.runs
-      .listByStatus(ACTIVE_STATUSES)
-      .filter((run) => !isParked(this.#ctx, run));
-    if (active.length >= state.max_parallel) return null;
-
-    const hub = runnerHub(ctx);
-    // Bounded, ordered candidate list (HL-6); `claimQueued` below decides who gets a run.
-    for (const id of ctx.repos.runs.queuedCandidates(new Date().toISOString())) {
-      const queued = ctx.repos.runs.get(id);
-      if (queued?.status !== 'queued') continue;
-      const card = ctx.repos.cards.get(queued.card_id)!;
-      const project = ctx.repos.projects.get(card.project_id)!;
-      const planAttempt = ctx.repos.plans.attemptForRun(queued.id);
-      // Only a strict plan run already holds its money.
-      if (state.budget_exhausted && !(planAttempt && ctx.repos.costs.hold(queued.id))) continue;
-      if (planAttempt && planAttempt.runner_id !== runner.id) continue;
-      const planRestricted = Boolean(planAttempt && NO_SHELL_KINDS.includes(card.kind));
-      const profile = executionProfileOf(project.defaults);
-      const queuedProfile =
-        ctx.repos.jobs.findByRun(queued.id)?.payload.execution_profile ?? 'trusted';
-      if (!profile || profile === 'isolated' || profile !== queuedProfile) {
-        this.#ending.fail(queued, 'execution.profile_changed');
-        continue;
-      }
-      const selectedCard = planAttempt
-        ? {
-            ...card,
-            agent_config: {
-              ...card.agent_config,
-              runner_selector: { runner_id: planAttempt.runner_id },
-            },
-          }
-        : card;
-      if (!runnerMatches(this.#ctx, runner, queued, selectedCard, project)) continue;
-      if (
-        !modelFits(
-          ctx,
-          card,
-          project,
-          queued.executor,
-          queued.model,
-          runner,
-          Buffer.byteLength(queued.prompt),
-        )
-      ) {
-        const another = ctx.repos.runners
-          .list()
-          .some(
-            (host) =>
-              runnerMatches(this.#ctx, host, queued, selectedCard, project) &&
-              modelFits(
-                ctx,
-                card,
-                project,
-                queued.executor,
-                queued.model,
-                host,
-                Buffer.byteLength(queued.prompt),
-              ),
-          );
-        if (!another) this.#ending.fail(queued, 'models.ineligible');
-        continue;
-      }
-      // The cancelled status is visible before the runner has released its worktree.
-      if (ctx.repos.runs.listByCard(card.id).some((run) => hub.hasAssignedRun(run.id))) continue;
-      if (unresolved(ctx.repos.cardEvents.listByCard(card.id)).length) continue;
-      const running = active.filter(
-        (run) => ctx.repos.cards.get(run.card_id)!.project_id === project.id,
-      );
-      if (running.length >= (project.defaults.max_parallel_runs ?? 1)) continue;
-      // The project's own daily budget holds only this project's queue (HL-4).
-      if (projectBudgetSpent(ctx, project)) continue;
-      const level = levelOf(this.#ctx, queued);
-      // A new project always only plans until its repository was approved and created.
-      const phase = newProjectPhase(ctx, card);
-      const planning =
-        phase === 'plan' || (!phase && level === 'plan' && !planApproved(ctx, queued));
-      const byLevel = planning ? 'plan' : level === 'every_step' ? level : undefined;
-
-      // The agent's session lives on the runner of the parent run.
-      const parent = queued.parent_run_id ? ctx.repos.runs.get(queued.parent_run_id) : undefined;
-      const resumeSession = ctx.repos.jobs.findByRun(queued.id)?.payload.resume_session === true;
-      // An interrupted runner can report its session ID after the follow-up was queued.
-      let session_ref = resumeSession
-        ? (parent?.session_ref ?? queued.session_ref)
-        : queued.session_ref;
-      // Restricted runs start fresh so an earlier session cannot import its tool permissions.
-      if (profile === 'no_shell' || pluginTools(this.#ctx, card).length > 0) session_ref = null;
-      const home = parent?.runner_id;
-      if (session_ref && home !== runner.id) {
-        if (home && hub.isConnected(home)) continue;
-        session_ref = null;
-      }
-
-      const limits = runLimits(ctx, card, project, queued.id);
-      const maxRuntime = limits.max_runtime_min;
-      let hold: ReturnType<typeof reserveCost>;
-      let assignmentPrompt = queued.prompt;
-      let run: Run | undefined;
-      try {
-        run = ctx.db.transaction(
-          (tx) => {
-            const repos = createRepositories(tx);
-            const fresh = repos.runs.get(queued.id);
-            const currentCard = repos.cards.get(card.id);
-            const currentProject = repos.projects.get(project.id);
-            if (
-              !fresh ||
-              fresh.status !== 'queued' ||
-              !currentCard ||
-              currentCard.archived ||
-              currentCard.project_id !== project.id ||
-              !currentProject ||
-              currentProject.archived ||
-              repos.settings.getValue('automation_paused')
-            )
-              return;
-            const job = repos.jobs.findByRun(fresh.id);
-            if (!job) return;
-            assertRunKnowledgeCurrent({ ...ctx, repos }, fresh.id, currentCard);
-            if (
-              executionProfileOf(currentProject.defaults) !== profile ||
-              (job.payload.execution_profile ?? 'trusted') !== profile
-            )
-              return;
-            if (job.payload.strict_cost_required === true && !currentProject.defaults.strict_budget)
-              throw new AppError(409, 'costs.stale', 'Das strikte Budgetprofil wurde geändert.');
-            const currentRunner = repos.runners.get(runner.id);
-            if (!currentRunner) return;
-            const planned = repos.plans.stepForCard(currentCard.id);
-            const dispatch =
-              planned &&
-              dispatchPlan(
-                { ...ctx, repos },
-                currentCard,
-                currentProject,
-                currentRunner,
-                undefined,
-                fresh.id,
-              );
-            const now = new Date();
-            const expiresAt = new Date(
-              now.getTime() + maxRuntime * 60_000 + LEASE_MS,
-            ).toISOString();
-            if (dispatch) assignmentPrompt = withPlanHandoffs(fresh.prompt, dispatch.handoffs);
-            if (dispatch && currentProject.defaults.strict_budget) {
-              hold = repos.costs.hold(fresh.id);
-              if (hold?.state !== 'held' || hold.expires_at <= now.toISOString())
-                throw new AppError(409, 'costs.stale', 'Die Reservierung ist abgelaufen.');
-              repos.costs.updateHold(hold, { expires_at: expiresAt });
-            } else {
-              hold = reserveCost(
-                repos,
-                currentCard,
-                currentProject,
-                fresh,
-                currentRunner,
-                now,
-                expiresAt,
-              );
-            }
-            repos.jobs.update(job.id, {
-              attempts: job.attempts + 1,
-              lease_until: new Date(now.getTime() + LEASE_MS).toISOString(),
-            });
-            // Raises the fencing epoch with the status, so reports of an earlier assignment
-            // are rejected (HL-2).
-            return repos.runs.claimQueued(fresh.id, { runner_id: runner.id, session_ref });
-          },
-          { behavior: 'immediate' },
-        );
-      } catch (error) {
-        if (!(error instanceof AppError) || !/^(costs|planning)\./.test(error.code)) throw error;
-        if (
-          !['costs.insufficient', 'planning.paused', 'planning.runner_unavailable'].includes(
-            error.code,
-          )
-        )
-          this.#ending.fail(queued, error.code);
-        continue;
-      }
-      if (!run) continue;
-      // Prompts cannot stop an agent; an executor that cannot either does not get the run.
-      if (byLevel && !RESTRICTABLE.includes(run.executor)) {
-        this.#ending.fail(run, 'approval_level_unsupported');
-        continue;
-      }
-      if (
-        NO_SHELL_KINDS.includes(card.kind) &&
-        !RESTRICTABLE.includes(run.executor) &&
-        !(runner.kind === 'cloud' && run.executor === 'cloud-github')
-      ) {
-        this.#ending.fail(run, 'shell_lock_unsupported');
-        continue;
-      }
-      const repo = runRepository(this.#ctx, card);
-      const queuedRepo = ctx.repos.jobs.findByRun(run.id)?.payload.repo_id;
-      if (queuedRepo && repo?.id !== queuedRepo) {
-        this.#ending.fail(run, 'Repository hat sich geändert. Bitte neu starten.');
-        continue;
-      }
-      if (phase === 'code' && !repo) {
-        this.#ending.fail(run, 'new_project_repo_missing');
-        continue;
-      }
-      const unclear = phase === 'plan' ? missingForNewProject(ctx, card) : [];
-      if (unclear.length > 0) {
-        this.#ending.fail(run, `Es fehlt ${unclear.join(', ')}.`);
-        continue;
-      }
-      let plugins: RunPlugins;
-      let secrets: Record<string, string>;
-      try {
-        plugins = runPlugins(this.#ctx, run, card.id, pluginTools(this.#ctx, card), level);
-        const noShell = profile === 'no_shell' || plugins.secretive || planRestricted;
-        if (
-          noShell &&
-          (!RESTRICTABLE.includes(run.executor) ||
-            !supportsNoShell(runner, run.executor) ||
-            !runnerAuthorized(ctx, runner, project, true))
-        ) {
-          this.#ending.fail(run, 'shell_lock_unsupported');
-          continue;
-        }
-        secrets = await jobSecrets(this.#ctx, run, repo, runner, noShell);
-      } catch (error) {
-        this.log(`Geheimnis für Lauf ${run.id} fehlt`, error);
-        this.#ending.fail(
-          run,
-          error instanceof AppError
-            ? error.code.startsWith('github-app.')
-              ? error.code.replace(/^github-app\./, 'github_app_')
-              : error.code.startsWith('execution.')
-                ? error.code
-                : 'secret_unavailable'
-            : 'secret_unavailable',
-        );
-        continue;
-      }
-      if (ctx.repos.runs.get(run.id)?.status !== 'claimed') continue;
-      if (planAttempt && !runHandoffsCurrent(ctx, run.id)) {
-        this.cancel(run.id, 'system');
-        continue;
-      }
-      const currentProject = ctx.repos.projects.get(project.id);
-      const noShell = profile === 'no_shell' || plugins.secretive || planRestricted;
-      const currentRunner = ctx.repos.runners.get(runner.id);
-      if (
-        !currentProject ||
-        executionProfileOf(currentProject.defaults) !== profile ||
-        !currentRunner ||
-        !runnerAuthorized(ctx, currentRunner, currentProject, noShell) ||
-        (noShell && !supportsNoShell(currentRunner, run.executor))
-      ) {
-        this.#ending.fail(run, 'execution.profile_changed');
-        continue;
-      }
-      const currentCard = ctx.repos.cards.get(card.id);
-      if (
-        !currentCard ||
-        !modelFits(
-          ctx,
-          currentCard,
-          currentProject,
-          run.executor,
-          run.model,
-          currentRunner,
-          Buffer.byteLength(assignmentPrompt),
-        )
-      ) {
-        this.#ending.fail(run, 'models.ineligible');
-        continue;
-      }
-      try {
-        assertRunKnowledgeCurrent(ctx, run.id);
-      } catch (error) {
-        if (!(error instanceof AppError)) throw error;
-        this.#ending.fail(run, error.code);
-        continue;
-      }
-      if (!issueCost(this.#ctx, run, currentProject, hold, plugins.config !== null)) {
-        this.#ending.fail(run, 'costs.stale');
-        continue;
-      }
-      if (planAttempt) {
-        ctx.repos.plans.attempts.update(planAttempt.id, {
-          inputs_used_at: new Date().toISOString(),
-        });
-      }
-      if (noShell) {
-        const job = ctx.repos.jobs.findByRun(run.id)!;
-        ctx.repos.jobs.update(job.id, {
-          payload: { ...job.payload, execution_shell_locked: true },
-        });
-      }
-      const restrict =
-        byLevel ?? (noShell || NO_SHELL_KINDS.includes(card.kind) ? 'no_shell' : undefined);
-      this.#journal.publish(run);
-      followRun(ctx, card.id, run.id, 'started');
-      const token = issueRunToken(ctx, run.id, maxRuntime);
-      for (const message of plugins.skipped) {
-        this.#journal.store(run, { type: 'log', payload: { level: 'warn', message } });
-      }
-      if (plugins.config) preparePlugins(this.#ctx, run.id, plugins.config);
-      return {
-        run,
-        epoch: run.epoch,
-        card: ctx.repos.cards.get(card.id)!,
-        // The origin project's commands say nothing about the new repository.
-        project: phase ? { ...project, defaults: {}, rules: '' } : project,
-        execution_profile: noShell ? 'no_shell' : profile,
-        ...(ctx.repos.jobs.findByRun(run.id)?.payload.merge_base ? { merge_base: true } : {}),
-        repo,
-        prompt: assignmentPrompt,
-        mcp_config: {
-          // Read and removed by the runner (`runner-core/src/mcp.ts`).
-          ...(restrict ? { [RESTRICT_KEY]: restrict, [LEGACY_RESTRICT_KEY]: restrict } : {}),
-          ...newProjectMarker(ctx, card),
-          mcpServers: {
-            ...(plugins.config ? { [GATEWAY_SERVER_NAME]: endpoint(PLUGINS_PATH, token) } : {}),
-            [MCP_SERVER_NAME]: endpoint(MCP_PATH, token),
-          },
-        },
-        secrets,
-        limits: {
-          ...limits,
-          // A reservation is a second, never a looser, limit.
-          ...(hold
-            ? {
-                max_cost_usd: hold.ceiling_micros
-                  ? Math.min(limits.max_cost_usd, hold.ceiling_micros / USD_MICROS)
-                  : null,
-                strict_cost_micros: hold.ceiling_micros,
-              }
-            : {}),
-        },
-      };
-    }
-    return null;
+  claim(runner: Runner): Promise<Assignment | null> {
+    return this.#claims.claim(runner);
   }
 
   workspace(runnerId: string, message: RunWorkspaceMessage): Promise<void> {
@@ -1036,7 +362,7 @@ export class RunService implements Dispatcher {
     }
   }
 
-  // Events
+  // Care
 
   /** See `maintenance.ts`. */
   sweep(now = Date.now()): void {
@@ -1053,8 +379,6 @@ export class RunService implements Dispatcher {
   subscribe(runId: string, listener: (event: RunEventRecord) => void): () => void {
     return this.#journal.subscribe(runId, listener);
   }
-
-  // Internals
 }
 
 const services = new WeakMap<AppContext, RunService>();
