@@ -21,6 +21,10 @@ import { exec } from './process.ts';
 import { acquireWorktreeLock, releaseWorktreeLock, worktreeLocked } from './worktree-lock.ts';
 import { trimTrailingSlashes } from './trim-slashes.ts';
 
+/** Time of the last `git gc` of a mirror. */
+const GC_MARKER = 'runlane-gc';
+const GC_INTERVAL_MS = 7 * 24 * 60 * 60_000;
+
 /** For merges in a folder an agent wrote to: our identity, no hooks, no monitor program. */
 const MERGE_CONFIG = [
   '-c',
@@ -323,6 +327,17 @@ export class Worktrees {
     return removed;
   }
 
+  /** Removes the unused worktrees of cards that are done; open changes are committed first. */
+  async removeRetired(cards: readonly { slug: string; number: number }[]): Promise<string[]> {
+    const names = new Set(cards.map((c) => `${component(c.slug.toUpperCase())}-${c.number}`));
+    const removed: string[] = [];
+    for (const item of await this.listFinished()) {
+      if (!names.has(basename(item.workdir).replace(/-\d+$/, ''))) continue;
+      if (await this.removeFinished(item).catch(() => false)) removed.push(item.workdir);
+    }
+    return removed;
+  }
+
   /**
    * Worktrees of this runner that no run uses right now and whose branch keeps their commits
    * (HL-9). The list comes from mirrors the agent can write to: only real folders of our own.
@@ -437,7 +452,10 @@ export class Worktrees {
     });
   }
 
-  /** `git pack-refs` and `git gc --auto` for every mirror; returns how many were maintained. */
+  /**
+   * `git pack-refs` for every mirror and, once a week, `git gc` (automatic gc is off, so that it
+   * never runs in the middle of a run). Returns how many mirrors were maintained.
+   */
   async maintain(onError: (path: string, error: Error) => void = () => {}): Promise<number> {
     const data = await realpath(this.#dataDir).catch(() => null);
     if (!data) return 0;
@@ -446,7 +464,18 @@ export class Worktrees {
     for (const mirror of await mirrorsBelow(join(data, 'repos'))) {
       await this.#locked(mirror, async () => {
         await this.#git(mirror, ['pack-refs', '--all']);
-        await this.#git(mirror, ['gc', '--auto', '--quiet']);
+        const marker = join(mirror, GC_MARKER);
+        const last = await stat(marker).then(
+          (s) => s.mtimeMs,
+          () => 0,
+        );
+        if (Date.now() - last >= GC_INTERVAL_MS) {
+          // The mirror's configuration is writable by an agent: no secrets in this environment.
+          await this.#git(mirror, [...MERGE_CONFIG, 'gc', '--quiet'], {
+            env: agentEnv(process.env),
+          });
+          await writeFile(marker, '');
+        }
         done++;
       }).catch((error: Error) => onError(mirror, error));
     }

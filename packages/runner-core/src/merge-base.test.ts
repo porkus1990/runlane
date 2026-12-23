@@ -1,5 +1,5 @@
 /** P4-7: a rework starts on the current target branch. */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import {
@@ -72,4 +72,16 @@ test('an unresolved merge loses nothing and leaves no markers on the branch', as
   ).trim();
   expect(git(next.mirror, 'show', `${rescue}:halb.txt`)).toBe('angefangen');
   expect(git(next.mirror, 'show', `${rescue}:a.txt`)).toContain('<<<<<<<');
+});
+
+test('worktrees of done cards go, their changes stay on the branch; gc runs', async () => {
+  const { worktrees, workspace } = await reworkWorkspace('b.txt');
+  writeFileSync(join(workspace.workdir, 'offen.txt'), 'x\n');
+  worktrees.release(workspace.workdir);
+  const card = { slug: testProject.slug, number: testCard.number };
+  expect(await worktrees.removeRetired([{ ...card, number: card.number + 1 }])).toEqual([]);
+  expect(await worktrees.removeRetired([card])).toEqual([workspace.workdir]);
+  expect(git(workspace.mirror, 'show', `${workspace.branch}:offen.txt`)).toBe('x');
+  expect(await worktrees.maintain()).toBe(1);
+  expect(existsSync(join(workspace.mirror, 'runlane-gc'))).toBe(true);
 });

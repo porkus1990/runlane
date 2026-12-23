@@ -9,6 +9,7 @@
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.
 - Übersicht: Karten, die nur warten, stehen getrennt von „Braucht dich“; die API meldet je Projekt, ob Karten angelegt werden dürfen.
 - „Braucht dich“ (früher Posteingang) zeigt nur Rückfragen, Freigaben, Fehler, blockierte Starts und fertige Prüfungen. Wartende Karten stehen zugeklappt darunter und zählen nicht.
+- Runner entfernen Worktrees erledigter Karten nach einem Tag (offene Änderungen werden vorher auf dem Branch gesichert) und pflegen Spiegel wöchentlich mit `git gc`. Runner aktualisieren.
 - Planaufgaben können an echte Agenten vergeben werden: ohne striktes Budget mit weicher, nicht garantierter Kostengrenze aus der Schätzung. Läufe, die nur Tokens melden, bekommen geschätzte Kosten (`usage.cost_estimated`).
 - Vor einer Nacharbeit wird der aktuelle Zielbranch in den Karten-Branch gemergt; Konflikte löst der Agent, Ungelöstes wird nicht veröffentlicht, sondern auf `runlane-rescue/…` gesichert (`merge_conflict`). Runner aktualisieren.
 - Der Agent beantwortet jedes Akzeptanzkriterium (erfüllt, nicht erfüllt, unklar); Offenes wird deutlich genannt, nichts automatisch abgehakt. `POST /api/cards/:id/criteria/suggest` lässt Kriterien vorschlagen.

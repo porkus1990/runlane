@@ -1508,6 +1508,8 @@ export class RunService implements Dispatcher {
    * Periodic care: renews the leases of runs with a connected runner and fails the others once
    * their lease expired. A run that stays `claimed` is not renewed: the assignment got lost.
    */
+  #retiredAt = new Map<string, number>();
+
   sweep(now = Date.now()): void {
     // Giving a run up is expensive and synchronous: the rest waits for the next tick.
     let losses = 0;
@@ -1551,10 +1553,37 @@ export class RunService implements Dispatcher {
         else this.#markDisconnected(run, lastContact);
       }
     }
+    this.#retireWorktrees(now);
     this.#enforceRuntime(now);
     this.#expireParked(now);
     // Picks up work after a new day, a changed budget or a lifted pause.
     hub.wake();
+  }
+
+  /** Once an hour every runner learns which of its cards have been done for a day (P2-6). */
+  #retireWorktrees(now: number): void {
+    const hub = runnerHub(this.#ctx);
+    const { repos } = this.#ctx;
+    const due = repos.runners
+      .list()
+      .filter((r) => hub.isConnected(r.id) && now - (this.#retiredAt.get(r.id) ?? 0) >= 3_600_000);
+    if (!due.length) return;
+    const recent = repos.runs.listStartedSince(new Date(now - 60 * 86_400_000).toISOString());
+    for (const runner of due) {
+      this.#retiredAt.set(runner.id, now);
+      const ids = new Set(recent.filter((r) => r.runner_id === runner.id).map((r) => r.card_id));
+      const cards = [...ids].flatMap((id) => {
+        const card = repos.cards.get(id);
+        if (!card || Date.parse(card.updated_at) > now - 86_400_000) return [];
+        const done =
+          card.archived ||
+          card.pr?.state === 'merged' ||
+          repos.columns.get(card.column_id)?.role === 'done';
+        const project = done ? repos.projects.get(card.project_id) : undefined;
+        return project ? [{ slug: project.slug, number: card.number }] : [];
+      });
+      if (cards.length) hub.retire(runner.id, cards.slice(0, 1000));
+    }
   }
 
   #issueCost(

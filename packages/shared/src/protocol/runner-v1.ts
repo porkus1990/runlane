@@ -102,6 +102,11 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
     }),
   }),
   z.object({ type: z.literal('cancel'), run_id: idSchema }),
+  /** Cards that have been done for a day: their worktrees can go (changes are kept). */
+  z.object({
+    type: z.literal('retire'),
+    cards: z.array(z.object({ slug: z.string(), number: z.number().int().positive() })).max(1000),
+  }),
   z.object({ type: z.literal('input'), run_id: idSchema, text: z.string() }),
   z.object({
     type: z.literal('approval'),

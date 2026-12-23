@@ -196,6 +196,14 @@ export class RunnerHub {
     return this.#toRun(runId, { type: 'terminal_control', run_id: runId, control });
   }
 
+  /** Tells a runner which cards are done, so that it can remove their worktrees. */
+  retire(runnerId: string, cards: { slug: string; number: number }[]): void {
+    const session = this.#sessions.get(runnerId);
+    if (session && this.#tokenValid(session.identity)) {
+      this.#send(session, { type: 'retire', cards });
+    }
+  }
+
   example(runnerId: string): Promise<'ok' | 'git' | 'failed' | 'offline'> {
     const session = this.#sessions.get(runnerId);
     if (!session || !this.#tokenValid(session.identity)) return Promise.resolve('offline');

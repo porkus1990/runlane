@@ -584,6 +584,11 @@ export class RunnerAgent {
         this.#fence(run);
         return;
       }
+      case 'retire':
+        void this.worktrees
+          .removeRetired(message.cards)
+          .catch((error: Error) => this.#log('warn', `Nicht aufgeräumt: ${error.message}`));
+        return;
       case 'input': {
         const run = this.#runs.get(message.run_id);
         if (!run || run.done) return;
