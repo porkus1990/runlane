@@ -75,17 +75,13 @@ export function TaskEditor({
     <section className="editor tk-editor" aria-label={t('workspace:order')}>
       <div className="tk-sheet">
         <div className="tk-inner">
-          {onClose && (
-            <>
-              {readOnly ? (
-                <h2 className="tk-title">{card.title}</h2>
-              ) : (
-                <TaskTitle title={card.title} cardRef={card.ref} save={save} />
-              )}
-              {!!detail.external_pending?.length && (
-                <ExternalReview detail={detail} owner={rights.admin} />
-              )}
-            </>
+          {readOnly ? (
+            <h2 className="tk-title">{card.title}</h2>
+          ) : (
+            <TaskTitle title={card.title} cardRef={card.ref} save={save} />
+          )}
+          {!!detail.external_pending?.length && (
+            <ExternalReview detail={detail} owner={rights.admin} />
           )}
           <div className="tk-tabs" role="tablist" aria-label={card.ref}>
             {names.map((name, i) => (

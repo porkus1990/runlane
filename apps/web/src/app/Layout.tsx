@@ -74,6 +74,8 @@ export function Layout() {
   const project = projects.find((p) =>
     path === '/board' ? p.slug === selected : path.split('/')[2] === p.slug,
   );
+  // Members with the right to edit somewhere may add tasks there; missing rights mean no.
+  const editable = owner ? projects : projects.filter((p) => p.permissions?.edit === true);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!notice) return;
@@ -151,8 +153,10 @@ export function Layout() {
             title={p.name}
             aria-label={p.name}
             className={'nav ' + (!detail && project?.id === p.id ? 'on' : '')}
-            to="/board"
-            search={{ project: p.slug }}
+            // The practice workspace has no project pages of its own.
+            {...(isPractice
+              ? { to: '/board', search: { project: p.slug } }
+              : { to: '/projects/' + p.slug })}
             onClick={close}
           >
             <ProjectGlyph index={i} small />
@@ -246,7 +250,7 @@ export function Layout() {
             {brand('mob mbrand')}
             <div className="tools">
               <SearchButton />
-              {owner && (
+              {(owner || editable.length > 0) && (
                 <button
                   aria-label={t('home:desk.task')}
                   disabled={!projectList.data}
@@ -345,7 +349,7 @@ export function Layout() {
         {create && <NewProjectDialog onClose={() => setCreate(false)} />}
         {task && (
           <Notice.Provider value={setNotice}>
-            <NewTask projects={projects} initial={project?.slug} close={() => setTask(false)} />
+            <NewTask projects={editable} initial={project?.slug} close={() => setTask(false)} />
           </Notice.Provider>
         )}
       </ConfirmationProvider>

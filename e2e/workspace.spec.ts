@@ -133,7 +133,7 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await page.keyboard.press('Escape');
     await expect(ticket).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page).toHaveURL(/board\?project=wege$/);
+    await expect(page).toHaveURL(/board\?only=wege$/);
     await expect(page.getByRole('main').getByText('PORTAL-3')).toHaveCount(0);
     await page.goto('/inbox');
     await expect(entry).toBeVisible();
@@ -142,7 +142,7 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     const panel = page.getByRole('main');
     await expect(panel.getByRole('heading', { name: 'Start vorbereiten' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Lauf starten' })).toBeDisabled();
-    await expect(panel.getByText('Nicht gestartet', { exact: true })).toBeVisible();
+    await expect(panel.getByText('Nicht gestartet', { exact: true }).first()).toBeVisible();
     await capture(page, 'check');
     await panel.getByRole('button', { name: 'Verbinden', exact: true }).click();
     const repo = page.getByRole('dialog', { name: 'Repository verbinden' });
@@ -155,7 +155,7 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
   const field = page.getByRole('textbox', { name: 'Beschreibung', exact: true });
   await expect(field).toBeFocused();
   await field.fill('Zeige eine verständliche Meldung, wenn keine Ergebnisse vorliegen.');
-  await page.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await field.blur();
   await expect(page.getByRole('button', { name: 'Ergänzen', exact: true })).toHaveCount(0);
   await page.goto('/inbox');
   await expect(entry).toContainText('Repository fehlt');
@@ -168,7 +168,7 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
   await repo.getByRole('button', { name: 'Repository verknüpfen' }).click();
   await expect(repo).toBeHidden();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'portal-web', exact: true })).toBeVisible();
+  await expect(page.locator('.tk-repo .tk-value')).toContainText('portal-web');
   await Promise.all([page.waitForResponse('**/api/events'), page.goto('/inbox')]);
   await expect(entry).toBeVisible();
   await expect(entry).not.toContainText('Repository fehlt');

@@ -245,5 +245,14 @@
     "experimental": "Experimental",
     "scope_github": "Pull request and merge"
   },
-  "proofIntro": "“Verified” means proven with a real account. “Experimental” has only been tested with test data so far."
+  "proofIntro": "“Verified” means proven with a real account. “Experimental” has only been tested with test data so far.",
+  "boardFilter": {
+    "text": "Search title or number"
+  },
+  "boardMove": {
+    "forbidden": "You may not move cards in this project.",
+    "noColumn": "{{project}} has no column for this.",
+    "stays": "The card is already in “{{column}}”.",
+    "done": "{{ref}} is now in “{{column}}”."
+  }
 }

@@ -90,8 +90,13 @@ test('workspace ticket URLs survive reload and close to the filtered board on a 
   await page.request.post('/api/projects/slide/cards', {
     data: { title: 'Mobil testen', body: 'Details', column_id: columns[0].id },
   });
+  // The old link with a project leads to its board.
   await page.goto('/board?project=slide');
-  await page.getByRole('link', { name: /Mobil testen/ }).click();
+  await expect(page).toHaveURL(/projects\/slide$/);
+  await page
+    .getByRole('button', { name: /Mobil testen/ })
+    .first()
+    .click();
   const panel = page.getByRole('dialog', { name: 'SLIDE-1' });
   await expect(panel).toBeVisible();
   await page.reload();
@@ -100,8 +105,8 @@ test('workspace ticket URLs survive reload and close to the filtered board on a 
   await expect(panel.getByRole('combobox', { name: 'Modell', exact: true })).toBeInViewport();
   expect(await panel.evaluate((el) => el.clientWidth)).toBe(390);
   await panel.getByRole('button', { name: 'Schließen', exact: true }).click();
-  await expect(page).toHaveURL(/board\?project=slide$/);
-  await expect(page.getByRole('link', { name: /Mobil testen/ })).toBeVisible();
+  await expect(page).toHaveURL(/projects\/slide$/);
+  await expect(page.getByRole('button', { name: /Mobil testen/ }).first()).toBeVisible();
 });
 
 test('ticket chooses a repository and preserves the override on reload', async ({ page }) => {
@@ -123,6 +128,7 @@ test('ticket chooses a repository and preserves the override on reload', async (
     column_id: columns[0].id,
   });
   await page.goto('/board?project=routing&ticketProject=routing&ticket=ROUTING-1');
+  await expect(page).toHaveURL(/projects\/routing\/ROUTING-1$/);
   const panel = page.locator('dialog.tk-drawer .tk-repo');
   await expect(panel.locator('.tk-value')).toContainText('site-app');
   const select = panel.getByRole('combobox', { name: 'Repository' });

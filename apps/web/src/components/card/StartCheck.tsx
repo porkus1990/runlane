@@ -6,9 +6,8 @@ import type { ApiCard, BoardData } from '../../board/types.ts';
 import { useQuery } from '@tanstack/react-query';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { Glyph } from '../Glyph.tsx';
-import { Dialog } from '../Dialog.tsx';
 import { resolvePermissions } from '../../lib/permissions.ts';
-import { Repositories } from '../project/ProjectSettings.tsx';
+import { TaskRepository } from '../project/TaskRepository.tsx';
 
 function reveal(id: string, selector: string) {
   const element = document.getElementById(id)?.querySelector<HTMLElement>(selector);
@@ -138,9 +137,7 @@ export function StartCheck({
         ))}
       </div>
       {repos && (
-        <Dialog title={t('project:link')} onClose={() => setRepos(false)}>
-          <Repositories project={board.project} repos={board.repos} />
-        </Dialog>
+        <TaskRepository project={board.project} repos={board.repos} close={() => setRepos(false)} />
       )}
     </div>
   );

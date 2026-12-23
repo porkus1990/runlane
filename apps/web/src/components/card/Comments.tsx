@@ -1,5 +1,8 @@
 import { useQuestion } from './useQuestion.ts';
-import { type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
+import type { QuestionChoices } from '@runlane/shared';
+import { useNotice } from '../../app/notice.ts';
+import { isPractice } from '../../lib/practice.ts';
 import { useStoredText } from '../../lib/stored-text.ts';
 import { useTranslation } from 'react-i18next';
 import { useAddComment } from '../../board/api.ts';
@@ -50,23 +53,98 @@ export function CommentForm({
   // Only a waiting run takes an answer; everything else is a plain comment.
   const answering = !commentOnly && !!waiting;
   const [body, change] = useStoredText(detail.card.id + ':comment');
+  const optionEvent =
+    question &&
+    detail.events.findLast(
+      (e) => e.type === 'question_options' && e.payload.question_id === question.id,
+    );
+  const choices = optionEvent?.payload.choices as QuestionChoices | undefined;
+  const [picked, setPicked] = useState<{ questionId: string; optionId: string }>();
+  const chosen = choices?.options.find(
+    (o) => o.id === picked?.optionId && question?.id === picked?.questionId,
+  );
+  const insert = (context: string) => change([body.trim(), context].filter(Boolean).join('\n\n'));
+  const notify = useNotice();
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!body.trim() || add.isPending || action.isPending) return;
     // The run stores the answer on the card itself.
     const sent =
       !commentOnly && waiting
-        ? action.mutateAsync({ type: 'input', id: waiting.id, text: body.trim() })
+        ? action.mutateAsync({
+            type: 'input',
+            id: waiting.id,
+            text: body.trim(),
+            ...(question && { question_id: question.id }),
+            ...(chosen && { option_id: chosen.id }),
+          })
         : add.mutateAsync({ body, kind: 'comment' });
     // Clear only what arrived, also if the panel was closed meanwhile.
+    const answered = !commentOnly && !!waiting;
     sent.then(
-      () => change(''),
+      () => {
+        change('');
+        if (answered) notify(t(isPractice ? 'demo:practice.replied' : 'workspace:answerSaved'));
+      },
       () => undefined,
     );
   };
 
   return (
     <form onSubmit={submit} className="tk-compose">
+      {!commentOnly && waiting && (
+        <div className="options order-first w-full">
+          {choices && question ? (
+            choices.options.map((o, index) => (
+              <button
+                key={o.id}
+                className="btn"
+                type="button"
+                aria-pressed={chosen?.id === o.id}
+                onClick={() => {
+                  setPicked({ questionId: question.id, optionId: o.id });
+                  change(o.answer);
+                }}
+              >
+                <Glyph name={index === 0 ? 'Check' : 'Minus'} size={16} />
+                {o.label}
+                {choices.recommended_option_id === o.id
+                  ? ' · ' + t('workspace:recommendedChoice')
+                  : ''}
+              </button>
+            ))
+          ) : (
+            <>
+              <button
+                className="btn"
+                type="button"
+                onClick={() =>
+                  insert(
+                    [detail.card.ref + ' · ' + detail.card.title, detail.card.body.trim()]
+                      .filter(Boolean)
+                      .join('\n'),
+                  )
+                }
+              >
+                <Glyph name="FileText" size={16} />
+                {t('workspace:insertTaskContext')}
+              </button>
+              {!!detail.card.acceptance?.trim() && (
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => insert(detail.card.acceptance)}
+                >
+                  <Glyph name="Check" size={16} />
+                  {t('workspace:insertAcceptance')}
+                </button>
+              )}
+            </>
+          )}
+          {choices?.rationale && <p className="w-full text-sm">{choices.rationale}</p>}
+          {chosen?.consequence && <p className="w-full text-sm">{chosen.consequence}</p>}
+        </div>
+      )}
       <textarea
         aria-label={answering ? t('comment.answer') : t('comment.new')}
         placeholder={answering ? t('comment.answer') : t('comment.new')}

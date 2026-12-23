@@ -185,3 +185,55 @@
     padding: 0 6px;
   }
 }
+
+.overview-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.overview-filters input,
+.overview-filters select {
+  min-height: 40px;
+  min-width: 0;
+  flex: 1 1 160px;
+  max-width: 280px;
+  padding: 0 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.rl .ticket-item {
+  position: relative;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.rl .ticket-item.dragging {
+  z-index: 5;
+  opacity: 0.85;
+}
+.rl .ticket-more {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+}
+.rl .lane-over {
+  outline: 2px dashed var(--color-accent);
+}
+@media (max-width: 740px) {
+  .rl main .lanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rl .ticket-item.dragging a {
+  pointer-events: none;
+}

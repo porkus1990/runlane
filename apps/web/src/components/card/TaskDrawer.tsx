@@ -10,6 +10,7 @@ import { useConfirm } from '../Confirmation.tsx';
 import { useUnsavedInput } from '../../lib/unsaved.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { TaskEditor } from './TaskEditor.tsx';
+import { CopyLink } from './CopyLink.tsx';
 import '../../styles/task.css';
 import '../../styles/ticket.css';
 
@@ -26,7 +27,6 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
   const dialog = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [notice, setNotice] = useState('');
   const detail = useQuery(cardQuery(cardRef));
   const board = useQuery(boardQuery(slug));
   const projects = useQuery(projectsQuery);
@@ -68,19 +68,6 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
     );
     return () => window.clearTimeout(timer);
   }, [closing]);
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(''), 1800);
-    return () => clearTimeout(timer);
-  }, [notice]);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(location.href);
-      setNotice(t('drawer.copied'));
-    } catch {
-      setNotice(t('drawer.failed'));
-    }
-  };
   const icon = (name: string, label: string, action: (() => void) | undefined, style = '') => (
     <button
       type="button"
@@ -146,7 +133,7 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           )}
           <h1>{cardRef}</h1>
         </div>
-        {icon('Link2', t('drawer.copy'), copy, 'tk-copy')}
+        <CopyLink />
         {item && <WorkBadge card={item} />}
         <div className="tk-nav">
           {icon('ChevronUp', t('drawer.previous'), previous ? () => onOpen(previous) : undefined)}
@@ -161,11 +148,6 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           {icon('X', t('common:close'), close, 'tk-close')}
         </div>
       </header>
-      {notice && (
-        <div role="status" className="tk-notice">
-          {notice}
-        </div>
-      )}
       {error && board.data && detail.data && (
         <StaleBanner
           error={error}

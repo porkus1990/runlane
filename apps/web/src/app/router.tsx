@@ -91,6 +91,15 @@ const privatePages = pages.filter(
   (page) => !page.public && (!isPractice || practiceRoutes.has(page.path)),
 );
 
+/** Old links named the project in the query of `/board`; its own board is the place now. */
+function toProjectBoard({ search }: { search: Record<string, unknown> }) {
+  const { project, ticket, ticketProject } = search;
+  if (typeof project !== 'string') return;
+  const slug = typeof ticketProject === 'string' ? ticketProject : project;
+  const card = typeof ticket === 'string' ? '/' + encodeURIComponent(ticket) : '';
+  throw redirect({ to: '/projects/' + encodeURIComponent(slug) + card, replace: true });
+}
+
 const routeTree = rootRoute.addChildren([
   ...publicPages.map((page) =>
     createRoute({
@@ -127,6 +136,7 @@ const routeTree = rootRoute.addChildren([
         path: page.path,
         component: page.component,
         staticData: { wide: page.wide ?? false },
+        ...(page.path === '/board' && !isPractice ? { beforeLoad: toProjectBoard } : {}),
       }),
     ),
   ]),

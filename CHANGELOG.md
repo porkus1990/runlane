@@ -29,6 +29,7 @@
 - Eine verlorene Runner-Verbindung beendet Läufe nicht mehr nach 90 s: erst ein Hinweis, endgültig nach `RUNLANE_RUNNER_GRACE_MIN` (Standard 30 Minuten). Ein später gemeldeter Erfolg desselben Runners wird übernommen, wenn kein Folgelauf existiert.
 - Das Tagesbudget eines Projekts (`daily_budget_micros`) hält neue Läufe auch ohne strikten Modus zurück; die Übersicht nennt den Grund (`project_budget`).
 - Kommentare über die API sind nur noch normale Kommentare (`board.comment_kind`); Antworten auf Rückfragen gehen an den Lauf. Lehnt der Server den Folgelauf ab, bleiben Frage oder Freigabe offen.
+- Ein Board je Projekt und eines für alle Projekte mit Ziehen und Filtern; Seitenansicht und Vollseite einer Karte zeigen dieselben Abschnitte und Aktionen; Mitglieder mit Bearbeitungsrecht können Aufgaben anlegen.
 - Lange Titel nehmen auf Kacheln höchstens drei Zeilen ein; beim Import schlägt die Vorschau einen kürzeren Titel vor, das Original bleibt in der Beschreibung.
 - Ändern zwei Stellen dasselbe Feld einer Karte, wird nichts mehr überschrieben: Die Oberfläche zeigt beide Fassungen zum Wählen oder Zusammenführen (API: `expected` bei `PATCH /api/cards/:id`).
 - Eingaben an Karten gehen nicht mehr verloren: Fehlgeschlagene Speicherungen und Neuladen behalten den Text, Dialoge fragen vor dem Verwerfen, Ladefehler blenden die Daten nicht mehr aus, und die Live-Verbindung erholt sich nach Proxy-Fehlern.

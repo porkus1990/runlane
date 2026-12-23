@@ -6,6 +6,7 @@ import { useNotice } from '../../app/notice.ts';
 import { boardQuery, useCreateCard } from '../../board/api.ts';
 import type { ProjectSummary } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
+import { isPractice } from '../../lib/practice.ts';
 import { Dialog } from '../Dialog.tsx';
 
 export function NewTask({
@@ -20,7 +21,9 @@ export function NewTask({
   const { t } = useTranslation('home');
   const navigate = useNavigate();
   const notify = useNotice();
-  const [slug, setSlug] = useState(initial ?? projects[0]?.slug ?? '');
+  const [slug, setSlug] = useState(
+    projects.find((p) => p.slug === initial)?.slug ?? projects[0]?.slug ?? '',
+  );
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const board = useQuery(boardQuery(slug));
@@ -41,7 +44,11 @@ export function NewTask({
               onSuccess: () => {
                 notify(t('workspace:draftSaved'));
                 close();
-                void navigate({ to: '/board', search: { project: slug } });
+                void navigate(
+                  isPractice
+                    ? { to: '/board', search: { project: slug } }
+                    : { to: '/projects/' + slug },
+                );
               },
             },
           );

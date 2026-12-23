@@ -106,10 +106,9 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
           <>
             <Link
               to="/board"
-              search={{ project: slug }}
               className="project-back"
-              aria-label={t('workspace:toBoard')}
-              title={t('workspace:toBoard')}
+              aria-label={t('workspace:allProjects')}
+              title={t('workspace:allProjects')}
             >
               <Glyph name="ArrowLeft" size={17} />
             </Link>

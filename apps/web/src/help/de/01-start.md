@@ -70,3 +70,7 @@ Hat ein anderer Mensch, ein Agent oder der Abgleich dasselbe Feld geändert, wä
 ## Lange Titel
 
 Kacheln zeigen höchstens drei Zeilen, der volle Titel steht in der Karte. Beim Import kannst du den vorgeschlagenen kürzeren Titel ändern; das Original steht in der Beschreibung.
+
+## Boards und Karten
+
+Ein Projekt öffnet direkt sein Board. „Alle Projekte“ zeigt jede Karte nach Zustand: suchen, nach Projekt filtern und per Ziehen oder über das Kartenmenü innerhalb ihres Projekts verschieben. Eine Karte sieht in der Seitenansicht und als eigene Seite gleich aus.

@@ -71,3 +71,7 @@ If another person, an agent or the sync changed the same field while you edited 
 ## Long titles
 
 Tiles show at most three lines, the card has the full title. During import you can edit the suggested shorter title; the original goes into the description.
+
+## Boards and cards
+
+A project opens its board directly. “All projects” shows every card by state: search, filter by project and move it within its project by dragging or through the card menu. A card looks the same in the side panel and on its own page.

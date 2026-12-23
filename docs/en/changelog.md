@@ -29,6 +29,7 @@
 - A lost runner connection no longer ends runs after 90 s: a notice first, final after `RUNLANE_RUNNER_GRACE_MIN` (default 30 minutes). A later success of the same runner is taken over if nothing followed the run.
 - A project's daily budget (`daily_budget_micros`) holds back new runs without the strict mode too; the overview names the reason (`project_budget`).
 - Comments posted through the API are plain comments only (`board.comment_kind`); answers to questions go to the run. If the server refuses the follow-up run, the question or approval stays open.
+- One board per project and one across all projects with dragging and filters; the side panel and the full page of a card show the same sections and actions; members with edit rights can add tasks.
 - Long titles take at most three lines on a tile; the import preview suggests a shorter title and keeps the original in the description.
 - When two places change the same field of a card, nothing is overwritten any more: the interface shows both versions to pick or merge (API: `expected` on `PATCH /api/cards/:id`).
 - Input on cards is no longer lost: failed saves and reloads keep the text, dialogs ask before discarding, load errors no longer hide the data, and the live connection recovers after proxy errors.

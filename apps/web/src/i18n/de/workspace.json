@@ -245,5 +245,14 @@
     "experimental": "Experimentell",
     "scope_github": "Pull Request und Merge"
   },
-  "proofIntro": "„Geprüft“ heißt: mit einem echten Konto nachgewiesen. „Experimentell“ ist bisher nur mit Testdaten geprüft."
+  "proofIntro": "„Geprüft“ heißt: mit einem echten Konto nachgewiesen. „Experimentell“ ist bisher nur mit Testdaten geprüft.",
+  "boardFilter": {
+    "text": "Titel oder Nummer suchen"
+  },
+  "boardMove": {
+    "forbidden": "Du darfst in diesem Projekt keine Karten verschieben.",
+    "noColumn": "{{project}} hat dafür keine Spalte.",
+    "stays": "Die Karte liegt schon in „{{column}}“.",
+    "done": "{{ref}} liegt jetzt in „{{column}}“."
+  }
 }
