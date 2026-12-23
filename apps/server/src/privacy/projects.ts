@@ -8,6 +8,7 @@ import { isAbsolute, join, resolve, sep } from 'node:path';
 import { purgeProjectFiles } from '@runlane/runner-core/purge';
 import { isFinalStatus, type Project } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
+import { removeRunCallLogs } from '../retention/plugin-calls.ts';
 import { runService } from '../runs/service.ts';
 
 /** Rows per statement when the big tables are emptied; keeps single statements short. */
@@ -166,7 +167,7 @@ export async function deleteProject(
   for (const token of tokens) ctx.live.revoke('token', token.id);
 
   // Files last: the rows are the source of truth, a failure here leaves leftovers, not rows.
-  const files = { attachments: 0, worktrees: 0, mirrors: 0, run_folders: 0 };
+  const files = { attachments: 0, plugin_calls: 0, worktrees: 0, mirrors: 0, run_folders: 0 };
   const dataDir = resolve(ctx.config.dataDir);
   for (const { path } of attachments) {
     const full = isAbsolute(path) ? resolve(path) : join(dataDir, path);
@@ -176,6 +177,7 @@ export async function deleteProject(
       () => undefined,
     );
   }
+  files.plugin_calls = removeRunCallLogs(dataDir, runIds);
   const purged = await purgeProjectFiles(dataDir, {
     slug: project.slug,
     repos: projectRepos,

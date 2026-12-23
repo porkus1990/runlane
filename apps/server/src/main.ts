@@ -14,6 +14,7 @@ import { rehearseTransfer } from './backup/transfer.ts';
 import { backupCommand } from './backup/cli.ts';
 import { acquireInstanceLock, InstanceBusyError, type InstanceLock } from './instance-lock.ts';
 import { createShutdown } from './lifecycle.ts';
+import { secureDatabaseFiles } from './data-permissions.ts';
 import { startEmbeddedRunner } from './runners/embedded.ts';
 import { loadConfig, ROOT } from './config.ts';
 import { attachEnvLogger, readEnv } from './env.ts';
@@ -81,6 +82,7 @@ try {
 const app = await buildApp({ config, db });
 // Deprecated WERKBANK_* names found while loading the configuration are reported once (E-01).
 attachEnvLogger(app.log);
+secureDatabaseFiles(databasePathIn(config.dataDir), config.dataDir, app.log);
 
 // `RUNLANE_EMBEDDED_RUNNER=0` leaves all runs to remote runners.
 await app.ready();

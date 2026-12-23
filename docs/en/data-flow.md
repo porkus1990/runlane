@@ -36,7 +36,7 @@ A sync ([Sync](sync/README.md)) only sets up data flows when the owner creates a
 
 ## Retention periods
 
-By default Runlane deletes nothing automatically (exceptions: the notification delivery log and the sync log, 30 days each). The operator sets periods with `RUNLANE_RETENTION_RUN_EVENTS_DAYS`, `RUNLANE_RETENTION_CARD_EVENTS_DAYS`, `RUNLANE_RETENTION_RUNS_DAYS`, `RUNLANE_AUDIT_RETENTION_DAYS` and `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` (see [Retention](operations.md#retention)). Worktrees on runners age out after `RUNLANE_WORKTREE_DAYS` (default 14). Backups keep data until they are deleted themselves.
+By default Runlane deletes nothing automatically (exceptions: the notification delivery log, the sync log and the plugin call logs with tool inputs, 30 days each, and expired event marks). The operator sets periods with `RUNLANE_RETENTION_RUN_EVENTS_DAYS`, `RUNLANE_RETENTION_CARD_EVENTS_DAYS`, `RUNLANE_RETENTION_RUNS_DAYS`, `RUNLANE_AUDIT_RETENTION_DAYS` and `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` (see [Retention](operations.md#retention)). Worktrees on runners age out after `RUNLANE_WORKTREE_DAYS` (default 14). Backups keep data until they are deleted themselves.
 
 ## Deletion paths
 

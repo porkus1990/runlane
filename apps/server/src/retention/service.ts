@@ -7,6 +7,7 @@ import type { RetentionTable } from '@runlane/db';
 import type { AppContext } from '../context.ts';
 import { exportAuditBatch } from './export.ts';
 import { findAttachmentOrphans, removeAttachmentOrphans } from './attachments.ts';
+import { findExpiredCallLogs, removeCallLogs, tightenCallLogs } from './plugin-calls.ts';
 
 export const RETENTION_KEYS = [
   'run_events',
@@ -18,6 +19,7 @@ export const RETENTION_KEYS = [
   'sync_runs',
   'sync_conflicts',
   'event_marks',
+  'plugin_call_files',
   'attachment_files',
   'attachment_rows',
 ] as const;
@@ -48,6 +50,7 @@ const empty = (): RetentionCounts => ({
   sync_runs: 0,
   sync_conflicts: 0,
   event_marks: 0,
+  plugin_call_files: 0,
   attachment_files: 0,
   attachment_rows: 0,
 });
@@ -97,6 +100,7 @@ export function createRetention(ctx: AppContext, options: RetentionOptions) {
       counts.sync_runs = ctx.repos.syncRuns.countExpired(cutoff(cfg.syncRunsDays));
       counts.sync_conflicts = ctx.repos.syncConflicts.countExpired(cutoff(cfg.syncRunsDays * 3));
     }
+    counts.plugin_call_files = findExpiredCallLogs(ctx, cfg.pluginCallsDays, now()).length;
     const orphans = findAttachmentOrphans(ctx, now());
     counts.attachment_files = orphans.files.length;
     counts.attachment_rows = orphans.rows.length;
@@ -201,6 +205,13 @@ export function createRetention(ctx: AppContext, options: RetentionOptions) {
           () => ctx.repos.syncConflicts.deleteExpired(conflictsBefore, batch),
           deadline,
         );
+      });
+      // After the runs: files of deleted runs go in the same pass.
+      await attempt('plugin_call_files', async () => {
+        deleted.plugin_call_files += removeCallLogs(
+          findExpiredCallLogs(ctx, cfg.pluginCallsDays, now()),
+        );
+        tightenCallLogs(ctx.config.dataDir);
       });
       if (cfg.orphanAttachments) {
         await attempt('attachments', async () => {

@@ -324,7 +324,7 @@ Das Basis-Image und das Caddy-Image sind per Digest gepinnt (Dependabot aktualis
 
 ## Aufbewahrung
 
-Der Server löscht von sich aus nichts, außer abgelaufene Sitzungen. Fristen sind Opt-in (in Tagen, `0` oder leer = aus); die Diagnose meldet `retention_missing`, solange keine Frist gesetzt ist und die Datenbank größer als 1 GiB ist oder `run_events` mehr als eine Million Zeilen hat.
+Der Server löscht von sich aus nur abgelaufene Sitzungen, abgelaufene Ereignis-Merker (Stripe 90 Tage, Webhook-Entwürfe 180 Tage) und die Protokolle unten mit Standardfrist. Alle anderen Fristen sind Opt-in (in Tagen, `0` oder leer = aus); die Diagnose meldet `retention_missing`, solange keine Frist gesetzt ist und die Datenbank größer als 1 GiB ist oder `run_events` mehr als eine Million Zeilen hat.
 
 | Variable | Wirkung |
 |---|---|
@@ -336,6 +336,7 @@ Der Server löscht von sich aus nichts, außer abgelaufene Sitzungen. Fristen si
 | `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` | `1`: Dateien in `<Daten>/attachments` ohne Datenbankzeile (älter als 24 Stunden) und Zeilen ohne Datei werden gelöscht. Ohne die Variable werden sie nur gezählt. Ein Hochladeweg für Anhänge existiert derzeit nicht (siehe [Anhänge](#anhänge)). |
 | `RUNLANE_RETENTION_NOTIFICATIONS_DAYS` | Zustellprotokoll der Benachrichtigungen (Standard 30, `0` = nie löschen): gesendete Einträge nach dieser Frist, fehlgeschlagene und aufgegebene nach der dreifachen Frist (90 Tage). Nicht abgeschlossene Einträge bleiben. Anders als bei den übrigen Tabellen ist diese Frist standardmäßig an, weil das Protokoll sonst unbegrenzt wächst. |
 | `RUNLANE_RETENTION_SYNC_RUNS_DAYS` | Abgleichprotokoll (Standard 30, `0` = nie löschen): abgeschlossene Abgleichläufe nach dieser Frist, gelöste Konflikte nach der dreifachen Frist (90 Tage). Offene Konflikte und laufende Läufe bleiben. Die Läufe enthalten nur Zähler und Codes, keine Inhalte; bei Standard 30 Tagen bleibt genug Verlauf für die Fehlersuche, ohne dass die Tabelle bei häufigen Abgleichen unbegrenzt wächst. |
+| `RUNLANE_RETENTION_PLUGIN_CALLS_DAYS` | Aufrufprotokolle der Plugins (`<Daten>/logs/plugin-calls/<Lauf>.jsonl`, Standard 30, `0` = nie nach Alter löschen). Sie enthalten Werkzeugeingaben wie Empfänger und Mailtexte, deshalb ist die Frist an. Protokolle gelöschter Läufe und Projekte werden immer entfernt. |
 | `RUNLANE_RETENTION_VACUUM` | `1`: nach großen Löschungen (ab 10 000 Zeilen) `VACUUM`. Das sperrt die Datenbank während der Dauer; Standard aus. |
 
 Ein Durchlauf läuft nach dem Start und dann alle 24 Stunden im Serverprozess, löscht in Batches zu 1000 Zeilen mit kurzer Pause und hört nach fünf Minuten auf (der Rest folgt im nächsten Durchlauf). Nach großen Löschungen wird die WAL-Datei gekürzt. Jeder Durchlauf mit Löschungen schreibt das Audit-Ereignis `retention.pruned` mit Zahlen je Tabelle. Fehler stehen als Fehlerobjekt im Log.

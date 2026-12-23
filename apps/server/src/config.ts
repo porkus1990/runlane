@@ -129,6 +129,8 @@ const envSchema = z.object({
   RUNLANE_RETENTION_NOTIFICATIONS_DAYS: optional(z.coerce.number().int().min(0).max(3650)),
   /** Days finished sync runs are kept; resolved sync conflicts three times as long; 0 = forever (SY-2). */
   RUNLANE_RETENTION_SYNC_RUNS_DAYS: optional(z.coerce.number().int().min(0).max(3650)),
+  /** Days the plugin call logs (tool inputs) are kept; 0 = forever. */
+  RUNLANE_RETENTION_PLUGIN_CALLS_DAYS: optional(z.coerce.number().int().min(0).max(3650)),
 });
 
 /** Parses a comma separated list of http(s) origins; null if any entry is not a bare origin. */
@@ -197,6 +199,8 @@ export interface Config {
     notificationsDays: number;
     /** Days finished sync runs are kept (resolved conflicts: three times as long); 0 = forever. */
     syncRunsDays: number;
+    /** Days the plugin call logs are kept; 0 = forever. */
+    pluginCallsDays: number;
     auditExportDir: string | null;
     orphanAttachments: boolean;
     vacuum: boolean;
@@ -352,6 +356,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
       runsDays: e.RUNLANE_RETENTION_RUNS_DAYS ?? 0,
       notificationsDays: e.RUNLANE_RETENTION_NOTIFICATIONS_DAYS ?? 30,
       syncRunsDays: e.RUNLANE_RETENTION_SYNC_RUNS_DAYS ?? 30,
+      pluginCallsDays: e.RUNLANE_RETENTION_PLUGIN_CALLS_DAYS ?? 30,
       auditExportDir: e.RUNLANE_AUDIT_EXPORT_BEFORE_DELETE_DIR
         ? resolve(ROOT, e.RUNLANE_AUDIT_EXPORT_BEFORE_DELETE_DIR)
         : null,

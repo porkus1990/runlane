@@ -36,7 +36,7 @@ Ein Abgleich ([Sync](sync/README.md)) richtet Datenflüsse nur ein, wenn der Bes
 
 ## Fristen
 
-Standardmäßig löscht Runlane nichts automatisch (Ausnahmen: Zustellprotokoll der Benachrichtigungen und Abgleichprotokoll, je 30 Tage). Fristen setzt der Betreiber über `RUNLANE_RETENTION_RUN_EVENTS_DAYS`, `RUNLANE_RETENTION_CARD_EVENTS_DAYS`, `RUNLANE_RETENTION_RUNS_DAYS`, `RUNLANE_AUDIT_RETENTION_DAYS` und `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` (siehe [Aufbewahrung](betrieb.md#aufbewahrung)). Worktrees auf Runnern altern nach `RUNLANE_WORKTREE_DAYS` (Standard 14). Sicherungen behalten die Daten bis zu ihrer eigenen Löschung.
+Standardmäßig löscht Runlane nichts automatisch (Ausnahmen: Zustellprotokoll der Benachrichtigungen, Abgleichprotokoll und Aufrufprotokolle der Plugins mit Werkzeugeingaben, je 30 Tage, sowie abgelaufene Ereignis-Merker). Fristen setzt der Betreiber über `RUNLANE_RETENTION_RUN_EVENTS_DAYS`, `RUNLANE_RETENTION_CARD_EVENTS_DAYS`, `RUNLANE_RETENTION_RUNS_DAYS`, `RUNLANE_AUDIT_RETENTION_DAYS` und `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` (siehe [Aufbewahrung](betrieb.md#aufbewahrung)). Worktrees auf Runnern altern nach `RUNLANE_WORKTREE_DAYS` (Standard 14). Sicherungen behalten die Daten bis zu ihrer eigenen Löschung.
 
 ## Löschwege
 

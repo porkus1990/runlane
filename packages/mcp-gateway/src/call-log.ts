@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Redactor, ToolEffect } from '@runlane/shared';
 
@@ -20,6 +20,8 @@ export type CallLog = (record: CallRecord) => void;
 export function fileCallLog(path: string | null, redactor: Redactor): CallLog {
   if (!path) return () => {};
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  // `mode` below only applies to a new file.
+  if (existsSync(path)) chmodSync(path, 0o600);
   return (record) => {
     appendFileSync(path, `${redactor.redact(JSON.stringify(record))}\n`, { mode: 0o600 });
   };
