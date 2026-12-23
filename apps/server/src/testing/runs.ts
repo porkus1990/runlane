@@ -54,8 +54,7 @@ export async function createRunHarness(env: Record<string, string> = {}) {
     columnOf: (cardId: string) =>
       columns.find((c) => c.id === app.ctx.repos.cards.get(cardId)!.column_id)!.name,
     runsOf: (cardId: string): Run[] => app.ctx.repos.runs.listByCard(cardId),
-    comments: (cardId: string) =>
-      app.ctx.repos.cardComments.listByCard(cardId).map((c) => c.body),
+    comments: (cardId: string) => app.ctx.repos.cardComments.listByCard(cardId).map((c) => c.body),
     events: (cardId: string) => app.ctx.repos.cardEvents.listByCard(cardId),
     /** Replaces the project defaults without the side effects of the API. */
     defaults(defaults: ProjectDefaults): void {
