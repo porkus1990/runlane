@@ -90,7 +90,7 @@ Enthält die Spalte Karten (auch archivierte) und fehlt `move_to`: 409 `board.co
 | `PATCH /api/cards/:id` | Kartenfelder, `archived` (nicht `column_id`) | `{ card }` |
 | `POST /api/cards/:id/move` | `column_id`, Position | `{ card }` |
 | `GET /api/cards/:id/comments` | | `{ comments }` (älteste zuerst) |
-| `POST /api/cards/:id/comments` | `body`, `kind?` (`comment`, `question`, `answer`, `plan`, `summary`) | 201 `{ comment }` |
+| `POST /api/cards/:id/comments` | `body`, `kind?` (nur `comment`, sonst 422 `board.comment_kind`; Fragen, Antworten, Pläne und Zusammenfassungen schreiben nur Läufe, Antworten gehen an `POST /api/runs/:id/input`) | 201 `{ comment }` |
 | `GET /api/cards/:id/events` | | `{ events }` (älteste zuerst) |
 
 Filter (kombinierbar): `column_id`, `role` (Status = Rolle der Spalte), `kind`, `priority`, `label` (mehrfach: alle

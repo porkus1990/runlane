@@ -22,7 +22,7 @@ import {
   toArchived,
   type CardListQuery,
 } from '../board/schemas.ts';
-import { parse } from '../errors.ts';
+import { AppError, parse } from '../errors.ts';
 
 type Id = { Params: { id: string } };
 
@@ -197,6 +197,14 @@ const cards: FastifyPluginAsync = async (app) => {
 
   app.post<Id>('/api/cards/:id/comments', async (request, reply) => {
     const input = parse(commentCreateSchema, request.body);
+    // Questions, answers, plans and summaries are written by runs; from outside they would pass
+    // as part of an agent's dialogue. The contract keeps the field (v1 removes nothing).
+    if (input.kind !== 'comment')
+      throw new AppError(
+        422,
+        'board.comment_kind',
+        'Hier sind nur normale Kommentare möglich. Antworten auf Rückfragen gehen an den Lauf.',
+      );
     const comment = addComment(ctx, request.params.id, input, actorOf(request));
     return reply.status(201).send({ comment });
   });

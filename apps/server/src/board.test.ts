@@ -266,11 +266,21 @@ describe('cards', () => {
     const { columns } = await createProject();
     const card = await createCard('demo', columns[0].id, 'a');
     await call('POST', `/api/cards/${card.id}/comments`, { body: 'eins' });
-    await call('POST', '/api/cards/DEMO-1/comments', { body: 'zwei', kind: 'question' });
+    await call('POST', '/api/cards/DEMO-1/comments', { body: 'zwei' });
     const comments = (await call('GET', `/api/cards/${card.id}/comments`)).body.comments;
     expect(comments.map((c: { body: string }) => c.body)).toEqual(['eins', 'zwei']);
     expect(comments[0].author).toMatch(/^user:/);
     expect(events.at(-1)).toMatchObject({ type: 'card.commented', data: { card_id: card.id } });
+  });
+
+  test('only accept plain comments from outside', async () => {
+    const { columns } = await createProject();
+    const card = await createCard('demo', columns[0].id, 'a');
+    for (const kind of ['answer', 'question', 'plan', 'summary']) {
+      const response = await call('POST', `/api/cards/${card.id}/comments`, { body: 'x', kind });
+      expect(response.status, kind).toBe(422);
+    }
+    expect((await call('GET', `/api/cards/${card.id}/comments`)).body.comments).toEqual([]);
   });
 
   test('are filtered', async () => {
