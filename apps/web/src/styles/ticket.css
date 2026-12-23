@@ -507,6 +507,7 @@ body:has(.tk-drawer[open]) {
   flex: none;
 }
 .rl .tk-editor .tk-compose .options {
+  gap: 8px;
   flex-wrap: wrap;
   margin: 4px 0;
 }
