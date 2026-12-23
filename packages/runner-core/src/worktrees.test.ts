@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -7,7 +8,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { commitFile, createSandbox, git, testCard, testProject, testRepo } from './testing/git.ts';
 import type { Sandbox } from './testing/git.ts';
 import { authEnv, branchName, Worktrees, type PrepareInput } from './worktrees.ts';
@@ -52,6 +53,28 @@ describe('worktrees', () => {
     expect(ws.workdir).toBe(join(box.root, 'data', 'worktrees', 'DEMO-1-1'));
     expect(readFileSync(join(ws.workdir, 'README.md'), 'utf8')).toBe('Demo\n');
     expect(git(ws.workdir, 'branch', '--show-current')).toBe(ws.branch);
+  });
+
+  test('an agent can commit without a git identity, and an own identity wins', async () => {
+    const home = join(box.root, 'home');
+    mkdirSync(home);
+    vi.stubEnv('HOME', home);
+    vi.stubEnv('XDG_CONFIG_HOME', home);
+    // Without the identity the test helper passes to git.
+    const read = (cwd: string, key: string) =>
+      execFileSync('git', ['config', key], { cwd, encoding: 'utf8' }).trim();
+    try {
+      const ws = await trees.prepare(input());
+      expect(read(ws.workdir, 'user.email')).toBe('runlane@localhost');
+      expect(read(ws.workdir, 'user.name')).toBe('Runlane');
+      trees.release(ws.workdir);
+      writeFileSync(join(home, '.gitconfig'), '[user]\n\tname = Ada\n\temail = ada@example.org\n');
+      const next = await trees.prepare(input({ attempt: 2 }));
+      expect(read(next.workdir, 'user.email')).toBe('ada@example.org');
+      expect(read(next.workdir, 'user.name')).toBe('Ada');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('an agent cannot push from the worktree', async () => {

@@ -141,7 +141,13 @@ export function TaskProperties({
         <Property
           label={t('agent.model')}
           icon="Sparkles"
-          value={<span>{!model || model === 'auto' ? t('drawer.auto') : model}</span>}
+          value={
+            <span>
+              {!model || model === 'auto'
+                ? [t('drawer.auto'), runs?.cost?.model_selection?.model].filter(Boolean).join(' · ')
+                : model}
+            </span>
+          }
         >
           {!locked && (
             <ModelSelect

@@ -155,6 +155,7 @@ function workRules({ repo, project, newProject }: PromptInput): string {
     '- Kleine, nachvollziehbare Commits.',
     test ? `- Führe die Tests aus: \`${test}\`` : '- Führe die vorhandenen Tests aus.',
     `- Nicht pushen, keinen PR öffnen, nie auf \`${repo.default_branch}\` arbeiten: Das übernimmt Runlane.`,
+    '- Deine Zusammenfassung wird der Text des Pull Requests. Erwähne darin weder Commits noch Push, Branch oder Git-Einstellungen.',
     '- Keine Geheimnisse in Code, Commits oder Ausgaben.',
   ].join('\n');
 }

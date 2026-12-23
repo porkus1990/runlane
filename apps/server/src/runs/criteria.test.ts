@@ -52,7 +52,9 @@ test('open and unanswered criteria are said clearly and never ticked', async () 
 test('a suggestion is shown at the card and saved nowhere else', async () => {
   const host = h.host();
   const card = await h.card({ agent_config: { executor: 'fake' } });
-  const url = `/api/cards/${card.id}/criteria/suggest`;
+  // The web app names the card by its reference, not by its id.
+  const { ref } = (await h.api('GET', `/api/cards/${card.id}`)).card;
+  const url = `/api/cards/${ref}/criteria/suggest`;
   const created = await h.api('POST', url, {}, 201);
   await h.api('POST', url, {}, 409);
   const assigned = (await h.service.claim(host))!;

@@ -193,8 +193,8 @@ export function RunFooter({
         <span className="tk-cap" role="status">
           {capacity && (
             <>
-              <i className={capacity.status} />
-              {t('card:drawer.' + capacity.status)}
+              <i className={latest?.status === 'running' ? 'online' : capacity.status} />
+              {t('card:drawer.' + (latest?.status === 'running' ? 'working' : capacity.status))}
             </>
           )}
         </span>

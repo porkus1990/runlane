@@ -4,6 +4,9 @@
 
 ## Unveröffentlicht
 
+- Nach drei echten Durchläufen (Issue, Agent, Pull Request, Merge) behoben: „Kriterien vorschlagen“ endete mit einem Serverfehler; der Karten-Link im Pull Request zeigt jetzt auf die öffentliche Adresse (`RUNLANE_PUBLIC_URL`); Agenten können auch auf Rechnern ohne Git-Identität committen. Runner aktualisieren.
+- Pull Requests aus GitHub-Issues schließen ihr Issue beim Merge (`Closes #…` statt `Refs #…`).
+- Projekteinstellungen: nur noch ein Feld für das Tagesbudget. Die Prüfseite zeigt das Testergebnis in einer Zeile, die Ausgabe ist aufklappbar.
 - Behoben: Karten im Übungsmodus öffnen sich wieder, Antwort-Knöpfe bei Rückfragen sind lesbar, und das Startpaket ist wieder klein
 - Dunkles Farbschema mit Umschalter „System / Hell / Dunkel“ (Einstellungen → Darstellung und Sprache, je Browser gespeichert, Standard System). Kartennummern und andere kleine graue Texte sind kontrastreicher.
 - Der Server beendet sich auch dann zügig, wenn ein Browser eine Verbindung auf Vorrat offen hält

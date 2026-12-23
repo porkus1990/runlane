@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
+import { MarkdownView } from '../MarkdownEditor.tsx';
 import { runNotes } from './run-notes.ts';
 
 /** Warnings that must be seen on every tab. */
@@ -119,7 +120,7 @@ export function RunResults({
                 <b className={f.severity}>{t('notes.severity.' + f.severity)}</b>{' '}
                 <span>{f.title}</span>
                 <code>{f.file + (f.line ? ':' + f.line : '')}</code>
-                <p>{f.detail}</p>
+                <MarkdownView text={f.detail} />
               </li>
             ))}
           </ul>

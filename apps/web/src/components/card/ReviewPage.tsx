@@ -175,7 +175,7 @@ export function ReviewPage({
       : executor
         ? t('card:agent.names.' + executor, { defaultValue: executor })
         : 'GitHub';
-  const lines = (result?.tests?.output?.trim() || '').split('\n').filter(Boolean);
+  const output = result?.tests?.output?.trim();
   const checks = [
     ...(!result?.tests || data.checks !== 'success'
       ? [
@@ -186,10 +186,12 @@ export function ReviewPage({
         ]
       : []),
     ...(result?.tests
-      ? (lines.length ? lines.slice(0, 8) : [result.tests.command]).map((label) => ({
-          label,
-          ok: !!result.tests?.passed,
-        }))
+      ? [
+          {
+            label: t(result.tests.passed ? 'testsPassed' : 'testsFailed'),
+            ok: result.tests.passed,
+          },
+        ]
       : []),
     ...openPoints.map((label) => ({ label, ok: false })),
   ];
@@ -308,6 +310,13 @@ export function ReviewPage({
               <span>{label}</span>
             </div>
           ))}
+          {output && (
+            <details className="test-output">
+              <summary>{t('testOutput')}</summary>
+              {result?.tests?.command && <code>{result.tests.command}</code>}
+              <pre>{output}</pre>
+            </details>
+          )}
           {data.browserCheck &&
             (data.browserCheck.status === 'passed' ? (
               <details>

@@ -1,6 +1,5 @@
 {
   "strictToggle": "Require an enforceable cost ceiling for new runs",
-  "projectLimit": "Project daily budget (USD)",
   "estimate": "Estimated run cost",
   "ceiling": "Enforceable ceiling for the next attempt",
   "reserved": "Open project reservations",

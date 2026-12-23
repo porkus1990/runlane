@@ -392,6 +392,7 @@ export class RunClaims {
         ...(ctx.repos.jobs.findByRun(run.id)?.payload.merge_base ? { merge_base: true } : {}),
         repo,
         prompt: assignmentPrompt,
+        public_url: ctx.config.publicUrl,
         mcp_config: {
           // Read and removed by the runner (`runner-core/src/mcp.ts`).
           ...(restrict ? { [RESTRICT_KEY]: restrict, [LEGACY_RESTRICT_KEY]: restrict } : {}),

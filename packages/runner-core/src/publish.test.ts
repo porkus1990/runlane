@@ -54,6 +54,7 @@ function publish(
   outcome: RunOutcome = success,
   secrets: Record<string, string> = { WERKBANK_GIT_TOKEN: 'git-secret-token' },
   repositoryToken?: Parameters<ReturnType<typeof createPublishStep>>[0]['repositoryToken'],
+  publicUrl?: string,
 ) {
   const step = createPublishStep({
     serverUrl: 'http://localhost:4317/',
@@ -67,6 +68,7 @@ function publish(
       project,
       repo,
       prompt: '',
+      ...(publicUrl ? { public_url: publicUrl } : {}),
       mcp_config: null,
       secrets,
       limits: { max_runtime_min: 1, max_cost_usd: null },
@@ -106,6 +108,16 @@ describe('publish', () => {
     expect(provider.pulls[0]?.body).toContain('Closes DEMO-1');
     expect(provider.pulls[0]?.body).toContain('http://localhost:4317/projects/demo/DEMO-1');
     expect(JSON.stringify([events, outcome])).not.toContain('git-secret-token');
+  });
+
+  test('links the public address of the server, not the one the runner connects to', async () => {
+    const repo = githubRepo();
+    const workspace = await prepare(repo);
+    writeFileSync(join(workspace.workdir, 'x.txt'), '1');
+    const url = 'https://runlane.example.org';
+    await publish(workspace, repo, testProject, success, undefined, undefined, url);
+    expect(provider.pulls[0]?.body).toContain(`Karte: ${url}/projects/demo/DEMO-1`);
+    expect(provider.pulls[0]?.body).not.toContain('localhost');
   });
 
   test('a second attempt updates the same pull request', async () => {

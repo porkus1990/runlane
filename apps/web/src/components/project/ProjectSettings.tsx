@@ -34,11 +34,6 @@ function Commands({ project }: { project: Project }) {
   const [profile, setProfile] = useState(executionProfileOf(project.defaults));
   const [strict, setStrict] = useState(project.defaults.strict_budget === true);
   const [dataClass, setDataClass] = useState(project.defaults.model_data_class ?? 'standard');
-  const [daily, setDaily] = useState(
-    project.defaults.daily_budget_micros === undefined
-      ? ''
-      : String(project.defaults.daily_budget_micros / USD_MICROS),
-  );
   const [setup, setSetup] = useState(project.defaults.setup_command ?? '');
   const [test, setTest] = useState(project.defaults.test_command ?? '');
   const [tools, setTools] = useState((project.defaults.required_tools ?? []).join(', '));
@@ -51,7 +46,6 @@ function Commands({ project }: { project: Project }) {
         setup_command: _setup,
         test_command: _test,
         required_tools: _tools,
-        daily_budget_micros: _daily,
         ...rest
       } = project.defaults;
       const required = [...new Set(tools.split(/[\s,]+/).filter(Boolean))];
@@ -66,7 +60,6 @@ function Commands({ project }: { project: Project }) {
         model_data_class: dataClass,
         execution_profile: untrusted ? 'isolated' : profile,
         untrusted_code: untrusted,
-        ...(daily !== '' ? { daily_budget_micros: usdMicros(Number(daily)) } : {}),
         ...(setup.trim() ? { setup_command: setup.trim() } : {}),
         ...(test.trim() ? { test_command: test.trim() } : {}),
         ...(required.length ? { required_tools: required } : {}),
@@ -194,14 +187,6 @@ function Commands({ project }: { project: Project }) {
         />
         {t('costs:strictToggle')}
       </label>
-      <Field
-        label={t('costs:projectLimit')}
-        type="number"
-        step="0.000001"
-        min={0}
-        value={daily}
-        onChange={(e) => setDaily(e.target.value)}
-      />
       <Button type="submit" variant="secondary" disabled={save.isPending || profile === null}>
         {t('saveCommands')}
       </Button>
@@ -219,6 +204,14 @@ function Commands({ project }: { project: Project }) {
   );
 }
 
+/** The daily budget is stored twice (running total and reservations); the lower one binds. */
+function dailyBudget({ daily_budget_usd: usd, daily_budget_micros: micros }: Project['defaults']) {
+  const set = [usd, micros === undefined ? undefined : micros / USD_MICROS].filter(
+    (value) => value !== undefined,
+  );
+  return set.length ? String(Math.min(...set)) : '';
+}
+
 const LIMIT_KEYS = ['daily_budget_usd', 'max_cost_usd', 'max_turns', 'max_tokens'] as const;
 
 function Budget({ project }: { project: Project }) {
@@ -226,7 +219,7 @@ function Budget({ project }: { project: Project }) {
   const client = useQueryClient();
   const initial = (key: (typeof LIMIT_KEYS)[number]) => project.defaults[key]?.toString() ?? '';
   const [values, setValues] = useState({
-    daily_budget_usd: initial('daily_budget_usd'),
+    daily_budget_usd: dailyBudget(project.defaults),
     max_cost_usd: initial('max_cost_usd'),
     max_turns: initial('max_turns'),
     max_tokens: initial('max_tokens'),
@@ -238,9 +231,12 @@ function Budget({ project }: { project: Project }) {
         delete rest[key];
         if (values[key].trim() !== '') rest[key] = Number(values[key]);
       }
+      delete rest.daily_budget_micros;
+      if (rest.daily_budget_usd !== undefined)
+        rest.daily_budget_micros = usdMicros(Number(rest.daily_budget_usd));
       return api(`/projects/${project.id}`, { method: 'PATCH', body: { defaults: rest } });
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ['board'] }),
+    onSuccess: () => refreshRepositories(client),
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();

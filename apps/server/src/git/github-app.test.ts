@@ -228,7 +228,7 @@ test('allowed issue through an actual runner, scoped publish, CI and owner feedb
   const run = app.ctx.repos.runs.listByCard(card.id)[0]!;
   expect(run.status).toBe('succeeded');
   expect(git(box.remote, 'show', `${run.branch}:feature.txt`)).toBe('Pilot');
-  expect(open?.body).toContain('Refs #2');
+  expect(open?.body).toContain('Closes #2');
   expect(mint).toContainEqual({
     repository_ids: [11],
     permissions: { metadata: 'read', contents: 'write' },

@@ -14,6 +14,7 @@
     "extras": "Weitere Optionen",
     "costs": "Laufkosten und Modellwahl",
     "online": "Runner online",
+    "working": "Agent arbeitet an dieser Aufgabe",
     "busy": "Runner ausgelastet",
     "offline": "Runner offline",
     "title": "Titel bearbeiten",

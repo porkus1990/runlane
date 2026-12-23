@@ -27,7 +27,7 @@ import { restrictionOf } from './mcp.ts';
 import { trimTrailingSlashes } from './trim-slashes.ts';
 
 export interface PublishOptions {
-  /** Address of the web app, for the link to the card in the pull request. */
+  /** Address for the link to the card if the server does not name its public one. */
   serverUrl?: string;
   /** Tests pass a fake provider. */
   providerFor?: (repo: ProjectRepo, token: string, baseUrl?: string) => GitProvider;
@@ -146,8 +146,9 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         log(`Lokales Ergebnis:\n${await mirror(['diff', '--stat', `${base}...${head}`])}`);
         return { ...outcome, result };
       }
-      const link = options.serverUrl
-        ? `${trimTrailingSlashes(options.serverUrl)}/projects/${project.slug}/${ref}`
+      const address = assignment.public_url ?? options.serverUrl;
+      const link = address
+        ? `${trimTrailingSlashes(address)}/projects/${project.slug}/${ref}`
         : null;
       const reader = providerFor(
         repo,
@@ -267,7 +268,7 @@ function prBody(ref: string, result: RunResult, link: string | null, linkedIssue
     parts.push(['Offene Punkte:', ...result.open_points.map((p) => `- ${p}`)].join('\n'));
   }
   parts.push(`Closes ${ref}`);
-  if (linkedIssue && Number.isSafeInteger(linkedIssue)) parts.push(`Refs #${linkedIssue}`);
+  if (linkedIssue && Number.isSafeInteger(linkedIssue)) parts.push(`Closes #${linkedIssue}`);
   if (link) parts.push(`Karte: ${link}`);
   return parts.join('\n\n');
 }

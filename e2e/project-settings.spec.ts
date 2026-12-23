@@ -27,6 +27,18 @@ test('link a repository and set the test command', async ({ page }) => {
   await expect(dialog.getByText('Gespeichert.')).toBeVisible();
   await page.screenshot({ path: 'test-results/project-settings.png' });
 
+  // One field for the daily budget; both stored limits follow it.
+  await expect(dialog.getByLabel(/Tagesbudget/)).toHaveCount(1);
+  const defaults = async () =>
+    (await (await page.request.get('/api/projects/einstellen')).json()).project.defaults;
+  await dialog.getByLabel(/Tagesbudget/).fill('2.5');
+  await dialog.getByRole('button', { name: 'Budget speichern' }).click();
+  await expect.poll(defaults).toMatchObject({
+    test_command: 'pnpm test',
+    daily_budget_usd: 2.5,
+    daily_budget_micros: 2_500_000,
+  });
+
   await page.reload();
   await page.getByRole('button', { name: 'Projektoptionen' }).click();
   await page.getByRole('button', { name: 'Einstellungen', exact: true }).last().click();

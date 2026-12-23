@@ -89,6 +89,8 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
     merge_base: z.boolean().optional(),
     repo: projectRepoSchema.nullable(),
     prompt: z.string(),
+    /** Address of the web app for people; the runner may reach the server under another one. */
+    public_url: z.url().optional(),
     mcp_config: jsonRecordSchema.nullable(),
     /** Environment variables with the secrets this run needs, nothing else. */
     secrets: z.record(z.string(), z.string()),

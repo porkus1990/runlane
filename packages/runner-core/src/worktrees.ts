@@ -37,6 +37,11 @@ const MERGE_CONFIG = [
   'core.fsmonitor=false',
 ];
 
+const IDENTITY = [
+  ['user.name', 'Runlane'],
+  ['user.email', 'runlane@localhost'],
+] as const;
+
 export interface Workspace {
   workdir: string;
   branch: string;
@@ -187,6 +192,7 @@ export class Worktrees {
       this.#unlock(workdir);
       throw error;
     }
+    await this.#identify(workdir);
     const branch = repo.default_branch;
     this.#inUse.add(workdir);
     return {
@@ -505,6 +511,7 @@ export class Worktrees {
     }
     await this.#git(mirror, ['remote', 'set-url', 'origin', remoteUrl]);
     await this.#git(mirror, ['config', 'remote.origin.pushurl', 'disabled://runlane']);
+    await this.#identify(mirror);
     await fetchIntoMirror(mirror, remoteUrl, auth, signal);
     // The age of an unused mirror counts from here (HL-9).
     const now = new Date();
@@ -588,6 +595,27 @@ export class Worktrees {
     }
     this.#inUse.add(workdir);
     return { workdir, branch, mirror, remoteUrl, defaultBranch: repo.default_branch };
+  }
+
+  /**
+   * Lets the agent commit on a machine without a git identity. An identity of the machine always
+   * wins, also one that is set up later.
+   */
+  async #identify(repository: string): Promise<void> {
+    const env = agentEnv(process.env);
+    for (const [key, value] of IDENTITY) {
+      const own = await Promise.all(
+        ['--global', '--system'].map((scope) =>
+          exec('git', ['config', scope, '--includes', '--get', key], { cwd: repository, env }),
+        ),
+      );
+      const found = own.some((result) => result.code === 0 && result.stdout.trim());
+      // `--unset-all` fails if there is nothing to remove, which is fine.
+      await exec('git', ['config', '--local', ...(found ? ['--unset-all', key] : [key, value])], {
+        cwd: repository,
+        env,
+      });
+    }
   }
 
   #lock(workdir: string, runId: string | undefined): void {

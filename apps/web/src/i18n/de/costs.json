@@ -1,6 +1,5 @@
 {
   "strictToggle": "Für neue Läufe eine verbindliche Kostenobergrenze verlangen",
-  "projectLimit": "Projekt-Tagesbudget (USD)",
   "estimate": "Geschätzter Laufpreis",
   "ceiling": "Verbindliches Maximum für den nächsten Versuch",
   "reserved": "Offene Reservierungen im Projekt",

@@ -30,7 +30,7 @@ test('review findings, criteria, red checks, lost connection and suggestions', a
             file: 'src/export.ts',
             line: 12,
             title: 'Datei bleibt offen',
-            detail: 'Der Stream wird nie geschlossen.',
+            detail: 'Der Stream `out` wird nie geschlossen.',
           },
         ],
       },
@@ -68,6 +68,7 @@ test('review findings, criteria, red checks, lost connection and suggestions', a
   await expect(dialog.getByText('Verbindung verloren, Lauf wartet')).toBeVisible();
   await expect(dialog.getByText('Datei bleibt offen')).toBeVisible();
   await expect(dialog.getByText('src/export.ts:12')).toBeVisible();
+  await expect(dialog.locator('.tk-results code', { hasText: /^out$/ })).toBeVisible();
   await expect(dialog.getByText('Nicht erfüllt')).toBeVisible();
   await expect(dialog.getByText('Fehler 500')).toBeVisible();
   await dialog.getByRole('button', { name: 'Kriterien vorschlagen' }).click();
@@ -81,6 +82,17 @@ test('review findings, criteria, red checks, lost connection and suggestions', a
     })
     .toBe('- [ ] Export enthält die Kopfzeile');
   await expect(dialog.getByRole('button', { name: 'Vorschlag übernehmen' })).toHaveCount(0);
+  // Changing a setting below "more options" keeps the card open.
+  await dialog.getByText('Weitere Optionen').click();
+  await dialog.getByText('Agent-Einstellungen').click();
+  await dialog.getByLabel('Freigabestufe').selectOption({ index: 1 });
+  await expect
+    .poll(async () => {
+      const detail = await (await page.request.get('/api/cards/' + card.ref)).json();
+      return Object.keys(detail.card.agent_config).length;
+    })
+    .toBeGreaterThan(0);
+  await expect(dialog.getByLabel('Freigabestufe')).toBeVisible();
   // A refetch may still be on its way when the test ends.
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

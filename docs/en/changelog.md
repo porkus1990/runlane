@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Fixed after three real runs (issue, agent, pull request, merge): “Suggest criteria” ended in a server error; the card link in the pull request now uses the public address (`RUNLANE_PUBLIC_URL`); agents can commit on machines without a git identity. Update the runner.
+- Pull requests from GitHub issues close their issue on merge (`Closes #…` instead of `Refs #…`).
+- Project settings: only one field for the daily budget. The review page shows the test result in one line with expandable output.
 - Fixed: cards in practice mode open again, answer buttons of questions are readable, and the start package is small again
 - Dark theme with a “System / Light / Dark” switch (Settings → Appearance and language, stored per browser, default System). Card numbers and other small grey text have more contrast.
 - The server also shuts down promptly while a browser keeps a spare connection open
