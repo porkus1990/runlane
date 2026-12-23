@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- “Needs you” is no longer cut off in the narrow sidebar next to a two-digit counter.
 - Help: explains automatic rework, the review with findings, suggested criteria and a lost runner connection.
 - Project settings: the owner can now release plugin tools and connections in the interface.
 - Script `scripts/migrate-compose-override.mjs` moves your own `docker-compose.override.yml` to the new service name (dry run by default).

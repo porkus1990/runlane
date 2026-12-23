@@ -178,3 +178,10 @@
   gap: 8px;
   margin: 6px 0 0;
 }
+/* Narrow sidebar: leave room for the longest label next to a two-digit counter. */
+@media (min-width: 1001px) and (max-width: 1250px) {
+  .rl aside .nav {
+    gap: 8px;
+    padding: 0 6px;
+  }
+}

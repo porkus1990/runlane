@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- „Braucht dich“ wird auch in der schmalen Seitenleiste mit zweistelligem Zähler nicht mehr abgeschnitten.
 - Hilfe: automatische Nacharbeit, Prüfung mit Befunden, Kriterien-Vorschläge und Verbindungsverlust erklärt.
 - Projekteinstellungen: Der Besitzer gibt Plugin-Werkzeuge und Verbindungen jetzt auch in der Oberfläche frei.
 - Skript `scripts/migrate-compose-override.mjs` stellt eine eigene `docker-compose.override.yml` auf den neuen Dienstnamen um (Probelauf als Standard).

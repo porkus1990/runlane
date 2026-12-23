@@ -9,7 +9,19 @@ async function expectWholeLabel(page: Page, label: string, width: number) {
   const menu = page.locator(width > 1000 ? 'aside nav' : '.dock');
   const entry = menu.getByText(label, { exact: true });
   await expect(entry).toBeVisible();
-  expect(await entry.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  // A two-digit counter takes the most room next to the label.
+  if (width > 1000)
+    await menu.locator('a[href="/inbox"]').evaluate((link) => {
+      const badge = link.querySelector('.num') ?? link.appendChild(document.createElement('b'));
+      badge.className = 'num';
+      badge.textContent = '88';
+    });
+  // Polled: the sidebar animates its width when the viewport crosses a breakpoint.
+  await expect
+    .poll(() => entry.evaluate((el) => el.scrollWidth - el.clientWidth), {
+      message: `${label} at ${width}px`,
+    })
+    .toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
     width,
   );
