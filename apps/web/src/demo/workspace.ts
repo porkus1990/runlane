@@ -124,6 +124,12 @@ function createCard(
     missingRunner: blocked,
     kind: 'code',
     priority: 'mittel',
+    column_id: 'backlog',
+    labels: [] as string[],
+    depends_on: [] as string[],
+    schedule: null,
+    due_at: null,
+    archived: false,
     agent_config: blocked ? {} : { runner_selector: { runner_id: runner.id } },
     acceptance: blocked
       ? 'Zeige bei einer leeren Suche einen Hinweis und einen Link zum Zurücksetzen der Filter.'
@@ -160,7 +166,10 @@ export function createPracticeWorkspace(now = Date.now()) {
   const cards = templates.map(([ref, p, title, hint, stage]) =>
     createCard(ref, String(p), title, hint, stage, ago(960)),
   );
-  const comments = new Map<string, { id: string; kind: string; body: string }[]>();
+  const comments = new Map<string, ReturnType<typeof comment>[]>();
+  function comment(id: string, kind: string, author: string, body: string) {
+    return { id, kind, author, body, created_at: ago(0) };
+  }
   const runs: Run[] = [];
   const automation = {
     paused: false,
@@ -192,7 +201,7 @@ export function createPracticeWorkspace(now = Date.now()) {
       });
     } else if (card.status === 'needs_input') {
       addRun(card, 'needs_input', 'question');
-      comments.set(card.id, [{ id: 'question', kind: 'question', body: card.body }]);
+      comments.set(card.id, [comment('question', 'question', 'system', card.body)]);
     } else if (card.role === 'review') {
       addRun(card, 'succeeded', 'review').result = {
         revision: review.sha,
@@ -275,7 +284,7 @@ export function createPracticeWorkspace(now = Date.now()) {
             plugins: google.map((plugin_id) => ({
               plugin_id,
               enabled: connections.has(plugin_id),
-              description: { connections: [{ type: 'google', scopes: [plugin_id] }] },
+              description: { ui: [], connections: [{ type: 'google', scopes: [plugin_id] }] },
             })),
           };
         case 'import/repos':
@@ -303,7 +312,7 @@ export function createPracticeWorkspace(now = Date.now()) {
           permissions: OWNER,
           project,
           cards: cards.filter((c) => c.project_id === project.id),
-          columns: [{ id: 'backlog', role: 'backlog' }],
+          columns: [{ id: 'backlog', name: 'Backlog', role: 'backlog' }],
           repos: repos.get(project.id),
         };
       if (group === 'cards' && item) {
@@ -321,6 +330,8 @@ export function createPracticeWorkspace(now = Date.now()) {
             pr: item.id === 'RAD-42' ? { url: review.url, number: 42, state: 'open' } : null,
           },
           comments: comments.get(item.id) ?? [],
+          dependencies: [],
+          dependents: [],
           events:
             item.id === 'STU-18'
               ? [
@@ -480,7 +491,7 @@ export function createPracticeWorkspace(now = Date.now()) {
         data.text.trim()
       ) {
         run.status = 'succeeded';
-        comments.get(card.id)?.push({ id: 'answer', kind: 'answer', body: data.text });
+        comments.get(card.id)?.push(comment('answer', 'answer', 'user:practice', data.text));
         resume(card, 'preparing');
         return { run };
       }
@@ -490,7 +501,7 @@ export function createPracticeWorkspace(now = Date.now()) {
         typeof data.feedback === 'string' &&
         data.feedback.trim()
       ) {
-        comments.set(card.id, [{ id: 'rework', kind: 'comment', body: data.feedback }]);
+        comments.set(card.id, [comment('rework', 'comment', 'user:practice', data.feedback)]);
         return { run: resume(card, 'queued') };
       }
     }

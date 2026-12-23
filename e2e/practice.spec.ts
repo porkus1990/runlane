@@ -53,6 +53,30 @@ test('mobile search clicks reach the field and the selected task', async ({ page
   await expect(page.getByRole('button', { name: 'Ergebnis abnehmen' })).toBeVisible();
 });
 
+test('every sample card opens and a question can be answered', async ({ page }) => {
+  await page.goto('/practice/');
+  await expect(page.getByText('Leere Suche erklären', { exact: true })).toBeVisible();
+  const links = await page
+    .locator('main a[href*="/practice/tasks/"], main a[href*="/practice/runs/"]')
+    .evaluateAll((all) => [...new Set(all.map((a) => a.getAttribute('href')!))]);
+  expect(links.length).toBeGreaterThan(3);
+  for (const link of links) {
+    await page.goto(link);
+    await expect(
+      page.getByRole('heading', { name: /^(Auftragsdetails|Prüfbericht)$/ }),
+    ).toBeVisible();
+    await expect(page.getByText('Unbekannter Fehler')).toHaveCount(0);
+  }
+  await page.goto('/practice/tasks/studio/STU-18');
+  // The answers are buttons with readable labels, not squeezed like the send button.
+  const answer = page.getByRole('button', { name: 'Ja, beibehalten' });
+  expect((await answer.boundingBox())!.height).toBeLessThan(60);
+  await answer.click();
+  await page.getByRole('button', { name: 'Senden' }).click();
+  await expect(page.getByRole('button', { name: 'Ja, beibehalten' })).toHaveCount(0);
+  await expect(page.getByText('Unbekannter Fehler')).toHaveCount(0);
+});
+
 test.describe('overview resource hints', () => {
   test.use({ storageState: signedIn });
   test('only the signed-in overview preloads API reads and the browser shares them', async ({

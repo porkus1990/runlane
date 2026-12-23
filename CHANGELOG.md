@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Behoben: Karten im Übungsmodus öffnen sich wieder, Antwort-Knöpfe bei Rückfragen sind lesbar, und das Startpaket ist wieder klein
 - Dunkles Farbschema mit Umschalter „System / Hell / Dunkel“ (Einstellungen → Darstellung und Sprache, je Browser gespeichert, Standard System). Kartennummern und andere kleine graue Texte sind kontrastreicher.
 - Der Server beendet sich auch dann zügig, wenn ein Browser eine Verbindung auf Vorrat offen hält
 - „Braucht dich“ wird auch in der schmalen Seitenleiste mit zweistelligem Zähler nicht mehr abgeschnitten.

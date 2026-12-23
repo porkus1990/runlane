@@ -499,12 +499,16 @@ body:has(.tk-drawer[open]) {
   outline: none;
   font-size: 13.5px;
 }
-.rl .tk-editor .tk-compose button.btn {
+.rl .tk-editor .tk-compose > button.btn {
   border-radius: 7px;
   width: 32px;
   min-height: 32px;
   padding: 0;
   flex: none;
+}
+.rl .tk-editor .tk-compose .options {
+  flex-wrap: wrap;
+  margin: 4px 0;
 }
 .rl .tk-editor .tk-compose button:disabled {
   color: var(--muted);

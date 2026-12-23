@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Fixed: cards in practice mode open again, answer buttons of questions are readable, and the start package is small again
 - Dark theme with a “System / Light / Dark” switch (Settings → Appearance and language, stored per browser, default System). Card numbers and other small grey text have more contrast.
 - The server also shuts down promptly while a browser keeps a spare connection open
 - “Needs you” is no longer cut off in the narrow sidebar next to a two-digit counter.
