@@ -8,6 +8,7 @@
 - In projects with other members, plugin tools that use a connection need the owner's release (`PUT /api/projects/:id/plugin-grants`). Without it they are blocked there ([note](upgrade.md#plugin-release-per-project)).
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.
 - Overview: cards that only wait are listed apart from "needs you"; the API reports per project whether cards may be created.
+- Overview and diagnostics report a sync source without success for at least two intervals and one hour (name, last success, reason, link).
 - “Needs you” (formerly Inbox) lists only questions, approvals, failures, blocked starts and finished reviews. Waiting cards sit collapsed below and are not counted.
 - Runners remove the worktrees of done cards after a day (open changes are saved to the branch first) and maintain mirrors weekly with `git gc`. Update runners.
 - Plan tasks can be given to real agents: without the strict budget with a soft, not guaranteed cost limit from the estimate. Runs that only report tokens get estimated costs (`usage.cost_estimated`).

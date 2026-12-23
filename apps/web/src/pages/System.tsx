@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Button } from '../components/Button.tsx';
 import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
+import { StaleSync } from '../components/sync/StaleSync.tsx';
 import { api, errorText } from '../lib/api.ts';
 import { diagnosticsQuery } from '../system/api.ts';
 import { Update } from '../system/Update.tsx';
@@ -56,6 +57,7 @@ export default function System() {
         </p>
       )}
       {snapshot.isPending && <p role="status">{t('common:loading')}</p>}
+      <StaleSync />
       <div className="system-grid">
         {data && (
           <Panel>

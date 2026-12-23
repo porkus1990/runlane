@@ -335,5 +335,21 @@
     "openOriginal": "Open original",
     "newTab": "(opens in a new tab)",
     "conflict": "Conflict"
+  },
+  "stale": {
+    "title": "Sync has stopped",
+    "lastSuccess": "Last success: {{date}}.",
+    "neverSucceeded": "Never succeeded.",
+    "open": "Open source",
+    "reason": {
+      "not_run": "Reason: no run has happened since.",
+      "rate_limited": "Reason: the external system limits requests.",
+      "unauthorized": "Reason: the access is rejected.",
+      "not_found": "Reason: the board or source was not found.",
+      "invalid_config": "Reason: the configuration does not fit.",
+      "transient": "Reason: the external system cannot be reached.",
+      "permanent": "Reason: the sync failed permanently.",
+      "other": "Reason: the last run failed."
+    }
   }
 }

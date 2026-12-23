@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync, RouteShorthandOptions } from 'fastify';
 import { exportDiagnostics, readDiagnostics } from '../diagnostics/report.ts';
+import { staleSync } from '../diagnostics/sync-stale.ts';
 import { idSchema } from '@runlane/shared';
 import { z } from 'zod';
 import { runnerHub } from '../runners/hub.ts';
@@ -71,6 +72,10 @@ const diagnostics: FastifyPluginAsync = async (app) => {
       throw new AppError(500, 'common.internal', 'Interner Fehler.');
     }
   });
+  // Read by the overview, so it has its own, more generous limit than the diagnostics.
+  app.get('/api/diagnostics/sync', { config: { ownerOnly: true } }, async () => ({
+    stale: staleSync(app.ctx),
+  }));
   app.get('/api/diagnostics/export', owner, async () => {
     try {
       return exportDiagnostics(await readDiagnostics(app.ctx));

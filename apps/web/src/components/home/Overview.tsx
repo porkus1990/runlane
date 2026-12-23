@@ -8,6 +8,7 @@ import type { ProjectSummary } from '../../board/types.ts';
 import { attention, lane, type WorkCard } from '../../board/workspace.ts';
 import { inboxQuery, needsYou } from './inbox.ts';
 import { WaitingList } from './WaitingList.tsx';
+import { StaleSync } from '../sync/StaleSync.tsx';
 import { meQuery } from '../../lib/auth.ts';
 import { formatDateTime, formatNumber } from '../../i18n/format.ts';
 import { Glyph, AgentIcon } from '../Glyph.tsx';
@@ -224,6 +225,7 @@ export function Overview({
           </p>
         </div>
       </div>
+      {owner && <StaleSync />}
       <div className="grid">
         <section>
           <div className="sectiontitle">

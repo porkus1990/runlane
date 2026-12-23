@@ -8,6 +8,7 @@
 - Plugin-Werkzeuge mit Verbindungen brauchen in Projekten mit weiteren Mitgliedern die Freigabe des Besitzers (`PUT /api/projects/:id/plugin-grants`). Ohne Freigabe sind sie dort gesperrt ([Hinweis](docs/upgrade.md#plugin-freigabe-je-projekt)).
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.
 - Übersicht: Karten, die nur warten, stehen getrennt von „Braucht dich“; die API meldet je Projekt, ob Karten angelegt werden dürfen.
+- Übersicht und Diagnose melden eine Abgleichquelle, die seit mindestens zwei Intervallen und einer Stunde keinen Erfolg hatte (Name, letzter Erfolg, Grund, Link).
 - „Braucht dich“ (früher Posteingang) zeigt nur Rückfragen, Freigaben, Fehler, blockierte Starts und fertige Prüfungen. Wartende Karten stehen zugeklappt darunter und zählen nicht.
 - Runner entfernen Worktrees erledigter Karten nach einem Tag (offene Änderungen werden vorher auf dem Branch gesichert) und pflegen Spiegel wöchentlich mit `git gc`. Runner aktualisieren.
 - Planaufgaben können an echte Agenten vergeben werden: ohne striktes Budget mit weicher, nicht garantierter Kostengrenze aus der Schätzung. Läufe, die nur Tokens melden, bekommen geschätzte Kosten (`usage.cost_estimated`).

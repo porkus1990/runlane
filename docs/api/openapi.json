@@ -7039,6 +7039,50 @@
         }
       }
     },
+    "/diagnostics/sync": {
+      "get": {
+        "operationId": "getDiagnosticsSync",
+        "tags": [
+          "diagnostics"
+        ],
+        "summary": "GET /api/diagnostics/sync",
+        "description": "Rolle: nur Besitzer (angemeldete Sitzung).",
+        "x-runlane-class": "owner",
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/events": {
       "get": {
         "operationId": "getEvents",

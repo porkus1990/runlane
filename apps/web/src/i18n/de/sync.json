@@ -335,5 +335,21 @@
     "openOriginal": "Original öffnen",
     "newTab": "(öffnet in neuem Tab)",
     "conflict": "Konflikt"
+  },
+  "stale": {
+    "title": "Abgleich steht still",
+    "lastSuccess": "Letzter Erfolg: {{date}}.",
+    "neverSucceeded": "Noch nie erfolgreich.",
+    "open": "Quelle öffnen",
+    "reason": {
+      "not_run": "Grund: Seither ist kein Lauf gelaufen.",
+      "rate_limited": "Grund: Das externe System begrenzt die Zugriffe.",
+      "unauthorized": "Grund: Der Zugang wird abgelehnt.",
+      "not_found": "Grund: Das Board oder die Quelle wurde nicht gefunden.",
+      "invalid_config": "Grund: Die Konfiguration passt nicht.",
+      "transient": "Grund: Das externe System ist nicht erreichbar.",
+      "permanent": "Grund: Der Abgleich ist dauerhaft fehlgeschlagen.",
+      "other": "Grund: Der letzte Lauf ist fehlgeschlagen."
+    }
   }
 }

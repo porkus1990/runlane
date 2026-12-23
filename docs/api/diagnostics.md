@@ -7,6 +7,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | Route | Rolle | Zweck |
 |---|---|---|
 | `GET /api/diagnostics` | Besitzer (Sitzung) | Hinweise und Prüfungen (Schlüssel, Runner, Aufbewahrung, Plugins ...) |
+| `GET /api/diagnostics/sync` | Besitzer (Sitzung) | Abgleichquellen mit Zeitplan, die seit mindestens zwei Intervallen und einer Stunde keinen Erfolg hatten: `stale[{source_id, name, last_success_at, reason}]`; `reason` ist die Fehlerart oder `not_run` |
 | `GET /api/diagnostics/export` | Besitzer (Sitzung) | Diagnose als Datei, ohne Geheimnisse |
 | `GET /api/updates` | Besitzer (Sitzung) | Stand der Updateprüfung |
 | `POST /api/updates/check` | Besitzer (Sitzung) | Updateprüfung anstoßen |
