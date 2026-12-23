@@ -166,6 +166,7 @@ const NOT_COMPLETED = 'not_completed';
 /** Kinds that only count as done if the agent said so: nothing else shows what happened. */
 const CONFIRMED_KINDS = ['action', 'research'];
 /** Executors that can take tools away from the agent, as `plan` and `every_step` need. */
+const SWEEP_LOSS_LIMIT = 200;
 const RESTRICTABLE = ['claude-code', 'agent-sdk', 'fake'];
 /** Name of the Runlane server in the MCP configuration of a run. */
 export const MCP_SERVER_NAME = 'werkbank';
@@ -1473,6 +1474,11 @@ export class RunService implements Dispatcher {
    * their lease expired. A run that stays `claimed` is not renewed: the assignment got lost.
    */
   sweep(now = Date.now()): void {
+    // Giving a run up is expensive and synchronous: the rest waits for the next tick.
+    let losses = 0;
+    const lose = (run: Run) => {
+      if (losses++ < SWEEP_LOSS_LIMIT) this.#lose(run);
+    };
     reconcileCosts(this.#ctx, new Date(now));
     const hub = runnerHub(this.#ctx);
     const open = this.#ctx.repos.runs.listByStatus(OPEN_STATUSES);
@@ -1500,11 +1506,11 @@ export class RunService implements Dispatcher {
       if (run.status !== 'claimed' && connected) {
         this.#lease(run.id, false, now);
       } else if (!job?.lease_until) {
-        this.#lose(run);
+        lose(run);
       } else if (Date.parse(job.lease_until) < now) {
         const lastContact = Date.parse(job.lease_until) - LEASE_MS;
         // Connected but never started: the assignment got lost.
-        if (connected || now >= lastContact + graceMs(this.#ctx)) this.#lose(run);
+        if (connected || now >= lastContact + graceMs(this.#ctx)) lose(run);
         else this.#markDisconnected(run, lastContact);
       }
     }
