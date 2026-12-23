@@ -76,9 +76,14 @@ export function spentTodayInProject(ctx: AppContext, projectId: string, now = ne
  */
 export function projectBudgetSpent(ctx: AppContext, project: Project, now = new Date()): boolean {
   const { daily_budget_usd, daily_budget_micros } = project.defaults;
-  if (daily_budget_usd !== undefined && spentTodayInProject(ctx, project.id, now) >= daily_budget_usd)
+  if (
+    daily_budget_usd !== undefined &&
+    spentTodayInProject(ctx, project.id, now) >= daily_budget_usd
+  )
     return true;
-  return daily_budget_micros !== undefined && costBalance(ctx.repos, now, project).available_micros === 0;
+  return (
+    daily_budget_micros !== undefined && costBalance(ctx.repos, now, project).available_micros === 0
+  );
 }
 
 const usd = (value: number) => value.toFixed(2);

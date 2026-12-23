@@ -37,6 +37,8 @@ export async function createRunHarness(env: Record<string, string> = {}) {
   });
   const projectId = () => app.ctx.repos.projects.findBySlug('demo')!.id;
 
+  let hosts = 0;
+
   return {
     app,
     box,
@@ -69,7 +71,7 @@ export async function createRunHarness(env: Record<string, string> = {}) {
       });
       return card;
     },
-    host(executors = ['fake'], name = 'weg'): Runner {
+    host(executors = ['fake'], name = `weg-${++hosts}`): Runner {
       const { apiTokens, runners } = app.ctx.repos;
       const token = apiTokens.create({
         name,

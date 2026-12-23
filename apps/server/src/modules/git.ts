@@ -1,4 +1,5 @@
 /** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
+import { repairCi } from '../runs/repair.ts';
 import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -204,6 +205,13 @@ const git: FastifyPluginAsync = async (app) => {
 
   let timer: NodeJS.Timeout | null = null;
   let unsubscribe = () => {};
+  service.onCiFailure = (cardId, head, failed) => {
+    try {
+      repairCi(app.ctx, runService(app.ctx), cardId, head, failed);
+    } catch (error) {
+      app.log.warn({ err: error }, 'CI-Nacharbeit nicht gestartet');
+    }
+  };
   app.addHook('onReady', async () => {
     unsubscribe = app.ctx.events.subscribe({
       close: () => {},

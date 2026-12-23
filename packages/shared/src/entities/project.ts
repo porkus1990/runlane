@@ -49,6 +49,8 @@ export const projectDefaultsSchema = z.object({
   require_pr_checks: z.boolean().optional(),
   independent_approval: z.boolean().optional(),
   test_command: z.string().optional(),
+  /** Automatic rework rounds after red tests or CI (P4-4); missing means 2. */
+  repair_rounds: z.number().int().min(0).max(5).optional(),
   setup_command: z.string().optional(),
   /** Programs a runner must have; a code run stops before the agent starts if one is missing. */
   required_tools: z

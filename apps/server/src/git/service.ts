@@ -17,6 +17,7 @@ import {
   ProviderError,
   pullRequestUrl,
   rollupChecks,
+  type CheckInfo,
   type GitProvider,
   type HostedProviderId,
   type RepoRef,
@@ -68,6 +69,8 @@ export class GitService {
   #merging = new Set<string>();
   /** Set by issue mirroring (PLAN 10.3); deliveries about issues go only there. */
   onIssueEvent: (repo: RepoRef) => void = () => {};
+  /** Red checks on a card's open pull request (P4-4). */
+  onCiFailure: (cardId: string, head: string, failed: CheckInfo[]) => void = () => {};
   #webhookSecrets = new Map<string, { updated_at: string; secret: string }>();
   /**
    * Replay protection for GitHub: delivery ids already seen, newest last. In memory is enough
@@ -514,11 +517,16 @@ export class GitService {
     card: Card,
   ): Promise<void> {
     const found = await provider.getPullRequest(repo, card.pr!.number);
-    const checks =
-      found.state === 'open'
-        ? rollupChecks(await provider.listChecks(repo, found.head_sha))
-        : card.pr!.checks;
+    const list =
+      found.state === 'open' ? await provider.listChecks(repo, found.head_sha) : undefined;
+    const checks = list ? rollupChecks(list) : card.pr!.checks;
     this.#applyPr(project, card, found.state, checks);
+    if (list && checks === 'failure' && found.head_sha)
+      this.onCiFailure(
+        card.id,
+        found.head_sha,
+        list.filter((c) => c.state === 'failure'),
+      );
   }
 
   #applyPr(

@@ -95,6 +95,7 @@ import {
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase, runRepo } from '../new-project/state.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
+import { markRed, repairTests, testStop, type RepairSource } from './repair.ts';
 import {
   atomically,
   continueOrReopen,
@@ -130,12 +131,7 @@ import {
   RUN_LOST,
   RUN_RECOVERED,
 } from './lost.ts';
-import {
-  exceededLimit,
-  projectBudgetSpent,
-  runLimits,
-  spentTodayInProject,
-} from './limits.ts';
+import { exceededLimit, projectBudgetSpent, runLimits, spentTodayInProject } from './limits.ts';
 
 /** The runner stops itself at the limit; the server waits this long before it does. */
 const RUNTIME_GRACE_MS = 120_000;
@@ -218,6 +214,10 @@ export interface EnqueueOptions {
   requeue?: boolean;
   /** Repeat of a run that changed nothing (P4-3): does not count against the daily limit. */
   automaticRetry?: boolean;
+  /** Automatic rework after red tests or CI (P4-4); limited by `repair_rounds`. */
+  repair?: RepairSource;
+  /** Rework a person asked for: does not count against the daily limit. */
+  byPerson?: boolean;
   /** Earliest start (ISO) of an automatic retry after a transient failure (HL-7). */
   notBefore?: string;
   /** Set for the run that continues one with an answered question. */
@@ -366,7 +366,7 @@ export class RunService implements Dispatcher {
     const automatic = new Set(
       ctx.repos.cardEvents
         .listByCard(card.id)
-        .flatMap((e) => (e.type === 'run_queued' && e.payload.automatic ? [e.payload.run_id] : [])),
+        .flatMap((e) => (e.type === 'run_queued' && e.payload.uncounted ? [e.payload.run_id] : [])),
     );
     const counted = earlier.filter(
       (r) =>
@@ -379,8 +379,8 @@ export class RunService implements Dispatcher {
           )
         ),
     );
-    const free =
-      options.answer || options.approval || options.requeue || options.automaticRetry;
+    const uncounted = Boolean(options.automaticRetry || options.repair || options.byPerson);
+    const free = options.answer || options.approval || options.requeue || uncounted;
     if (!free && counted.length >= limit) {
       throw new AppError(
         409,
@@ -510,7 +510,9 @@ export class RunService implements Dispatcher {
           payload: {
             run_id: created.id,
             attempt: created.attempt,
-            ...(options.automaticRetry ? { automatic: true } : {}),
+            ...(uncounted ? { uncounted: true } : {}),
+            ...(options.repair ? { repair: options.repair } : {}),
+            ...(options.byPerson ? { person: true } : {}),
             ...(selection.independent_review ? { independent_review: true } : {}),
           },
         });
@@ -563,8 +565,7 @@ export class RunService implements Dispatcher {
       throw new AppError(409, 'runs.not_finished', 'Dieser Lauf kann nicht wiederholt werden.');
     }
     // After a usage limit the next run waits for its reset, also when a person asks for it.
-    const reset =
-      parent.exit_reason === 'usage_limit' ? this.#usageReset(parent) : null;
+    const reset = parent.exit_reason === 'usage_limit' ? this.#usageReset(parent) : null;
     return this.enqueue(parent.card_id, {
       actor,
       parent,
@@ -586,7 +587,8 @@ export class RunService implements Dispatcher {
     if (!isFinalStatus(parent.status)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
-    const run = this.enqueue(parent.card_id, { actor, parent, feedback });
+    const byPerson = actor.startsWith('user:');
+    const run = this.enqueue(parent.card_id, { actor, parent, feedback, byPerson });
     addComment(this.#ctx, parent.card_id, { body: feedback, kind: 'comment' }, actor);
     return run;
   }
@@ -1834,6 +1836,10 @@ export class RunService implements Dispatcher {
         addComment(this.#ctx, card.id, { body: run.result.summary, kind: 'summary' }, actor);
       }
       finishProject(this.#ctx, card);
+      const red = run.result?.tests?.passed === false;
+      // A rework that follows right away: the card stays where it is.
+      if (red && repairTests(this.#ctx, this, card, run)) return;
+      if (red) markRed(this.#ctx, card, run, 'tests', testStop(this.#ctx, card, run));
       const needsNoReview = [...CONFIRMED_KINDS, 'new_project'].includes(card.kind);
       let movement: Movement =
         run.result?.pr_url || !needsNoReview ? 'pr_opened' : ('done' as const);

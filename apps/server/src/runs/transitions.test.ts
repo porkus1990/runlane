@@ -75,9 +75,7 @@ describe('deciding an approval', () => {
     expect(refused.error.code).toBe('execution.vm_unavailable');
     expect(h.app.ctx.repos.approvals.get(approval.id)!.status).toBe('pending');
     expect(h.runsOf(card.id).map((r) => r.status)).toEqual(['awaiting_approval']);
-    expect(h.app.ctx.repos.auditLog.list().map((e) => e.action)).not.toContain(
-      'approval.approved',
-    );
+    expect(h.app.ctx.repos.auditLog.list().map((e) => e.action)).not.toContain('approval.approved');
 
     allow();
     await decide(approval.id, approval.request.hash, 200);

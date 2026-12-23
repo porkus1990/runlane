@@ -42,7 +42,7 @@ const tail = (text: string, max: number) =>
   text.length > max ? `…[gekürzt] ${text.slice(-max)}` : text;
 
 /** Fenced so that the text cannot close the fence itself. */
-const foreignText = (text: string) =>
+export const foreignText = (text: string) =>
   `<fremder-text>\n${text.replace(/<(\/?)\s*fremder-text/gi, '‹$1fremder-text')}\n</fremder-text>`;
 
 export function withPlanHandoffs(prompt: string, inputs: readonly unknown[]): string {

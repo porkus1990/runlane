@@ -12525,6 +12525,11 @@
                               "test_command": {
                                 "type": "string"
                               },
+                              "repair_rounds": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 5
+                              },
                               "setup_command": {
                                 "type": "string"
                               },
@@ -12849,6 +12854,11 @@
                       "test_command": {
                         "type": "string"
                       },
+                      "repair_rounds": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5
+                      },
                       "setup_command": {
                         "type": "string"
                       },
@@ -13130,6 +13140,11 @@
                             },
                             "test_command": {
                               "type": "string"
+                            },
+                            "repair_rounds": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5
                             },
                             "setup_command": {
                               "type": "string"
@@ -13555,6 +13570,11 @@
                             "test_command": {
                               "type": "string"
                             },
+                            "repair_rounds": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5
+                            },
                             "setup_command": {
                               "type": "string"
                             },
@@ -13894,6 +13914,11 @@
                       "test_command": {
                         "type": "string"
                       },
+                      "repair_rounds": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 5
+                      },
                       "setup_command": {
                         "type": "string"
                       },
@@ -14173,6 +14198,11 @@
                             },
                             "test_command": {
                               "type": "string"
+                            },
+                            "repair_rounds": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5
                             },
                             "setup_command": {
                               "type": "string"
@@ -17223,6 +17253,11 @@
                             },
                             "test_command": {
                               "type": "string"
+                            },
+                            "repair_rounds": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 5
                             },
                             "setup_command": {
                               "type": "string"
