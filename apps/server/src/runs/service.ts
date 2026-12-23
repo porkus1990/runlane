@@ -41,6 +41,7 @@ import {
   type RunResult,
   type RunStatus,
 } from '@runlane/shared';
+import type { WorkCard } from '@runlane/shared/workspace';
 import {
   announce,
   approvalLevel,
@@ -113,7 +114,12 @@ import { announce as announceApproval } from '../approvals/store.ts';
 import { isWorkerToken, WORKER_LABEL, workerRunId } from '../runners/worker-token.ts';
 import { nextRetryDelay } from './retry.ts';
 import { mayRelease, readKeyScope, recordRelease, type KeyCaller } from './key-scope.ts';
-import { exceededLimit, runLimits, spentTodayInProject } from './limits.ts';
+import {
+  exceededLimit,
+  projectBudgetSpent,
+  runLimits,
+  spentTodayInProject,
+} from './limits.ts';
 
 /** The runner stops itself at the limit; the server waits this long before it does. */
 const RUNTIME_GRACE_MS = 120_000;
@@ -822,10 +828,7 @@ export class RunService implements Dispatcher {
       );
       if (running.length >= (project.defaults.max_parallel_runs ?? 1)) continue;
       // The project's own daily budget holds only this project's queue (HL-4).
-      const projectBudget = project.defaults.daily_budget_usd;
-      if (projectBudget !== undefined && spentTodayInProject(ctx, project.id) >= projectBudget) {
-        continue;
-      }
+      if (projectBudgetSpent(ctx, project)) continue;
       const level = this.levelOf(queued);
       // A new project always only plans until its repository was approved and created.
       const phase = newProjectPhase(ctx, card);
@@ -2183,7 +2186,7 @@ export class RunService implements Dispatcher {
   queueReasons(projects: ReadonlyMap<string, Project>) {
     const { repos } = this.#ctx;
     const queued = repos.runs.listByStatus(['queued']);
-    const reasons = new Map<string, 'paused' | 'budget' | 'busy' | 'offline'>();
+    const reasons = new Map<string, NonNullable<WorkCard['queueReason']>>();
     if (!queued.length) return reasons;
     const state = automationState(this.#ctx);
     const active = repos.runs.listByStatus(ACTIVE_STATUSES).filter((r) => !this.#parked(r));
@@ -2202,6 +2205,7 @@ export class RunService implements Dispatcher {
       else {
         const hosts = runners.filter((r) => this.#matches(r, run, card, project));
         if (!hosts.length) reasons.set(card.id, 'offline');
+        else if (projectBudgetSpent(this.#ctx, project)) reasons.set(card.id, 'project_budget');
         else if (
           !hosts.some((r) => r.status === 'online') ||
           active.length >= state.max_parallel ||

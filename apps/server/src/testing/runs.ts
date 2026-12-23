@@ -82,6 +82,7 @@ export async function createRunHarness(env: Record<string, string> = {}) {
         name,
         kind: 'remote',
         token_id: token.id,
+        status: 'online',
         capabilities: { executors, os: 'linux', tools: [], labels: [] },
         limits: { max_parallel: 4, resources: {} },
       });

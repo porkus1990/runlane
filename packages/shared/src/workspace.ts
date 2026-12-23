@@ -9,7 +9,7 @@ export interface WorkCard {
   status: RunStatus | null;
   role: ColumnRole;
   pending: boolean;
-  queueReason?: 'offline' | 'busy' | 'budget' | 'paused';
+  queueReason?: 'offline' | 'busy' | 'budget' | 'project_budget' | 'paused';
   scheduled: boolean;
   blocked: boolean;
   accepted?: boolean;

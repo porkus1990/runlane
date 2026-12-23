@@ -9,6 +9,7 @@
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.
 - Übersicht: Karten, die nur warten, stehen getrennt von „Braucht dich“; die API meldet je Projekt, ob Karten angelegt werden dürfen.
 - „Braucht dich“ (früher Posteingang) zeigt nur Rückfragen, Freigaben, Fehler, blockierte Starts und fertige Prüfungen. Wartende Karten stehen zugeklappt darunter und zählen nicht.
+- Das Tagesbudget eines Projekts (`daily_budget_micros`) hält neue Läufe auch ohne strikten Modus zurück; die Übersicht nennt den Grund (`project_budget`).
 - Kommentare über die API sind nur noch normale Kommentare (`board.comment_kind`); Antworten auf Rückfragen gehen an den Lauf. Lehnt der Server den Folgelauf ab, bleiben Frage oder Freigabe offen.
 - Eine Karte kann ihr Repository aus dem Projekt wählen. Der Runner meldet Werkzeuge, die er vermisst; verbindlich sind nur die Pflichtwerkzeuge des Projekts.
 - Checklisten behalten beim Abhaken den Tastaturfokus.

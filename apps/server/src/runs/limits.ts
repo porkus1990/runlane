@@ -11,6 +11,7 @@ import {
   maxTokensCap,
   maxTurnsCap,
 } from './settings.ts';
+import { costBalance } from './costs.ts';
 
 export interface RunLimits {
   max_runtime_min: number;
@@ -66,6 +67,18 @@ export function spentTodayInProject(ctx: AppContext, projectId: string, now = ne
     .filter((run) => dayKey(new Date(run.started_at!), zone) === today)
     .filter((run) => ctx.repos.cards.get(run.card_id)?.project_id === projectId)
     .reduce((sum, run) => sum + (run.usage?.cost_usd ?? 0), 0);
+}
+
+/**
+ * Whether the project has nothing left to spend today. Both project budgets count: the simple
+ * `daily_budget_usd` and the balance of `daily_budget_micros` in the project's time zone, with or
+ * without the strict mode. A run is not started then; it stays queued.
+ */
+export function projectBudgetSpent(ctx: AppContext, project: Project, now = new Date()): boolean {
+  const { daily_budget_usd, daily_budget_micros } = project.defaults;
+  if (daily_budget_usd !== undefined && spentTodayInProject(ctx, project.id, now) >= daily_budget_usd)
+    return true;
+  return daily_budget_micros !== undefined && costBalance(ctx.repos, now, project).available_micros === 0;
 }
 
 const usd = (value: number) => value.toFixed(2);
