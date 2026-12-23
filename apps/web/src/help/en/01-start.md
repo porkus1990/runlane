@@ -67,3 +67,7 @@ If saving fails, the text stays in the field, marked as not saved yet. Save it a
 ## Changes at the same time
 
 If another person, an agent or the sync changed the same field while you edited it, you see both versions and pick one or merge them. Changes of other fields go through without a question.
+
+## Long titles
+
+Tiles show at most three lines, the card has the full title. During import you can edit the suggested shorter title; the original goes into the description.

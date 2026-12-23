@@ -65,7 +65,10 @@ export function CardFace({
           </span>
         )}
       </span>
-      <span className="text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]">
+      <span
+        className="line-clamp-3 text-[15px] font-semibold leading-snug [overflow-wrap:anywhere]"
+        title={card.title}
+      >
         {card.title}
       </span>
       {card.external_ref?.provider === 'sync' && (

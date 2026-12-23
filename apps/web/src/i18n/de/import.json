@@ -90,7 +90,8 @@
     "linkIssues": "Karten mit ihren GitHub-Issues verknüpfen",
     "apply": "Übernehmen",
     "retry": "Fehlgeschlagene erneut analysieren",
-    "back": "Zur Gruppierung"
+    "back": "Zur Gruppierung",
+    "shortTitle": "Kürzerer Titel (das Original kommt in die Beschreibung)"
   },
   "done": {
     "title": "Übernommen",

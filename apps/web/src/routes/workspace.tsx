@@ -143,7 +143,9 @@ function Workspace() {
                       />
                       <em>{c.ref}</em>
                     </div>
-                    <h3>{c.title}</h3>
+                    <h3 className="line-clamp-3 [overflow-wrap:anywhere]" title={c.title}>
+                      {c.title}
+                    </h3>
                     <WorkBadge card={c} />
                   </Link>
                 ))}

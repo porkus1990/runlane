@@ -16,7 +16,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `DELETE /api/imports/:id` | Besitzer, globales Token | Auftrag verwerfen (204) |
 | `POST /api/imports/:id/suggest-groups` | Besitzer, globales Token | Gruppen vorschlagen lassen |
 | `POST /api/imports/:id/analyze` | Besitzer, globales Token | Repositories analysieren |
-| `POST /api/imports/:id/apply` | angemeldeter Browser | Vorschlag anwenden (nur Sitzung) |
+| `POST /api/imports/:id/apply` | angemeldeter Browser | Vorschlag anwenden (nur Sitzung); `groups[].titles` setzt je Karte einen kürzeren Titel, das Original steht dann in der Beschreibung |
 | `POST /api/cockpit-import/preview` | angemeldeter Browser | Cockpit-Dateien prüfen (nur Sitzung, veraltet) |
 | `POST /api/cockpit-import` | angemeldeter Browser | Ausgewählte Karten importieren (nur Sitzung, veraltet) |
 

@@ -176,6 +176,30 @@ describe('local folders', () => {
     expect(app.ctx.repos.projects.list()).toHaveLength(1);
   });
 
+  test('a shortened title keeps the original in the description', async () => {
+    const repos = await scanned();
+    const { id } = (await api('POST', '/api/imports', { repos }, 201)).import;
+    const long = 'Sehr ausführliche Überschrift aus einer Aufgabenliste '.repeat(3).trim();
+    await api('POST', `/api/imports/${id}/analyze`, {
+      executor: 'fake',
+      hint: hint({
+        summary: 'x',
+        cards: [{ title: long, source: 'TODO', body: 'Details' }],
+      }),
+    });
+    const current = await settled(id);
+    const key = current.previews[0]!.cards[0]!.key;
+    await api(
+      'POST',
+      `/api/imports/${id}/apply`,
+      applyBody(current, { titles: { [key]: 'Kurz' } }),
+    );
+    const { cards } = await api('GET', '/api/projects/seed/cards');
+    expect(cards[0].title).toBe('Kurz');
+    expect(cards[0].body).toContain('Originaltitel: ' + long);
+    expect(cards[0].body).toContain('Details');
+  });
+
   test('corrects the kind of repository work and takes over the choice of the owner', async () => {
     const repos = await scanned();
     const { id } = (await api('POST', '/api/imports', { repos }, 201)).import;

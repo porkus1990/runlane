@@ -138,3 +138,21 @@ test('a change of another field goes through without a question', async ({ page 
     .toMatchObject({ title: 'Neuer Titel', body: 'Mein Text' });
   await expect(panel.locator('.conflict')).toHaveCount(0);
 });
+
+test('a long title takes at most three lines on a tile and is complete in the card', async ({
+  page,
+}) => {
+  const long = 'Eine sehr ausführliche Überschrift mit vielen Einzelheiten '.repeat(5).trim();
+  const card = await seed(page, 'longtitle', long.slice(0, 299));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/projects/longtitle');
+  const title = page.getByTestId('board-columns').getByTitle(long.slice(0, 299));
+  const lines = await title.evaluate(
+    (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+  );
+  expect(lines).toBeLessThanOrEqual(3.1);
+  await page.goto('/projects/longtitle/' + card.ref);
+  await expect(page.locator('dialog.tk-drawer').getByLabel('Titel', { exact: true })).toHaveValue(
+    long.slice(0, 299),
+  );
+});

@@ -98,6 +98,8 @@ export const applySchema = z.object({
         cards: z.array(z.string()).default([]),
         /** Kinds the owner changed in the preview, by card key. */
         kinds: z.record(z.string(), z.enum(['code', 'research', 'action'])).default({}),
+        /** Titles the owner changed, by card key; the original moves into the description. */
+        titles: z.record(z.string(), z.string().trim().min(1).max(300)).default({}),
         rules: z.string().max(20_000).default(''),
         /** Shell commands run by the runner: only set if the owner confirmed them. */
         test_command: z.string().trim().max(500).nullable().default(null),
@@ -954,7 +956,9 @@ export class ImportService {
       throw new AppError(409, 'import.no_column', 'Das Board hat keine Spalte für neue Karten.');
     }
     for (const proposed of cards) {
+      const title = choice.titles[proposed.key] ?? proposed.title;
       const body = [
+        title !== proposed.title && `Originaltitel: ${proposed.title}`,
         proposed.body.trim(),
         `Quelle: ${proposed.source}`,
         proposed.evidence.trim() && `> ${proposed.evidence.trim().replace(/\n/g, '\n> ')}`,
@@ -966,7 +970,7 @@ export class ImportService {
         project,
         {
           column_id: column!.id,
-          title: proposed.title,
+          title,
           body,
           kind: choice.kinds[proposed.key] ?? proposed.kind,
           priority: proposed.priority,

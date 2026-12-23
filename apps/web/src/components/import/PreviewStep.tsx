@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errorText } from '../../lib/api.ts';
+import { LONG_TITLE, shortTitle } from './short-title.ts';
 import { Glyph } from '../Glyph.tsx';
 import { Button } from '../Button.tsx';
 import { Field } from '../Field.tsx';
@@ -18,6 +19,7 @@ interface Draft {
   columns?: Record<number, string>;
   off?: string[];
   kinds?: Record<string, string>;
+  titles?: Record<string, string>;
   rules?: string;
   test?: string;
   setup?: string;
@@ -163,6 +165,19 @@ function Group({
         )}
         {preview.cards.map((card) => (
           <div key={card.key} className="flex flex-wrap items-start gap-x-3 py-1">
+            {card.title.length > LONG_TITLE && (
+              <label className="order-last flex w-full flex-col gap-1 pl-6 text-xs text-muted">
+                {t('preview.shortTitle')}
+                <input
+                  className="min-h-11 rounded-control border border-border bg-bg px-3 text-sm text-text"
+                  maxLength={300}
+                  value={draft.titles?.[card.key] ?? shortTitle(card.title)}
+                  onChange={(e) =>
+                    change({ titles: { ...draft.titles, [card.key]: e.target.value } })
+                  }
+                />
+              </label>
+            )}
             <label className="flex min-h-11 min-w-0 flex-1 basis-56 items-start gap-2">
               <input
                 type="checkbox"
@@ -177,7 +192,9 @@ function Group({
                 }
               />
               <span className="min-w-0">
-                <span className="block break-words">{card.title}</span>
+                <span className="line-clamp-3 break-words" title={card.title}>
+                  {card.title}
+                </span>
                 <span className="block text-xs break-all text-muted">
                   {t(`board:priority.${card.priority}`, { defaultValue: card.priority })} ·{' '}
                   {card.source}
@@ -258,6 +275,13 @@ export function PreviewStep({ current, onBack }: { current: Import; onBack: () =
             columns: preview.columns.map((c, i) => draft.columns?.[i] || c.name),
             cards: preview.cards.filter((c) => !off.has(c.key)).map((c) => c.key),
             kinds: draft.kinds ?? {},
+            // Long titles are sent as suggested or edited; the server keeps the original.
+            titles: Object.fromEntries(
+              preview.cards.flatMap((card) => {
+                const title = (draft.titles?.[card.key] ?? shortTitle(card.title)).trim();
+                return title && title !== card.title ? [[card.key, title]] : [];
+              }),
+            ),
             rules: draft.rules ?? preview.rules,
             test_command: (draft.useTest && (draft.test ?? preview.test_command)) || null,
             setup_command: (draft.useSetup && (draft.setup ?? preview.setup_command)) || null,

@@ -90,7 +90,8 @@
     "linkIssues": "Link cards to their GitHub issues",
     "apply": "Import",
     "retry": "Retry failed analyses",
-    "back": "Back to grouping"
+    "back": "Back to grouping",
+    "shortTitle": "Shorter title (the original goes into the description)"
   },
   "done": {
     "title": "Imported",
