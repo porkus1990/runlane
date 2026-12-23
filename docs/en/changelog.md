@@ -9,6 +9,7 @@
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.
 - Overview: cards that only wait are listed apart from "needs you"; the API reports per project whether cards may be created.
 - “Needs you” (formerly Inbox) lists only questions, approvals, failures, blocked starts and finished reviews. Waiting cards sit collapsed below and are not counted.
+- A retry tells the agent about the previous attempt (reason, summary, files, test output); mirrored GitHub/GitLab comments are part of the prompt as foreign text.
 - Failures before the agent starts are retried up to three times, configuration errors are not; usage limits (`usage_limit`) continue after the reset when nothing can have been published. Update runners.
 - A lost runner connection no longer ends runs after 90 s: a notice first, final after `RUNLANE_RUNNER_GRACE_MIN` (default 30 minutes). A later success of the same runner is taken over if nothing followed the run.
 - A project's daily budget (`daily_budget_micros`) holds back new runs without the strict mode too; the overview names the reason (`project_budget`).

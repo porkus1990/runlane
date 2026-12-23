@@ -2711,6 +2711,10 @@ export class RunService implements Dispatcher {
         'Plane die Aufgabe und dokumentiere Abhängigkeiten und Abnahmekriterien. Ändere und veröffentliche keine Dateien.',
     };
     const continued = !!parent && CONTINUED.includes(parent.exit_reason ?? '');
+    const retried =
+      parent && !answer && !approval && ['failed', 'cancelled', 'timed_out'].includes(parent.status)
+        ? parent
+        : null;
     return this.#ctx.redactor.redact(
       buildPrompt({
         ref: cardRef(project, card),
@@ -2730,6 +2734,7 @@ export class RunService implements Dispatcher {
               },
             }),
         comments: this.#ctx.repos.cardComments.listByCard(card.id),
+        ...(retried ? { previousAttempt: this.#previousAttempt(retried) } : {}),
         ...(answer ? { answer } : {}),
         ...(approval && approval.status !== 'pending'
           ? {
@@ -2750,6 +2755,19 @@ export class RunService implements Dispatcher {
           : { rework: { feedback, previousSummary: parent?.result?.summary ?? null } }),
       }),
     );
+  }
+
+  #previousAttempt(run: Run) {
+    const error = this.events(run.id)
+      .filter((e) => e.type === 'log' && e.payload.level === 'error')
+      .at(-1);
+    return {
+      reason: run.exit_reason,
+      summary: run.result?.summary ?? null,
+      files: run.result?.files_changed ?? [],
+      tests: run.result?.tests ?? null,
+      error: typeof error?.payload.message === 'string' ? error.payload.message : null,
+    };
   }
 
   /** Actions never work in a repository, so they get neither branch nor pull request (PLAN 6.6). */
