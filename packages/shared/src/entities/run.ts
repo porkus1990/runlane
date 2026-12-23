@@ -18,6 +18,15 @@ export const runUsageSchema = z.object({
 });
 export type RunUsage = z.infer<typeof runUsageSchema>;
 
+export const reviewFindingSchema = z.object({
+  severity: z.enum(['blocker', 'major', 'minor']),
+  file: z.string().max(1000),
+  line: z.number().int().positive().optional(),
+  title: z.string().max(300),
+  detail: z.string().max(4000),
+});
+export type ReviewFinding = z.infer<typeof reviewFindingSchema>;
+
 export const runResultSchema = z.object({
   summary: z.string(),
   /** The agent's own verdict (`report_result`): was the task carried out? */
@@ -35,6 +44,8 @@ export const runResultSchema = z.object({
     .object({ command: z.string(), passed: z.boolean(), output: z.string().optional() })
     .optional(),
   open_points: z.array(z.string()).optional(),
+  /** Result of a review run (P4-5). */
+  findings: z.array(reviewFindingSchema).max(100).optional(),
 });
 export type RunResult = z.infer<typeof runResultSchema>;
 

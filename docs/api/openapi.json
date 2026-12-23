@@ -12525,6 +12525,9 @@
                               "test_command": {
                                 "type": "string"
                               },
+                              "review_rework": {
+                                "type": "boolean"
+                              },
                               "repair_rounds": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -12854,6 +12857,9 @@
                       "test_command": {
                         "type": "string"
                       },
+                      "review_rework": {
+                        "type": "boolean"
+                      },
                       "repair_rounds": {
                         "type": "integer",
                         "minimum": 0,
@@ -13140,6 +13146,9 @@
                             },
                             "test_command": {
                               "type": "string"
+                            },
+                            "review_rework": {
+                              "type": "boolean"
                             },
                             "repair_rounds": {
                               "type": "integer",
@@ -13570,6 +13579,9 @@
                             "test_command": {
                               "type": "string"
                             },
+                            "review_rework": {
+                              "type": "boolean"
+                            },
                             "repair_rounds": {
                               "type": "integer",
                               "minimum": 0,
@@ -13914,6 +13926,9 @@
                       "test_command": {
                         "type": "string"
                       },
+                      "review_rework": {
+                        "type": "boolean"
+                      },
                       "repair_rounds": {
                         "type": "integer",
                         "minimum": 0,
@@ -14198,6 +14213,9 @@
                             },
                             "test_command": {
                               "type": "string"
+                            },
+                            "review_rework": {
+                              "type": "boolean"
                             },
                             "repair_rounds": {
                               "type": "integer",
@@ -17253,6 +17271,9 @@
                             },
                             "test_command": {
                               "type": "string"
+                            },
+                            "review_rework": {
+                              "type": "boolean"
                             },
                             "repair_rounds": {
                               "type": "integer",
@@ -22940,6 +22961,47 @@
                                   "type": "array",
                                   "items": {
                                     "type": "string"
+                                  }
+                                },
+                                "findings": {
+                                  "maxItems": 100,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "severity": {
+                                        "type": "string",
+                                        "enum": [
+                                          "blocker",
+                                          "major",
+                                          "minor"
+                                        ]
+                                      },
+                                      "file": {
+                                        "type": "string",
+                                        "maxLength": 1000
+                                      },
+                                      "line": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "title": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "detail": {
+                                        "type": "string",
+                                        "maxLength": 4000
+                                      }
+                                    },
+                                    "required": [
+                                      "severity",
+                                      "file",
+                                      "title",
+                                      "detail"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 }
                               },

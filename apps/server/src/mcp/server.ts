@@ -10,6 +10,7 @@
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { callHash } from '@runlane/mcp-gateway';
+import { reviewFindingSchema } from '@runlane/shared';
 import { FOREIGN_NOTICE, isForeignCard, isForeignComment } from '@runlane/prompts';
 import {
   approvalKindSchema,
@@ -212,6 +213,11 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
         missing: text.optional(),
         open_points: z.array(text).max(50).optional(),
         files_changed: z.array(z.string().max(1000)).max(500).optional(),
+        findings: z
+          .array(reviewFindingSchema)
+          .max(100)
+          .optional()
+          .describe('Nur für Prüfaufträge: die Befunde, leer wenn es keine gibt.'),
         tests: z
           .object({
             command: z.string().max(1000),
@@ -223,7 +229,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
     },
     guarded((result) => {
       noOpenQuestion();
-      const { tests, open_points, files_changed, summary, completed, missing } = result;
+      const { tests, open_points, files_changed, summary, completed, missing, findings } = result;
       if (!completed && !missing) {
         return failure('Bei `completed: false` gehört in `missing`, was fehlt.');
       }
@@ -233,6 +239,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
         ...(!completed && { missing }),
         ...(open_points && { open_points }),
         ...(files_changed && { files_changed }),
+        ...(findings && { findings }),
         ...(tests && {
           tests: {
             command: tests.command,

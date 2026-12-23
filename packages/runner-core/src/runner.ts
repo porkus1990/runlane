@@ -75,6 +75,7 @@ import type { TerminalSink } from './terminal/control.ts';
 import { createTerminalStream, type TerminalStream } from './terminal/stream.ts';
 import { AuthError, type Connection } from './transport.ts';
 import { RUNNER_VERSION } from './version.ts';
+import { reviewHead, reviewPrompt } from './review.ts';
 import { Worktrees, type Workspace } from './worktrees.ts';
 
 export type Assignment = Message<WireToRunner, 'assign'>;
@@ -822,7 +823,8 @@ export class RunnerAgent {
       limits.max_runtime_min * 60_000,
     );
     let workspace: Workspace | null = null;
-    const readOnly = isReadOnlyCard(assignment.card.fields);
+    const head = reviewHead(assignment.card.fields);
+    const readOnly = head !== null || isReadOnlyCard(assignment.card.fields);
     let outcome: RunOutcome;
     try {
       // The run's folder holds the outbox file, so it must exist before anything is reported.
@@ -886,6 +888,7 @@ export class RunnerAgent {
           token: gitSecret(assignment.secrets, 'TOKEN'),
           baseUrl: gitSecret(assignment.secrets, 'BASE_URL'),
           signal: run.abort.signal,
+          ...(head ? { at: head } : {}),
         };
         const empty = newProjectOf(assignment.mcp_config)?.empty
           ? await this.worktrees.prepareEmpty(input)
@@ -902,7 +905,7 @@ export class RunnerAgent {
         type: 'workspace',
         run_id: run.id,
         workdir,
-        branch: workspace?.branch ?? null,
+        branch: workspace?.branch || null,
       });
 
       const checksTools =
@@ -950,15 +953,17 @@ export class RunnerAgent {
       run.abort.signal.throwIfAborted();
       // The agent of a read-only run has no shell, so the history comes with the prompt.
       const commits = readOnly && workspace ? await recentCommits(workdir) : null;
+      const review = head && workspace ? await reviewPrompt(this.worktrees, workspace) : null;
 
       run.phase = 'agent';
       run.handle = await executor.start({
         runId: run.id,
         workdir,
-        prompt: commits
-          ? `${assignment.prompt}\n\n## Letzte Commits\n\n${commits}`
-          : assignment.prompt,
+        prompt: [assignment.prompt, review, commits ? `## Letzte Commits\n\n${commits}` : null]
+          .filter(Boolean)
+          .join('\n\n'),
         readOnly,
+        ...(head ? { reportOnly: true } : {}),
         mcpConfigPath,
         env: agentEnv(process.env, assignment.secrets, noShell),
         model: record.model,

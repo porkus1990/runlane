@@ -95,6 +95,7 @@ import {
 import { missingForNewProject } from '../new-project/fields.ts';
 import { newProjectPhase, runRepo } from '../new-project/state.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
+import { deliverReview, REVIEW_OF, reviewRequest } from './review.ts';
 import { markRed, repairTests, testStop, type RepairSource } from './repair.ts';
 import {
   atomically,
@@ -1861,6 +1862,7 @@ export class RunService implements Dispatcher {
         );
       }
       followRun(this.#ctx, card.id, run.id, movement);
+      deliverReview(this.#ctx, this, card, run);
       if (card.kind === 'code' && card.agent_config.review_after_success && !card.archived) {
         try {
           this.#requestReview(card, run);
@@ -1928,6 +1930,7 @@ export class RunService implements Dispatcher {
       );
       return;
     }
+    const code = runRepo(ctx, card) ? reviewRequest(run, executor) : null;
     const report = createCard(
       ctx,
       project,
@@ -1937,9 +1940,10 @@ export class RunService implements Dispatcher {
         column_id: target.id,
         labels: [ref, 'Review'],
         body: [
-          'Prüfe den Ergebnisbericht zu ' +
-            ref +
-            ' anhand der Aufgabe. Nenne fehlende Nachweise und offene Punkte. Stelle klar, welche Änderungen du selbst einsehen konntest.',
+          code?.text ??
+            'Prüfe den Ergebnisbericht zu ' +
+              ref +
+              ' anhand der Aufgabe. Den Code kannst du nicht einsehen: Nenne fehlende Nachweise und offene Punkte und stelle das klar.',
           card.body,
           card.acceptance,
           run.result?.summary,
@@ -1948,6 +1952,7 @@ export class RunService implements Dispatcher {
         ]
           .filter(Boolean)
           .join('\n\n'),
+        ...(code && { fields: code.fields }),
         agent_config: {
           ...settings,
           model: executor === run.executor && model ? model : 'auto',
@@ -1958,6 +1963,12 @@ export class RunService implements Dispatcher {
       },
       'system',
     );
+    ctx.repos.cardEvents.create({
+      card_id: report.id,
+      actor: 'system',
+      type: REVIEW_OF,
+      payload: { card_id: card.id, run_id: run.id },
+    });
     addComment(ctx, card.id, { kind: 'comment', body: 'Prüfauftrag: ' + report.ref }, 'system');
     this.enqueue(report.id, { actor: 'system' });
   }

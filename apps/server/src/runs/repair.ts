@@ -18,14 +18,11 @@ export const CHECKS_FAILED = 'checks_failed';
 export const CI_REPAIR = 'ci_repair';
 const OUTPUT_TAIL = 4000;
 
-export type RepairSource = 'tests' | 'ci';
+export type RepairSource = 'tests' | 'ci' | 'review';
 export type RepairStop = 'off' | 'limit' | 'budget' | 'refused';
 
-/** Why the red result of `run` cannot be repaired automatically now, or `null`. */
-function blocked(ctx: AppContext, card: Card, project: Project, run: Run): RepairStop | null {
-  const rounds = project.defaults.repair_rounds ?? DEFAULT_REPAIR_ROUNDS;
-  if (rounds === 0) return 'off';
-  // The chain of automatic runs since the last one a person or a column started.
+/** The automatic runs up to `run` since the last one a person or a column started. */
+function chainOf(ctx: AppContext, card: Card, run: Run) {
   const queued = new Map(
     ctx.repos.cardEvents
       .listByCard(card.id)
@@ -37,12 +34,30 @@ function blocked(ctx: AppContext, card: Card, project: Project, run: Run): Repai
     return !payload?.uncounted || payload.person === true;
   });
   const chain = runs.slice(Math.max(0, start));
-  if (chain.filter((r) => queued.get(r.id)?.repair).length >= rounds) return 'limit';
+  return { chain, repairs: chain.flatMap((r) => queued.get(r.id)?.repair ?? []) };
+}
+
+function overBudget(ctx: AppContext, card: Card, project: Project, chain: Run[]): boolean {
   const spent = chain.reduce((sum, r) => sum + (r.usage?.cost_usd ?? 0), 0);
   const cardBudget = card.agent_config.max_cost_usd;
-  if (cardBudget !== undefined && spent >= cardBudget) return 'budget';
-  if (automationState(ctx).budget_exhausted || projectBudgetSpent(ctx, project)) return 'budget';
-  return null;
+  if (cardBudget !== undefined && spent >= cardBudget) return true;
+  return automationState(ctx).budget_exhausted || projectBudgetSpent(ctx, project);
+}
+
+/** A review may send its findings back once per chain (P4-5). */
+export function reviewReworkAllowed(ctx: AppContext, card: Card, run: Run): boolean {
+  const project = ctx.repos.projects.get(card.project_id)!;
+  const { chain, repairs } = chainOf(ctx, card, run);
+  return !repairs.includes('review') && !overBudget(ctx, card, project, chain);
+}
+
+/** Why the red result of `run` cannot be repaired automatically now, or `null`. */
+function blocked(ctx: AppContext, card: Card, project: Project, run: Run): RepairStop | null {
+  const rounds = project.defaults.repair_rounds ?? DEFAULT_REPAIR_ROUNDS;
+  if (rounds === 0) return 'off';
+  const { chain, repairs } = chainOf(ctx, card, run);
+  if (repairs.filter((r) => r !== 'review').length >= rounds) return 'limit';
+  return overBudget(ctx, card, project, chain) ? 'budget' : null;
 }
 
 const STOP_TEXT: Record<RepairStop, string> = {

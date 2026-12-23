@@ -37,6 +37,8 @@ export interface PrepareInput {
   card: Card;
   attempt: number;
   runnerId: string;
+  /** Commit to check out detached instead of the card's branch (review, P4-5). */
+  at?: string | undefined;
   /** Run that takes the worktree; recorded in its lock file. */
   runId?: string | undefined;
   /** Token for private HTTPS remotes; only used for fetching, never stored. */
@@ -176,6 +178,25 @@ export class Worktrees {
       remoteUrl,
       defaultBranch: branch,
       initial: true,
+    };
+  }
+
+  /** What the commit of a review workspace changed against the default branch. */
+  async diffOfReview(workspace: Workspace) {
+    const { mirror, workdir, defaultBranch } = workspace;
+    const head = await this.#git(workdir, ['rev-parse', 'HEAD']);
+    const base = await this.#git(mirror, [
+      'merge-base',
+      `refs/remotes/origin/${defaultBranch}`,
+      head,
+    ]);
+    // Never run a diff or text conversion program from a configuration an agent could write.
+    const diff = ['diff', '--no-ext-diff', '--no-textconv'];
+    return {
+      base,
+      head,
+      stat: await this.#git(mirror, [...diff, '--stat', base, head]),
+      diff: await this.#git(mirror, [...diff, base, head]),
     };
   }
 
@@ -377,11 +398,12 @@ export class Worktrees {
     if (!(await this.#exists(mirror, base))) {
       throw new Error(`Branch „${repo.default_branch}“ fehlt im Repository.`);
     }
-    const branch = card.branch ?? branchName(project, card);
+    // A review looks at one commit and never at a branch.
+    const branch = input.at ? '' : (card.branch ?? branchName(project, card));
     if (branch === repo.default_branch) {
       throw new Error('Läufe arbeiten nie direkt auf dem Standard-Branch.');
     }
-    await this.#git(mirror, ['check-ref-format', '--branch', branch]);
+    if (branch) await this.#git(mirror, ['check-ref-format', '--branch', branch]);
 
     const workdir = join(
       this.#dataDir,
@@ -407,7 +429,17 @@ export class Worktrees {
     base: string,
     remoteUrl: string,
   ): Promise<Workspace> {
-    const { repo, attempt } = input;
+    const { repo, attempt, at } = input;
+
+    if (at) {
+      if (!(await this.#exists(mirror, `${at}^{commit}`))) {
+        throw new Error(`Der zu prüfende Commit ${at.slice(0, 12)} fehlt im Repository.`);
+      }
+      if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+      await this.#git(mirror, ['worktree', 'add', '--quiet', '--detach', workdir, at]);
+      this.#inUse.add(workdir);
+      return { workdir, branch, mirror, remoteUrl, defaultBranch: repo.default_branch };
+    }
 
     // A branch can only be checked out once: retire the worktree of an earlier attempt.
     const holder = await this.#worktreeOf(mirror, branch);

@@ -131,6 +131,8 @@ export interface ClaudeArgs {
   mcpServers: string[];
   projectRules: string | null;
   readOnly?: boolean;
+  /** Allows the one MCP tool that hands in the result (review). */
+  reportOnly?: boolean;
   restrict?: RunContext['restrict'];
   /** `null`: the prompt is written to stdin. */
   prompt: string | null;
@@ -153,7 +155,9 @@ export function claudeArgs(options: ClaudeArgs): string[] {
     : { PreToolUse: [{ matcher: 'Bash', hooks: [hook] }] };
   // A read-only run allows nothing beyond its `--tools`.
   const allowed = options.readOnly
-    ? []
+    ? options.reportOnly
+      ? ['mcp__werkbank__report_result']
+      : []
     : [
         ...(options.builtinTools ?? ALLOWED).filter(kept),
         ...options.mcpServers.map((name) => `mcp__${name}`),
@@ -371,6 +375,7 @@ async function start(
     // A read-only run reads these files itself; they do not become instructions.
     projectRules: ctx.readOnly ? null : await projectRules(ctx.workdir),
     readOnly: ctx.readOnly ?? false,
+    reportOnly: ctx.reportOnly ?? false,
     restrict: ctx.restrict,
     prompt: tooLong ? null : ctx.prompt,
     builtinTools: ctx.builtinTools,

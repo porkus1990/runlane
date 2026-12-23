@@ -51,6 +51,8 @@ export interface RunContext {
   strictCostMicros?: number | undefined;
   display: Display;
   /** The agent may only read inside `workdir`: no shell, no writing, no web. */
+  /** Read-only run that may still hand in its result with `report_result` (review, P4-5). */
+  reportOnly?: boolean;
   readOnly?: boolean;
   /**
    * Set by the approval level (PLAN 7.4). `plan`: the plan is not approved yet, change nothing.
