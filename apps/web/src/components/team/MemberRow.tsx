@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
-import { useConfirm } from '../ConfirmDialog.tsx';
+import { useConfirm } from '../Confirmation.tsx';
 import { RemoveDialog } from './RemoveDialog.tsx';
 import { ResetLink } from './ResetLink.tsx';
 import { downloadJson, exportFileName, memberStatus } from './member.ts';
@@ -31,7 +31,7 @@ export function MemberRow({
 }) {
   const { t } = useTranslation('settings');
   const client = useQueryClient();
-  const { ask, dialog } = useConfirm();
+  const ask = useConfirm();
   const errorId = useId();
   const [removing, setRemoving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -70,7 +70,6 @@ export function MemberRow({
       aria-describedby={failure ? errorId : undefined}
       className="grid gap-3 border-t border-border pt-3"
     >
-      {dialog}
       {removing && (
         <RemoveDialog
           member={member}

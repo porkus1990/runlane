@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { ProjectSummary } from '../../board/types.ts';
 import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
-import { ConfirmDialog } from '../ConfirmDialog.tsx';
+import { ConfirmationDialog } from '../Confirmation.tsx';
 import { Select } from '../Select.tsx';
 
 const ROLES = ['viewer', 'developer', 'reviewer', 'lead'] as const;
@@ -79,7 +79,7 @@ export function AccessBanner({
         </Button>
       </div>
       {open && (
-        <ConfirmDialog
+        <ConfirmationDialog
           title={t('team.orphans.dialogTitle')}
           message={t('team.orphans.dialogBody', { count })}
           confirmLabel={preview ? t('team.orphans.apply') : t('team.orphans.preview')}
@@ -88,7 +88,7 @@ export function AccessBanner({
           onConfirm={confirm}
           onCancel={close}
         >
-          <div className="mt-3 grid gap-3">
+          <div className="grid gap-3">
             <Select
               label={t('team.orphans.project')}
               value={project}
@@ -128,7 +128,7 @@ export function AccessBanner({
               </p>
             )}
           </div>
-        </ConfirmDialog>
+        </ConfirmationDialog>
       )}
     </section>
   );

@@ -40,10 +40,5 @@
     "newest": "Only the newest {{count}} entries are shown.",
     "more": "Load more"
   },
-  "confirm": {
-    "title": "Please confirm",
-    "ok": "Confirm",
-    "cancel": "Cancel"
-  },
   "deletedUser": "Deleted user"
 }

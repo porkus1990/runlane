@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiRequestError, errorText } from '../../lib/api.ts';
-import { ConfirmDialog } from '../ConfirmDialog.tsx';
+import { ConfirmationDialog } from '../Confirmation.tsx';
 import { removalConfirmed, type RemoveMode } from './member.ts';
 
 /** Owner action: removes a member (history merges into "Deleted user") or anonymises the account. */
@@ -28,7 +28,7 @@ export function RemoveDialog({
     remove.error instanceof ApiRequestError && remove.error.code === 'auth.last_owner';
   const modes: RemoveMode[] = ['remove', 'anonymize'];
   return (
-    <ConfirmDialog
+    <ConfirmationDialog
       destructive
       title={t('team.removeTitle')}
       message={t('team.removeIntro', { name: member.name })}
@@ -87,6 +87,6 @@ export function RemoveDialog({
           {lastOwner && <p>{t('team.lastOwnerHelp')}</p>}
         </div>
       )}
-    </ConfirmDialog>
+    </ConfirmationDialog>
   );
 }

@@ -11,7 +11,7 @@ import {
   type Source,
 } from '../../sync/api.ts';
 import { Button } from '../Button.tsx';
-import { useConfirm } from '../ConfirmDialog.tsx';
+import { useConfirm } from '../Confirmation.tsx';
 import { SourceBoards } from './SourceBoards.tsx';
 import { SourceForm } from './SourceForm.tsx';
 
@@ -29,7 +29,7 @@ function SourceItem({
 }) {
   const { t } = useTranslation('sync');
   const client = useQueryClient();
-  const { ask, dialog } = useConfirm();
+  const ask = useConfirm();
   const [editing, setEditing] = useState(false);
   const [showBoards, setShowBoards] = useState(false);
   const [watching, setWatching] = useState(0);
@@ -150,7 +150,6 @@ function SourceItem({
       {editing && (
         <SourceForm connectors={connectors} source={source} onClose={() => setEditing(false)} />
       )}
-      {dialog}
     </li>
   );
 }

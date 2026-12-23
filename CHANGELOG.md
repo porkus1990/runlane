@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Bestätigungen in Team und Abgleich nutzen denselben Dialog wie der Rest der Oberfläche.
 - Suche in Karten und Läufen über einen Volltextindex (auch Abnahmekriterien), schnellere Freigabeliste und Kartendetails. Die Datenbank wird beim Start einmalig ergänzt (Migration 0008).
 - Plugin-Werkzeuge mit Verbindungen brauchen in Projekten mit weiteren Mitgliedern die Freigabe des Besitzers (`PUT /api/projects/:id/plugin-grants`). Ohne Freigabe sind sie dort gesperrt ([Hinweis](docs/upgrade.md#plugin-freigabe-je-projekt)).
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.

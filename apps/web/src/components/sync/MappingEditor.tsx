@@ -21,7 +21,7 @@ import {
   triggerStatusRows,
 } from '../../sync/mapping.ts';
 import { Button } from '../Button.tsx';
-import { useConfirm } from '../ConfirmDialog.tsx';
+import { useConfirm } from '../Confirmation.tsx';
 import { Field } from '../Field.tsx';
 import { Select } from '../Select.tsx';
 
@@ -75,7 +75,7 @@ export function MappingEditor({
   onSave: (mapping: SyncMapping) => void;
 }) {
   const { t } = useTranslation('sync');
-  const { ask, dialog } = useConfirm();
+  const ask = useConfirm();
   const isOwner = useQuery(meQuery).data?.role === 'owner';
   const [draft, setDraft] = useState<SyncMapping>(mapping);
   const [custom, setCustom] = useState<Record<number, boolean>>(() =>
@@ -322,7 +322,6 @@ export function MappingEditor({
           </Button>
         </div>
       )}
-      {dialog}
     </fieldset>
   );
 }

@@ -13,7 +13,7 @@ import {
 } from '../../sync/api.ts';
 import { groupConflicts } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
-import { useConfirm } from '../ConfirmDialog.tsx';
+import { useConfirm } from '../Confirmation.tsx';
 
 /** Value text is shown as plain text only (never as markup), long lines wrap. */
 function ValueBox({ label, value, note }: { label: string; value: string | null; note?: string }) {
@@ -45,7 +45,7 @@ function ConflictItem({
 }) {
   const { t } = useTranslation('sync');
   const client = useQueryClient();
-  const { ask, dialog } = useConfirm();
+  const ask = useConfirm();
   const base = conflictValuesPath(project.id, conflict.id);
   const values = useQuery({
     queryKey: ['sync', 'conflict-values', conflict.id],
@@ -121,7 +121,6 @@ function ConflictItem({
           {errorText(t, resolve.error)}
         </p>
       )}
-      {dialog}
     </li>
   );
 }

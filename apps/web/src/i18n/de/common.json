@@ -40,10 +40,5 @@
     "newest": "Es werden nur die neuesten {{count}} Einträge angezeigt.",
     "more": "Mehr laden"
   },
-  "confirm": {
-    "title": "Bitte bestätigen",
-    "ok": "Bestätigen",
-    "cancel": "Abbrechen"
-  },
   "deletedUser": "Gelöschter Nutzer"
 }

@@ -19,7 +19,7 @@ import { useSyncLive } from '../../sync/live.ts';
 import { normalizeMapping } from '../../sync/mapping.ts';
 import { errorKey, openConflictTotal } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
-import { useConfirm } from '../ConfirmDialog.tsx';
+import { useConfirm } from '../Confirmation.tsx';
 import { Dialog } from '../Dialog.tsx';
 import { Select } from '../Select.tsx';
 import { MappingEditor } from './MappingEditor.tsx';
@@ -40,7 +40,7 @@ function LinkItem({
 }) {
   const { t } = useTranslation('sync');
   const client = useQueryClient();
-  const { ask, dialog } = useConfirm();
+  const ask = useConfirm();
   const [direction, setDirection] = useState<SyncDirection>(link.direction);
   const [rule, setRule] = useState<SyncConflictRule>(link.conflict_rule);
   const [showMapping, setShowMapping] = useState(false);
@@ -259,7 +259,6 @@ function LinkItem({
           />
         )}
       </div>
-      {dialog}
     </li>
   );
 }
