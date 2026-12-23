@@ -5,7 +5,9 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { APPROVAL_LIMIT, openApprovalsQuery, useLiveApprovals } from '../../approvals/api.ts';
 import type { ProjectSummary } from '../../board/types.ts';
-import { attention, lane, overviewQuery, type WorkCard } from '../../board/workspace.ts';
+import { attention, lane, type WorkCard } from '../../board/workspace.ts';
+import { inboxQuery, needsYou } from './inbox.ts';
+import { WaitingList } from './WaitingList.tsx';
 import { meQuery } from '../../lib/auth.ts';
 import { formatDateTime, formatNumber } from '../../i18n/format.ts';
 import { Glyph, AgentIcon } from '../Glyph.tsx';
@@ -38,6 +40,7 @@ const signals = {
   blocked: ['red', 'CircleAlert', 'solve'],
   question: ['amber', 'MessageCircleQuestion', 'answer'],
   waiting: ['amber', 'Clock3', 'openCard'],
+  startBlocked: ['red', 'CircleAlert', 'solve'],
   review: ['purple', 'GitPullRequest', 'check'],
   approval: ['amber', 'ShieldCheck', 'check'],
   gmailDelivery: ['amber', 'CircleAlert', 'check'],
@@ -78,7 +81,7 @@ export function Overview({
   const { t } = useTranslation('workspace');
   const user = useQuery(meQuery).data;
   const owner = user?.role === 'owner';
-  const workspace = useQuery(overviewQuery);
+  const workspace = useQuery(inboxQuery);
   const approvals = useQuery(openApprovalsQuery);
   const runs = useQuery(active);
   useLiveRuns();
@@ -90,7 +93,7 @@ export function Overview({
   const [filter, setFilter] = useState(false);
   const [mine, setMine] = useState(false);
   const entries = cards.flatMap((c) => {
-    const reason = attention(c);
+    const reason = needsYou(c);
     const project = projectMap.get(c.project_id);
     if (!reason || !project) return [];
     const open = reason === 'gmailDelivery' ? undefined : approvalsByCard.get(c.id);
@@ -178,6 +181,14 @@ export function Overview({
       })}
     </div>
   );
+  const waiting = (from: '/' | '/inbox') => (
+    <WaitingList
+      cards={workspace.data?.waiting ?? []}
+      count={workspace.data?.waitingCount ?? 0}
+      projects={projectMap}
+      from={from}
+    />
+  );
   if (inbox)
     return (
       <>
@@ -192,6 +203,7 @@ export function Overview({
           )}
         </div>
         {rows}
+        {waiting('/inbox')}
       </>
     );
   return (
@@ -228,10 +240,11 @@ export function Overview({
               {filter && <em>{t('hideReviews')}</em>}
             </h2>
             <Link to="/inbox" className="quiet">
-              {t('home:desk.inbox')} <Glyph name="ArrowRight" size={15} />
+              {t('viewAll')} <Glyph name="ArrowRight" size={15} />
             </Link>
           </div>
           {rows}
+          {waiting('/')}
         </section>
         <section>
           <div className="sectiontitle">
@@ -252,7 +265,7 @@ export function Overview({
 export function Jobs({ showPause = true }: { showPause?: boolean }) {
   const { t } = useTranslation('workspace');
   const runs = useQuery(active);
-  const workspace = useQuery(overviewQuery);
+  const workspace = useQuery(inboxQuery);
   const budget = useAutomation(useQuery(meQuery).data?.role === 'owner');
   const work = runs.data?.filter((r) => isWorking(r.status) || r.status === 'queued') ?? [];
   const data = budget.data;

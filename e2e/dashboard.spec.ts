@@ -29,10 +29,12 @@ test('overview, search, agent profiles and linked subtasks', async ({ page }) =>
     ).toBe(true);
   }
   await page.goto('/');
-  await expect(page.getByRole('link', { name: /RADATLAS-1/ })).toBeVisible();
-  await page.getByRole('button', { name: /Posteingang/ }).click();
+  // RADATLAS-1 only sits in the waiting column: listed separately, collapsed.
+  await expect(page.getByRole('link', { name: /RADATLAS-2/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /RADATLAS-1/ })).toBeHidden();
+  await page.getByRole('button', { name: /Braucht dich.*filtern/ }).click();
   await expect(page.getByRole('link', { name: /RADATLAS-2/ })).toHaveCount(0);
-  await page.getByRole('button', { name: /Posteingang/ }).click();
+  await page.getByRole('button', { name: /Braucht dich.*filtern/ }).click();
   for (const width of [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -58,7 +60,7 @@ test('overview, search, agent profiles and linked subtasks', async ({ page }) =>
   const { dependencies } = await (await page.request.get('/api/cards/RADATLAS-5')).json();
   expect(dependencies[0].ref).toBe('RADATLAS-4');
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('link', { name: /RADATLAS-1/ })).toBeVisible();
+  await expect(page.locator('details.waiting-list')).toBeVisible();
   await page.goto('/projects/radatlas');
   await page.getByRole('button', { name: /RADATLAS-3 · Schnellaktionen/ }).click();
   await expect(dialog.getByLabel('Spalte')).toBeVisible();

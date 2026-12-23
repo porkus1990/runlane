@@ -8,6 +8,7 @@
 - In projects with other members, plugin tools that use a connection need the owner's release (`PUT /api/projects/:id/plugin-grants`). Without it they are blocked there ([note](upgrade.md#plugin-release-per-project)).
 - Plugin call logs are deleted after 30 days and with their project; database files are readable by the owner of the process only.
 - Overview: cards that only wait are listed apart from "needs you"; the API reports per project whether cards may be created.
+- “Needs you” (formerly Inbox) lists only questions, approvals, failures, blocked starts and finished reviews. Waiting cards sit collapsed below and are not counted.
 - A card can pick its repository from the project. The runner reports tools it cannot find; only the required tools of the project are binding.
 - Checklists keep the keyboard focus when an item is ticked.
 - Browser tests run in three parallel parts with `make e2e-parallel`. Commits need a GitHub noreply address.

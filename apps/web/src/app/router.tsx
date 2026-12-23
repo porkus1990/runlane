@@ -16,7 +16,7 @@ import { meQuery } from '../lib/auth.ts';
 import { queryClient } from '../lib/query.ts';
 import { rememberTarget } from '../lib/return-to.ts';
 import { projectsQuery } from '../board/api.ts';
-import { overviewQuery } from '../board/workspace.ts';
+import { inboxQuery } from '../components/home/inbox.ts';
 import { openApprovalsQuery } from '../approvals/api.ts';
 import { active } from '../components/home/Overview.tsx';
 import { Layout } from './Layout.tsx';
@@ -60,7 +60,7 @@ const appRoute = createRoute({
         // Start independent reads together after authentication. Mounted components
         // share these requests and the existing live invalidation rules.
         void queryClient.prefetchQuery(projectsQuery);
-        void queryClient.prefetchQuery(overviewQuery);
+        void queryClient.prefetchQuery(inboxQuery);
         void queryClient.prefetchQuery(openApprovalsQuery);
         void queryClient.prefetchQuery(active);
       }

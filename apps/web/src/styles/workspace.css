@@ -125,3 +125,20 @@
 .ws-tabs button:hover {
   color: var(--text);
 }
+.waiting-list {
+  margin-top: 16px;
+}
+.waiting-list > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  cursor: pointer;
+  font-weight: 620;
+}
+.waiting-list > p {
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+}

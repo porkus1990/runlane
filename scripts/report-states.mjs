@@ -40,7 +40,7 @@ function png(dir, name, optional = false) {
 
 const labels = {
   home: 'Startseite',
-  inbox: 'Posteingang',
+  inbox: 'Braucht dich',
   board: 'Board',
   agents: 'Agenten',
   apps: 'Integrationen',

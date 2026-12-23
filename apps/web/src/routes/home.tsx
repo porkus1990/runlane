@@ -1,6 +1,7 @@
 import { Button } from '../components/Button.tsx';
 import { Glyph, ProjectGlyph } from '../components/Glyph.tsx';
-import { attention, overviewQuery, type WorkCard } from '../board/workspace.ts';
+import type { WorkCard } from '../board/workspace.ts';
+import { inboxQuery, needsYou } from '../components/home/inbox.ts';
 import { isWorking } from '../runs/format.ts';
 import { Badge, Overview, WorkBadge } from '../components/home/Overview.tsx';
 import { useQuery } from '@tanstack/react-query';
@@ -27,7 +28,7 @@ function Tile({
   cards: WorkCard[] | undefined;
 }) {
   const { t } = useTranslation('workspace');
-  const urgent = cards?.find(attention);
+  const urgent = cards?.find((c) => needsYou(c));
   const running = cards?.filter((c) => c.status && isWorking(c.status)).length;
   return (
     <Link to="/board" search={{ project: project.slug }} className="panel tile">
@@ -54,7 +55,7 @@ function Tile({
 function Home() {
   const { t } = useTranslation('home');
   const projects = useQuery(projectsQuery);
-  const work = useQuery(overviewQuery).data;
+  const work = useQuery(inboxQuery).data;
   const admin = useQuery(meQuery).data?.role === 'owner';
 
   const [creating, setCreating] = useState(false);

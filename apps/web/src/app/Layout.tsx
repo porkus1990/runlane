@@ -15,7 +15,7 @@ import { meQuery } from '../lib/auth.ts';
 import { api } from '../lib/api.ts';
 import { projectsQuery } from '../board/api.ts';
 import { isPractice } from '../lib/practice.ts';
-import { countQuery, overviewQuery } from '../board/workspace.ts';
+import { inboxCountQuery, inboxQuery } from '../components/home/inbox.ts';
 import { useLiveBoard } from '../board/live.ts';
 import { navigation } from './pages.ts';
 import { AccessRevokedNotice } from '../components/AccessRevokedNotice.tsx';
@@ -46,13 +46,13 @@ export function Layout() {
   const locationInfo = useLocation();
   const path = locationInfo.pathname;
   const summary = useQuery({
-    ...overviewQuery,
+    ...inboxQuery,
     enabled: path === '/',
     select: (data) => data.count,
     refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
   });
   const counts = useQuery({
-    ...countQuery,
+    ...inboxCountQuery,
     enabled: path !== '/',
     refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
   });
