@@ -82,6 +82,8 @@ export interface RunOutcome {
   result: RunResult | null;
   usage: RunUsage | null;
   session_ref: string | null;
+  /** When a usage limit of the provider resets (`exit_reason` `usage_limit`). */
+  retry_at?: string | undefined;
 }
 
 export interface RunHandle {

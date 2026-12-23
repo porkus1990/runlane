@@ -470,6 +470,15 @@ async function start(
       ? result.text || result.errors.join('; ') || result.subtype
       : `Claude Code endete ohne Ergebnis (Code ${code ?? 'Signal'}). ${stderr.trim()}`;
     events.push({ type: 'log', payload: { level: 'error', message } });
+    if (parser.limit) {
+      const { resetsAt } = parser.limit;
+      return {
+        ...base,
+        status: 'failed',
+        exit_reason: 'usage_limit',
+        ...(resetsAt ? { retry_at: resetsAt } : {}),
+      };
+    }
     return { ...base, status: 'failed', exit_reason: result ? failureReason(result) : 'no_result' };
   }
 

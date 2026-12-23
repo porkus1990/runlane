@@ -45,6 +45,8 @@ export class ClaudeStreamParser {
   apiKeySource: string | null = null;
   #hidden = new Set<string>();
   #limited = false;
+  /** The provider refused further requests (`rate_limit_info.status` `rejected`). */
+  limit: { resetsAt: string | null } | null = null;
 
   /** Events for one output line; lines that are not JSON are ignored. */
   push(line: string): RunEventData[] {
@@ -139,6 +141,10 @@ export class ClaudeStreamParser {
   #rateLimit(data: Json): RunEventData[] {
     const info = isObject(data.rate_limit_info) ? data.rate_limit_info : {};
     const limited = str(info.status) !== null && info.status !== 'allowed';
+    // Claude Agent SDK 0.3.341, `SDKRateLimitInfo` (sdk.d.ts): `status` is `allowed`,
+    // `allowed_warning` or `rejected`; `resetsAt` is a Unix time (seconds).
+    if (info.status === 'rejected') this.limit = { resetsAt: resetTime(num(info.resetsAt)) };
+    else if (info.status === 'allowed' || info.status === 'allowed_warning') this.limit = null;
     const changed = limited && !this.#limited;
     this.#limited = limited;
     return changed
@@ -174,6 +180,12 @@ export class ClaudeStreamParser {
       usage: own,
     };
   }
+}
+
+function resetTime(value: number | null): string | null {
+  if (value === null || value === 0) return null;
+  const date = new Date(value < 1e12 ? value * 1000 : value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function log(level: 'info' | 'warn', message: string): RunEventData {

@@ -59,6 +59,26 @@ export function retriesBefore(ctx: AppContext, run: Run): number {
   return count;
 }
 
+/** Retries of a failure before anything ran (P4-3); the configured maximum may lower it. */
+export const PREPARE_RETRIES = 3;
+/** `exit_reason`s of a runner that cannot do the run at all; repeating would not help. */
+export const CONFIG_REASONS: ReadonlySet<string> = new Set([
+  'missing_tools',
+  'agent_login_missing',
+  'runner_configuration',
+]);
+
+/** The wait before repeating a run that provably changed nothing, or `null` after three tries. */
+export function prepareRetryDelay(
+  ctx: AppContext,
+  failed: Run,
+  random: () => number,
+): number | null {
+  const retry = retriesBefore(ctx, failed) + 1;
+  if (retry > Math.min(PREPARE_RETRIES, ctx.config.retryMaxAttempts)) return null;
+  return backoffMs(retry, ctx.config.retryBaseSeconds, random);
+}
+
 /** The wait before the next automatic retry of `failed`, or `null` if it must not be retried. */
 export function nextRetryDelay(ctx: AppContext, failed: Run, random: () => number): number | null {
   if (!isTransientFailure(failed.exit_reason)) return null;

@@ -9,6 +9,7 @@
 - Plugin-Aufrufprotokolle werden nach 30 Tagen und mit ihrem Projekt gelöscht; Datenbankdateien sind nur noch für den Besitzer des Prozesses lesbar.
 - Übersicht: Karten, die nur warten, stehen getrennt von „Braucht dich“; die API meldet je Projekt, ob Karten angelegt werden dürfen.
 - „Braucht dich“ (früher Posteingang) zeigt nur Rückfragen, Freigaben, Fehler, blockierte Starts und fertige Prüfungen. Wartende Karten stehen zugeklappt darunter und zählen nicht.
+- Fehler vor dem Agentenstart werden bis zu dreimal wiederholt, Konfigurationsfehler nicht; Nutzungsgrenzen (`usage_limit`) setzen nach der Rücksetzzeit fort, wenn nichts veröffentlicht sein kann. Runner aktualisieren.
 - Eine verlorene Runner-Verbindung beendet Läufe nicht mehr nach 90 s: erst ein Hinweis, endgültig nach `RUNLANE_RUNNER_GRACE_MIN` (Standard 30 Minuten). Ein später gemeldeter Erfolg desselben Runners wird übernommen, wenn kein Folgelauf existiert.
 - Das Tagesbudget eines Projekts (`daily_budget_micros`) hält neue Läufe auch ohne strikten Modus zurück; die Übersicht nennt den Grund (`project_budget`).
 - Kommentare über die API sind nur noch normale Kommentare (`board.comment_kind`); Antworten auf Rückfragen gehen an den Lauf. Lehnt der Server den Folgelauf ab, bleiben Frage oder Freigabe offen.

@@ -50,8 +50,22 @@ export function checkWorkspace(
   return { tools: [...tools], missing: [...tools].filter((tool) => !available(tool)) };
 }
 
+/**
+ * A run that cannot start because this runner or its configuration lacks something. Repeating it
+ * would fail the same way, and nothing has happened outside (P4-3).
+ */
+export class ConfigError extends Error {
+  readonly exitReason: 'missing_tools' | 'agent_login_missing' | 'runner_configuration';
+
+  constructor(exitReason: ConfigError['exitReason'], message: string) {
+    super(message);
+    this.exitReason = exitReason;
+  }
+}
+
 /** Tools the project declares as mandatory. Called after `setup_command`, which may install them. */
 export function assertRequiredTools(required: readonly string[] = [], available = onPath): void {
   const missing = required.filter((tool) => !available(tool));
-  if (missing.length) throw new Error('Fehlende Werkzeuge im Runner: ' + missing.join(', '));
+  if (missing.length)
+    throw new ConfigError('missing_tools', 'Fehlende Werkzeuge im Runner: ' + missing.join(', '));
 }

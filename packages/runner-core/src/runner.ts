@@ -26,7 +26,7 @@ import {
   type RunnerLimits,
 } from '@runlane/shared';
 import { CLEANUP_INTERVAL_MS, removeEmptyRunDirs, removeIfEmpty, worktreeDays } from './cleanup.ts';
-import { assertRequiredTools, checkWorkspace } from './preflight.ts';
+import { assertRequiredTools, checkWorkspace, ConfigError } from './preflight.ts';
 import { detectCapabilities, isReadOnlyCard } from './capabilities.ts';
 import { readEnv } from './env-alias.ts';
 import { agentEnv, gitSecret, PUBLIC_RUN_VALUES } from './env.ts';
@@ -156,6 +156,8 @@ interface ActiveRun {
   cardId: string;
   /** Fencing epoch of the assignment, sent with every report; none from an older server. */
   epoch: number | undefined;
+  /** How far the run got (P4-3): nothing outside can have happened while still in `prepare`. */
+  phase: 'prepare' | 'agent' | 'publish';
   /** The run was given up (lost connection or `stale_epoch`): nothing but its end is reported. */
   fenced: boolean;
   seq: number;
@@ -677,6 +679,7 @@ export class RunnerAgent {
       id,
       cardId: assignment.card.id,
       epoch: assignment.epoch,
+      phase: 'prepare',
       fenced: false,
       seq: 0,
       done: false,
@@ -827,12 +830,19 @@ export class RunnerAgent {
       this.#emit(run, { type: 'status', payload: { status: 'preparing' } });
       await this.#ensureRoom();
       const executor = this.#options.executors.find((e) => e.id === record.executor);
-      if (!executor) throw new Error(`Executor „${record.executor}“ gibt es hier nicht.`);
+      if (!executor)
+        throw new ConfigError(
+          'runner_configuration',
+          `Executor „${record.executor}“ gibt es hier nicht.`,
+        );
       if (this.#capabilities?.agent_auth?.[record.executor] === 'missing')
-        throw new Error('Anmeldung im Runner fehlt: ' + record.executor);
+        throw new ConfigError(
+          'agent_login_missing',
+          'Anmeldung im Runner fehlt: ' + record.executor,
+        );
       const configured = executionProfileOf(assignment.project.defaults);
       if (!configured || configured === 'isolated' || assignment.execution_profile === 'isolated') {
-        throw new Error('execution.vm_unavailable');
+        throw new ConfigError('runner_configuration', 'execution.vm_unavailable');
       }
       const noShell = configured === 'no_shell' || assignment.execution_profile === 'no_shell';
 
@@ -842,7 +852,7 @@ export class RunnerAgent {
           record.executor !== 'fake' ||
           executor.strictCostFixture !== true)
       ) {
-        throw new Error('costs.unbounded');
+        throw new ConfigError('runner_configuration', 'costs.unbounded');
       }
 
       // Without a repository the folder is per card: agent CLIs find a session again only in the
@@ -851,10 +861,11 @@ export class RunnerAgent {
       const restriction =
         restrictionOf(assignment.mcp_config) ?? (noShell ? 'no_shell' : undefined);
       if (['research', 'action'].includes(assignment.card.kind) && !restriction) {
-        throw new Error('Shell-Sperre im Auftrag fehlt.');
+        throw new ConfigError('runner_configuration', 'Shell-Sperre im Auftrag fehlt.');
       }
       if ((restricted || restriction) && !executor.restrictsTools) {
-        throw new Error(
+        throw new ConfigError(
+          'runner_configuration',
           `Executor „${record.executor}“ kann die Werkzeuge nicht beschränken und darf diesen Lauf nicht starten.`,
         );
       }
@@ -882,7 +893,10 @@ export class RunnerAgent {
         workspace = empty ?? (await this.worktrees.prepare(input));
         workdir = workspace.workdir;
       } else if (assignment.card.kind === 'code') {
-        throw new Error('Für diese Karte ist kein Repository hinterlegt.');
+        throw new ConfigError(
+          'runner_configuration',
+          'Für diese Karte ist kein Repository hinterlegt.',
+        );
       }
       this.#report(run, 'workspace', {
         type: 'workspace',
@@ -903,7 +917,7 @@ export class RunnerAgent {
           assignment.card.agent_config.repo_id &&
           assignment.card.agent_config.repo_id !== assignment.repo.id
         )
-          throw new Error('Das Repository passt nicht zur Karte.');
+          throw new ConfigError('runner_configuration', 'Das Repository passt nicht zur Karte.');
         const { tools, missing } = checkWorkspace(workdir);
         this.#emit(run, {
           type: 'log',
@@ -920,7 +934,11 @@ export class RunnerAgent {
         }
       }
       const setup = assignment.project.defaults.setup_command;
-      if (workspace && setup && !readOnly && !restriction) await this.#setup(run, setup, workdir);
+      if (workspace && setup && !readOnly && !restriction) {
+        // From here on project code may have reached the outside world.
+        run.phase = 'agent';
+        await this.#setup(run, setup, workdir);
+      }
       if (checksTools) assertRequiredTools(assignment.project.defaults.required_tools);
 
       let mcpConfigPath: string | null = null;
@@ -933,6 +951,7 @@ export class RunnerAgent {
       // The agent of a read-only run has no shell, so the history comes with the prompt.
       const commits = readOnly && workspace ? await recentCommits(workdir) : null;
 
+      run.phase = 'agent';
       run.handle = await executor.start({
         runId: run.id,
         workdir,
@@ -1002,6 +1021,7 @@ export class RunnerAgent {
         !planning &&
         !run.asked.pending
       ) {
+        run.phase = 'publish';
         // The pull request carries the agent's report, without secrets.
         const reported = run.reported.report;
         outcome = await this.#options.afterRun({
@@ -1057,7 +1077,7 @@ export class RunnerAgent {
       outcome = {
         status: 'failed',
         exit_reason:
-          error instanceof DiskLowError
+          error instanceof DiskLowError || error instanceof ConfigError
             ? error.exitReason
             : run.handle
               ? 'executor_error'
@@ -1116,6 +1136,8 @@ export class RunnerAgent {
       type: 'finished',
       run_id: run.id,
       status: outcome.status,
+      phase: run.phase,
+      ...(outcome.retry_at ? { retry_at: outcome.retry_at } : {}),
       ...run.redactor.redactDeep({
         exit_reason: outcome.exit_reason,
         result: outcome.result,

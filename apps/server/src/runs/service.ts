@@ -112,7 +112,13 @@ import {
 } from './parked.ts';
 import { announce as announceApproval } from '../approvals/store.ts';
 import { isWorkerToken, WORKER_LABEL, workerRunId } from '../runners/worker-token.ts';
-import { nextRetryDelay } from './retry.ts';
+import {
+  CONFIG_REASONS,
+  nextRetryDelay,
+  PREPARE_RETRIES,
+  prepareRetryDelay,
+  retriesBefore,
+} from './retry.ts';
 import { mayRelease, readKeyScope, recordRelease, type KeyCaller } from './key-scope.ts';
 import {
   CONNECTION_LOST,
@@ -141,6 +147,12 @@ export const LEASE_MS = 90_000;
  * between, so the order is kept and repeats of the runner are recognised.
  */
 const SEQ_STEP = 1000;
+/** Plain words for configuration errors of a runner; other reasons are shown as they are. */
+const CONFIG_TEXT: Record<string, string> = {
+  missing_tools: 'Dem Runner fehlen Pflichtwerkzeuge des Projekts (siehe Laufprotokoll).',
+  agent_login_missing: 'Der Agent ist auf dem Runner nicht angemeldet.',
+  runner_configuration: 'Der Runner kann diesen Lauf nicht ausführen (siehe Laufprotokoll).',
+};
 /** `exit_reason` of runs that were stopped because the server shuts down (HO-2). */
 export const INTERRUPTED_BY_SHUTDOWN = 'interrupted_by_shutdown';
 
@@ -204,6 +216,8 @@ export interface EnqueueOptions {
   feedback?: string;
   /** Set for the run that replaces one interrupted by a shutdown: no new attempt, no daily limit. */
   requeue?: boolean;
+  /** Repeat of a run that changed nothing (P4-3): does not count against the daily limit. */
+  automaticRetry?: boolean;
   /** Earliest start (ISO) of an automatic retry after a transient failure (HL-7). */
   notBefore?: string;
   /** Set for the run that continues one with an answered question. */
@@ -349,9 +363,15 @@ export class RunService implements Dispatcher {
     const today = dayKey(new Date(), zone);
     const limit = maxRunsPerCard(ctx);
     // Answering a question is not a new attempt that could loop on its own.
+    const automatic = new Set(
+      ctx.repos.cardEvents
+        .listByCard(card.id)
+        .flatMap((e) => (e.type === 'run_queued' && e.payload.automatic ? [e.payload.run_id] : [])),
+    );
     const counted = earlier.filter(
       (r) =>
         dayKey(new Date(r.created_at), zone) === today &&
+        !automatic.has(r.id) &&
         !(
           r.parent_run_id &&
           [...CONTINUED, INTERRUPTED_BY_SHUTDOWN].includes(
@@ -359,7 +379,9 @@ export class RunService implements Dispatcher {
           )
         ),
     );
-    if (!options.answer && !options.approval && !options.requeue && counted.length >= limit) {
+    const free =
+      options.answer || options.approval || options.requeue || options.automaticRetry;
+    if (!free && counted.length >= limit) {
       throw new AppError(
         409,
         'runs.daily_limit',
@@ -488,6 +510,7 @@ export class RunService implements Dispatcher {
           payload: {
             run_id: created.id,
             attempt: created.attempt,
+            ...(options.automaticRetry ? { automatic: true } : {}),
             ...(selection.independent_review ? { independent_review: true } : {}),
           },
         });
@@ -539,7 +562,22 @@ export class RunService implements Dispatcher {
     if (!['failed', 'cancelled', 'timed_out'].includes(parent.status)) {
       throw new AppError(409, 'runs.not_finished', 'Dieser Lauf kann nicht wiederholt werden.');
     }
-    return this.enqueue(parent.card_id, { actor, parent });
+    // After a usage limit the next run waits for its reset, also when a person asks for it.
+    const reset =
+      parent.exit_reason === 'usage_limit' ? this.#usageReset(parent) : null;
+    return this.enqueue(parent.card_id, {
+      actor,
+      parent,
+      ...(reset && Date.parse(reset) > Date.now() ? { notBefore: reset } : {}),
+    });
+  }
+
+  /** When the provider's limit of this run resets, as the runner reported it. */
+  #usageReset(run: Run): string | null {
+    const event = this.#ctx.repos.cardEvents
+      .listByCard(run.card_id)
+      .findLast((e) => e.type === 'usage_limit' && e.payload.run_id === run.id);
+    return typeof event?.payload.reset_at === 'string' ? event.payload.reset_at : null;
   }
 
   /** "Nachbessern": continues on the same branch and session with the given feedback. */
@@ -1208,9 +1246,10 @@ export class RunService implements Dispatcher {
     const session_ref = message.session_ref ?? run.session_ref;
     if (this.#adoptLate(run, message, { usage, result, session_ref })) return;
     if (isFinalStatus(run.status)) {
-      // A confirmed process exit alone does not establish whether a cancelled shell already wrote.
+      // A confirmed process exit alone does not establish whether a cancelled shell already wrote;
+      // a run that never left `prepare` had no shell yet.
       if (
-        message.status === 'succeeded' &&
+        (message.status === 'succeeded' || message.phase === 'prepare') &&
         message.exit_reason !== 'stop_unconfirmed' &&
         message.exit_reason !== 'run_not_found'
       ) {
@@ -1239,7 +1278,11 @@ export class RunService implements Dispatcher {
       return;
     }
     const updated = this.#ctx.repos.runs.update(run.id, { usage, result, session_ref })!;
-    if (message.exit_reason === 'stop_unconfirmed' && run.executor !== 'fake') {
+    // Before the agent or the setup command started, and for a runner lacking what the run needs,
+    // there is nothing to check outside (P4-3).
+    const configuration = CONFIG_REASONS.has(message.exit_reason ?? '');
+    const untouched = message.phase === 'prepare' || configuration;
+    if (message.exit_reason === 'stop_unconfirmed' && run.executor !== 'fake' && !untouched) {
       this.#recordRunnerEffects(updated);
     }
     if (unresolved(this.#ctx.repos.cardEvents.listByCard(run.card_id)).length) {
@@ -1276,15 +1319,27 @@ export class RunService implements Dispatcher {
       : message.exit_reason && this.#ctx.redactor.redact(message.exit_reason);
     // A real runner may have pushed or run a command before reporting a failure.
     // Keep the failure reason and require reconciliation before a retry or rework.
-    if (status !== 'succeeded' && run.executor !== 'fake') this.#recordRunnerEffects(updated);
+    const limited = exit_reason === 'usage_limit';
+    // A usage limit with a shell locked away published nothing: the work is only local.
+    const harmless = untouched || (limited && this.#shellLocked(updated));
+    if (status !== 'succeeded' && run.executor !== 'fake' && !harmless)
+      this.#recordRunnerEffects(updated);
     this.#store(updated, {
       type: 'status',
       payload: { status, ...(exit_reason ? { reason: exit_reason } : {}) },
     });
-    const delay =
-      status === 'failed' && this.#replayable(updated)
-        ? nextRetryDelay(this.#ctx, { ...updated, exit_reason }, this.random)
-        : null;
+    let delay: number | null = null;
+    if (status === 'failed' && this.#replayable(updated)) {
+      if (message.phase === 'prepare' && !configuration)
+        delay = prepareRetryDelay(this.#ctx, updated, this.random);
+      else if (limited && message.retry_at && (run.executor === 'fake' || harmless))
+        delay =
+          retriesBefore(this.#ctx, updated) < PREPARE_RETRIES
+            ? Math.max(0, Date.parse(message.retry_at) - Date.now())
+            : null;
+      else delay = nextRetryDelay(this.#ctx, { ...updated, exit_reason }, this.random);
+    }
+    if (limited) this.#noteUsageLimit(updated, message.retry_at ?? null, delay !== null);
     const ended = this.#end(updated, status, exit_reason, delay === null);
     if (delay !== null) this.#retryLater(ended, delay);
     this.#checkBudget();
@@ -1328,6 +1383,33 @@ export class RunService implements Dispatcher {
     });
     this.#checkBudget();
     return true;
+  }
+
+  #shellLocked(run: Run): boolean {
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    return (
+      NO_SHELL_KINDS.includes(card.kind) ||
+      this.#ctx.repos.jobs.findByRun(run.id)?.payload.execution_shell_locked === true
+    );
+  }
+
+  #noteUsageLimit(run: Run, resetAt: string | null, automatic: boolean): void {
+    this.#ctx.repos.cardEvents.create({
+      card_id: run.card_id,
+      actor: 'system',
+      type: 'usage_limit',
+      payload: { run_id: run.id, reset_at: resetAt, automatic },
+    });
+    const when = resetAt ? ` Zurückgesetzt wird sie am ${resetAt}.` : '';
+    const next = automatic
+      ? ' Der nächste Lauf startet danach von selbst.'
+      : ' Bitte prüfen, ob schon etwas veröffentlicht wurde, und dann erneut starten.';
+    addComment(
+      this.#ctx,
+      run.card_id,
+      { body: `Nutzungsgrenze des Anbieters erreicht.${when}${next}`, kind: 'comment' },
+      'system',
+    );
   }
 
   async reconcile(runnerId: string, runningRuns: string[]): Promise<{ cancel: string[] }> {
@@ -1804,7 +1886,9 @@ export class RunService implements Dispatcher {
       followRun(this.#ctx, card.id, run.id, waits ? 'waiting' : 'failed');
     } else if (run.status === 'failed' || run.status === 'timed_out') {
       const why =
-        run.status === 'timed_out' ? 'Zeitlimit erreicht' : (run.exit_reason ?? 'unbekannt');
+        run.status === 'timed_out'
+          ? 'Zeitlimit erreicht'
+          : (CONFIG_TEXT[run.exit_reason ?? ''] ?? run.exit_reason ?? 'unbekannt');
       addComment(
         this.#ctx,
         card.id,
@@ -2276,7 +2360,13 @@ export class RunService implements Dispatcher {
   #retryLater(failed: Run, delayMs: number): void {
     const notBefore = new Date(Date.now() + delayMs).toISOString();
     try {
-      this.enqueue(failed.card_id, { actor: 'system', parent: failed, notBefore });
+      this.enqueue(failed.card_id, {
+        actor: 'system',
+        parent: failed,
+        notBefore,
+        // A repeat of a failed start is no new attempt of the card.
+        automaticRetry: ['prepare_failed', 'usage_limit'].includes(failed.exit_reason ?? ''),
+      });
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       this.#report(failed);

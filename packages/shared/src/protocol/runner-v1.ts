@@ -56,6 +56,10 @@ export const runnerToServerSchema = z.discriminatedUnion('type', [
     epoch: runEpochSchema.optional(),
     status: z.enum(['succeeded', 'failed', 'cancelled', 'timed_out']),
     exit_reason: z.string().nullable(),
+    /** How far the run got (additive; older runners omit it). */
+    phase: z.enum(['prepare', 'agent', 'publish']).optional(),
+    /** With `exit_reason` `usage_limit`: when the provider's limit resets. */
+    retry_at: z.iso.datetime().optional(),
     result: runResultSchema.nullable(),
     usage: runUsageSchema.nullable(),
     session_ref: z.string().nullable(),
