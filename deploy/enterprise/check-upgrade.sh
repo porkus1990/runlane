@@ -44,6 +44,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 const phase=process.argv[2];
 let cookie='';
+const initialPassword='initial-password-for-upgrade-check';
 const memberPassword='member-password-for-upgrade-check';
 async function api(path,body){
  const res=await fetch('http://127.0.0.1:4317/api/'+path,{method:body?'POST':'GET',headers:{cookie,origin:'http://localhost:4317',...(body?{'content-type':'application/json'}:{})},body:JSON.stringify(body)});
@@ -78,8 +79,16 @@ if(phase==='seed'){
  assert.equal(original.cards.length,100);
  writeFileSync(baseline,JSON.stringify(original));
  // A former member without any project membership (HD-4). Releases without the endpoint skip this.
- const made=await fetch('http://127.0.0.1:4317/api/team',{method:'POST',headers:{cookie,origin:'http://localhost:4317','content-type':'application/json'},body:JSON.stringify({name:'Member',email:'member@example.org',password:memberPassword})});
- if(made.ok)(await import('node:fs')).writeFileSync('/data/seeded-member','1');
+ const made=await fetch('http://127.0.0.1:4317/api/team',{method:'POST',headers:{cookie,origin:'http://localhost:4317','content-type':'application/json'},body:JSON.stringify({name:'Member',email:'member@example.org',password:initialPassword})});
+ if(made.ok){
+  writeFileSync('/data/seeded-member','1');
+  // Since Alpha 4 a new member has to replace the password set by the owner before anything else.
+  const signIn=password=>fetch('http://127.0.0.1:4317/api/auth/login',{method:'POST',headers:{origin:'http://localhost:4317','content-type':'application/json'},body:JSON.stringify({email:'member@example.org',password})});
+  const first=await signIn(initialPassword);
+  assert(first.ok,'first member login '+first.status);
+  const changed=await fetch('http://127.0.0.1:4317/api/auth/password',{method:'POST',headers:{cookie:first.headers.get('set-cookie').split(';')[0],origin:'http://localhost:4317','content-type':'application/json'},body:JSON.stringify({current_password:initialPassword,new_password:memberPassword})});
+  assert(changed.ok,'member password change '+changed.status);
+ }
 }else{
  const original=JSON.parse(readFileSync(baseline,'utf8'));
  const current=await state();
