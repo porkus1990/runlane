@@ -237,7 +237,7 @@ function ActiveRuns({ owner }: { owner: boolean }) {
   });
   const err = hosts.error ?? state.error ?? save.error;
   return (
-    <div className="grid">
+    <div className={'grid' + (isPractice ? '' : ' mt-5')}>
       <section>
         <h2>
           {isPractice ? <Link to="/board">{t('home:desk.active')}</Link> : t('home:desk.active')}
@@ -331,7 +331,8 @@ function Agents() {
               key={name}
               to="/agents"
               hash={name === 'active' ? '' : name}
-              aria-current={tab === name ? 'page' : undefined}
+              // The tabs differ in the hash only; the router marks the current one.
+              activeOptions={{ includeHash: true, exact: true }}
               resetScroll={false}
             >
               {t('agentTabs.' + name)}

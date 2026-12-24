@@ -137,7 +137,10 @@ test('the owner switches between active runs, history and runners', async ({ pag
   await page.goto('/agents');
   const tabs = page.getByRole('navigation', { name: 'Agenten' });
   await expect(tabs.getByRole('link')).toHaveText(['Aktiv', 'Verlauf', 'Runner']);
+  const current = tabs.locator('[aria-current="page"]');
+  await expect(current).toHaveText(['Aktiv']);
   await tabs.getByRole('link', { name: 'Verlauf' }).click();
+  await expect(current).toHaveText(['Verlauf']);
   await expect(page.getByRole('heading', { name: /Laufverlauf/ })).toBeVisible();
   await tabs.getByRole('link', { name: 'Runner' }).click();
   await expect(page.getByText('Eingebaut', { exact: false }).first()).toBeVisible();
