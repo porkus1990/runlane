@@ -68,6 +68,8 @@ Kartenbewegungen und Kommentare kommen wie gewohnt als `card.moved`, `card.comme
   Spalte ohne Auslöser, wird ein noch wartender (`queued`) Lauf abgebrochen.
 - **Kartenbewegung:** `claimed` → Rolle `running`; `needs_input`/`awaiting_approval` → `waiting`; Erfolg → `review`
   (`research`/`action` ohne PR → `done`); `failed`/`timed_out` → `blocked`; Abbruch lässt die Karte stehen.
+- **Ohne Änderungen:** Hat ein Code-Lauf den Branch gegenüber seinem Ziel nicht verändert, wird nichts gepusht und
+  der Runner setzt `result.no_changes: true`.
 - **Limits:** Pause und Tagesbudget halten Läufe in `queued`; `max_parallel` (2) gesamt,
   `project.defaults.max_parallel_runs` (1), je Runner `limits.max_parallel`; je Karte 3 Läufe am Tag; je Lauf 60 min
   und 5 USD (`card.agent_config` überschreibt).

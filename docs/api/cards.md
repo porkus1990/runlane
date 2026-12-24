@@ -46,6 +46,11 @@ curl -H "Authorization: Bearer rl_beispiel" -H "Content-Type: application/octet-
   --data-binary @fehler.png "https://run.example.org/api/v1/cards/DEMO-3/attachments?name=fehler.png"
 ```
 
+## Suche
+
+`q` bei `GET /api/cards` und am Board sucht als Teilstring in Kennung, Titel, Beschreibung, Akzeptanzkriterien und
+Kommentaren. Gefunden werden nur Karten aus Projekten, die der Aufrufer sehen darf.
+
 ## Gleichzeitige Änderungen
 
 `PATCH /api/cards/:id` nimmt optional `expected` an: `updated_at` (gelesene Version) und je geändertem Feld den gelesenen Wert. Hat sich eines dieser Felder inzwischen geändert, antwortet der Server mit 409 `board.card_changed` und ändert nichts; `details.fields` nennt die Felder, `details.card` den aktuellen Stand. Andere Felder dürfen sich geändert haben. Nur `updated_at` ohne Feldwerte lehnt jede Änderung an einem veralteten Stand ab. Ohne `expected` wird wie bisher ungeprüft geschrieben.
