@@ -66,6 +66,8 @@ export function WorkBadge({ card }: { card: WorkCard }) {
   if (card.pending) return <Badge color="gray" text={t('dependencies')} />;
   if (col === 'done') return <Badge color="green" text={t(card.accepted ? 'accepted' : 'done')} />;
   if (col === 'running') return <Badge color="blue" text={t('runs:status.' + card.status)} />;
+  // A cancelled run is not a draft; the next run or "done" replaces this.
+  if (card.status === 'cancelled') return <Badge color="gray" text={t('runs:status.cancelled')} />;
   return <Badge color="gray" text={t(card.scheduled ? 'board:card.scheduled' : 'draft')} />;
 }
 // A separate, cached file: the artwork has a thousand paths and stays out of the start package.
