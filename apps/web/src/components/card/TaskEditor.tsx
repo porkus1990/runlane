@@ -154,6 +154,7 @@ export function TaskEditor({
               )}
 
               <CardApprovals cardRef={card.ref} />
+              {!card.archived && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-0" role="tabpanel" aria-labelledby="tk-tab-0" hidden={tab !== 0}>
                 <div id="ws-description">
                   {readOnly ? (
@@ -230,7 +231,6 @@ export function TaskEditor({
                   </>
                 )}
               </div>
-              {!card.archived && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-1" role="tabpanel" aria-labelledby="tk-tab-1" hidden={tab !== 1}>
                 <CardRuns card={card} board={board} review={rights.review} readOnly={readOnly} />
               </div>

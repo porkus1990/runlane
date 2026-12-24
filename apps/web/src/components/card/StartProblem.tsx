@@ -22,7 +22,7 @@ export function StartProblem({ data }: { data: CardRunsData }) {
     text = t('failure.notStarted', { reason });
   } else return null;
   return (
-    <p role="status" className="rounded-panel bg-[var(--attention)] p-3 text-sm break-words">
+    <p role="status" className="mb-3 rounded-panel bg-[var(--attention)] p-3 text-sm break-words">
       {text}
     </p>
   );
