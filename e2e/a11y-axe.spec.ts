@@ -62,6 +62,10 @@ test.describe('signed in', () => {
       await page.getByRole('button', { name: 'Mitglied hinzufügen' }).click();
       await expect(page.getByLabel('Vollständiger Name')).toBeVisible();
       await expectClean(page, 'team settings');
+
+      await page.goto('/import');
+      await expect(page.locator('.import-stages [aria-current="step"]')).toBeVisible();
+      await expectClean(page, 'import');
     });
   }
 });

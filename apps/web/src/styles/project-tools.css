@@ -294,6 +294,7 @@
   font-weight: 620;
 }
 .import-stages [aria-current] span {
+  color: var(--on-brand);
   background: var(--gold);
   border-color: var(--brand-line);
 }
