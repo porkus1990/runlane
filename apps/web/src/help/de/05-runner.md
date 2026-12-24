@@ -47,6 +47,8 @@ Ist ein Runner älter als der Server, steht das in der Runner-Liste. Lade die pa
 
 ## Lokale Ordner und neue Projekte
 
+Läuft der Runner im Server, prüft Runlane den Ordner beim Speichern und warnt, wenn er fehlt oder kein Git-Repository ist; speichern kannst du trotzdem. Findet ein Lauf den Ordner nicht, wird er nicht automatisch wiederholt.
+
 - `RUNLANE_PROJECTS_ROOT`: Ordner, dessen Git-Repositories der [Import](/help/import) findet.
 - `RUNLANE_WORKTREE_DAYS`: nach so vielen Tagen ohne Lauf wird ein Worktree gelöscht, offene Änderungen bleiben als Commit im Branch (Standard 14, `0` = nie).
 - `~/.config/runlane/hooks.json`: wohin neue Projekte geklont werden und was danach läuft.

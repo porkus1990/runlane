@@ -130,6 +130,7 @@ export function CardRuns({
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
       {latest?.status === 'queued' &&
+        !data.data?.last_failure &&
         latest.not_before &&
         Date.parse(latest.not_before) > Date.now() && (
           <p className="text-sm text-muted">

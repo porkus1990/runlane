@@ -1,4 +1,5 @@
 /** P4-3: the runner says how far a run got, and recognises usage limits. */
+import { mkdirSync } from 'node:fs';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { runFixture } from '@runlane/shared/fixtures/entities';
 import { createFakeExecutor } from './executors/fake.ts';
@@ -70,7 +71,10 @@ async function finishedOf(assignment: Partial<Assignment>, executor = createFake
 }
 
 test('a fetch that fails ends in the phase before anything ran', { timeout: 30_000 }, async () => {
-  const finished = await finishedOf({ repo: testRepo(box.root + '/missing') });
+  // The folder is there but holds no repository.
+  const folder = box.root + '/empty';
+  mkdirSync(folder);
+  const finished = await finishedOf({ repo: testRepo(folder) });
   expect(finished).toMatchObject({ exit_reason: 'prepare_failed', phase: 'prepare' });
 });
 
@@ -140,4 +144,10 @@ test('a review may only read and hand in its result', () => {
   expect(args[args.indexOf('--tools') + 1]).toBe('Read,Glob,Grep');
   expect(args[args.indexOf('--allowedTools') + 1]).toBe('mcp__werkbank__report_result');
   expect(args[args.indexOf('--allowedTools') + 2]).toBe('--disallowedTools');
+});
+
+test('a local folder that does not exist is named as such', { timeout: 30_000 }, async () => {
+  const repo = { ...testRepo(box.remote), local_path: box.root + '/weg' };
+  const finished = await finishedOf({ repo });
+  expect(finished).toMatchObject({ exit_reason: 'repo_path_missing', phase: 'prepare' });
 });

@@ -1,6 +1,6 @@
 import type { AppContext } from '../context.ts';
 import { openRunOf } from './state.ts';
-import { RESTRICTABLE, INTERRUPTED_BY_SHUTDOWN, LEASE_MS, type EnqueueOptions } from './common.ts';
+import { RESTRICTABLE, LEASE_MS, type EnqueueOptions } from './common.ts';
 import { runRepository, fallbackExecutor, buildRunPrompt } from './content.ts';
 import { runnerMatches, chooseRunModel } from './capacity.ts';
 import type { RunJournal } from './journal.ts';
@@ -15,13 +15,14 @@ import { assignmentRequired, dispatchPlan } from '../planning/dispatch.ts';
 import { digest, stale } from '../planning/service.ts';
 import { withPlanHandoffs } from '@runlane/prompts';
 import { executionProfileOf, type Run } from '@runlane/shared';
-import { approvalLevel, CONTINUED } from '../approvals/store.ts';
+import { approvalLevel } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
 import { AppError, notFound } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { costBlocked, rejectCost, reserveCost } from './costs.ts';
 import { appSelection, isGithubApp } from '../git/github-app.ts';
-import { dayKey, maxRunsPerCard } from './settings.ts';
+import { maxRunsPerCard } from './settings.ts';
+import { countedToday } from './daily.ts';
 import { RUN_LOST } from './lost.ts';
 
 const executionBlocked = (code: 'unknown_profile' | 'vm_unavailable' | 'no_shell_executor') =>
@@ -110,29 +111,10 @@ export class RunQueue {
         'Für einen früheren Versuch fehlt die Endabrechnung.',
       );
     }
-    const zone = ctx.repos.settings.getValue('timezone');
-    const today = dayKey(new Date(), zone);
     const limit = maxRunsPerCard(ctx);
-    // Answering a question is not a new attempt that could loop on its own.
-    const automatic = new Set(
-      ctx.repos.cardEvents
-        .listByCard(card.id)
-        .flatMap((e) => (e.type === 'run_queued' && e.payload.uncounted ? [e.payload.run_id] : [])),
-    );
-    const counted = earlier.filter(
-      (r) =>
-        dayKey(new Date(r.created_at), zone) === today &&
-        !automatic.has(r.id) &&
-        !(
-          r.parent_run_id &&
-          [...CONTINUED, INTERRUPTED_BY_SHUTDOWN].includes(
-            ctx.repos.runs.get(r.parent_run_id)?.exit_reason ?? '',
-          )
-        ),
-    );
     const uncounted = Boolean(options.automaticRetry || options.repair || options.byPerson);
     const free = options.answer || options.approval || options.requeue || uncounted;
-    if (!free && counted.length >= limit) {
+    if (!free && countedToday(ctx, card.id, earlier) >= limit) {
       throw new AppError(
         409,
         'runs.daily_limit',

@@ -55,7 +55,8 @@ export function checkWorkspace(
  * would fail the same way, and nothing has happened outside (P4-3).
  */
 export class ConfigError extends Error {
-  readonly exitReason: 'missing_tools' | 'agent_login_missing' | 'runner_configuration';
+  readonly exitReason:
+    'missing_tools' | 'agent_login_missing' | 'runner_configuration' | 'repo_path_missing';
 
   constructor(exitReason: ConfigError['exitReason'], message: string) {
     super(message);

@@ -22,6 +22,11 @@
   },
   "onlyConnection": "Die einzige Verbindung dieses Anbieters",
   "link": "Repository verknüpfen",
+  "pathWarning": {
+    "path_missing": "Ordner auf diesem Rechner nicht gefunden.",
+    "not_a_repo": "In diesem Ordner liegt kein Git-Repository.",
+    "saveAnyway": "Trotzdem speichern"
+  },
   "commands": "Befehle",
   "execution": {
     "label": "Ausführungsprofil",

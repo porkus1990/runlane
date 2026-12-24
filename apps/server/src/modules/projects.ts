@@ -5,10 +5,12 @@ import { sqliteProjectData } from '@runlane/db/project-data';
 import { projectCreateSchema, projectLimitsSchema, type Project } from '@runlane/shared';
 import { actorOf, assertOwnerChange, type Auth } from '../auth/guard.ts';
 import { cardRef, apiCards, findProject, sortFor } from '../board/common.ts';
+import { localPathWarning } from '../board/repo-path.ts';
 import {
   positionSchema,
   projectListQuerySchema,
   projectPatchSchema,
+  repoCheckSchema,
   repoCreateSchema,
   repoUpdateSchema,
   toArchived,
@@ -276,6 +278,13 @@ const projects: FastifyPluginAsync = async (app) => {
     }
   };
 
+  /**
+   * Only for the embedded runner, which sees the folders of this machine; a remote runner has its
+   * own. A warning, never a refusal.
+   */
+  const pathWarning = async (provider: string, path: string | null | undefined) =>
+    ctx.config.embeddedRunner && provider === 'local' && path ? localPathWarning(path) : null;
+
   /** A project with repositories has exactly one primary one. */
   const keepOnePrimary = (projectId: string, preferred?: string) => {
     const all = repos.projectRepos.listByProject(projectId);
@@ -295,8 +304,12 @@ const projects: FastifyPluginAsync = async (app) => {
 
   app.post<Id>('/api/projects/:id/repos', owner, async (request, reply) => {
     const input = parse(repoCreateSchema, request.body);
+    const { check } = parse(repoCheckSchema, request.query);
     const project = findProject(ctx, request.params.id);
     checkConnection(input.connection_id);
+    const warning = await pathWarning(input.provider, input.local_path);
+    // `check` asks first: nothing is saved while there is something to say.
+    if (warning && check === 'true') return { warning };
     const duplicate = repos.projectRepos
       .listByProject(project.id)
       .some(
@@ -309,20 +322,24 @@ const projects: FastifyPluginAsync = async (app) => {
     keepOnePrimary(project.id, input.primary ? id : undefined);
     const repo = repos.projectRepos.get(id)!;
     publish('project.updated', project.id, { project });
-    return reply.status(201).send({ repo });
+    return reply.status(201).send({ repo, ...(warning ? { warning } : {}) });
   });
 
   app.patch<RepoId>('/api/projects/:id/repos/:repoId', owner, async (request) => {
     const patch = parse(repoUpdateSchema, request.body);
     const project = findProject(ctx, request.params.id);
-    const { id } = findRepo(project.id, request.params.repoId);
+    const { check } = parse(repoCheckSchema, request.query);
+    const current = findRepo(project.id, request.params.repoId);
+    const { id } = current;
     checkConnection(patch.connection_id);
+    const warning = await pathWarning(patch.provider ?? current.provider, patch.local_path);
+    if (warning && check === 'true') return { warning };
     if (Object.keys(patch).length > 0) {
       repos.projectRepos.update(id, patch as Parameters<typeof repos.projectRepos.update>[1]);
       keepOnePrimary(project.id, patch.primary ? id : undefined);
       publish('project.updated', project.id, { project });
     }
-    return { repo: repos.projectRepos.get(id) };
+    return { repo: repos.projectRepos.get(id), ...(warning ? { warning } : {}) };
   });
 
   app.delete<RepoId>('/api/projects/:id/repos/:repoId', owner, async (request, reply) => {

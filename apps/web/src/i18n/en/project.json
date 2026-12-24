@@ -22,6 +22,11 @@
   },
   "onlyConnection": "The only connection for this provider",
   "link": "Link repository",
+  "pathWarning": {
+    "path_missing": "Folder not found on this machine.",
+    "not_a_repo": "This folder holds no Git repository.",
+    "saveAnyway": "Save anyway"
+  },
   "commands": "Commands",
   "execution": {
     "label": "Execution profile",

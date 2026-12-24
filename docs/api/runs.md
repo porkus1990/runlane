@@ -10,7 +10,7 @@ Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steh
 |---|---|---|
 | `GET /api/runs` | `card_id?`, `project_id?`, `status?` (mehrfach), `q?`, `limit?` (50, max. 200), `cursor?` | `{ runs: (RunSummary & { card: { id, ref, title } })[], next_cursor }`, neueste zuerst |
 | `GET /api/runs/:id` | | `{ run, card: { id, ref, title } }` |
-| `GET /api/cards/:id/runs` | | `{ runs, waiting_for: ["DEMO-1"] }` (ältester zuerst; `waiting_for`: offene Abhängigkeiten eines Auslösers) |
+| `GET /api/cards/:id/runs` | | `{ runs, waiting_for: ["DEMO-1"], runs_today: { used, limit }, last_failure }` (ältester zuerst; `waiting_for`: offene Abhängigkeiten eines Auslösers; `runs_today`: gezählte Läufe gegen das Tageslimit; `last_failure`: `{ attempt, exit_reason, message? }` des zuletzt beendeten Laufs, wenn er gescheitert ist, sonst `null`) |
 | `POST /api/cards/:id/runs` | | 201 `{ run }`: von Hand starten, unabhängig von der Spalte |
 | `POST /api/cards/:id/criteria/suggest` | | 201 `{ card_id, run_id }`: nur lesender Lauf, der Kriterien vorschlägt; nichts wird gespeichert |
 | `POST /api/runs/:id/cancel` | | `{ run }` (sofort `cancelled`) |

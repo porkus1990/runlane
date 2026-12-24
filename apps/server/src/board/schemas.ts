@@ -94,3 +94,5 @@ export const repoCreateSchema = z.object({
   primary: repoShape.primary.default(false),
 });
 export const repoUpdateSchema = z.object(repoShape).partial();
+/** `check=true`: answer with the warning about the local folder instead of saving. */
+export const repoCheckSchema = z.object({ check: z.enum(['true', 'false']).optional() });

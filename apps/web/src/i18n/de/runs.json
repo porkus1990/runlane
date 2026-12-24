@@ -35,11 +35,16 @@
     "runner_disk_low": "Auf dem Runner ist zu wenig Platz; der Lauf wurde nicht gestartet.",
     "cancel_pending": "Der Abbruch ist noch nicht bestätigt: Der Agent-Prozess läuft noch.",
     "cancel_failed": "Der Agent-Prozess ließ sich nicht beenden; der Arbeitsordner bleibt gesperrt. Prozess auf dem Runner von Hand beenden.",
+    "repo_path_missing": "Der Repository-Ordner wurde nicht gefunden.",
     "missing_tools": "Auf dem Runner fehlen Pflichtwerkzeuge des Projekts.",
     "agent_login_missing": "Der Agent ist auf dem Runner nicht angemeldet.",
     "runner_configuration": "Der Runner ist nicht richtig eingerichtet.",
     "usage_limit": "Die Nutzungsgrenze des Anbieters ist erreicht.",
     "merge_conflict": "Der Zielbranch ließ sich nicht konfliktfrei einarbeiten."
+  },
+  "failure": {
+    "retry": "Versuch {{attempt}} gescheitert: {{reason}} Nächster Versuch {{time}}.",
+    "notStarted": "Nicht gestartet: {{reason}}"
   },
   "list": {
     "title": "Läufe",

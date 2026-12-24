@@ -28,23 +28,27 @@ export interface Automation {
   max_tokens_per_run: number | null;
 }
 
+export interface CardRunsData {
+  runs: RunSummary[];
+  waiting_for: string[];
+  cost?: CostPreview;
+  cost_error?: string;
+  capacity?: {
+    eligible: string[];
+    executor: string;
+    status: 'online' | 'busy' | 'offline';
+    profile?: ExecutionProfile | null;
+    reason?: 'unknown_profile' | 'vm_unavailable' | 'no_shell_runner' | null;
+  };
+  /** Both missing with an older server. */
+  runs_today?: { used: number; limit: number };
+  last_failure?: { attempt: number; exit_reason: string; message?: string } | null;
+}
+
 export const cardRunsQuery = (cardRef: string) =>
   queryOptions({
     queryKey: ['runs', 'card', cardRef],
-    queryFn: () =>
-      api<{
-        runs: RunSummary[];
-        waiting_for: string[];
-        cost?: CostPreview;
-        cost_error?: string;
-        capacity?: {
-          eligible: string[];
-          executor: string;
-          status: 'online' | 'busy' | 'offline';
-          profile?: ExecutionProfile | null;
-          reason?: 'unknown_profile' | 'vm_unavailable' | 'no_shell_runner' | null;
-        };
-      }>(`/cards/${cardRef}/runs`),
+    queryFn: () => api<CardRunsData>(`/cards/${cardRef}/runs`),
   });
 
 export const runQuery = (id: string) =>

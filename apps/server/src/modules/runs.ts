@@ -19,10 +19,13 @@ import {
   automationState,
   MAX_TOKENS_KEY,
   MAX_TURNS_KEY,
+  maxRunsPerCard,
   RUNS_PER_CARD_KEY,
 } from '../runs/settings.ts';
 import { resolveExternal } from '../runs/external.ts';
 import { lineRework } from '../runs/line-comments.ts';
+import { countedToday } from '../runs/daily.ts';
+import { lastFailure } from '../runs/last-failure.ts';
 import { Triggers } from '../runs/triggers.ts';
 
 const TICK_MS = 10_000;
@@ -186,8 +189,11 @@ const runs: FastifyPluginAsync = async (app) => {
         throw error;
       cost_error = error.code.slice('planning.'.length);
     }
+    const runs = ctx.repos.runs.listByCard(card.id);
     return {
-      runs: ctx.repos.runs.listByCard(card.id).map(runSummary),
+      runs: runs.map(runSummary),
+      runs_today: { used: countedToday(ctx, card.id, runs), limit: maxRunsPerCard(ctx) },
+      last_failure: lastFailure(ctx, runs),
       ...(request.auth?.kind === 'session' &&
       request.auth.user.role === 'owner' &&
       card.kind === 'code'

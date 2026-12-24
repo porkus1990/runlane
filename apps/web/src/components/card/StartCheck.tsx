@@ -27,18 +27,28 @@ export function StartCheck({
   board,
   capacity,
   queued,
+  runsToday,
+  waitingFor = [],
 }: {
   card: ApiCard;
   board: BoardData;
   capacity?: { executor: string; status: string };
   queued: boolean;
+  runsToday?: { used: number; limit: number } | undefined;
+  waitingFor?: string[];
 }) {
   const { t } = useTranslation('workspace');
   const [repos, setRepos] = useState(false);
-  const blocked = useQuery({
+  const work = useQuery({
     ...workspaceQuery,
-    select: (cards) => cards.byId.get(card.id)?.blocked,
+    select: (cards) => {
+      const entry = cards.byId.get(card.id);
+      return { blocked: entry?.blocked, done: entry?.role === 'done' };
+    },
   }).data;
+  const blocked = work?.blocked;
+  // A used-up day is a reason of its own: no missing detail would change it.
+  const limit = !queued && !work?.done && runsToday && runsToday.used >= runsToday.limit;
   const code = card.kind === 'code';
   const repo = cardRepository(card, board.repos);
   const steps = [
@@ -97,15 +107,33 @@ export function StartCheck({
         ]
       : []),
   ];
-  if (!blocked && steps.every((s) => s.ok) && capacity?.status !== 'busy') return null;
+  const complete = steps.every((s) => s.ok);
+  if (!blocked && !limit && complete && capacity?.status !== 'busy') return null;
   return (
     <div className="mb-2">
-      {blocked && !queued && (
+      {(blocked || limit) && !queued && (
         <div className="mb-3 flex items-center gap-3 rounded-panel bg-[var(--attention)] p-4 text-sm">
           <Glyph name="CircleAlert" />
           <div>
             <strong>{t('unstarted')}</strong>
-            <p>{t('manual')}</p>
+            {limit ? (
+              <>
+                <p>{t('limitReached', runsToday)}</p>
+                {resolvePermissions(board.permissions).admin && (
+                  <Link className="underline" to="/settings" hash="settings-automation">
+                    {t('changeLimit')}
+                  </Link>
+                )}
+              </>
+            ) : (
+              <p>
+                {!complete
+                  ? t('manual')
+                  : waitingFor.length
+                    ? t('runs:list.waitingFor', { refs: waitingFor.join(', ') })
+                    : t('startAgain')}
+              </p>
+            )}
           </div>
         </div>
       )}

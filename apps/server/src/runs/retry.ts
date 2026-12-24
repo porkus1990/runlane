@@ -27,6 +27,7 @@ const FINAL_REASONS = new Set([
   'cancelled',
   'interrupted',
   'rejected',
+  'repo_path_missing',
 ]);
 
 /** Whether a failed run's `exit_reason` is worth another attempt. */
@@ -66,6 +67,7 @@ export const CONFIG_REASONS: ReadonlySet<string> = new Set([
   'missing_tools',
   'agent_login_missing',
   'runner_configuration',
+  'repo_path_missing',
 ]);
 
 /** The wait before repeating a run that provably changed nothing, or `null` after three tries. */

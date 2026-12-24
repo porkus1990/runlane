@@ -289,12 +289,18 @@ function refreshRepositories(client: QueryClient) {
 export function useLinkRepository(projectId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (
-      body: Pick<
-        ProjectRepo,
-        'provider' | 'owner' | 'name' | 'default_branch' | 'connection_id' | 'local_path'
-      >,
-    ) => api(`/projects/${projectId}/repos`, { method: 'POST', body }),
+    mutationFn: ({
+      check,
+      ...body
+    }: Pick<
+      ProjectRepo,
+      'provider' | 'owner' | 'name' | 'default_branch' | 'connection_id' | 'local_path'
+    > & { check?: boolean }) =>
+      // With `check` the server saves nothing while it has something to say about the folder.
+      api<{ repo?: ProjectRepo; warning?: 'path_missing' | 'not_a_repo' }>(
+        `/projects/${projectId}/repos${check ? '?check=true' : ''}`,
+        { method: 'POST', body },
+      ),
     onSuccess: () => refreshRepositories(client),
   });
 }
@@ -337,10 +343,15 @@ export function Repositories({
       onChange={(e) => setValues({ ...values, [key]: e.target.value })}
     />
   );
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
+  // Shown only while the path it was given for is still the one in the field.
+  const warning =
+    !add.data?.repo && add.variables?.local_path === values.local_path.trim()
+      ? add.data?.warning
+      : undefined;
+  const link = (check: boolean) =>
     add.mutate(
       {
+        check,
         provider,
         owner: local ? '' : values.owner.trim(),
         name: values.name.trim(),
@@ -349,12 +360,16 @@ export function Repositories({
         local_path: local ? values.local_path.trim() || null : null,
       },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
+          if (result.warning && !result.repo) return;
           setValues(EMPTY);
           onLinked?.();
         },
       },
     );
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    link(local);
   };
 
   return (
@@ -436,6 +451,14 @@ export function Repositories({
           </Button>
         )}
       </form>
+      {local && warning && (
+        <div role="alert" className="flex flex-col items-start gap-2 text-warning">
+          <p>{t('pathWarning.' + warning)}</p>
+          <Button variant="secondary" disabled={add.isPending} onClick={() => link(false)}>
+            {t('pathWarning.saveAnyway')}
+          </Button>
+        </div>
+      )}
       {error && (
         <p role="alert" className="text-danger">
           {errorText(t, error)}

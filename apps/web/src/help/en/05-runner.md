@@ -47,6 +47,8 @@ If a runner is older than the server, the runner list says so. Download the matc
 
 ## Local folders and new projects
 
+With the runner inside the server, Runlane checks the folder when you save and warns if it is missing or holds no Git repository; you can still save it. A run that does not find the folder is not repeated automatically.
+
 - `RUNLANE_PROJECTS_ROOT`: folder whose Git repositories the [import](/help/import) finds.
 - `RUNLANE_WORKTREE_DAYS`: after this many days without a run a worktree is deleted, open changes stay as a commit in the branch (default 14, `0` = never).
 - `~/.config/runlane/hooks.json`: where new projects are cloned to and what runs afterwards.

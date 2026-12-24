@@ -30,6 +30,7 @@ import { fromLocalInput, toLocalInput } from './values.ts';
 import { useState } from 'react';
 import { ExternalReview } from './ExternalReview.tsx';
 import { StartCheck } from './StartCheck.tsx';
+import { StartProblem } from './StartProblem.tsx';
 import { TaskProperties } from './TaskProperties.tsx';
 import { TaskTitle } from './TaskTitle.tsx';
 import { StartCost, costBlocksStart } from '../run/CostPreview.tsx';
@@ -229,6 +230,7 @@ export function TaskEditor({
                   </>
                 )}
               </div>
+              {!card.archived && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-1" role="tabpanel" aria-labelledby="tk-tab-1" hidden={tab !== 1}>
                 <CardRuns card={card} board={board} review={rights.review} readOnly={readOnly} />
               </div>
@@ -243,6 +245,8 @@ export function TaskEditor({
                         board={board}
                         card={card}
                         capacity={runs.data.capacity}
+                        runsToday={runs.data.runs_today}
+                        waitingFor={runs.data.waiting_for}
                         queued={latest?.status === 'queued'}
                       />
                     </div>

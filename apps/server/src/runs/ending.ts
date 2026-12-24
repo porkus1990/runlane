@@ -20,6 +20,7 @@ import { markRed, repairTests, testStop } from './repair.ts';
 
 /** Plain words for configuration errors of a runner; other reasons are shown as they are. */
 const CONFIG_TEXT: Record<string, string> = {
+  repo_path_missing: 'Der Repository-Ordner wurde auf dem Runner nicht gefunden.',
   missing_tools: 'Dem Runner fehlen Pflichtwerkzeuge des Projekts (siehe Laufprotokoll).',
   agent_login_missing: 'Der Agent ist auf dem Runner nicht angemeldet.',
   runner_configuration: 'Der Runner kann diesen Lauf nicht ausführen (siehe Laufprotokoll).',

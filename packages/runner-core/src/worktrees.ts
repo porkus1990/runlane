@@ -18,6 +18,7 @@ import { createHostedProvider, githubCloneUrl, isBelow } from '@runlane/provider
 import type { Card, Project, ProjectRepo } from '@runlane/shared';
 import { agentEnv } from './env.ts';
 import { finishStaged, removeStagedFiles } from './attachments.ts';
+import { ConfigError } from './preflight.ts';
 import { exec } from './process.ts';
 import { acquireWorktreeLock, releaseWorktreeLock, worktreeLocked } from './worktree-lock.ts';
 import { trimTrailingSlashes } from './trim-slashes.ts';
@@ -631,7 +632,10 @@ export class Worktrees {
     const localPath = repo.runner_paths[runnerId] ?? repo.local_path;
     let url: string;
     if (localPath) {
-      if (!existsSync(localPath)) throw new Error(`Lokaler Pfad ${localPath} fehlt.`);
+      if (!existsSync(localPath)) {
+        // Named on its own: repeating the run would not bring the folder back.
+        throw new ConfigError('repo_path_missing', `Lokaler Pfad ${localPath} fehlt.`);
+      }
       const directory = await this.#allowedLocal(localPath);
       if (this.#localRoot && existsSync(join(directory, '.git'))) {
         const git = join(directory, '.git');
