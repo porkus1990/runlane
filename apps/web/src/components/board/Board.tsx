@@ -14,7 +14,7 @@ import { arrayMove, horizontalListSortingStrategy, SortableContext } from '@dnd-
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useColumnChange, useMoveCard } from '../../board/api.ts';
-import { matches, type Filters } from '../../board/filters.ts';
+import { isFiltering, matches, NO_FILTERS, type Filters } from '../../board/filters.ts';
 import { neighbours } from '../../board/move.ts';
 import type { BoardCard, BoardData } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
@@ -22,6 +22,7 @@ import { Dialog } from '../Dialog.tsx';
 import { Icon } from '../Icon.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { BoardColumn } from './BoardColumn.tsx';
+import { Button } from '../Button.tsx';
 import { ArchiveList } from './ArchiveList.tsx';
 import { CARD_CLASS, CardFace } from './CardTile.tsx';
 import { ColumnDialog } from './ColumnDialog.tsx';
@@ -44,6 +45,7 @@ export function Board({
   labels,
   onChange,
   children,
+  searching = false,
 }: {
   slug: string;
   project: ReactNode;
@@ -51,6 +53,8 @@ export function Board({
   labels: string[];
   onChange: (filters: Filters) => void;
   children: ReactNode;
+  /** The server search for the text filter has not answered yet. */
+  searching?: boolean;
   board: BoardData;
   filters: Filters;
   onOpen: (ref: string) => void;
@@ -215,6 +219,9 @@ export function Board({
   };
 
   const error = moveCard.error ?? changeColumn.error;
+  const filtering = isFiltering(filters);
+  const found = columns.reduce((sum, c) => sum + (visible[c.id]?.length ?? 0), 0);
+  const nothing = filtering && !searching && found === 0 && board.cards.length > 0;
   const draggedCard = dragged && byId.get(dragged.id);
   const selected = board.columns.find((c) => c.id === settings);
 
@@ -279,6 +286,14 @@ export function Board({
       {filters.archived && (
         <ArchiveList slug={slug} filters={filters} canEdit={canEdit} onOpen={onOpen} />
       )}
+      {!filters.archived && nothing && (
+        <div role="status" className="flex flex-wrap items-center gap-3 px-4 md:px-6">
+          <span>{t('filter.noMatch')}</span>
+          <Button variant="ghost" onClick={() => onChange(NO_FILTERS)}>
+            {t('filter.resetAll')}
+          </Button>
+        </div>
+      )}
       {!filters.archived && active && (
         <div className="mx-4 flex items-center rounded-control border border-border bg-surface sm:hidden">
           <button
@@ -298,6 +313,7 @@ export function Board({
             {columns.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name} · {lists[c.id]?.length}
+                {filtering && ' / ' + board.cards.filter((card) => card.column_id === c.id).length}
               </option>
             ))}
           </select>
@@ -354,6 +370,7 @@ export function Board({
                   column={column}
                   cards={(lists[column.id] ?? []).flatMap((id) => byId.get(id) ?? [])}
                   total={board.cards.filter((c) => c.column_id === column.id).length}
+                  matched={filtering ? (lists[column.id]?.length ?? 0) : undefined}
                   isBlocked={isBlocked}
                   adding={adding === column.id}
                   onAdd={setAdding}

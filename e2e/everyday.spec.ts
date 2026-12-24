@@ -47,3 +47,30 @@ test('a card with a cancelled run says so instead of "draft"', async ({ page }) 
   await expect(tile(page, 'Lange Recherche')).toContainText('Abgebrochen');
   await expect(tile(page, 'Lange Recherche')).not.toContainText('Entwurf');
 });
+
+test('board filters stay in the address, count the matches and can be reset', async ({ page }) => {
+  await addCard(page, 'Zwetschgen pflücken');
+  await page.goto('/projects/alltag');
+  await page.getByRole('searchbox', { name: 'Karten suchen' }).fill('Zwetschgen');
+  await expect(page).toHaveURL(/[?&]q=Zwetschgen/);
+  const first = page.locator('[data-column-id]').first();
+  await expect(first).toContainText(/1 von \d+/);
+  await page.reload();
+  await expect(page.getByRole('searchbox', { name: 'Karten suchen' })).toHaveValue('Zwetschgen');
+  await expect(tile(page, 'Zwetschgen pflücken')).toBeVisible();
+
+  // Opening and closing a card keeps the filter.
+  await tile(page, 'Zwetschgen pflücken')
+    .getByRole('button', { name: /Zwetschgen/ })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Schließen' }).click();
+  await expect(page).toHaveURL(/\/projects\/alltag\?q=Zwetschgen/);
+
+  await page.getByRole('searchbox', { name: 'Karten suchen' }).fill('zzzz-nichts');
+  await expect(page.getByText('Keine Treffer.')).toBeVisible();
+  await expect(first).toContainText(/0 von \d+/);
+  await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+  await expect(page).toHaveURL(/\/projects\/alltag$/);
+  await expect(page.getByRole('searchbox', { name: 'Karten suchen' })).toHaveValue('');
+});

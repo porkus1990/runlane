@@ -1,9 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams, useRouter, useLocation } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useRouter,
+  useLocation,
+  useSearch,
+} from '@tanstack/react-router';
 import { useCallback, useMemo, useState, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardQuery } from '../board/api.ts';
-import { matches, NO_FILTERS } from '../board/filters.ts';
+import { filtersFromSearch, filtersToSearch, matches, type Filters } from '../board/filters.ts';
 import { Board } from '../components/board/Board.tsx';
 import { IssueSync } from '../components/issues/IssueSync.tsx';
 import { ProjectSettings } from '../components/project/ProjectSettings.tsx';
@@ -25,7 +32,28 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
   const { t } = useTranslation('board');
   const navigate = useNavigate();
   const board = useQuery(boardQuery(slug));
-  const [filters, setFilters] = useState(NO_FILTERS);
+  // The filters live in the address, so that they survive a reload and can be shared. The state is
+  // what the inputs show; the address follows it without new history entries.
+  const address = useSearch({ strict: false }) as Record<string, unknown>;
+  const [filters, setState] = useState(() => filtersFromSearch(address));
+  const written = JSON.stringify(filtersToSearch(filters));
+  const current = JSON.stringify(filtersToSearch(filtersFromSearch(address)));
+  const [seen, setSeen] = useState(current);
+  if (seen !== current) {
+    // The address changed from outside, e.g. a link or "back".
+    setSeen(current);
+    if (current !== written) setState(filtersFromSearch(address));
+  }
+  const setFilters = (next: Filters) => {
+    setState(next);
+    void navigate({
+      to: '.',
+      search: filtersToSearch(next),
+      replace: true,
+      resetScroll: false,
+      state: (previous) => previous,
+    });
+  };
   const needle = filters.q.trim();
   const search = useQuery({
     queryKey: ['board-search', slug, needle],
@@ -51,6 +79,7 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
     (ref: string) =>
       void navigate({
         to: '/projects/' + slug + '/' + ref,
+        search: (previous: Record<string, unknown>) => previous,
         replace: !!card,
         resetScroll: false,
         state: { boardOverlay: card ? stacked : true },
@@ -59,7 +88,13 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
   );
   const close = () => {
     if (stacked && router.history.canGoBack()) router.history.back();
-    else void navigate({ to: '/projects/' + slug, replace: true, resetScroll: false });
+    else
+      void navigate({
+        to: '/projects/' + slug,
+        search: (previous: Record<string, unknown>) => previous,
+        replace: true,
+        resetScroll: false,
+      });
   };
   const order = useMemo(() => {
     if (!card || !board.data) return [];
@@ -103,6 +138,7 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
         onOpen={open}
         labels={labels}
         onChange={setFilters}
+        searching={search.isFetching}
         project={
           <>
             <Link

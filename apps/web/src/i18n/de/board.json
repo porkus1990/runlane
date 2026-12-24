@@ -73,6 +73,7 @@
     "pr": "PR #{{number}}, {{checks}}"
   },
   "column": {
+    "matched": "{{shown}} von {{total}}",
     "new": "+ Spalte",
     "create": "Spalte anlegen",
     "save": "Speichern",
@@ -123,6 +124,8 @@
     "all": "Alle",
     "agentOnly": "Nur von Agent",
     "reset": "Zurücksetzen",
+    "noMatch": "Keine Treffer.",
+    "resetAll": "Filter zurücksetzen",
     "archived": "Archivierte anzeigen"
   },
   "archive": {

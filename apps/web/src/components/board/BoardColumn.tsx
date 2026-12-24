@@ -20,6 +20,7 @@ export function BoardColumn({
   column,
   cards,
   total,
+  matched,
   isBlocked,
   adding,
   onAdd,
@@ -36,6 +37,8 @@ export function BoardColumn({
   cards: BoardCard[];
   /** All active cards of the column, for the counter and the WIP limit. */
   total: number;
+  /** Number of cards that pass the filters; `undefined` while nothing is filtered. */
+  matched?: number | undefined;
   isBlocked: (card: BoardCard) => boolean;
   adding: boolean;
   onAdd: (columnId: string | null) => void;
@@ -125,7 +128,11 @@ export function BoardColumn({
           {column.name}
         </h2>
         <span className={`text-sm ${over ? 'font-semibold text-danger' : 'text-muted'}`}>
-          {column.wip_limit === null ? total : `${total}/${column.wip_limit}`}
+          {matched !== undefined
+            ? t('column.matched', { shown: matched, total })
+            : column.wip_limit === null
+              ? total
+              : `${total}/${column.wip_limit}`}
         </span>
         {column.trigger?.on_enter === 'start_run' && (
           <span role="img" aria-label={t('column.starts')} title={t('column.starts')}>
