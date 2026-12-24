@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Glyph, KIND_ICONS } from '../Glyph.tsx';
 import { Icon } from '../Icon.tsx';
 import { QuickActions } from './QuickActions.tsx';
+import { DueBadge } from './DueBadge.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { memo, useState } from 'react';
@@ -25,9 +26,12 @@ export function CardFace({
   card,
   blocked,
   canManage = false,
+  done = false,
 }: {
   card: BoardCard;
   blocked: boolean;
+  /** In a `done` column: the due date no longer counts. */
+  done?: boolean;
   canManage?: boolean;
 }) {
   const { t } = useTranslation('board');
@@ -58,6 +62,7 @@ export function CardFace({
             <Glyph name="Clock3" size={14} />
           </span>
         )}
+        {card.due_at && <DueBadge dueAt={card.due_at} done={done} />}
         {blocked && <span className="text-warning">{t('card.blocked')}</span>}
         {card.pr && (
           <span className={CHECK_STYLES[card.pr.checks]}>
@@ -102,10 +107,12 @@ export const CardTile = memo(function CardTile({
   canManage = false,
   card,
   blocked,
+  done,
   onOpen,
 }: {
   card: BoardCard;
   blocked: boolean;
+  done: boolean;
   canEdit: boolean;
   canManage?: boolean;
   onOpen: (ref: string) => void;
@@ -138,7 +145,7 @@ export const CardTile = memo(function CardTile({
           } else listeners?.['onKeyDown']?.(event);
         }}
       >
-        <CardFace card={card} blocked={blocked} canManage={canManage} />
+        <CardFace card={card} blocked={blocked} canManage={canManage} done={done} />
       </div>
       {canEdit && (
         <button

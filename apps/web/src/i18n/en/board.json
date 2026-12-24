@@ -130,7 +130,12 @@
     "reset": "Reset",
     "noMatch": "No matches.",
     "resetAll": "Reset filters",
-    "archived": "Show archived"
+    "archived": "Show archived",
+    "due": "Due date",
+    "dueOption": {
+      "overdue": "Overdue",
+      "week": "This week"
+    }
   },
   "archive": {
     "title": "Archive",
@@ -148,5 +153,9 @@
     "over": "{{item}} is over {{target}}.",
     "end": "Dropped {{item}}.",
     "cancel": "Canceled moving {{item}}."
+  },
+  "due": {
+    "on": "Due {{date}}",
+    "overdue": "Overdue {{date}}"
   }
 }

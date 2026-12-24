@@ -272,5 +272,10 @@
     "noColumn": "{{project}} hat dafür keine Spalte.",
     "stays": "Die Karte liegt schon in „{{column}}“.",
     "done": "{{ref}} liegt jetzt in „{{column}}“."
+  },
+  "overdue": {
+    "title": "Überfällig",
+    "more_one": "{{count}} weitere überfällige Karte",
+    "more_other": "{{count}} weitere überfällige Karten"
   }
 }

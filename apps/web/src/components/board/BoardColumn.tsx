@@ -164,6 +164,7 @@ export function BoardColumn({
                 key={card.id}
                 card={card}
                 blocked={isBlocked(card)}
+                done={column.role === 'done'}
                 onOpen={onOpen}
               />
             ))}

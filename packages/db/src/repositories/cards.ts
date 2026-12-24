@@ -117,7 +117,14 @@ export function cardRepository(db: Db) {
         page,
         counts,
         actionable,
-      }: { page?: { offset: number; limit: number }; counts?: boolean; actionable?: boolean } = {},
+        dueBefore,
+      }: {
+        page?: { offset: number; limit: number };
+        counts?: boolean;
+        actionable?: boolean;
+        /** With `actionable`: also unfinished cards whose due date lies before this moment. */
+        dueBefore?: string | undefined;
+      } = {},
     ) {
       if (!projectIds.length) return [];
       const latest = alias(runs, 'workspace_latest');
@@ -144,6 +151,9 @@ export function cardRepository(db: Db) {
             sql`${latest.status} is null and json_extract(${columns.trigger}, '$.on_enter') = 'start_run'`,
             sql`${lastAction} = 'start_blocked'`,
             gmailPending,
+            dueBefore
+              ? and(sql`${columns.role} <> 'done'`, lt(cards.due_at, dueBefore))
+              : undefined,
           )
         : undefined;
       return db
@@ -156,6 +166,7 @@ export function cardRepository(db: Db) {
           role: columns.role,
           trigger: columns.trigger,
           scheduled: sql<number>`${cards.schedule} is not null`,
+          due_at: cards.due_at,
           accepted: counts
             ? sql<number>`0`
             : sql<number>`case when ${columns.role} = 'done' then coalesce((select type='accepted' from ${cardEvents} where card_id=${cards.id} and type in ('accepted','moved','run_queued') order by rowid desc limit 1),0) else 0 end`,
@@ -202,6 +213,7 @@ export function cardRepository(db: Db) {
           priority: cards.priority,
           labels: cards.labels,
           assignee: cards.assignee,
+          due_at: cards.due_at,
           depends_on: cards.depends_on,
           external_ref: cards.external_ref,
           schedule: sql<number>`${cards.schedule} is not null`,

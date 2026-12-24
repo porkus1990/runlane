@@ -10,6 +10,7 @@ import {
 import { useCallback, useMemo, useState, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { boardQuery } from '../board/api.ts';
+import { useToday } from '../board/today.ts';
 import { filtersFromSearch, filtersToSearch, matches, type Filters } from '../board/filters.ts';
 import { Board } from '../components/board/Board.tsx';
 import { IssueSync } from '../components/issues/IssueSync.tsx';
@@ -67,9 +68,16 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
       return new Set('ids' in result ? result.ids : result.cards.map((c) => c.id));
     },
   });
+  const today = useToday();
+  const columns = board.data?.columns;
   const activeFilters = useMemo(
-    () => ({ ...filters, matchedIds: search.data }),
-    [filters, search.data],
+    () => ({
+      ...filters,
+      matchedIds: search.data,
+      today,
+      doneColumns: new Set(columns?.filter((c) => c.role === 'done').map((c) => c.id)),
+    }),
+    [filters, search.data, today, columns],
   );
   useLiveRuns();
   const rights = resolvePermissions(board.data?.permissions);

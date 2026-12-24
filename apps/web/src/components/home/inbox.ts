@@ -48,7 +48,12 @@ export function needsYou(card: Marked): Reason | null {
 const active = (card: WorkCard) =>
   !!card.status && (isWorking(card.status) || card.status === 'queued');
 
-export function splitWork(cards: WorkCard[], listed?: WorkCard[], total?: number) {
+export function splitWork(
+  cards: WorkCard[],
+  listed?: WorkCard[],
+  total?: number,
+  due: WorkCard[] = [],
+) {
   const waiting =
     listed ??
     cards.filter((c) => {
@@ -68,6 +73,7 @@ export function splitWork(cards: WorkCard[], listed?: WorkCard[], total?: number
     byId,
     byProject,
     waiting,
+    due,
     waitingCount: total ?? waiting.length,
     count: cards.filter((c) => needsYou(c)).length,
     queued: cards.some((c) => c.status === 'queued'),
@@ -77,6 +83,7 @@ export function splitWork(cards: WorkCard[], listed?: WorkCard[], total?: number
 type Overview = ({ rows: WorkRow[] } | { cards: WorkCard[] }) & {
   waiting?: (WorkRow | WorkCard)[];
   waiting_count?: number;
+  due?: WorkRow[];
 };
 
 async function fetchInbox(signal: AbortSignal) {
@@ -86,6 +93,7 @@ async function fetchInbox(signal: AbortSignal) {
     'cards' in data ? data.cards : data.rows.map(unpackWork),
     data.waiting?.map(unpack),
     data.waiting_count,
+    data.due?.map(unpackWork),
   );
 }
 

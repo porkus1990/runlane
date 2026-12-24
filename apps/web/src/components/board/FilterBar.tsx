@@ -2,6 +2,7 @@ import { CARD_KINDS, CARD_PRIORITIES, COLUMN_ROLES } from '@runlane/shared';
 import { Icon } from '../Icon.tsx';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DUE_FILTERS } from '../../board/due.ts';
 import { NO_FILTERS, type Filters } from '../../board/filters.ts';
 import { Button } from '../Button.tsx';
 import { Select } from '../Select.tsx';
@@ -22,7 +23,10 @@ export function FilterBar({
   const { t } = useTranslation('board');
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState(false);
-  const active = Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length;
+  // Only what the person set; the object also carries what the filters are computed with.
+  const active = (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter(
+    (key) => key !== 'q' && filters[key],
+  ).length;
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const options = <T extends string>(values: readonly T[], label: (value: T) => string) => (
     <>
@@ -115,6 +119,14 @@ export function FilterBar({
             onChange={(e) => set({ priority: e.target.value as Filters['priority'] })}
           >
             {options(CARD_PRIORITIES, (value) => t(`priority.${value}`))}
+          </Select>
+          <Select
+            label={t('filter.due')}
+            value={filters.due}
+            disabled={filters.archived}
+            onChange={(e) => set({ due: e.target.value as Filters['due'] })}
+          >
+            {options(DUE_FILTERS, (value) => t(`filter.dueOption.${value}`))}
           </Select>
           <label className="flex min-h-11 items-center gap-2">
             <input

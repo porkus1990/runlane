@@ -94,6 +94,10 @@ Unter **Einstellungen → Darstellung und Sprache** (auch im Menü „Mein Arbei
 
 Eine Karte archivierst du in der Karte unter „Weitere Optionen“; „Rückgängig“ in der Meldung holt sie sofort zurück. Später findest du sie im Projektboard unter **Filter → Archivierte anzeigen** oder über die globale Suche unter „Archiv“. „Wiederherstellen“ legt sie ans Ende ihrer bisherigen Spalte und startet keinen Lauf. Wiederherstellen kann, wer Karten bearbeiten darf.
 
+## Fälligkeit
+
+Das Datum setzt du in der Karte bei den Auftragsdetails unter „Fällig“. Die Kachel zeigt „Fällig 28.12.“; ab dem Tag danach steht dort rot „Überfällig 28.12.“ (maßgeblich ist die Zeitzone deines Browsers). Am Projektboard filterst du unter **Filter → Fälligkeit** nach „Überfällig“ oder „Diese Woche“ (heute bis Sonntag). Die Übersicht listet Überfälliges getrennt von „Braucht dich“. Erledigte und archivierte Karten zählen nicht.
+
 ## Lange Titel
 
 Kacheln zeigen höchstens drei Zeilen, der volle Titel steht in der Karte. Beim Import kannst du den vorgeschlagenen kürzeren Titel ändern; das Original steht in der Beschreibung.

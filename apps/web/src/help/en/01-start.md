@@ -95,6 +95,10 @@ Under **Settings → Appearance and language** (also in the “My workspace” m
 
 Archive a card inside the card under “More options”; “Undo” in the notice brings it straight back. Later you find it on the project board under **Filters → Show archived**, or in the global search under “Archive”. “Restore” puts it at the end of its former column and starts no run. Restoring needs the right to edit cards.
 
+## Due dates
+
+Set the date in the card, among the order details, under “Due”. The tile shows “Due 28 Dec”; from the day after it says “Overdue 28 Dec” in red (the time zone of your browser counts). On a project board filter under **Filters → Due date** for “Overdue” or “This week” (today until Sunday). The overview lists overdue cards apart from “Needs you”. Finished and archived cards do not count.
+
 ## Long titles
 
 Tiles show at most three lines, the card has the full title. During import you can edit the suggested shorter title; the original goes into the description.

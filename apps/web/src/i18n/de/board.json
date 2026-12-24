@@ -130,7 +130,12 @@
     "reset": "Zurücksetzen",
     "noMatch": "Keine Treffer.",
     "resetAll": "Filter zurücksetzen",
-    "archived": "Archivierte anzeigen"
+    "archived": "Archivierte anzeigen",
+    "due": "Fälligkeit",
+    "dueOption": {
+      "overdue": "Überfällig",
+      "week": "Diese Woche"
+    }
   },
   "archive": {
     "title": "Archiv",
@@ -148,5 +153,9 @@
     "over": "{{item}} liegt über {{target}}.",
     "end": "{{item}} abgelegt.",
     "cancel": "Verschieben von {{item}} abgebrochen."
+  },
+  "due": {
+    "on": "Fällig {{date}}",
+    "overdue": "Überfällig {{date}}"
   }
 }

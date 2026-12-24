@@ -10,6 +10,7 @@ import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
 
 /** Cross-project view. Column names and automation settings remain project-specific. */
+const DUE_LOOKAHEAD_MS = 36 * 3_600_000;
 const active = (status: RunStatus | null | undefined) => !!status && !isFinalStatus(status);
 
 const workspace: FastifyPluginAsync = async (app) => {
@@ -34,6 +35,9 @@ const workspace: FastifyPluginAsync = async (app) => {
       ...(view === 'compact' ? { page: { offset, limit: limit + 1 } } : {}),
       counts: view === 'counts',
       actionable: view === 'counts' || view === 'overview',
+      // Only the browser knows where its day ends; a day and a half ahead covers every time zone.
+      dueBefore:
+        view === 'overview' ? new Date(Date.now() + DUE_LOOKAHEAD_MS).toISOString() : undefined,
     });
     const reasons = rows.some((row) => row.status === 'queued')
       ? runService(ctx).queueReasons(projects)
@@ -69,6 +73,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         blocked,
         pending: !working && pending.has(id),
         scheduled: !!row.scheduled,
+        due_at: row.due_at,
         ref: cardRef(project, row),
         accepted: role === 'done' && !!row.accepted,
         missingRunner: blocked && kind === 'code' && !row.runner && !project.defaults.runner,
@@ -99,15 +104,19 @@ const workspace: FastifyPluginAsync = async (app) => {
         next: cards.length > limit ? offset + limit : null,
         projects: rights,
       };
-    if (view === 'overview')
+    if (view === 'overview') {
+      // Apart from "needs you": a due date asks for no decision.
+      const due = entries.filter((e) => e.due_at && e.role !== 'done');
       return {
         rows: entries
           .filter((e) => e.bucket === 'action' || active(e.status))
           .map((e) => packWork(toCard(e))),
         waiting: waiting.map((e) => packWork(toCard(e))),
         waiting_count: waiting.length,
+        ...(due.length ? { due: due.map((e) => packWork(toCard(e))) } : {}),
         projects: rights,
       };
+    }
     return {
       cards: entries.map(toCard),
       waiting: waiting.map(toCard),

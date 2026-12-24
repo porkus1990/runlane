@@ -34,6 +34,7 @@ export interface WorkCard {
   /** With `project_limit`: the running card of the same project that is in the way. */
   queueBlocker?: { ref: string; limit: number };
   scheduled: boolean;
+  due_at?: string | null;
   blocked: boolean;
   accepted?: boolean;
   hint?: string | null;

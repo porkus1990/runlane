@@ -66,10 +66,11 @@ export function ArchiveList({
         ),
       ),
   });
-  const cards = list.data?.pages.flatMap((page) => page.cards);
+  // Archived cards are never due.
+  const cards = filters.due ? [] : list.data?.pages.flatMap((page) => page.cards);
   const when = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' });
   const error = list.error ?? restore.error;
-  const filtered = query !== 'archived=true&limit=50';
+  const filtered = !!filters.due || query !== 'archived=true&limit=50';
 
   return (
     <section
@@ -117,7 +118,7 @@ export function ArchiveList({
           </li>
         ))}
       </ul>
-      {list.hasNextPage && (
+      {!filters.due && list.hasNextPage && (
         <Button
           variant="ghost"
           disabled={list.isFetchingNextPage}

@@ -272,5 +272,10 @@
     "noColumn": "{{project}} has no column for this.",
     "stays": "The card is already in “{{column}}”.",
     "done": "{{ref}} is now in “{{column}}”."
+  },
+  "overdue": {
+    "title": "Overdue",
+    "more_one": "{{count}} more overdue card",
+    "more_other": "{{count}} more overdue cards"
   }
 }

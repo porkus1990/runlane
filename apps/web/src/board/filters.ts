@@ -7,6 +7,7 @@ import {
   type CardPriority,
   type ColumnRole,
 } from '@runlane/shared';
+import { DUE_FILTERS, dayKey, dueMatches, type DueFilter } from './due.ts';
 import type { BoardCard } from './types.ts';
 
 export interface Filters {
@@ -18,6 +19,10 @@ export interface Filters {
   /** "Status": the role of the column. */
   role: ColumnRole | '';
   agentOnly: boolean;
+  due: DueFilter | '';
+  /** The local day and the `done` columns, which the due filter needs; not part of the address. */
+  today?: string;
+  doneColumns?: ReadonlySet<string>;
   /** Shows the archive of the project instead of the columns. */
   archived: boolean;
 }
@@ -29,6 +34,7 @@ export const NO_FILTERS: Filters = {
   priority: '',
   role: '',
   agentOnly: false,
+  due: '',
   archived: false,
 };
 
@@ -41,9 +47,16 @@ export function matches(card: BoardCard, filters: Filters): boolean {
     (!filters.label || card.labels.includes(filters.label)) &&
     (!filters.kind || card.kind === filters.kind) &&
     (!filters.priority || card.priority === filters.priority) &&
-    (!filters.agentOnly || card.assignee?.startsWith('agent:') === true)
+    (!filters.agentOnly || card.assignee?.startsWith('agent:') === true) &&
+    (!filters.due || isDue(card, filters, filters.due))
   );
 }
+
+/** Finished cards are never due. */
+const isDue = (card: BoardCard, filters: Filters, due: DueFilter) =>
+  !!card.due_at &&
+  !filters.doneColumns?.has(card.column_id) &&
+  dueMatches(card.due_at, due, filters.today ?? dayKey(new Date()));
 
 /** Whether anything narrows the shown cards (the archive view is not a filter). */
 export const isFiltering = (filters: Filters): boolean =>
@@ -53,7 +66,8 @@ export const isFiltering = (filters: Filters): boolean =>
     filters.kind ||
     filters.priority ||
     filters.role ||
-    filters.agentOnly
+    filters.agentOnly ||
+    filters.due
   );
 
 /** The address parameters of the filters; unset ones are left out. */
@@ -65,6 +79,7 @@ export function filtersToSearch(filters: Filters): Record<string, string> {
     ...(filters.priority && { priority: filters.priority }),
     ...(filters.role && { status: filters.role }),
     ...(filters.agentOnly && { agent: '1' }),
+    ...(filters.due && { due: filters.due }),
     ...(filters.archived && { archived: '1' }),
   };
 }
@@ -81,6 +96,7 @@ export function filtersFromSearch(search: Record<string, unknown>): Filters {
     priority: one(CARD_PRIORITIES, 'priority'),
     role: one(COLUMN_ROLES, 'status'),
     agentOnly: text('agent') === '1',
+    due: one(DUE_FILTERS, 'due'),
     archived: text('archived') === '1',
   };
 }

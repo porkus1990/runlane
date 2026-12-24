@@ -24,6 +24,7 @@ export type BoardCard = Pick<
   | 'labels'
   | 'assignee'
   | 'depends_on'
+  | 'due_at'
   | 'ref'
 > & {
   body?: string;

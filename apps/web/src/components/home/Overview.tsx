@@ -8,6 +8,7 @@ import type { ProjectSummary } from '../../board/types.ts';
 import { attention, lane, type WorkCard } from '../../board/workspace.ts';
 import { inboxQuery, needsYou } from './inbox.ts';
 import { WaitingList } from './WaitingList.tsx';
+import { OverdueList } from './OverdueList.tsx';
 import { StaleSync } from '../sync/StaleSync.tsx';
 import { queueText } from '../run/queueText.ts';
 import { meQuery } from '../../lib/auth.ts';
@@ -252,6 +253,7 @@ export function Overview({
           </div>
           {rows}
           {waiting('/')}
+          <OverdueList cards={workspace.data?.due ?? []} projects={projectMap} />
         </section>
         <section>
           <div className="sectiontitle">

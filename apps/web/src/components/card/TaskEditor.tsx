@@ -26,8 +26,6 @@ import { NoChanges, RunResults, RunWarnings } from './RunNotes.tsx';
 import { NewProjectFields } from './NewProjectFields.tsx';
 import { ScheduleFields } from './ScheduleFields.tsx';
 import { Section } from './Section.tsx';
-import { TextField } from './TextField.tsx';
-import { fromLocalInput, toLocalInput } from './values.ts';
 import { useState } from 'react';
 import { ExternalReview } from './ExternalReview.tsx';
 import { StartCheck } from './StartCheck.tsx';
@@ -270,27 +268,9 @@ export function TaskEditor({
                   <div className="tk-extra" hidden={tab !== 0}>
                     <Section
                       title={t('drawer.extras')}
-                      open={!!card.schedule || !!card.due_at || card.depends_on.length > 0}
+                      open={!!card.schedule || card.depends_on.length > 0}
                     >
                       <p className="text-sm text-muted">{t('kindHint.' + card.kind)}</p>
-                      <TextField
-                        label={t('due')}
-                        draftKey={card.id + ':due'}
-                        type="datetime-local"
-                        value={card.due_at ? toLocalInput(card.due_at) : ''}
-                        onSave={(value, base) =>
-                          save(
-                            { due_at: fromLocalInput(value) },
-                            // The field drops seconds; an unchanged value stays exact.
-                            {
-                              due_at:
-                                card.due_at && toLocalInput(card.due_at) === base
-                                  ? card.due_at
-                                  : fromLocalInput(base),
-                            },
-                          )
-                        }
-                      />
                       <Section title={t('agent.title')}>
                         <AgentSettings
                           owner={rights.admin}

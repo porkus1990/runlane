@@ -23,6 +23,7 @@ import { pluginsQuery, type PluginView } from '../plugins/types.ts';
 import { ModelSelect } from '../models/ModelSelect.tsx';
 import { FALLBACK_EXECUTOR } from '../models/api.ts';
 import { TaskAgent } from './TaskAgent.tsx';
+import { DueField } from './DueField.tsx';
 import { TextField } from './TextField.tsx';
 import { toList, fromKindValue, toKindValue, pluginKinds } from './values.ts';
 
@@ -322,6 +323,7 @@ export function TaskProperties({
             </Select>
           )}
         </Property>
+        <DueField card={card} save={save} readOnly={readOnly} />
         <hr />
         <div className="tk-labels">
           <span className="tk-key">

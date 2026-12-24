@@ -387,7 +387,11 @@ export function Board({
           <DragOverlay>
             {draggedCard && (
               <div className={`${CARD_CLASS} rotate-2 cursor-grabbing shadow-lg`}>
-                <CardFace card={draggedCard} blocked={isBlocked(draggedCard)} />
+                <CardFace
+                  card={draggedCard}
+                  blocked={isBlocked(draggedCard)}
+                  done={filters.doneColumns?.has(draggedCard.column_id)}
+                />
               </div>
             )}
           </DragOverlay>
