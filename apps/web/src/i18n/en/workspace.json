@@ -212,12 +212,16 @@
   "access_googledrive": "Account ID",
   "access_n8n": "Workflow list",
   "previousRevision": "The last run could not be tied to this commit. Its test results do not apply here.",
+  "projectLimitWait": "Waiting for {{ref}} (project limit {{limit}})",
   "queue": {
     "offline": "No matching runner online",
     "busy": "Capacity in use",
     "paused": "New runs paused",
     "budget": "Daily budget reached",
-    "project_budget": "Daily budget of the project reached"
+    "project_budget": "Daily budget of the project reached",
+    "project_limit": "Project limit reached",
+    "global_limit": "Limit of concurrent runs reached",
+    "runner_busy": "All matching runners are busy"
   },
   "verifyAction": "Review external action",
   "externalDecisionReason": "Evidence and reason for this decision",

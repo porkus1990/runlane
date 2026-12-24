@@ -5,7 +5,13 @@
  * rules are applied here.
  */
 import { queryOptions } from '@tanstack/react-query';
-import { attention, unpackWork, type WorkCard, type WorkRow } from '@runlane/shared/workspace';
+import {
+  attention,
+  isCapacityWait,
+  unpackWork,
+  type WorkCard,
+  type WorkRow,
+} from '@runlane/shared/workspace';
 import { api } from '../../lib/api.ts';
 import { isWorking } from '../../runs/format.ts';
 
@@ -33,7 +39,7 @@ export function needsYou(card: Marked): Reason | null {
   if (reason === 'blocked') return null;
   // A start held back by budget, pause or a missing runner needs the owner; a busy one does not.
   if (reason === 'waiting')
-    return card.status === 'queued' && card.queueReason && card.queueReason !== 'busy'
+    return card.status === 'queued' && card.queueReason && !isCapacityWait(card.queueReason)
       ? 'startBlocked'
       : null;
   return reason;

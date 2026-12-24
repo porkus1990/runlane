@@ -22,6 +22,8 @@ import { StatusBadge } from '../run/StatusBadge.tsx';
 import { formatTime } from './actor.ts';
 import { resolvePermissions } from '../../lib/permissions.ts';
 import { MergeButton } from './MergeButton.tsx';
+import { ProjectLimitLink } from '../project/ProjectLimitLink.tsx';
+import { queueText } from '../run/queueText.ts';
 
 /** Pull request of the card (AP 2.5); the server also asks the provider every few minutes. */
 function PullRequest({
@@ -89,10 +91,10 @@ export function CardRuns({
 
   const runs = data.data?.runs.toReversed() ?? [];
   const latest = runs[0];
-  const reason = useQuery({
+  const work = useQuery({
     ...workspaceQuery,
     enabled: latest?.status === 'queued',
-  }).data?.byId.get(card.id)?.queueReason;
+  }).data?.byId.get(card.id);
   const open = latest && !isFinalStatus(latest.status);
   const changed = runs.find((run) => run.branch && isFinalStatus(run.status));
 
@@ -114,8 +116,14 @@ export function CardRuns({
           {t('list.waitingFor', { refs: data.data.waiting_for.join(', ') })}
         </p>
       )}
-      {latest?.status === 'queued' && reason && (
-        <p className="text-sm text-warning">{t('workspace:queue.' + reason)}</p>
+      {latest?.status === 'queued' && work?.queueReason && (
+        <p className="text-sm text-warning">{queueText(t, work)}</p>
+      )}
+      {owner && (
+        <ProjectLimitLink
+          project={board.project}
+          waiting={latest?.status === 'queued' && work?.queueReason === 'project_limit'}
+        />
       )}
       {!open && automation.data?.paused && <p className="text-sm text-warning">{t('paused')}</p>}
       {!open && automation.data?.budget_exhausted && (
@@ -196,16 +204,28 @@ export function RunFooter({
     automation.data?.paused ||
     automation.data?.budget_exhausted;
   const changingCard = useIsMutating({ mutationKey: ['card-update', card.ref] });
+  const work = useQuery({
+    ...workspaceQuery,
+    enabled: latest?.status === 'queued',
+  }).data?.byId.get(card.id);
+  const waitsFor = latest?.status === 'queued' && work?.queueReason ? work : undefined;
   return (
     <footer className="tk-footer">
       {start.error && <Recovery error={start.error} />}
       <div className="tk-actions">
         <span className="tk-cap" role="status">
-          {capacity && (
+          {waitsFor ? (
             <>
-              <i className={latest?.status === 'running' ? 'online' : capacity.status} />
-              {t('card:drawer.' + (latest?.status === 'running' ? 'working' : capacity.status))}
+              <i className="busy" />
+              {queueText(t, waitsFor)}
             </>
+          ) : (
+            capacity && (
+              <>
+                <i className={latest?.status === 'running' ? 'online' : capacity.status} />
+                {t('card:drawer.' + (latest?.status === 'running' ? 'working' : capacity.status))}
+              </>
+            )
           )}
         </span>
         {close && (

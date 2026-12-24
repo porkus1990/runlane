@@ -6,6 +6,8 @@ Die Karte zeigt ihre Läufe mit Ereignissen, Kosten und Ergebnis. Du kannst abbr
 
 Grenzen unter [Einstellungen](/settings) → „Automatik und Limits“: Not-Aus, Tagesbudget, gleichzeitige Läufe und Läufe je Karte und Tag (Standard 3). Bei Pause oder verbrauchtem Budget bleiben Läufe in der Warteschlange.
 
+Zusätzlich gilt je Projekt eine eigene Grenze für gleichzeitige Läufe (Standard 1, Board → „Einstellungen“, 1 bis 10). Eine wartende Karte nennt den Grund, zum Beispiel „Wartet auf DEMO-3 (Projektgrenze 1)“.
+
 ## Grenzen je Projekt
 
 Am Board unter „Einstellungen“ legen Besitzer und Leitung Tagesbudget, Kosten-, Schritt- und Token-Grenze je Lauf fest. Überschreitet ein laufender Lauf eine Grenze, stoppt der Server ihn. Unter „Obergrenzen“ steht, was Entwickler an einer Karte höchstens einstellen dürfen. Dort lässt sich auch das Vieraugenprinzip einschalten: Wer einen Lauf gestartet hat, bestätigt dessen Freigaben und Merge dann nicht selbst, sofern es eine zweite berechtigte Person gibt.

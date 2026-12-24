@@ -90,6 +90,7 @@ function Limits({ state }: { state: Automation }) {
           onChange={(e) => setTokens(e.target.value)}
         />
       </div>
+      <p className="text-sm text-muted">{t('projectLimitHint')}</p>
       {save.error && <p role="alert">{errorText(t, save.error)}</p>}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Button type="submit" disabled={save.isPending}>

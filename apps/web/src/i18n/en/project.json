@@ -50,6 +50,12 @@
     "standard": "Standard",
     "restricted": "Limited to models declared by embedded runners"
   },
+  "parallel": {
+    "label": "Concurrent runs in this project",
+    "hint": "1 to 10. More runs at once spend the budget faster, and their changes may conflict when merged. The limit under “Automation and limits” and the slots of the runner apply as well.",
+    "save": "Save limit",
+    "change": "Change project limit"
+  },
   "budget": "Budget and limits",
   "budgetHint": "Apply to all runs of the project. Empty: no limit. Agent CLIs that report no cost (Codex, Gemini) are only held by the time limit.",
   "dailyBudget": "Project daily budget (USD)",

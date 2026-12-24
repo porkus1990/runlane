@@ -15,6 +15,7 @@ import {
 } from '../board/schemas.ts';
 import { z } from 'zod';
 import { AppError, notFound, parse } from '../errors.ts';
+import { runnerHub } from '../runners/hub.ts';
 import { runService } from '../runs/service.ts';
 import { deleteProject } from '../privacy/projects.ts';
 
@@ -188,6 +189,10 @@ const projects: FastifyPluginAsync = async (app) => {
         },
       });
       runService(ctx).executionPolicyChanged(project.id);
+    }
+    // A raised limit lets queued runs start right away.
+    if (project.defaults.max_parallel_runs !== updated.defaults.max_parallel_runs) {
+      events.defer(() => runnerHub(ctx).wake());
     }
     publishProject('project.updated', updated);
     return { project: projectFor(ctx, request.auth, updated) };

@@ -44,7 +44,7 @@ const workspace: FastifyPluginAsync = async (app) => {
       const { id, project_id, title, role, status, trigger, kind } = row;
       const project = projects.get(project_id)!;
       const working = active(status);
-      const queueReason = status === 'queued' ? reasons?.get(id) : undefined;
+      const queue = status === 'queued' ? reasons?.get(id) : undefined;
       const missingRepo = kind === 'code' && !withRepo.has(project_id);
       const automatic =
         trigger?.on_enter === 'start_run' &&
@@ -65,7 +65,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         title,
         role,
         status,
-        ...(queueReason ? { queueReason } : {}),
+        ...queue,
         blocked,
         pending: !working && pending.has(id),
         scheduled: !!row.scheduled,

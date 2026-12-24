@@ -1,6 +1,26 @@
 import type { ColumnRole } from './entities/column.ts';
 import type { RunStatus } from './entities/run.ts';
 
+export type QueueReason =
+  | 'offline'
+  | 'busy'
+  | 'budget'
+  | 'project_budget'
+  | 'paused'
+  | 'project_limit'
+  | 'global_limit'
+  | 'runner_busy';
+
+/** The run starts by itself as soon as another one ends: nothing for a person to decide. */
+export function isCapacityWait(reason: QueueReason | undefined): boolean {
+  return (
+    reason === 'busy' ||
+    reason === 'project_limit' ||
+    reason === 'global_limit' ||
+    reason === 'runner_busy'
+  );
+}
+
 export interface WorkCard {
   id: string;
   project_id: string;
@@ -9,7 +29,9 @@ export interface WorkCard {
   status: RunStatus | null;
   role: ColumnRole;
   pending: boolean;
-  queueReason?: 'offline' | 'busy' | 'budget' | 'project_budget' | 'paused';
+  queueReason?: QueueReason;
+  /** With `project_limit`: the running card of the same project that is in the way. */
+  queueBlocker?: { ref: string; limit: number };
   scheduled: boolean;
   blocked: boolean;
   accepted?: boolean;

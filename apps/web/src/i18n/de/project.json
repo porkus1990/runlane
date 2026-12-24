@@ -50,6 +50,12 @@
     "standard": "Standard",
     "restricted": "Beschränkt auf ausgewiesene Modelle eingebetteter Runner"
   },
+  "parallel": {
+    "label": "Gleichzeitige Läufe in diesem Projekt",
+    "hint": "1 bis 10. Mehr Läufe gleichzeitig verbrauchen das Budget schneller, und ihre Änderungen können beim Zusammenführen kollidieren. Die Grenze unter „Automatik und Limits“ und die Plätze des Runners gelten zusätzlich.",
+    "save": "Grenze speichern",
+    "change": "Projektgrenze ändern"
+  },
   "budget": "Budget und Grenzen",
   "budgetHint": "Gelten für alle Läufe des Projekts. Leer: keine Grenze. Ohne Kostenmeldung der Agent-CLI (Codex, Gemini) greift nur das Zeitlimit.",
   "dailyBudget": "Tagesbudget des Projekts (USD)",

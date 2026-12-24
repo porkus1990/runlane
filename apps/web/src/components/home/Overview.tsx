@@ -9,6 +9,7 @@ import { attention, lane, type WorkCard } from '../../board/workspace.ts';
 import { inboxQuery, needsYou } from './inbox.ts';
 import { WaitingList } from './WaitingList.tsx';
 import { StaleSync } from '../sync/StaleSync.tsx';
+import { queueText } from '../run/queueText.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { formatDateTime, formatNumber } from '../../i18n/format.ts';
 import { Glyph, AgentIcon } from '../Glyph.tsx';
@@ -170,7 +171,7 @@ export function Overview({
                 {reason === 'gmailDelivery'
                   ? t('gmailDeliveryHint')
                   : c.queueReason
-                    ? t('queue.' + c.queueReason)
+                    ? queueText(t, c)
                     : c.hint || t(detail)}
               </div>
             </div>
@@ -286,7 +287,7 @@ export function Jobs({ showPause = true }: { showPause?: boolean }) {
         </p>
       )}
       {work.map((r) => (
-        <RunRow key={r.id} run={r} queueReason={workspace.data?.byId.get(r.card.id)?.queueReason} />
+        <RunRow key={r.id} run={r} queue={workspace.data?.byId.get(r.card.id)} />
       ))}
       {budget.error && (
         <p role="alert" className="empty">
@@ -320,13 +321,7 @@ export function Jobs({ showPause = true }: { showPause?: boolean }) {
     </div>
   );
 }
-export function RunRow({
-  run: r,
-  queueReason,
-}: {
-  run: Entry;
-  queueReason?: WorkCard['queueReason'];
-}) {
+export function RunRow({ run: r, queue }: { run: Entry; queue?: WorkCard | undefined }) {
   const { t } = useTranslation();
   return (
     <Link className="job" to={'/runs/' + r.id}>
@@ -346,8 +341,8 @@ export function RunRow({
       <h4>{r.card.title}</h4>
       <em>
         {isWorking(r.status) && <span className="live" />}
-        {r.status === 'queued' && queueReason
-          ? t('workspace:queue.' + queueReason)
+        {r.status === 'queued' && queue?.queueReason
+          ? queueText(t, queue)
           : r.status === 'preparing'
             ? t('workspace:preparingRun')
             : r.activity

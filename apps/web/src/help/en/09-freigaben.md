@@ -6,6 +6,8 @@ The card shows its runs with events, costs and result. You can cancel, restart (
 
 Limits in [Settings](/settings) → "Automation and limits": emergency stop, daily budget, parallel runs and runs per card and day (default 3). With a pause or a used-up budget, runs stay in the queue.
 
+Each project also has its own limit of concurrent runs (default 1, board → "Settings", 1 to 10). A waiting card names the reason, for example "Waiting for DEMO-3 (project limit 1)".
+
 ## Limits per project
 
 On the board under "Settings" the owner and the project lead set the daily budget and the cost, turn and token limit per run. The server stops a running run that exceeds a limit. "Upper limits" says what developers may set on a card at most. There you can also enable the four-eyes rule: whoever started a run then does not confirm its approvals and merge, provided there is a second eligible person.

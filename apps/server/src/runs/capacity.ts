@@ -1,5 +1,6 @@
 /** Which runner may take which run, and why a queued card still waits. */
 import type { AppContext } from '../context.ts';
+import { cardRef } from '../board/common.ts';
 import { openRunOf, isParked } from './state.ts';
 import { fallbackExecutor } from './content.ts';
 import { RESTRICTABLE, ACTIVE_STATUSES } from './common.ts';
@@ -105,33 +106,44 @@ export function chooseRunModel(
 export function queueReasons(ctx: AppContext, projects: ReadonlyMap<string, Project>) {
   const { repos } = ctx;
   const queued = repos.runs.listByStatus(['queued']);
-  const reasons = new Map<string, NonNullable<WorkCard['queueReason']>>();
+  const reasons = new Map<string, Pick<WorkCard, 'queueReason' | 'queueBlocker'>>();
   if (!queued.length) return reasons;
   const state = automationState(ctx);
   const active = repos.runs.listByStatus(ACTIVE_STATUSES).filter((r) => !isParked(ctx, r));
-  const perProject = new Map<string, number>();
+  const perProject = new Map<string, Card[]>();
   for (const run of active) {
-    const id = repos.cards.get(run.card_id)?.project_id;
-    if (id) perProject.set(id, (perProject.get(id) ?? 0) + 1);
+    const card = repos.cards.get(run.card_id);
+    if (!card) continue;
+    const running = perProject.get(card.project_id);
+    if (running) running.push(card);
+    else perProject.set(card.project_id, [card]);
   }
   const runners = repos.runners.list().filter((r) => r.status !== 'offline');
   for (const run of queued) {
     const card = repos.cards.get(run.card_id);
     const project = card && projects.get(card.project_id);
     if (!card || card.archived || !project) continue;
-    if (state.paused) reasons.set(card.id, 'paused');
-    else if (state.budget_exhausted) reasons.set(card.id, 'budget');
+    const set = (queueReason: NonNullable<WorkCard['queueReason']>) =>
+      reasons.set(card.id, { queueReason });
+    if (state.paused) set('paused');
+    else if (state.budget_exhausted) set('budget');
     else {
       const hosts = runners.filter((r) => runnerMatches(ctx, r, run, card, project));
-      if (!hosts.length) reasons.set(card.id, 'offline');
-      else if (projectBudgetSpent(ctx, project)) reasons.set(card.id, 'project_budget');
-      else if (
-        !hosts.some((r) => r.status === 'online') ||
-        active.length >= state.max_parallel ||
-        (perProject.get(project.id) ?? 0) >= (project.defaults.max_parallel_runs ?? 1) ||
-        repos.runs.listByCard(card.id).some((r) => runnerHub(ctx).hasAssignedRun(r.id))
-      )
-        reasons.set(card.id, 'busy');
+      const running = perProject.get(project.id) ?? [];
+      const limit = project.defaults.max_parallel_runs ?? 1;
+      if (!hosts.length) set('offline');
+      else if (projectBudgetSpent(ctx, project)) set('project_budget');
+      // The same order as the claim, so that the reason names the limit that really holds.
+      else if (active.length >= state.max_parallel) set('global_limit');
+      else if (repos.runs.listByCard(card.id).some((r) => runnerHub(ctx).hasAssignedRun(r.id)))
+        set('busy');
+      else if (running.length >= limit)
+        reasons.set(card.id, {
+          queueReason: 'project_limit',
+          // Only ever a card of the same project: the caller may see it.
+          queueBlocker: { ref: cardRef(project, running[0]!), limit },
+        });
+      else if (!hosts.some((r) => r.status === 'online')) set('runner_busy');
     }
   }
   return reasons;

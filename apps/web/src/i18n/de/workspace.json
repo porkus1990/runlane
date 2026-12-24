@@ -212,12 +212,16 @@
   "access_googledrive": "Kontokennung",
   "access_n8n": "Workflow-Liste",
   "previousRevision": "Der letzte Lauf ist diesem Commit nicht eindeutig zugeordnet. Seine Testergebnisse gelten hier nicht.",
+  "projectLimitWait": "Wartet auf {{ref}} (Projektgrenze {{limit}})",
   "queue": {
     "offline": "Kein passender Runner online",
     "busy": "Kapazität belegt",
     "paused": "Neue Läufe pausiert",
     "budget": "Tagesbudget erreicht",
-    "project_budget": "Tagesbudget des Projekts erreicht"
+    "project_budget": "Tagesbudget des Projekts erreicht",
+    "project_limit": "Projektgrenze erreicht",
+    "global_limit": "Grenze für gleichzeitige Läufe erreicht",
+    "runner_busy": "Alle passenden Runner sind belegt"
   },
   "verifyAction": "Externe Aktion prüfen",
   "externalDecisionReason": "Nachweis und Grund für die Entscheidung",

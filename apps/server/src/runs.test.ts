@@ -532,7 +532,7 @@ describe('lost runners', () => {
     app.ctx.repos.runners.update(host.id, { status: 'offline' });
     expect((await row()).queueReason).toBe('offline');
     app.ctx.repos.runners.update(host.id, { status: 'busy' });
-    expect((await row()).queueReason).toBe('busy');
+    expect((await row()).queueReason).toBe('runner_busy');
     await api('PATCH', '/api/automation', { daily_budget_usd: 0 });
     expect((await row()).queueReason).toBe('budget');
     await api('PATCH', '/api/automation', { paused: true });

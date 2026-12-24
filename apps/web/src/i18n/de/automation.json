@@ -6,6 +6,7 @@
   "budget": "Tagesbudget (USD)",
   "budgetHint": "Leer: keine Grenze.",
   "parallel": "Gleichzeitige Läufe",
+  "projectLimitHint": "Je Projekt läuft zusätzlich nur eine begrenzte Zahl gleichzeitig (Standard 1). Einstellbar am Board unter „Einstellungen“.",
   "perCard": "Läufe je Karte und Tag",
   "save": "Limits speichern",
   "saved": "Gespeichert.",

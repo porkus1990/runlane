@@ -3,7 +3,7 @@
  * column with the role `waiting` or `blocked` (e.g. after an import) asks for nothing and goes to
  * the separate waiting list.
  */
-import { attention, type WorkCard } from '@runlane/shared/workspace';
+import { attention, isCapacityWait, type WorkCard } from '@runlane/shared/workspace';
 
 export type InboxEntry = WorkCard & { bucket: 'action' | 'waiting' | null };
 
@@ -35,7 +35,7 @@ export function classify(card: WorkCard): InboxEntry {
       return action('review', 'review');
     case 'waiting':
       // A start held back by budget, pause or a missing runner needs the owner; a busy one not.
-      return card.status === 'queued' && card.queueReason && card.queueReason !== 'busy'
+      return card.status === 'queued' && card.queueReason && !isCapacityWait(card.queueReason)
         ? action('start', 'unblock')
         : waiting;
     case 'blocked':

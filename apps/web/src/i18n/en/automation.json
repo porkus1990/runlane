@@ -6,6 +6,7 @@
   "budget": "Daily budget (USD)",
   "budgetHint": "Leave blank for no limit.",
   "parallel": "Concurrent runs",
+  "projectLimitHint": "Each project also has its own limit of concurrent runs (default 1). Change it on the board under “Settings”.",
   "perCard": "Runs per card per day",
   "save": "Save limits",
   "saved": "Saved.",
