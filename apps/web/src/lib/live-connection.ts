@@ -4,7 +4,8 @@
  * and isolates message and handler failures. The server protocol is unchanged.
  */
 export type LiveStatus = 'connecting' | 'open' | 'reconnecting' | 'denied' | 'closed';
-export type AuthProbe = 'ok' | 'unauthorized' | 'forbidden' | 'unreachable';
+/** `gone`: there is nothing to follow any more, which is no matter of access. */
+export type AuthProbe = 'ok' | 'unauthorized' | 'forbidden' | 'gone' | 'unreachable';
 
 export const BACKOFF_BASE_MS = 1000;
 export const BACKOFF_MAX_MS = 30_000;
@@ -138,6 +139,8 @@ export function connectLive(options: LiveOptions): LiveConnection {
           options.onUnauthorized();
         } else if (result === 'forbidden') {
           stop('denied');
+        } else if (result === 'gone') {
+          stop('closed');
         } else {
           timer = setTimeout(start, backoffDelay(attempt++, random));
         }

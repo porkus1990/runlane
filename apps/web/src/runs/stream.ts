@@ -6,12 +6,13 @@ import { connectLive, type AuthProbe, type LiveConnection } from '../lib/live-co
 import { redirectToLogin } from '../lib/query.ts';
 import { endsStream } from './timeline.ts';
 
-/** The stream is closed to this user once the run itself is refused (or gone). */
+/** The stream is closed to this user once the run itself is refused or gone. */
 async function probeRun(runId: string): Promise<AuthProbe> {
   try {
     const response = await fetch(`/api/runs/${runId}`, { cache: 'no-store' });
     if (response.status === 401) return 'unauthorized';
-    if (response.status === 403 || response.status === 404) return 'forbidden';
+    if (response.status === 403) return 'forbidden';
+    if (response.status === 404) return 'gone';
     return 'ok';
   } catch {
     return 'unreachable';
@@ -28,6 +29,7 @@ export function useRunEvents(runId: string): { events: RunEventRecord[]; live: b
     let frame = 0;
     let done = false;
     let ended = false;
+    let opened = false;
     // Stored events arrive one by one; render them once per frame.
     const publish = () => {
       frame = 0;
@@ -52,7 +54,9 @@ export function useRunEvents(runId: string): { events: RunEventRecord[]; live: b
       },
       onStatus: (status) => {
         // A finished run is no failure; the banner only reports live runs.
-        reportConnection(key, done ? null : status);
+        // Nor is a refusal of something that was never open a withdrawal of access.
+        if (status === 'open') opened = true;
+        reportConnection(key, done || (status === 'denied' && !opened) ? null : status);
         if (status === 'denied' || (status === 'closed' && !done)) {
           // Access or session is gone: do not keep showing what was read before.
           ended = true;

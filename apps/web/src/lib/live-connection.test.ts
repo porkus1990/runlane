@@ -101,6 +101,16 @@ test('403 stops reconnecting and reports denied', async () => {
   expect(statuses.at(-1)).toBe('denied');
 });
 
+test('a missing target stops the retries without reporting a refusal', async () => {
+  const { sources, state, statuses } = setup('gone');
+  sources[0]!.onerror?.(new Event('error'));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(state.unauthorized).toBe(0);
+  expect(sources).toHaveLength(1);
+  expect(statuses.at(-1)).toBe('closed');
+  expect(bannerFor(statuses.slice(-1))).toBe('none');
+});
+
 test('invalid JSON is discarded and counted, valid messages still arrive', () => {
   const { sources, data, connection } = setup();
   sources[0]!.send('{not json');

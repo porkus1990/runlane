@@ -103,3 +103,11 @@ test('the global search works with the arrow keys and finds comments', async ({ 
   await box.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/tasks/alltag/${ref}$`));
 });
+
+test('an unknown run says "not found" and nothing about withdrawn access', async ({ page }) => {
+  await page.goto('/runs/gibtesnicht');
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  // The live stream has been refused and probed by now.
+  await page.waitForLoadState('networkidle');
+  await expect(page.getByText(/Zugriff entzogen/)).toHaveCount(0);
+});
