@@ -84,4 +84,6 @@ After runs the card shows review findings and, per acceptance criterion, “Met�
 
 ## Without network
 
-If the connection drops, a note at the top says so at once, with the number of waiting changes. They are sent as soon as you are online again, as long as the tab stays open. The browser asks before you close or reload it.
+If the connection drops, a note at the top says so at once, with the number of waiting changes. They are sent as soon as you are online again, as long as the tab stays open. The browser asks before you close or reload it; some phone browsers do not.
+
+A comment you sent that the server has not confirmed is kept even after closing: it is back in the card’s field, marked “Not sent yet”. It goes out only when you press “Send”. Only your account sees it in this browser, and it is deleted when you sign out, empty the field or after seven days. Other waiting changes are lost when the tab closes.

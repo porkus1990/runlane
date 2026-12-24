@@ -83,4 +83,6 @@ Nach Läufen zeigt die Karte Prüfbefunde und je Akzeptanzkriterium „Erfüllt�
 
 ## Ohne Netz
 
-Fällt die Verbindung weg, steht das sofort oben, mit der Zahl der wartenden Änderungen. Sie werden gesendet, sobald du wieder online bist, solange der Tab offen bleibt. Beim Schließen oder Neuladen fragt der Browser vorher nach.
+Fällt die Verbindung weg, steht das sofort oben, mit der Zahl der wartenden Änderungen. Sie werden gesendet, sobald du wieder online bist, solange der Tab offen bleibt. Beim Schließen oder Neuladen fragt der Browser vorher nach, manche Handy-Browser tun das nicht.
+
+Ein abgeschickter Kommentar, den der Server noch nicht bestätigt hat, bleibt auch nach dem Schließen erhalten: Er steht wieder im Feld der Karte mit dem Hinweis „Noch nicht gesendet“. Gesendet wird er erst, wenn du auf „Senden“ drückst. Er ist nur für dein Konto in diesem Browser sichtbar und wird beim Abmelden, beim Leeren des Feldes oder nach sieben Tagen gelöscht. Andere wartende Änderungen gehen beim Schließen verloren.

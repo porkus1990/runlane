@@ -148,6 +148,7 @@
     "answer": "Answer question",
     "send": "Send",
     "waiting": "Waiting for connection",
+    "unsent": "Not sent yet",
     "kind": {
       "question": "Question",
       "answer": "Answer",

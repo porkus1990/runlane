@@ -2,6 +2,8 @@
  * Unsaved input, kept in `sessionStorage` so that failed saves, reloads and closed panels do not
  * lose it. `base` is the stored value the text was typed on; it detects changes of others.
  */
+import { clearUnsent } from './unsent-comment.ts';
+
 export interface StoredDraft {
   draft: string;
   base: string;
@@ -61,8 +63,9 @@ export function resetDraft(key: string, text: string): void {
   listeners.get(key)?.forEach((listener) => listener(text));
 }
 
-/** On sign-out nothing typed may stay behind for the next user of this tab. */
+/** On sign-out nothing typed may stay behind for the next user of this tab or browser. */
 export function clearDrafts(): void {
+  clearUnsent();
   const store = storage();
   if (!store) return;
   for (const key of Object.keys(store)) if (key.startsWith(PREFIX)) store.removeItem(key);

@@ -5,13 +5,13 @@ import type {
   CardUpdate,
   ColumnCreate,
   ColumnUpdate,
-  CommentCreate,
   ProjectCreate,
 } from '@runlane/shared';
 import { api, ApiRequestError } from '../lib/api.ts';
+import { meQuery } from '../lib/auth.ts';
 import { fetchPagedList } from '../lib/paged.ts';
 import { applyMove, type MoveTarget } from './move.ts';
-import { sendComment } from './send-comment.ts';
+import { sendComment, type OutgoingComment } from './send-comment.ts';
 import type { ApiCard, BoardCard, BoardData, CardDetail, ProjectSummary } from './types.ts';
 
 export const projectsQuery = queryOptions({
@@ -157,8 +157,17 @@ export function useAddComment(ref: string) {
     // Short: the field is locked meanwhile. Without network the retries wait for it anyway.
     retry: (count, error) => count < 2 && error instanceof ApiRequestError && error.status === 0,
     retryDelay: (attempt) => 500 * (attempt + 1),
-    mutationFn: (body: CommentCreate) => sendComment(client, ref, body),
-    onSuccess: () => refresh(client),
+    mutationFn: (outgoing: OutgoingComment) =>
+      sendComment(ref, client.getQueryData(meQuery.queryKey)?.id, outgoing),
+    onSuccess: ({ comment }) => {
+      // Known at once, also if reading the card again fails: the same text may follow.
+      client.setQueryData<CardDetail>(cardQuery(ref).queryKey, (detail) =>
+        !detail || detail.comments.some((c) => c.id === comment.id)
+          ? detail
+          : { ...detail, comments: [...detail.comments, comment] },
+      );
+      return refresh(client);
+    },
   });
 }
 

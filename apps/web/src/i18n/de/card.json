@@ -148,6 +148,7 @@
     "answer": "Rückfrage beantworten",
     "send": "Senden",
     "waiting": "Wartet auf Verbindung",
+    "unsent": "Noch nicht gesendet",
     "kind": {
       "question": "Rückfrage",
       "answer": "Antwort",

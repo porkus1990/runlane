@@ -6,10 +6,11 @@ import { isPractice } from '../../lib/practice.ts';
 import { useStoredText } from '../../lib/stored-text.ts';
 import { useTranslation } from 'react-i18next';
 import { useAddComment } from '../../board/api.ts';
-import { forgetAttempt } from '../../board/send-comment.ts';
 import { onDraftReset, resetDraft } from '../../lib/draft-store.ts';
+import { arrivedIn, sameText } from '../../lib/unsent-comment.ts';
+import { useUnsentComment } from './useUnsentComment.ts';
 import type { CardDetail } from '../../board/types.ts';
-import { errorText } from '../../lib/api.ts';
+import { ApiRequestError, errorText } from '../../lib/api.ts';
 import { useRunAction } from '../../runs/api.ts';
 import { Glyph, initials } from '../Glyph.tsx';
 import { useMutationState, useQuery } from '@tanstack/react-query';
@@ -41,6 +42,11 @@ export function Comments({ detail }: { detail: CardDetail }) {
     </ul>
   );
 }
+const isRefusal = (error: unknown) =>
+  error instanceof ApiRequestError &&
+  error.status >= 400 &&
+  error.status < 500 &&
+  ![401, 408, 429].includes(error.status);
 export function CommentForm({
   detail,
   commentOnly = false,
@@ -49,17 +55,27 @@ export function CommentForm({
   commentOnly?: boolean;
 }) {
   const { t } = useTranslation('card');
+  const me = useQuery(meQuery).data;
   const add = useAddComment(detail.card.ref);
   const action = useRunAction();
   const { waiting, question } = useQuestion(detail);
   // Only a waiting run takes an answer; everything else is a plain comment.
   const answering = !commentOnly && !!waiting;
-  const draftKey = detail.card.id + ':comment';
+  // Per account: what one typed is not offered to the next one in this tab.
+  const draftKey = detail.card.id + ':comment:' + (me?.id ?? '');
+  const unsent = useUnsentComment(me?.id, detail.card.id, draftKey);
   const [body, change] = useStoredText(draftKey);
+  // It may have arrived after all, sent by another tab or before an answer got lost.
+  const arrived = !!unsent.held && !!arrivedIn(detail.comments, unsent.held, me?.id);
+  useEffect(() => {
+    if (!arrived || !unsent.held) return;
+    if (sameText(body, unsent.held.body)) resetDraft(draftKey, '');
+    unsent.drop(unsent.held.body);
+  });
   // A panel that was closed and opened again learns here that its text arrived.
   useEffect(() => onDraftReset(draftKey, change));
   // Also what such an earlier panel sent is still on its way; `true` means: waits for the network.
-  const unsent = useMutationState({
+  const onTheWay = useMutationState({
     filters: {
       status: 'pending',
       predicate: (mutation) => {
@@ -71,7 +87,7 @@ export function CommentForm({
     },
     select: (mutation) => mutation.state.isPaused,
   });
-  const busy = add.isPending || action.isPending || unsent.length > 0;
+  const busy = add.isPending || action.isPending || onTheWay.length > 0;
   const optionEvent =
     question &&
     detail.events.findLast(
@@ -87,6 +103,10 @@ export function CommentForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!body.trim() || busy) return;
+    const known = unsent.keep(
+      body,
+      detail.comments.map((c) => c.id),
+    );
     // The run stores the answer on the card itself.
     const sent =
       !commentOnly && waiting
@@ -97,15 +117,19 @@ export function CommentForm({
             ...(question && { question_id: question.id }),
             ...(chosen && { option_id: chosen.id }),
           })
-        : add.mutateAsync({ body, kind: 'comment' });
+        : add.mutateAsync({ body, kind: 'comment', cardId: detail.card.id, known });
     // Clear only what arrived, also if the panel was closed meanwhile.
     const answered = !commentOnly && !!waiting;
     sent.then(
       () => {
+        unsent.drop(body);
         resetDraft(draftKey, '');
         if (answered) notify(t(isPractice ? 'demo:practice.replied' : 'workspace:answerSaved'));
       },
-      () => undefined,
+      // A clear refusal ends it; a lost session or answer does not.
+      (error: unknown) => {
+        if (isRefusal(error)) unsent.drop(body);
+      },
     );
   };
 
@@ -179,14 +203,14 @@ export function CommentForm({
         data-persisted
         disabled={busy}
         onChange={(e) => {
-          forgetAttempt(detail.card.ref);
+          if (!e.target.value.trim() && unsent.held) unsent.drop(unsent.held.body);
           change(e.target.value);
         }}
         className="field-sizing-content max-h-[24dvh] flex-1 min-w-0"
       />
-      {unsent.some(Boolean) && (
+      {(onTheWay.some(Boolean) || (!busy && unsent.held && sameText(body, unsent.held.body))) && (
         <p role="status" className="order-last w-full text-sm text-muted">
-          {t('comment.waiting')}
+          {t(onTheWay.some(Boolean) ? 'comment.waiting' : 'comment.unsent')}
         </p>
       )}
       {(add.error ?? action.error) && (

@@ -7,6 +7,7 @@ import { AuthScreen } from '../components/AuthScreen.tsx';
 import { Button } from '../components/Button.tsx';
 import { api } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
+import { clearDrafts } from '../lib/draft-store.ts';
 
 /** Shown outside the app layout, because the server blocks everything else until this is done. */
 function PasswordChange() {
@@ -14,7 +15,10 @@ function PasswordChange() {
   const me = useQuery({ ...meQuery, staleTime: 0, retry: false });
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
-    onSuccess: () => location.assign('/login'),
+    onSuccess: () => {
+      clearDrafts();
+      location.assign('/login');
+    },
   });
   if (me.isError) return <Navigate to="/login" />;
   if (!me.data) return null;
