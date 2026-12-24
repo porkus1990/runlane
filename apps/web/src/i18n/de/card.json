@@ -202,7 +202,9 @@
     "criteria_result": "Kriterien vom Agenten bewertet",
     "criteria_for": "als Vorschlag für Kriterien angelegt",
     "criteria_requested": "Vorschlag für Kriterien angefordert",
-    "criteria_suggested": "Kriterien vorgeschlagen"
+    "criteria_suggested": "Kriterien vorgeschlagen",
+    "external_preconfirmed": "hat beim Umsteuern mögliche Wirkungen des Laufs bestätigt",
+    "external_resolved": "hat eine externe Aktion geprüft"
   },
   "quick": {
     "title": "Schnellaktionen",

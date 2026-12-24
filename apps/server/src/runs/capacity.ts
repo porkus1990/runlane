@@ -12,6 +12,7 @@ import {
   type Runner,
 } from '@runlane/shared';
 import type { WorkCard } from '@runlane/shared/workspace';
+import { needsOwnerCheck } from './external.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { runnerAuthorized, supportsNoShell } from '../runners/execution.ts';
 import { costPreview } from './costs.ts';
@@ -125,7 +126,8 @@ export function queueReasons(ctx: AppContext, projects: ReadonlyMap<string, Proj
     if (!card || card.archived || !project) continue;
     const set = (queueReason: NonNullable<WorkCard['queueReason']>) =>
       reasons.set(card.id, { queueReason });
-    if (state.paused) set('paused');
+    if (needsOwnerCheck(ctx, card.id)) set('external_check');
+    else if (state.paused) set('paused');
     else if (state.budget_exhausted) set('budget');
     else {
       const hosts = runners.filter((r) => runnerMatches(ctx, r, run, card, project));

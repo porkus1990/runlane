@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus, RUN_MESSAGE_MAX_CHARS, type RunMessage } from '@runlane/shared';
 import { api, errorText } from '../../lib/api.ts';
+import { meQuery } from '../../lib/auth.ts';
 import type { RunSummary } from '../../runs/api.ts';
 import { Button } from '../Button.tsx';
 import { Recovery } from '../Recovery.tsx';
@@ -29,6 +30,7 @@ export function RunHints({
   const { t } = useTranslation('runs');
   const client = useQueryClient();
   const [text, setText] = useState('');
+  const owner = useQuery(meQuery).data?.role === 'owner';
   const list = useQuery({
     // Under `runs`, so every run change reloads it.
     queryKey: ['runs', 'messages', run.id, run.status],
@@ -109,7 +111,8 @@ export function RunHints({
             </Button>
           </div>
           <p className="text-xs text-muted">
-            {t('hints.explain')} {run.executor !== 'fake' && t('hints.checkFirst')}
+            {t('hints.explain')}{' '}
+            {run.executor !== 'fake' && t(owner ? 'hints.youConfirm' : 'hints.ownerReleases')}
           </p>
         </form>
       )}

@@ -9,7 +9,8 @@ export type QueueReason =
   | 'paused'
   | 'project_limit'
   | 'global_limit'
-  | 'runner_busy';
+  | 'runner_busy'
+  | 'external_check';
 
 /** The run starts by itself as soon as another one ends: nothing for a person to decide. */
 export function isCapacityWait(reason: QueueReason | undefined): boolean {

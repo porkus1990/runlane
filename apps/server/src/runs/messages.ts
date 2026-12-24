@@ -4,6 +4,10 @@
  * `after` once the run has finished, `now` by stopping it and continuing in one transaction.
  * Pending hints wait per card in `run_messages`; `enqueue` marks them used in the same
  * transaction that creates the run, so a hint starts at most one run.
+ *
+ * Interrupting a real agent leaves an open operation: its shell may already have pushed or
+ * published. The owner's "now" is at the same time that check (for this interrupt only); for
+ * everyone else the follow-up waits for the owner.
  */
 import { isFinalStatus, type Actor, type ApprovalLevel, type Run } from '@runlane/shared';
 import type { RunMessage, RunMessageInput } from '@runlane/shared';
@@ -11,7 +15,7 @@ import { addComment } from '../board/cards.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { NOT_COMPLETED, type EnqueueOptions } from './common.ts';
-import { unresolved } from './external.ts';
+import { needsOwnerCheck, preconfirmExternal, unresolved } from './external.ts';
 import { projectBudgetSpent } from './limits.ts';
 import type { RunService } from './service.ts';
 import { automationState } from './settings.ts';
@@ -137,6 +141,8 @@ export function sendHint(
   runId: string,
   input: RunMessageInput,
   actor: Actor,
+  /** A logged-in owner, never a token. */
+  owner: boolean,
 ): { message: RunMessage; run: Run | null } {
   return atomically(ctx, () => {
     const run = getRun(ctx, runId);
@@ -162,7 +168,8 @@ export function sendHint(
     let next: Run | null = null;
     if (!isFinalStatus(run.status)) {
       // Before the agent works there is nothing to stop; a waiting run takes an answer instead.
-      if (input.mode === 'now' && run.status === 'running') next = steer(ctx, runs, run, actor);
+      if (input.mode === 'now' && run.status === 'running')
+        next = steer(ctx, runs, run, actor, owner);
     } else if (!openRunOf(ctx, card.id)) {
       // The run ended while the hint was on its way.
       const latest = ctx.repos.runs.listByCard(card.id).at(-1)!;
@@ -178,17 +185,31 @@ export function sendHint(
  * Interrupts `run` and queues the run that continues with the hints, both or neither. The runner
  * is told to stop only after that is committed.
  */
-function steer(ctx: AppContext, runs: RunService, run: Run, actor: Actor): Run | null {
+function steer(
+  ctx: AppContext,
+  runs: RunService,
+  run: Run,
+  actor: Actor,
+  owner: boolean,
+): Run | null {
   const level = levelOf(ctx, run);
   try {
     return atomically(ctx, () => {
+      const open = () => unresolved(ctx.repos.cardEvents.listByCard(run.card_id));
+      const before = new Set(open().map((e) => e.id));
       const stopped = runs.stopForHint(run.id, actor);
+      // Only the marker this interrupt left, never a plugin call or an earlier run.
+      const own = open().filter(
+        (e) => !before.has(e.id) && e.payload.run_id === run.id && e.payload.awaiting_receipt,
+      );
       const next = followUp(ctx, runs, stopped, true, level);
+      if (owner)
+        for (const event of own) preconfirmExternal(ctx, run.card_id, run.id, event.id, actor);
       ctx.repos.auditLog.create({
         actor,
         action: 'run.steered',
         target: run.id,
-        details: { card_id: run.card_id, next_run_id: next.id },
+        details: { card_id: run.card_id, next_run_id: next.id, owner_confirmed: owner },
       });
       return next;
     });
@@ -206,9 +227,7 @@ export function listHints(ctx: AppContext, runId: string) {
   return {
     messages: ctx.repos.runMessages.listByCard(run.card_id, LIST_LIMIT),
     /** The follow-up waits until a person checked what the interrupted run did outside. */
-    waiting_for_check:
-      open?.status === 'queued' &&
-      unresolved(ctx.repos.cardEvents.listByCard(run.card_id)).length > 0,
+    waiting_for_check: open?.status === 'queued' && needsOwnerCheck(ctx, run.card_id),
   };
 }
 

@@ -104,6 +104,7 @@ export function Overview({
     const open = reason === 'gmailDelivery' ? undefined : approvalsByCard.get(c.id);
     const actionable =
       open?.can_decide !== false &&
+      (owner || c.queueReason !== 'external_check') &&
       (owner ||
         (reason !== 'gmailDelivery' &&
           Boolean(

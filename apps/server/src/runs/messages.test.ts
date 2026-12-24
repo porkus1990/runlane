@@ -7,9 +7,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createFakeExecutor } from '@runlane/runner-core';
 import { buildApp } from '../app.ts';
 import { hashPassword } from '../auth/password.ts';
+import { hashToken, randomToken } from '../auth/tokens.ts';
 import { deleteProject } from '../privacy/projects.ts';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
 import { runnerHub } from '../runners/hub.ts';
+import type { Run, Runner } from '@runlane/shared';
+import { unresolved } from './external.ts';
 import { createRunHarness, type RunHarness } from '../testing/runs.ts';
 import { runService } from './service.ts';
 
@@ -32,6 +35,47 @@ async function working(patch: object = {}, executor = 'fake') {
 
 const send = (runId: string, text: string, mode: 'after' | 'now' = 'after', status = 201) =>
   h.api('POST', `/api/runs/${runId}/messages`, { text, mode }, status);
+/** `now` as the owner, a project developer or a project token; returns the queued run. */
+async function sendAs(as: 'owner' | 'developer' | 'token', runId: string, text: string) {
+  if (as === 'owner') return (await send(runId, text, 'now')).run;
+  const { repos } = h.app.ctx;
+  const project = repos.projects.findBySlug('demo')!.id;
+  let auth: { cookies: Record<string, string> } | { headers: { authorization: string } };
+  if (as === 'token') {
+    const secret = randomToken();
+    repos.apiTokens.create({
+      name: 'skript',
+      project_id: project,
+      hash: hashToken(secret),
+      scopes: ['api:read', 'api:write'],
+      expires_at: null,
+    });
+    auth = { headers: { authorization: `Bearer ${secret}` } };
+  } else {
+    const password = 'ein-langes-passwort';
+    const user = repos.users.create({
+      name: 'Entwicklung',
+      email: 'dev@example.org',
+      password_hash: await hashPassword(password),
+      role: 'member',
+    });
+    repos.access.members.create({ user_id: user.id, project_id: project, role: 'developer' });
+    const login = await h.app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: user.email, password },
+    });
+    auth = { cookies: Object.fromEntries(login.cookies.map((c) => [c.name, c.value])) };
+  }
+  const response = await h.app.inject({
+    method: 'POST',
+    url: `/api/runs/${runId}/messages`,
+    payload: { text, mode: 'now' },
+    ...auth,
+  });
+  expect(response.statusCode, response.body).toBe(201);
+  return response.json().run as { id: string } | null;
+}
 const list = (runId: string) => h.api('GET', `/api/runs/${runId}/messages`);
 const states = async (runId: string) =>
   (await list(runId)).messages.map((m: { body: string; state: string; reason: string | null }) => [
@@ -269,25 +313,115 @@ describe('now', () => {
     expect(assigned.run.session_ref).toBe('sitzung');
   });
 
-  test('a real agent goes on only after the interrupted shell was checked', async () => {
+  /** A real agent is interrupted while its runner is connected. */
+  async function steerReal(as: 'owner' | 'developer' | 'token', prepare = (_run: Run) => {}) {
     const { host, card, run } = await working({}, 'claude-code');
+    prepare(run);
     vi.spyOn(runnerHub(h.app.ctx), 'hasAssignedRun').mockReturnValue(true);
-    const { run: next } = await send(run.id, 'Anders', 'now');
-    expect(next).not.toBeNull();
+    const next = await sendAs(as, run.id, 'Anders');
     vi.restoreAllMocks();
-    await h.finish(host, run, { status: 'cancelled', exit_reason: 'cancelled', result: null });
-    expect(await h.service.claim(host)).toBeNull();
-    expect((await list(next.id)).waiting_for_check).toBe(true);
+    return { host, card, run, next };
+  }
+  const stopped = (
+    host: Runner,
+    run: Run,
+    exit_reason = 'cancelled',
+    status: 'cancelled' | 'failed' = 'cancelled',
+  ) => h.finish(host, run, { status, exit_reason, result: null });
+  const openMarkers = (cardId: string) => unresolved(h.events(cardId)).map((e) => e.payload.tool);
+  const inbox = async (cardId: string) => {
+    const data = await h.api('GET', '/api/workspace');
+    return data.cards.find((c: { id: string }) => c.id === cardId);
+  };
 
-    const pending = h.events(card.id).find((e) => e.type === 'external_started')!;
-    await h.api(
-      'POST',
-      `/api/cards/${card.id}/resolve-external`,
-      { operation_id: pending.id, performed: false, reason: 'Nichts veröffentlicht.' },
-      204,
-    );
-    expect((await h.service.claim(host))!.run.id).toBe(next.id);
+  test('the owner confirms with the click: one continuation, after the agent has ended', async () => {
+    const { host, card, run, next } = await steerReal('owner');
+    // Not before the runner has said that the agent is gone.
+    expect(openMarkers(card.id)).toEqual(['runner.shell-or-git']);
+    expect(await h.service.claim(host)).toBeNull();
+
+    await stopped(host, run);
+    expect(openMarkers(card.id)).toEqual([]);
+    const resolved = h.events(card.id).find((e) => e.type === 'external_resolved')!;
+    expect(resolved.payload).toMatchObject({
+      run_id: run.id,
+      performed: true,
+      reason: 'beim Umsteuern bestätigt',
+    });
+    expect(resolved.actor).toMatch(/^user:/);
+    const audit = h.app.ctx.repos.auditLog.list().filter((e) => e.action === 'external.resolved');
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.actor).toBe(resolved.actor);
+
+    expect((await h.service.claim(host))!.run.id).toBe(next!.id);
+    await stopped(host, run);
     expect(statuses(card.id)).toEqual(['cancelled', 'claimed']);
+  });
+
+  test.each(['developer', 'token'] as const)(
+    'for a %s the continuation waits for the owner, who finds it under "needs you"',
+    async (as) => {
+      const { host, card, run, next } = await steerReal(as);
+      await stopped(host, run);
+      expect(openMarkers(card.id)).toEqual(['runner.shell-or-git']);
+      expect(await h.service.claim(host)).toBeNull();
+      expect((await list(next!.id)).waiting_for_check).toBe(true);
+      expect(await inbox(card.id)).toMatchObject({
+        queueReason: 'external_check',
+        attention_kind: 'start',
+      });
+
+      const [open] = unresolved(h.events(card.id));
+      await h.api(
+        'POST',
+        `/api/cards/${card.id}/resolve-external`,
+        { operation_id: open!.id, performed: false, reason: 'Nichts veröffentlicht.' },
+        204,
+      );
+      expect((await h.service.claim(host))!.run.id).toBe(next!.id);
+    },
+  );
+
+  test.each(['cancel_failed', 'stop_unconfirmed', 'run_not_found'])(
+    'a runner that reports %s has confirmed nothing',
+    async (reason) => {
+      const { host, card, run } = await steerReal('owner');
+      await stopped(host, run, reason, reason === 'cancel_failed' ? 'failed' : 'cancelled');
+      expect(openMarkers(card.id)).toEqual(['runner.shell-or-git']);
+      expect(await h.service.claim(host)).toBeNull();
+    },
+  );
+
+  test('a runner that never confirms keeps the lock, and the owner is asked', async () => {
+    const { host, card } = await steerReal('owner');
+    expect(openMarkers(card.id)).toEqual(['runner.shell-or-git']);
+    expect(await h.service.claim(host)).toBeNull();
+    // No connected runner holds the run any more.
+    expect(await inbox(card.id)).toMatchObject({ queueReason: 'external_check' });
+  });
+
+  const pluginCall = (cardId: string, runId: string) =>
+    h.app.ctx.repos.cardEvents.create({
+      card_id: cardId,
+      actor: `agent:${runId}`,
+      type: 'external_started',
+      payload: { run_id: runId, tool: 'gmail.send', fingerprint: 'mail' },
+    });
+
+  test('an open plugin call is not covered: the run is not even interrupted', async () => {
+    const { card, run, next } = await steerReal('owner', (run) => pluginCall(run.card_id, run.id));
+    expect(next).toBeNull();
+    expect(statuses(card.id)).toEqual(['running']);
+    expect(openMarkers(card.id)).toEqual(['gmail.send']);
+    expect((await states(run.id))[0]![2]).toBe('runs.external_unknown');
+  });
+
+  test('another open operation stays open and keeps the continuation waiting', async () => {
+    const { host, card, run } = await steerReal('owner');
+    pluginCall(card.id, run.id);
+    await stopped(host, run);
+    expect(openMarkers(card.id)).toEqual(['gmail.send']);
+    expect(await h.service.claim(host)).toBeNull();
   });
 
   test('before the agent works there is nothing to interrupt', async () => {
@@ -304,8 +438,12 @@ test('waiting hints and the queued continuation survive a restart of the server'
   h.defaults({ max_parallel_runs: 3 });
   const first = await working();
   await send(first.run.id, 'Wartet');
-  const second = await working();
+  const second = await working({}, 'fake');
   await send(second.run.id, 'Umsteuern', 'now');
+  const third = await working({}, 'claude-code');
+  vi.spyOn(runnerHub(h.app.ctx), 'hasAssignedRun').mockReturnValue(true);
+  await send(third.run.id, 'Auch umsteuern', 'now');
+  vi.restoreAllMocks();
   await h.app.ctx.db.$client.backup(file);
 
   const app = await buildApp({ config: h.app.ctx.config, db: openDatabase(file) });
@@ -327,6 +465,20 @@ test('waiting hints and the queued continuation survive a restart of the server'
       session_ref: 'sitzung',
     });
     expect(runsOf(first.card.id)).toEqual(['succeeded', 'queued']);
+
+    const open = () => unresolved(app.ctx.repos.cardEvents.listByCard(third.card.id));
+    expect(open()).toHaveLength(1);
+    await service.finished(third.host.id, {
+      type: 'finished',
+      run_id: third.run.id,
+      epoch: third.run.epoch,
+      status: 'cancelled',
+      exit_reason: 'cancelled',
+      result: null,
+      usage: null,
+      session_ref: 'sitzung',
+    });
+    expect(open()).toEqual([]);
   } finally {
     await app.close();
     app.ctx.db.$client.close();
@@ -468,6 +620,38 @@ test('on a real runner the continuation finds the branch and the unfinished chan
     const [first, second] = h.runsOf(card.id);
     expect(second!.branch).toBe(first!.branch);
     expect(second!.session_ref).toBe('fake-session');
+  } finally {
+    await agent.stop();
+  }
+});
+
+test('a real runner confirms the end, so the owner’s redirect goes on by itself', async () => {
+  // The fake agent under a real executor's name: the interrupt leaves the external marker.
+  const script = createFakeExecutor({ steps: [{ sleep_ms: 60_000 }] });
+  const agent = await startEmbeddedRunner(h.app, {
+    executors: [
+      {
+        ...script,
+        id: 'claude-code',
+        start: (ctx) =>
+          ctx.prompt.includes('unterbrochen')
+            ? createFakeExecutor({ steps: [] }).start(ctx)
+            : script.start(ctx),
+      },
+    ],
+    limits: { max_parallel: 2, resources: {} },
+    log: () => {},
+    heartbeatMs: 30,
+  });
+  try {
+    const card = await h.card({ agent_config: { executor: 'claude-code' } });
+    const run = h.service.enqueue(card.id, { actor: 'system' });
+    await vi.waitFor(() => expect(statuses(card.id)).toEqual(['running']), { timeout: 15_000 });
+    await send(run.id, 'Anders weiter', 'now');
+    await vi.waitFor(() => expect(statuses(card.id)).toEqual(['cancelled', 'succeeded']), {
+      timeout: 15_000,
+    });
+    expect(unresolved(h.events(card.id))).toEqual([]);
   } finally {
     await agent.stop();
   }

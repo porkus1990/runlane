@@ -28,7 +28,7 @@ Die Suche im Verlauf berücksichtigt gespeicherte Nachrichten und Ergebnisberich
 Unter einem arbeitenden Lauf gibt es das Feld **Hinweis an den Agenten**. Die Rollen Entwickler und Leitung sowie der Besitzer können damit nachsteuern:
 
 - **Danach berücksichtigen:** Der Agent arbeitet zu Ende. Danach startet ein Folgelauf mit allen wartenden Hinweisen in ihrer Reihenfolge, noch vor automatischer Nacharbeit und Prüfung.
-- **Jetzt umsteuern:** Der Lauf wird unterbrochen und sofort mit dem Hinweis fortgesetzt. Ein begonnener Schritt kann halb fertig sein; der Agent wird darauf hingewiesen. Bei echten Agenten startet die Fortsetzung erst, wenn der Besitzer in der Aufgabe geprüft hat, ob außerhalb schon etwas passiert ist.
+- **Jetzt umsteuern:** Der Lauf wird unterbrochen und sofort mit dem Hinweis fortgesetzt. Ein begonnener Schritt kann halb fertig sein; der Agent wird darauf hingewiesen. Ein unterbrochener Befehl kann bei echten Agenten schon gewirkt haben, zum Beispiel durch einen Push. Steuert der Besitzer angemeldet um, bestätigt er das mit dem Klick: Die Fortsetzung startet, sobald der Runner das Ende des Laufs bestätigt hat. Bei allen anderen, auch bei API-Tokens, wartet sie, bis der Besitzer in der Aufgabe geprüft hat; die Aufgabe steht dann unter „Braucht dich“. Bestätigt der Runner das Ende nicht oder ist noch eine andere externe Aktion offen, muss der Besitzer immer selbst prüfen.
 
 Wartende Hinweise stehen darunter und lassen sich zurückziehen. Wird der Lauf abgebrochen, schlägt er fehl oder ist die Nutzungsgrenze erreicht, starten sie nichts; sie gehen mit, wenn du weitermachst. Folgeläufe zählen für das Tageslimit und das Budget. Reicht es nicht, bleibt der Hinweis mit dem Grund stehen.
 

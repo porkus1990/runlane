@@ -182,18 +182,19 @@
     "after": "Use afterwards",
     "now": "Redirect now",
     "explain": "“Afterwards” starts a follow-up run once this one is done. “Now” interrupts and continues at once; a step that has begun may be left half done.",
-    "checkFirst": "With “now”, the continuation starts only after the owner has checked in the task whether something already happened outside.",
     "waitingTitle": "Waiting hints",
     "withdraw": "Withdraw",
     "withdrawNamed": "Withdraw hint: {{text}}",
     "nextRun": "Goes to the next run.",
-    "waitingForCheck": "The continuation waits until the owner has checked in the task what the interrupted run did outside.",
+    "waitingForCheck": "The continuation waits for the owner, who checks in the task what the interrupted run did outside.",
     "openTask": "Open task",
     "reason": {
       "hint_run_cancelled": "Not started: the run was cancelled.",
       "hint_run_failed": "Not started: the run failed.",
       "hint_usage_limit": "Not started: the provider’s usage limit is reached.",
       "other": "Not started: {{why}}"
-    }
+    },
+    "youConfirm": "With “now” you also confirm that a command already begun may have taken effect (a push, for example). The continuation starts once the runner has confirmed that the run ended.",
+    "ownerReleases": "With “now”, the continuation starts only after the owner has released it: a command already begun may have taken effect."
   }
 }

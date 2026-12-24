@@ -202,7 +202,9 @@
     "criteria_result": "criteria assessed by the agent",
     "criteria_for": "created to suggest criteria",
     "criteria_requested": "suggestion for criteria requested",
-    "criteria_suggested": "criteria suggested"
+    "criteria_suggested": "criteria suggested",
+    "external_preconfirmed": "confirmed possible effects of the run while redirecting",
+    "external_resolved": "checked an external action"
   },
   "quick": {
     "title": "Quick actions",

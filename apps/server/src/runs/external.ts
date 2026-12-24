@@ -78,6 +78,98 @@ export function reserveExternal(ctx: AppContext, runId: string, tool: string, fi
   };
 }
 
+/** A person's answer about one open operation, on the card and in the audit log. */
+function recordResolution(
+  ctx: AppContext,
+  cardId: string,
+  runId: string,
+  operationId: string,
+  performed: boolean,
+  reason: string,
+  actor: Actor,
+): void {
+  const payload = {
+    run_id: runId,
+    operation_id: operationId,
+    performed,
+    reason: ctx.redactor.redact(reason),
+  };
+  ctx.repos.cardEvents.create({ card_id: cardId, type: 'external_resolved', actor, payload });
+  ctx.repos.auditLog.create({
+    action: 'external.resolved',
+    target: cardId,
+    actor,
+    details: payload,
+  });
+}
+
+/**
+ * Whether an operation of the card waits for the owner to check it: open, and no runner that
+ * could still report about its run holds it.
+ */
+export function needsOwnerCheck(ctx: AppContext, cardId: string): boolean {
+  return unresolved(ctx.repos.cardEvents.listByCard(cardId)).some(
+    (event) => !runnerHub(ctx).hasAssignedRun(String(event.payload.run_id)),
+  );
+}
+
+/**
+ * "The owner stops the run and continues it" (`messages.ts`): the owner accepts beforehand that
+ * the interrupted shell may have had its effect. Kept as a card event, so it survives a restart;
+ * it only counts once the runner reports that the agent has ended.
+ */
+const PRECONFIRMED = 'external_preconfirmed';
+
+export function preconfirmExternal(
+  ctx: AppContext,
+  cardId: string,
+  runId: string,
+  operationId: string,
+  actor: Actor,
+): void {
+  ctx.repos.cardEvents.create({
+    card_id: cardId,
+    type: PRECONFIRMED,
+    actor,
+    payload: { run_id: runId, operation_id: operationId },
+  });
+}
+
+/** The runner reported the end of `runId`: resolves exactly what the owner confirmed for it. */
+export function settlePreconfirmed(ctx: AppContext, cardId: string, runId: string): void {
+  const events = ctx.repos.cardEvents.listByCard(cardId);
+  const open = new Set(unresolved(events).map((e) => e.id));
+  const confirmed = events.filter(
+    (e) =>
+      e.type === PRECONFIRMED &&
+      e.payload.run_id === runId &&
+      open.has(String(e.payload.operation_id)),
+  );
+  if (!confirmed.length) return;
+  ctx.db.transaction(
+    () => {
+      // Recorded as performed, the careful answer: nothing is released for a repeat.
+      for (const event of confirmed)
+        recordResolution(
+          ctx,
+          cardId,
+          runId,
+          String(event.payload.operation_id),
+          true,
+          'beim Umsteuern bestätigt',
+          event.actor,
+        );
+    },
+    { behavior: 'immediate' },
+  );
+  ctx.events.publish({
+    type: 'card.updated',
+    project_id: ctx.repos.cards.get(cardId)!.project_id,
+    data: { card_id: cardId },
+  });
+  ctx.events.defer(() => setImmediate(() => runnerHub(ctx).wake()));
+}
+
 export function resolveExternal(
   ctx: AppContext,
   cardId: string,
@@ -100,19 +192,7 @@ export function resolveExternal(
       )
         throw needsReview();
       if (event.payload.tool === 'gmail.send' && !performed) throw needsReview();
-      const payload = {
-        run_id: run.id,
-        operation_id: operationId,
-        performed,
-        reason: ctx.redactor.redact(reason),
-      };
-      ctx.repos.cardEvents.create({ card_id: cardId, type: 'external_resolved', actor, payload });
-      ctx.repos.auditLog.create({
-        action: 'external.resolved',
-        target: cardId,
-        actor,
-        details: payload,
-      });
+      recordResolution(ctx, cardId, run.id, operationId, performed, reason, actor);
     },
     { behavior: 'immediate' },
   );

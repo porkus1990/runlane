@@ -182,18 +182,19 @@
     "after": "Danach berücksichtigen",
     "now": "Jetzt umsteuern",
     "explain": "„Danach“ startet nach diesem Lauf einen Folgelauf. „Jetzt“ unterbricht und setzt sofort fort; ein begonnener Schritt kann dabei halb fertig bleiben.",
-    "checkFirst": "Bei „Jetzt“ startet die Fortsetzung erst, wenn der Besitzer in der Aufgabe geprüft hat, ob außerhalb schon etwas passiert ist.",
     "waitingTitle": "Wartende Hinweise",
     "withdraw": "Zurückziehen",
     "withdrawNamed": "Hinweis zurückziehen: {{text}}",
     "nextRun": "Geht an den nächsten Lauf.",
-    "waitingForCheck": "Die Fortsetzung wartet, bis der Besitzer in der Aufgabe geprüft hat, was der unterbrochene Lauf außerhalb getan hat.",
+    "waitingForCheck": "Die Fortsetzung wartet auf den Besitzer: Er prüft in der Aufgabe, was der unterbrochene Lauf außerhalb getan hat.",
     "openTask": "Zur Aufgabe",
     "reason": {
       "hint_run_cancelled": "Nicht gestartet: Der Lauf wurde abgebrochen.",
       "hint_run_failed": "Nicht gestartet: Der Lauf ist fehlgeschlagen.",
       "hint_usage_limit": "Nicht gestartet: Die Nutzungsgrenze des Anbieters ist erreicht.",
       "other": "Nicht gestartet: {{why}}"
-    }
+    },
+    "youConfirm": "Mit „Jetzt“ bestätigst du zugleich, dass ein begonnener Befehl schon gewirkt haben kann (zum Beispiel ein Push). Die Fortsetzung startet, sobald der Runner das Ende des Laufs bestätigt hat.",
+    "ownerReleases": "Bei „Jetzt“ startet die Fortsetzung erst, wenn der Besitzer sie freigegeben hat: Ein begonnener Befehl kann schon gewirkt haben."
   }
 }

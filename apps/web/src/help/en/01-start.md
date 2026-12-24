@@ -28,7 +28,7 @@ The history search covers stored messages and result reports. A click opens the 
 Below a working run is the field **Hint for the agent**. Developers, project leads and the owner can use it to steer:
 
 - **Use afterwards:** the agent finishes its work. Then one follow-up run starts with all waiting hints in order, before any automatic rework or review.
-- **Redirect now:** the run is interrupted and continued with the hint at once. A step that has begun may be left half done; the agent is told so. With real agents the continuation starts only after the owner has checked in the task whether something already happened outside.
+- **Redirect now:** the run is interrupted and continued with the hint at once. A step that has begun may be left half done; the agent is told so. With real agents an interrupted command may already have taken effect, a push for example. When the logged-in owner redirects, that click confirms it: the continuation starts once the runner has confirmed that the run ended. For everyone else, API tokens included, it waits until the owner has checked in the task, which then appears under “Needs you”. If the runner does not confirm the end, or another external action is still open, the owner always has to check.
 
 Waiting hints are listed below the field and can be withdrawn. If the run is cancelled, fails or hits the usage limit, they start nothing; they go along when you continue. Follow-up runs count towards the daily limit and the budget. If that does not suffice, the hint stays with the reason.
 

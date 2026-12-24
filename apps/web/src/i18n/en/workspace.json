@@ -231,7 +231,8 @@
     "project_budget": "Daily budget of the project reached",
     "project_limit": "Project limit reached",
     "global_limit": "Limit of concurrent runs reached",
-    "runner_busy": "All matching runners are busy"
+    "runner_busy": "All matching runners are busy",
+    "external_check": "Owner has to check the interrupted action"
   },
   "verifyAction": "Review external action",
   "externalDecisionReason": "Evidence and reason for this decision",

@@ -18,7 +18,15 @@ const runMessages: FastifyPluginAsync = async (app) => {
 
   app.post<Id>('/api/runs/:id/messages', async (request, reply) => {
     const input = parse(runMessageInputSchema, request.body);
-    const { message, run } = sendHint(ctx, service, request.params.id, input, actorOf(request));
+    const owner = request.auth?.kind === 'session' && request.auth.user.role === 'owner';
+    const { message, run } = sendHint(
+      ctx,
+      service,
+      request.params.id,
+      input,
+      actorOf(request),
+      owner,
+    );
     return reply.status(201).send({ message, run: run && runSummary(run) });
   });
 

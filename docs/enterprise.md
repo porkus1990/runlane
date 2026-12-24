@@ -36,7 +36,7 @@ Das Server-Image verwendet für npm-Pakete und Git-Plugins das mitgelieferte pnp
 | Rolle | Im zugewiesenen Projekt erlaubt |
 |---|---|
 | Betrachter | Projekt, Repository-Metadaten, Karten, Kommentare, Läufe, Ausgaben und Freigabevorschauen lesen |
-| Entwicklung | Zusätzlich Karten bearbeiten, kommentieren, verschieben, Läufe starten, beantworten, wiederholen und abbrechen, Hinweise an arbeitende Läufe geben (auch „Jetzt umsteuern“, das unterbricht und fortsetzt) |
+| Entwicklung | Zusätzlich Karten bearbeiten, kommentieren, verschieben, Läufe starten, beantworten, wiederholen und abbrechen, Hinweise an arbeitende Läufe geben (auch „Jetzt umsteuern“, das unterbricht und fortsetzt; bei echten Ausführern erst nach Prüfung durch den Besitzer) |
 | Prüfung | Lesen, kommentieren, Freigaben entscheiden und fortsetzen, Pull Requests prüfen und kommentieren |
 | Projektleitung | Entwicklung und Prüfung sowie Spaltenverwaltung |
 | Besitzer | Alle Projekte und die Instanz verwalten, Verbindungen und Ausführungsregeln ändern, Läufe unterbrechen, Pull Requests zusammenführen |

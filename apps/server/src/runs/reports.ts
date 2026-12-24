@@ -7,7 +7,7 @@ import type { RunJournal } from './journal.ts';
 import type { RunEnding } from './ending.ts';
 import type { RunRecovery } from './recovery.ts';
 import type { RunDialogs } from './dialogs.ts';
-import { unresolved } from './external.ts';
+import { settlePreconfirmed, unresolved } from './external.ts';
 import { isFinalStatus, type Run } from '@runlane/shared';
 import { approvalsOfRun } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
@@ -38,6 +38,9 @@ import { exceededLimit, spentTodayInProject } from './limits.ts';
  * between, so the order is kept and repeats of the runner are recognised.
  */
 const SEQ_STEP = 1000;
+
+/** `exit_reason`s of a report that does not prove the agent is gone. */
+const UNCONFIRMED_STOPS = new Set(['stop_unconfirmed', 'cancel_failed', 'run_not_found']);
 
 /** What a runner reports about its run, up to the end, and the limits checked on the way. */
 export class RunReports {
@@ -170,6 +173,9 @@ export class RunReports {
     const session_ref = message.session_ref ?? run.session_ref;
     if (this.#adoptLate(run, message, { usage, result, session_ref })) return;
     if (isFinalStatus(run.status)) {
+      // Without these reasons the runner has seen the agent end.
+      if (!UNCONFIRMED_STOPS.has(message.exit_reason ?? ''))
+        settlePreconfirmed(this.#ctx, run.card_id, run.id);
       // A confirmed process exit alone does not establish whether a cancelled shell already wrote;
       // a run that never left `prepare` had no shell yet.
       if (

@@ -231,7 +231,8 @@
     "project_budget": "Tagesbudget des Projekts erreicht",
     "project_limit": "Projektgrenze erreicht",
     "global_limit": "Grenze für gleichzeitige Läufe erreicht",
-    "runner_busy": "Alle passenden Runner sind belegt"
+    "runner_busy": "Alle passenden Runner sind belegt",
+    "external_check": "Besitzer muss die unterbrochene Aktion prüfen"
   },
   "verifyAction": "Externe Aktion prüfen",
   "externalDecisionReason": "Nachweis und Grund für die Entscheidung",
