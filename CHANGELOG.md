@@ -8,6 +8,9 @@
 - „Alle Projekte“ zeigt am Handy die vier Zustände als Reiter; jede Spalte lädt zuerst 50 Karten.
 - Änderungen eines Laufs lassen sich direkt in Runlane ansehen, auch bei lokalen Repositories mit Branch und Merge-Befehl; Kommentare zu einzelnen Zeilen starten gemeinsam einen Folgelauf.
 - Bilder und Dateien an Karten: per Knopf, Ziehen oder Einfügen (PNG, JPEG, WebP, GIF, PDF, Text; 10 MB je Datei, 20 je Karte). Läufe mit Repository bekommen die Dateien, ohne dass sie in Commits landen. Eigene Runner müssen dafür aktualisiert werden.
+- Wartende Karten nennen den Grund (Projektgrenze mit blockierender Karte, globale Grenze, Runner belegt); die Zahl gleichzeitiger Läufe je Projekt ist einstellbar (1 bis 10, Standard 1).
+- Kann ein Lauf nicht starten, nennt die Karte den Grund (Repository-Ordner fehlt, Tageslimit); beim Verknüpfen warnt Runlane vor einem fehlenden Ordner oder fehlenden Git-Repository.
+- Projekte lassen sich in der Oberfläche umbenennen, beschreiben, archivieren, zurückholen und löschen. Projekte mit offenem Lauf lassen sich nicht archivieren (409 `board.project_busy`).
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

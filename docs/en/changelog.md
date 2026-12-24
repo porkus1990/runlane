@@ -8,6 +8,9 @@
 - On phones, “All projects” shows the four states as tabs; each lane shows 50 cards at first.
 - The changes of a run can be read right in Runlane, for local repositories with the branch and merge command; comments on single lines start one follow-up run together.
 - Images and files on cards: add them with a button, by dropping or pasting (PNG, JPEG, WebP, GIF, PDF, text; 10 MB per file, 20 per card). Runs with a repository get the files without them ending up in commits. Runners of your own need an update for this.
+- Queued cards say why they wait (project limit with the blocking card, global limit, runner busy); concurrent runs per project can be set (1 to 10, default 1).
+- When a run cannot start, the card names the reason (missing repository folder, daily limit); linking a repository warns about a missing folder or a folder without a Git repository.
+- Projects can be renamed, described, archived, restored and deleted in the web app. A project with an open run cannot be archived (409 `board.project_busy`).
 
 ## 0.1.0-alpha.4 – 2026-12-24
 
