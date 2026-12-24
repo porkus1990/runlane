@@ -120,6 +120,7 @@
   "googledrive": "Use files as context",
   "notion": "Search project knowledge",
   "managePlugins": "Manage plugins",
+  "openDemo": "View the demo",
   "resetDemo": "Reset demo",
   "mine": "My workspace",
   "allMissing": "Description, repository and runner are missing.",

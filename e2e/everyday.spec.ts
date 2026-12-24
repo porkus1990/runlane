@@ -111,3 +111,15 @@ test('an unknown run says "not found" and nothing about withdrawn access', async
   await page.waitForLoadState('networkidle');
   await expect(page.getByText(/Zugriff entzogen/)).toHaveCount(0);
 });
+
+test('"reset demo" only shows inside the demo, the demo stays in the account menu', async ({
+  page,
+}) => {
+  await page.goto('/projects/alltag');
+  await expect(page.getByRole('button', { name: 'Einstellungen' }).first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Demo zurücksetzen' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Mein Arbeitsbereich/ }).click();
+  await page.getByRole('link', { name: 'Demo ansehen' }).click();
+  await expect(page).toHaveURL(/\/demo$/);
+  await expect(page.getByRole('button', { name: 'Demo zurücksetzen' })).toBeVisible();
+});

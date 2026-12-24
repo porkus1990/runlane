@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Notice } from './notice.ts';
 import { Toast, useToast } from '../components/Toast.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, Outlet, useMatches, useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, Outlet, useMatches, useLocation } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Theme } from '../components/Theme.tsx';
 import { Language } from '../components/Language.tsx';
@@ -60,7 +60,6 @@ export function Layout() {
     refetchInterval: (query) => (query.state.data?.queued ? 15000 : false),
   });
   const count = path === '/' ? summary.data : counts.data?.count;
-  const navigate = useNavigate();
   useLiveBoard();
   const logout = useMutation({
     mutationFn: () => api('/auth/logout', { method: 'POST' }),
@@ -162,19 +161,21 @@ export function Layout() {
         ))}
       </div>
       <div className="foot">
-        <button
-          className="nav"
-          title={t('workspace:resetDemo')}
-          onClick={() => {
-            close();
-            if (isPractice) location.assign('/practice/');
-            else if (path === '/demo') location.reload();
-            else void navigate({ to: '/demo' });
-          }}
-        >
-          <Glyph name="RotateCcw" size={16} />
-          <span>{t('workspace:resetDemo')}</span>
-        </button>
+        {/* Only where there is something to reset: in the demo and the practice workspace. */}
+        {(isPractice || path === '/demo') && (
+          <button
+            className="nav"
+            title={t('workspace:resetDemo')}
+            onClick={() => {
+              close();
+              if (isPractice) location.assign('/practice/');
+              else location.reload();
+            }}
+          >
+            <Glyph name="RotateCcw" size={16} />
+            <span>{t('workspace:resetDemo')}</span>
+          </button>
+        )}
         <button
           className={'nav ' + (path === '/settings' ? 'on' : '')}
           title={t('settings:nav')}
@@ -303,6 +304,10 @@ export function Layout() {
                 {t('planning:board')} · {project.name}
               </Link>
             )}
+            <Link className="nav" to="/demo" onClick={close}>
+              <Glyph name="Columns3" />
+              {t('workspace:openDemo')}
+            </Link>
             <a className="nav" href="/practice/">
               <Glyph name="Play" />
               {t('demo:practice.enter')}
