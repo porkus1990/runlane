@@ -1,5 +1,6 @@
 /** Live view of one run (PLAN 11.4). */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { NoChanges } from '../components/card/RunNotes.tsx';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -93,6 +94,7 @@ function RunView({ id }: { id: string }) {
             {t('retryAt', { time: formatDateTime(run.not_before) })}
           </p>
         )}
+        <NoChanges run={run} />
       </header>
 
       {run.status === 'needs_input' && (

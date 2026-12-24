@@ -1,6 +1,7 @@
 /** Small things of everyday use: states, filters, search, navigation and notices. */
 import { expect, test, type Page } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
+import { createRepo } from './support/repo.ts';
 
 test.use({ storageState: signedIn });
 test.describe.configure({ mode: 'serial' });
@@ -142,4 +143,21 @@ test('the owner switches between active runs, history and runners', async ({ pag
   await expect(page.getByText('Eingebaut', { exact: false }).first()).toBeVisible();
   await tabs.getByRole('link', { name: 'Aktiv' }).click();
   await expect(page).toHaveURL(/\/agents$/);
+});
+
+test('a code run without any change says so on the card and on the run', async ({ page }) => {
+  await api(page, 'post', '/projects/alltag/repos', {
+    provider: 'local',
+    name: 'alltag',
+    local_path: createRepo('alltag'),
+  });
+  const ref = await addCard(page, 'Nichts zu tun', {
+    body: 'Schau nur nach.',
+    agent_config: { executor: 'fake' },
+  });
+  const { run } = await api(page, 'post', `/cards/${ref}/runs`, {});
+  await page.goto(`/runs/${run.id}`);
+  await expect(page.getByText(/Keine Änderungen: Der Lauf/)).toBeVisible();
+  await page.goto(`/tasks/alltag/${ref}?edit=true`);
+  await expect(page.getByText(/Keine Änderungen: Der Lauf/)).toBeVisible();
 });

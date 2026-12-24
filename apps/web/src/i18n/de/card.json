@@ -267,6 +267,7 @@
     }
   },
   "notes": {
+    "noChanges": "Keine Änderungen: Der Lauf hat am Code nichts geändert, es wurde nichts gepusht.",
     "red": {
       "tests": "Tests rot: kein sauberes Ergebnis",
       "ci": "CI rot: kein sauberes Ergebnis"

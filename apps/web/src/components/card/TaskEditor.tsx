@@ -22,7 +22,7 @@ import { Comments, CommentForm } from './Comments.tsx';
 import { useQuestion } from './useQuestion.ts';
 import { Dependencies } from './Dependencies.tsx';
 import { History } from './History.tsx';
-import { RunResults, RunWarnings } from './RunNotes.tsx';
+import { NoChanges, RunResults, RunWarnings } from './RunNotes.tsx';
 import { NewProjectFields } from './NewProjectFields.tsx';
 import { ScheduleFields } from './ScheduleFields.tsx';
 import { Section } from './Section.tsx';
@@ -117,6 +117,7 @@ export function TaskEditor({
           </div>
           {card.archived && <p className="p-3">{t('archived')}</p>}
           <RunWarnings events={detail.events} />
+          <NoChanges run={latest} />
           <CardOriginNote card={card} canManage={rights.manage} />
           {error && (
             <p role="alert" className="text-danger">

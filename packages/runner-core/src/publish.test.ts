@@ -175,6 +175,7 @@ describe('publish', () => {
     const workspace = await prepare(repo);
     const unchanged = await publish(workspace, repo);
     expect(unchanged.result?.pr_url).toBeUndefined();
+    expect(unchanged.result?.no_changes).toBe(true);
     writeFileSync(join(workspace.workdir, 'x.txt'), '1');
     await publish(workspace, repo, testProject, { ...success, status: 'failed' });
     expect(provider.pulls).toHaveLength(0);

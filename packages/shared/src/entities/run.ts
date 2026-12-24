@@ -51,6 +51,8 @@ export const runResultSchema = z.object({
     .regex(/^[0-9a-f]{40,64}$/)
     .optional(),
   files_changed: z.array(z.string()).optional(),
+  /** Set by the runner: the code run left nothing on the branch. */
+  no_changes: z.boolean().optional(),
   tests: z
     .object({ command: z.string(), passed: z.boolean(), output: z.string().optional() })
     .optional(),

@@ -525,7 +525,7 @@ export class CloudRunner {
     if (!changes || changes.ahead_by === 0) {
       return {
         status: 'succeeded',
-        result: { summary: summary || 'Der Agent hat nichts geändert.' },
+        result: { summary: summary || 'Der Agent hat nichts geändert.', no_changes: true },
         usage,
       };
     }

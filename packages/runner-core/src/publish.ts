@@ -72,6 +72,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     // Only the runner may name a pull request.
     delete result.pr_url;
     delete result.revision;
+    delete result.no_changes;
     // An agent-supplied test claim is not a result of the configured runner command.
     delete result.tests;
     const openPoints = [...(result.open_points ?? [])];
@@ -134,6 +135,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       const mirror = (args: string[]) => git(workspace.mirror, args, { signal });
       if ((await mirror(['rev-list', '--count', `${base}..${head}`])) === '0') {
         log('Keine Änderungen, es wird nichts gepusht.');
+        result.no_changes = true;
         return { ...outcome, result };
       }
       const names = await mirror(['diff', '--name-only', `${base}...${head}`]);

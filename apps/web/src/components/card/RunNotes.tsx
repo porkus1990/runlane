@@ -1,5 +1,5 @@
 /** Results of runs and reviews in the card view. Nothing here ticks off or changes by itself. */
-import type { CardEvent } from '@runlane/shared';
+import type { CardEvent, Run } from '@runlane/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { api, errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 import { runNotes } from './run-notes.ts';
+import '../../styles/ticket.css';
 
 /** Warnings that must be seen on every tab. */
 export function RunWarnings({ events }: { events: CardEvent[] }) {
@@ -25,6 +26,17 @@ export function RunWarnings({ events }: { events: CardEvent[] }) {
         </p>
       )}
     </>
+  );
+}
+
+/** A successful code run that left nothing behind, so that nobody searches for it. */
+export function NoChanges({ run }: { run: Pick<Run, 'status' | 'result'> | undefined }) {
+  const { t } = useTranslation('card');
+  if (run?.status !== 'succeeded' || !run.result?.no_changes) return null;
+  return (
+    <p role="status" className="tk-note warn">
+      {t('notes.noChanges')}
+    </p>
   );
 }
 
