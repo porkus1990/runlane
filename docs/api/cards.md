@@ -7,7 +7,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | Route | Rolle | Zweck |
 |---|---|---|
 | `GET /api/cards` | angemeldet (sichtbare Projekte) | Karten über alle sichtbaren Projekte, Filter und `cursor`/`limit`; `next_cursor` ist `null` nach der letzten Seite |
-| `GET /api/projects/:id/cards` | Projektmitglied | Karten eines Projekts |
+| `GET /api/projects/:id/cards` | Projektmitglied | Karten eines Projekts; `archived=true` zeigt das Archiv. Mit `limit` oder `cursor` seitenweise (`next_cursor`), das Archiv dann zuletzt Geändertes zuerst; ohne beide alle auf einmal |
 | `POST /api/projects/:id/cards` | Entwicklung, Leitung | Karte anlegen (201); Obergrenzen des Projekts gelten für Entwicklung |
 | `GET /api/cards/:id` | Projektmitglied | Karte mit Kommentaren, Verlauf, Abhängigkeiten |
 | `PATCH /api/cards/:id` | Entwicklung, Leitung | Karte ändern (nur genannte Felder); optional `expected`, siehe unten |

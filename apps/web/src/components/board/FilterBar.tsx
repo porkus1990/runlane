@@ -125,6 +125,15 @@ export function FilterBar({
             />
             {t('filter.agentOnly')}
           </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
+              checked={filters.archived}
+              onChange={(e) => set({ archived: e.target.checked })}
+            />
+            {t('filter.archived')}
+          </label>
           <Button variant="ghost" onClick={() => onChange(NO_FILTERS)}>
             {t('filter.reset')}
           </Button>

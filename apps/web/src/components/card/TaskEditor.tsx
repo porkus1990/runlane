@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { CardApprovals } from '../approvals/CardApprovals.tsx';
 import { useUpdateAgentConfig } from '../../board/api.ts';
 import { useCardSave } from './useCardSave.ts';
+import { useArchive } from './useArchive.ts';
 import { ConflictView } from './ConflictView.tsx';
 import type { BoardData, CardDetail } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
@@ -44,11 +45,13 @@ export function TaskEditor({
   board,
   onOpen,
   onClose,
+  onArchived,
 }: {
   detail: CardDetail;
   board: BoardData;
   onOpen: (ref: string) => void;
   onClose?: () => void;
+  onArchived?: () => void;
 }) {
   const { t } = useTranslation('card');
   const { card } = detail;
@@ -61,6 +64,7 @@ export function TaskEditor({
   const latest = runs.data?.runs.at(-1);
   const running = latest && !isFinalStatus(latest.status);
   const rights = resolvePermissions(board.permissions);
+  const archive = useArchive(card, save, onArchived);
   const readOnly = !rights.edit;
   // Lead and owner are not bound by the project limits (HS-5).
   const limits = rights.manage ? undefined : (board.project.defaults.limits ?? undefined);
@@ -317,12 +321,7 @@ export function TaskEditor({
                         />
                       </Section>
 
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          void save({ archived: !card.archived }).catch(() => undefined)
-                        }
-                      >
+                      <Button variant="secondary" onClick={archive}>
                         {card.archived ? t('restore') : t('archive')}
                       </Button>
                     </Section>

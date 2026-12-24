@@ -39,6 +39,11 @@ function Finder({ close }: { close: () => void }) {
     queryFn: () => api<{ cards: ApiCard[] }>('/cards?q=' + encodeURIComponent(term)),
     enabled: !!term,
   });
+  const archived = useQuery({
+    queryKey: ['projects', 'search-archive', term],
+    queryFn: () => api<{ cards: ApiCard[] }>('/cards?archived=true&q=' + encodeURIComponent(term)),
+    enabled: !!term,
+  });
   const list = projects.data
     ?.filter((p) => (p.name + ' ' + p.slug).toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => Number(pins.includes(b.id)) - Number(pins.includes(a.id)));
@@ -50,11 +55,26 @@ function Finder({ close }: { close: () => void }) {
     }))
     .filter(({ label }) => label.toLowerCase().includes(q.trim().toLowerCase()));
   const slugs = new Map(projects.data?.map((p) => [p.id, p.slug]));
+  const current = term === q.trim();
+  const found = q.trim() ? (current ? cards.data?.cards : []) : items.data?.cards;
+  const old =
+    q.trim() && current ? archived.data?.cards.filter((c) => slugs.has(c.project_id)) : [];
+  const card = (c: { id: string; project_id: string; ref: string; title: string }) => (
+    <Link
+      className="nav"
+      key={c.id}
+      to={'/tasks/' + slugs.get(c.project_id) + '/' + c.ref}
+      onClick={close}
+    >
+      {c.title + ' · ' + c.ref}
+    </Link>
+  );
   return (
     <Dialog workspace title={t('workspace:search')} onClose={close}>
       <input
         id="q"
-        role="searchbox"
+        // A search box holds nothing worth keeping, so Escape closes without asking.
+        type="search"
         data-autofocus
         aria-label={t('desk.search')}
         placeholder={t('workspace:searchHint')}
@@ -62,21 +82,10 @@ function Finder({ close }: { close: () => void }) {
         onChange={(e) => setQ(e.target.value)}
       />
       <div id="results">
-        {(cards.error || projects.error) && (
-          <p role="alert">{errorText(t, cards.error ?? projects.error)}</p>
+        {(cards.error || archived.error || projects.error) && (
+          <p role="alert">{errorText(t, cards.error ?? archived.error ?? projects.error)}</p>
         )}
-        {(q.trim() ? (term === q.trim() ? cards.data?.cards : []) : items.data?.cards)
-          ?.filter((c) => slugs.has(c.project_id))
-          .map((c) => (
-            <Link
-              className="nav"
-              key={c.id}
-              to={'/tasks/' + slugs.get(c.project_id) + '/' + c.ref}
-              onClick={close}
-            >
-              {c.title + ' · ' + c.ref}
-            </Link>
-          ))}
+        {found?.filter((c) => slugs.has(c.project_id)).map(card)}
         {destinations.map(({ path, label }) => (
           <Link key={path} to={path} className="nav" onClick={close}>
             {label}
@@ -107,11 +116,20 @@ function Finder({ close }: { close: () => void }) {
             </button>
           </div>
         ))}
+        {!!old?.length && (
+          <section aria-labelledby="finder-archive">
+            <h3 id="finder-archive" className="px-2 pt-3 text-sm font-semibold text-muted">
+              {t('desk.archive')}
+            </h3>
+            {old.map(card)}
+          </section>
+        )}
         {!destinations.length &&
           !list?.length &&
           term === q.trim() &&
           term &&
-          cards.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
+          cards.data?.cards.length === 0 &&
+          archived.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
       </div>
     </Dialog>
   );

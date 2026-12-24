@@ -10,6 +10,7 @@ import {
   inArray,
   isNotNull,
   like,
+  lt,
   or,
   sql,
   type SQL,
@@ -55,6 +56,18 @@ export interface CardPageFilter extends CardFilter {
   after?: { sort: string; id: string } | undefined;
   /** Without a limit all matching cards are returned. */
   limit?: number | undefined;
+  /** Order by last change, newest first, instead of board order; `after.sort` is then `updated_at`. */
+  newest?: boolean | undefined;
+}
+
+/** Keyset condition: the rows behind the last one of the previous page, in the order of `page`. */
+function afterCursor(
+  { sort, id }: { sort: string; id: string },
+  newest?: boolean,
+): SQL | undefined {
+  return newest
+    ? or(lt(cards.updated_at, sort), and(eq(cards.updated_at, sort), lt(cards.id, id)))
+    : or(gt(cards.sort, sort), and(eq(cards.sort, sort), gt(cards.id, id)));
 }
 
 /** Conditions of `page` and `ids`; the query must join `projects`. */
@@ -82,12 +95,7 @@ function pageWhere(filter: CardPageFilter): SQL | undefined {
     filter.archived !== undefined ? eq(cards.archived, filter.archived) : undefined,
     filter.visible_projects ? inArray(cards.project_id, [...filter.visible_projects]) : undefined,
     filter.skip_archived_projects ? eq(projects.archived, false) : undefined,
-    filter.after
-      ? or(
-          gt(cards.sort, filter.after.sort),
-          and(eq(cards.sort, filter.after.sort), gt(cards.id, filter.after.id)),
-        )
-      : undefined,
+    filter.after ? afterCursor(filter.after, filter.newest) : undefined,
     ...(filter.labels ?? []).map(
       (label) => sql`EXISTS (SELECT 1 FROM json_each(${cards.labels}) WHERE value = ${label})`,
     ),
@@ -273,7 +281,11 @@ export function cardRepository(db: Db) {
         .from(cards)
         .innerJoin(projects, eq(projects.id, cards.project_id))
         .where(pageWhere(filter))
-        .orderBy(asc(cards.sort), asc(cards.id));
+        .orderBy(
+          ...(filter.newest
+            ? [desc(cards.updated_at), desc(cards.id)]
+            : [asc(cards.sort), asc(cards.id)]),
+        );
       if (filter.limit === undefined) return { rows: query.all(), more: false };
       const found = query.limit(filter.limit + 1).all();
       return { rows: found.slice(0, filter.limit), more: found.length > filter.limit };

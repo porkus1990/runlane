@@ -84,6 +84,10 @@ If another person, an agent or the sync changed the same field while you edited 
 
 Under **Settings → Appearance and language** (also in the “My workspace” menu) you choose the theme: **System** follows your device, **Light** and **Dark** stay fixed. The choice applies to this browser.
 
+## Archive
+
+Archive a card inside the card under “More options”; “Undo” in the notice brings it straight back. Later you find it on the project board under **Filters → Show archived**, or in the global search under “Archive”. “Restore” puts it at the end of its former column and starts no run. Restoring needs the right to edit cards.
+
 ## Long titles
 
 Tiles show at most three lines, the card has the full title. During import you can edit the suggested shorter title; the original goes into the description.

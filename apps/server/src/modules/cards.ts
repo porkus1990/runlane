@@ -77,12 +77,35 @@ const cards: FastifyPluginAsync = async (app) => {
     };
   });
 
+  /** Archived cards of a project are read page by page, the latest change first. */
+  const paged = (query: CardListQuery, project_id: string, raw: unknown) => {
+    const { limit, cursor } = parse(pageQuerySchema, raw);
+    const [at, id] = cursor ? decodeCursor(cursor, 2) : [];
+    const filter = filterOf(query, project_id);
+    const newest = filter.archived === true;
+    const { rows, more } = repos.cards.page({
+      ...filter,
+      newest,
+      after: at !== undefined && id !== undefined ? { sort: at, id } : undefined,
+      limit,
+    });
+    const last = rows.at(-1)?.card;
+    return {
+      cards: rows.map(({ card, slug }) => apiCard({ slug }, card)),
+      next_cursor:
+        more && last ? encodeCursor([newest ? last.updated_at : last.sort, last.id]) : null,
+    };
+  };
+
   app.get<Id>('/api/projects/:id/cards', async (request) => {
     const query = parse(cardListQuerySchema, request.query);
     const { id } = findProject(ctx, request.params.id);
-    return (request.query as { view?: string }).view === 'ids'
-      ? { ids: repos.cards.ids(filterOf(query, id)) }
-      : { cards: list(query, id) };
+    const raw = request.query as { view?: string; limit?: unknown; cursor?: unknown };
+    if (raw.view === 'ids') return { ids: repos.cards.ids(filterOf(query, id)) };
+    // Without `limit` or `cursor` the whole list, as before.
+    return raw.limit === undefined && raw.cursor === undefined
+      ? { cards: list(query, id) }
+      : paged(query, id, request.query);
   });
 
   app.post<Id>('/api/projects/:id/cards', async (request, reply) => {

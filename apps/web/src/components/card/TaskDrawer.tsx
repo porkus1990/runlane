@@ -176,6 +176,7 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           detail={detail.data}
           onOpen={onOpen}
           onClose={close}
+          onArchived={dismiss}
         />
       )}
     </dialog>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Notice } from './notice.ts';
+import { Toast, useToast } from '../components/Toast.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useMatches, useLocation, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -77,12 +78,7 @@ export function Layout() {
   );
   // Members with the right to edit somewhere may add tasks there; missing rights mean no.
   const editable = owner ? projects : projects.filter((p) => p.permissions?.edit === true);
-  const [notice, setNotice] = useState('');
-  useEffect(() => {
-    if (!notice) return;
-    const timeout = setTimeout(() => setNotice(''), 2800);
-    return () => clearTimeout(timeout);
-  }, [notice]);
+  const toast = useToast();
   const [settings, setSettings] = useState(false);
   const [menu, setMenu] = useState(false);
   const [account, setAccount] = useState(false);
@@ -267,7 +263,7 @@ export function Layout() {
           <ConnectionBanner />
           <AccessRevokedNotice />
           <main className={detail || primary.some((e) => e.path === path) ? '' : 'editor'}>
-            <Notice.Provider value={setNotice}>
+            <Notice.Provider value={toast.show}>
               <Outlet />
             </Notice.Provider>
           </main>
@@ -284,9 +280,7 @@ export function Layout() {
             ))}
           </nav>
         </section>
-        <div id="toast" className={notice ? 'show' : ''} aria-live="polite" aria-atomic="true">
-          {notice}
-        </div>
+        <Toast toast={toast} />
         {menu && (
           <Dialog title={t('appName')} accessibleTitle={t('nav.label')} onClose={close} workspace>
             {nav(true)}
@@ -350,7 +344,7 @@ export function Layout() {
         )}
         {create && <NewProjectDialog onClose={() => setCreate(false)} />}
         {task && (
-          <Notice.Provider value={setNotice}>
+          <Notice.Provider value={toast.show}>
             <NewTask projects={editable} initial={project?.slug} close={() => setTask(false)} />
           </Notice.Provider>
         )}

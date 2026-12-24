@@ -22,6 +22,7 @@ import { Dialog } from '../Dialog.tsx';
 import { Icon } from '../Icon.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { BoardColumn } from './BoardColumn.tsx';
+import { ArchiveList } from './ArchiveList.tsx';
 import { CARD_CLASS, CardFace } from './CardTile.tsx';
 import { ColumnDialog } from './ColumnDialog.tsx';
 import { collision, keyboardCoordinates } from './dnd.ts';
@@ -123,7 +124,8 @@ export function Board({
 
   // `n` adds a card to the focused column, else to the first one.
   useEffect(() => {
-    if (!canEdit) return;
+    // New cards would be invisible while the archive is shown.
+    if (!canEdit || filters.archived) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'n' || event.ctrlKey || event.metaKey || event.altKey) return;
       if (typing(event.target) || document.querySelector('dialog[open]')) return;
@@ -136,7 +138,7 @@ export function Board({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [columns, canEdit]);
+  }, [columns, canEdit, filters.archived]);
 
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -229,7 +231,7 @@ export function Board({
               <button
                 className="tool brand"
                 aria-label={t('create')}
-                disabled={!first}
+                disabled={!first || filters.archived}
                 onClick={() => {
                   const column = window.matchMedia('(max-width: 639px)').matches ? target : first;
                   if (column) setAdding(column.id);
@@ -274,7 +276,10 @@ export function Board({
         }
       />
       {children}
-      {active && (
+      {filters.archived && (
+        <ArchiveList slug={slug} filters={filters} canEdit={canEdit} onOpen={onOpen} />
+      )}
+      {!filters.archived && active && (
         <div className="mx-4 flex items-center rounded-control border border-border bg-surface sm:hidden">
           <button
             className="grid size-11 shrink-0 place-items-center disabled:opacity-30"
@@ -314,61 +319,63 @@ export function Board({
           {errorText(t, error)}
         </p>
       )}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collision}
-        accessibility={{
-          announcements,
-          screenReaderInstructions: { draggable: t('dnd.instructions') },
-        }}
-        onDragStart={({ active }) => setDragged({ id: String(active.id), lists: visible })}
-        onDragOver={onDragOver}
-        onDragEnd={onDragEnd}
-        onDragCancel={() => setDragged(null)}
-      >
-        <div
-          ref={strip}
-          onScroll={syncPosition}
-          data-testid="board-columns"
-          className={`flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-4 md:px-6 pb-4 ${
-            // Snapping would fight the automatic scrolling of a drag.
-            dragged ? '' : 'snap-x snap-mandatory sm:snap-none'
-          }`}
+      {!filters.archived && (
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collision}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: { draggable: t('dnd.instructions') },
+          }}
+          onDragStart={({ active }) => setDragged({ id: String(active.id), lists: visible })}
+          onDragOver={onDragOver}
+          onDragEnd={onDragEnd}
+          onDragCancel={() => setDragged(null)}
         >
-          <SortableContext
-            items={columns.map((c) => c.id)}
-            strategy={horizontalListSortingStrategy}
+          <div
+            ref={strip}
+            onScroll={syncPosition}
+            data-testid="board-columns"
+            className={`flex min-h-0 flex-1 items-start gap-3 overflow-x-auto px-4 md:px-6 pb-4 ${
+              // Snapping would fight the automatic scrolling of a drag.
+              dragged ? '' : 'snap-x snap-mandatory sm:snap-none'
+            }`}
           >
-            {columns.map((column) => (
-              <BoardColumn
-                canManage={canManage}
-                canEdit={canEdit}
-                key={column.id}
-                slug={slug}
-                column={column}
-                cards={(lists[column.id] ?? []).flatMap((id) => byId.get(id) ?? [])}
-                total={board.cards.filter((c) => c.column_id === column.id).length}
-                isBlocked={isBlocked}
-                adding={adding === column.id}
-                onAdd={setAdding}
-                onSettings={setSettings}
-                onExpand={(id) =>
-                  changeColumn.mutate({ type: 'update', id, patch: { collapsed: false } })
-                }
-                onOpen={onOpen}
-                draggedId={dragged?.id ?? null}
-              />
-            ))}
-          </SortableContext>
-        </div>
-        <DragOverlay>
-          {draggedCard && (
-            <div className={`${CARD_CLASS} rotate-2 cursor-grabbing shadow-lg`}>
-              <CardFace card={draggedCard} blocked={isBlocked(draggedCard)} />
-            </div>
-          )}
-        </DragOverlay>
-      </DndContext>
+            <SortableContext
+              items={columns.map((c) => c.id)}
+              strategy={horizontalListSortingStrategy}
+            >
+              {columns.map((column) => (
+                <BoardColumn
+                  canManage={canManage}
+                  canEdit={canEdit}
+                  key={column.id}
+                  slug={slug}
+                  column={column}
+                  cards={(lists[column.id] ?? []).flatMap((id) => byId.get(id) ?? [])}
+                  total={board.cards.filter((c) => c.column_id === column.id).length}
+                  isBlocked={isBlocked}
+                  adding={adding === column.id}
+                  onAdd={setAdding}
+                  onSettings={setSettings}
+                  onExpand={(id) =>
+                    changeColumn.mutate({ type: 'update', id, patch: { collapsed: false } })
+                  }
+                  onOpen={onOpen}
+                  draggedId={dragged?.id ?? null}
+                />
+              ))}
+            </SortableContext>
+          </div>
+          <DragOverlay>
+            {draggedCard && (
+              <div className={`${CARD_CLASS} rotate-2 cursor-grabbing shadow-lg`}>
+                <CardFace card={draggedCard} blocked={isBlocked(draggedCard)} />
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+      )}
       {(selected || newColumn) && (
         <ColumnDialog
           slug={slug}

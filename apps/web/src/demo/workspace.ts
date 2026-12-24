@@ -251,6 +251,8 @@ export function createPracticeWorkspace(now = Date.now()) {
           return automation;
         case 'cards': {
           const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+          // The practice workspace has no archive.
+          if (url.searchParams.get('archived') === 'true') return { cards: [] };
           return { cards: cards.filter((c) => (c.title + ' ' + c.ref).toLowerCase().includes(q)) };
         }
         case 'runs':

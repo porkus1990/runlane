@@ -122,7 +122,18 @@
     "priority": "Priority",
     "all": "All",
     "agentOnly": "Agent-created only",
-    "reset": "Reset"
+    "reset": "Reset",
+    "archived": "Show archived"
+  },
+  "archive": {
+    "title": "Archive",
+    "empty": "No archived cards.",
+    "noMatch": "No matches in the archive.",
+    "changed": "Last changed {{when}}",
+    "restore": "Restore",
+    "restoreCard": "Restore {{ref}}",
+    "restored": "{{ref}} restored",
+    "more": "Load more"
   },
   "dnd": {
     "instructions": "Press Space to pick up, arrow keys to move, Space to drop, or Escape to cancel. Press Enter to open a card.",

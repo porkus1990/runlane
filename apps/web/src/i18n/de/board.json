@@ -122,7 +122,18 @@
     "priority": "Priorität",
     "all": "Alle",
     "agentOnly": "Nur von Agent",
-    "reset": "Zurücksetzen"
+    "reset": "Zurücksetzen",
+    "archived": "Archivierte anzeigen"
+  },
+  "archive": {
+    "title": "Archiv",
+    "empty": "Keine archivierten Karten.",
+    "noMatch": "Keine Treffer im Archiv.",
+    "changed": "Zuletzt geändert {{when}}",
+    "restore": "Wiederherstellen",
+    "restoreCard": "{{ref}} wiederherstellen",
+    "restored": "{{ref}} wiederhergestellt",
+    "more": "Mehr laden"
   },
   "dnd": {
     "instructions": "Leertaste hebt auf, Pfeiltasten verschieben, Leertaste legt ab, Escape bricht ab. Enter öffnet eine Karte.",

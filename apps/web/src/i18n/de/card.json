@@ -46,6 +46,9 @@
   "body": "Beschreibung",
   "acceptance": "Akzeptanzkriterien",
   "archive": "Karte archivieren",
+  "archivedNotice": "Archiviert",
+  "undo": "Rückgängig",
+  "restoredNotice": "Wiederhergestellt",
   "restore": "Wiederherstellen",
   "archived": "Diese Karte ist archiviert.",
   "editor": {

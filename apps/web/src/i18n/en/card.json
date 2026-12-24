@@ -46,6 +46,9 @@
   "body": "Description",
   "acceptance": "Acceptance criteria",
   "archive": "Archive card",
+  "archivedNotice": "Archived",
+  "undo": "Undo",
+  "restoredNotice": "Restored",
   "restore": "Restore",
   "archived": "This card is archived.",
   "editor": {

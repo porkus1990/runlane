@@ -11,6 +11,8 @@ export interface Filters {
   /** "Status": the role of the column. */
   role: ColumnRole | '';
   agentOnly: boolean;
+  /** Shows the archive of the project instead of the columns. */
+  archived: boolean;
 }
 
 export const NO_FILTERS: Filters = {
@@ -20,6 +22,7 @@ export const NO_FILTERS: Filters = {
   priority: '',
   role: '',
   agentOnly: false,
+  archived: false,
 };
 
 export function matches(card: BoardCard, filters: Filters): boolean {

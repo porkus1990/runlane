@@ -83,6 +83,10 @@ Hat ein anderer Mensch, ein Agent oder der Abgleich dasselbe Feld geändert, wä
 
 Unter **Einstellungen → Darstellung und Sprache** (auch im Menü „Mein Arbeitsbereich“) wählst du das Farbschema: **System** folgt dem Gerät, **Hell** und **Dunkel** bleiben fest. Die Wahl gilt für diesen Browser.
 
+## Archiv
+
+Eine Karte archivierst du in der Karte unter „Weitere Optionen“; „Rückgängig“ in der Meldung holt sie sofort zurück. Später findest du sie im Projektboard unter **Filter → Archivierte anzeigen** oder über die globale Suche unter „Archiv“. „Wiederherstellen“ legt sie ans Ende ihrer bisherigen Spalte und startet keinen Lauf. Wiederherstellen kann, wer Karten bearbeiten darf.
+
 ## Lange Titel
 
 Kacheln zeigen höchstens drei Zeilen, der volle Titel steht in der Karte. Beim Import kannst du den vorgeschlagenen kürzeren Titel ändern; das Original steht in der Beschreibung.

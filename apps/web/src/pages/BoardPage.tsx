@@ -29,7 +29,8 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
   const needle = filters.q.trim();
   const search = useQuery({
     queryKey: ['board-search', slug, needle],
-    enabled: !!needle,
+    // The archive searches on its own.
+    enabled: !!needle && !filters.archived,
     queryFn: async ({ signal }) => {
       const result = await api<{ ids: string[] } | { cards: { id: string }[] }>(
         '/projects/' + encodeURIComponent(slug) + '/cards?view=ids&q=' + encodeURIComponent(needle),
