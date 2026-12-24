@@ -2,6 +2,11 @@
 
 [Deutsch](../../CHANGELOG.md)
 
+## Unreleased
+
+- Without a network, Runlane says so at once with the number of waiting changes and warns before closing. A comment that has not been sent survives closing the tab and is not stored twice when you send it.
+- On phones, “All projects” shows the four states as tabs; each lane shows 50 cards at first.
+
 ## 0.1.0-alpha.4 – 2026-12-24
 
 First published version since 0.1.0-alpha.1. It also contains the changes of the local candidates alpha.2 and alpha.3 (sections below).

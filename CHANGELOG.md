@@ -2,6 +2,11 @@
 
 [English](docs/en/changelog.md)
 
+## Unveröffentlicht
+
+- Ohne Netz zeigt Runlane sofort einen Hinweis mit den wartenden Änderungen und warnt vor dem Schließen. Ein noch nicht gesendeter Kommentar bleibt auch nach dem Schließen des Tabs erhalten und wird beim Senden nicht doppelt gespeichert.
+- „Alle Projekte“ zeigt am Handy die vier Zustände als Reiter; jede Spalte lädt zuerst 50 Karten.
+
 ## 0.1.0-alpha.4 – 2026-12-24
 
 Erste veröffentlichte Version seit 0.1.0-alpha.1. Sie enthält auch die Änderungen der lokalen Kandidaten alpha.2 und alpha.3 (Abschnitte unten).
