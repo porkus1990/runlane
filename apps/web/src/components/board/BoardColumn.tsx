@@ -127,13 +127,11 @@ export function BoardColumn({
         <h2 title={column.name} className="min-w-0 text-sm font-semibold">
           {column.name}
         </h2>
-        <span className={`text-sm ${over ? 'font-semibold text-danger' : 'text-muted'}`}>
-          {matched !== undefined
-            ? t('column.matched', { shown: matched, total })
-            : column.wip_limit === null
-              ? total
-              : `${total}/${column.wip_limit}`}
-        </span>
+        {matched === undefined && (
+          <span className={`text-sm ${over ? 'font-semibold text-danger' : 'text-muted'}`}>
+            {column.wip_limit === null ? total : `${total}/${column.wip_limit}`}
+          </span>
+        )}
         {column.trigger?.on_enter === 'start_run' && (
           <span role="img" aria-label={t('column.starts')} title={t('column.starts')}>
             <Glyph name="Zap" size={15} />
@@ -150,6 +148,12 @@ export function BoardColumn({
           </button>
         )}
       </header>
+      {/* On its own line: next to the name it would break narrow columns. */}
+      {matched !== undefined && (
+        <p className="-mt-1 px-3 pb-2 text-xs text-muted">
+          {t('column.matched', { shown: matched, total })}
+        </p>
+      )}
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto p-2 pt-0">
         <SortableContext items={rendered.map((c) => c.id)} strategy={verticalListSortingStrategy}>
           <ul className="flex flex-col gap-2 empty:hidden">
