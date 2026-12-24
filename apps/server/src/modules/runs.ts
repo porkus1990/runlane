@@ -4,6 +4,7 @@ import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { idSchema, runStatusSchema, type RunEventRecord } from '@runlane/shared';
+import { lineCommentSchema, MAX_LINE_COMMENTS } from '@runlane/shared/run-diff';
 import { actorOf, currentAuth } from '../auth/guard.ts';
 import { onCardEntered } from '../board/hooks.ts';
 import { cardRef, findCard } from '../board/common.ts';
@@ -21,6 +22,7 @@ import {
   RUNS_PER_CARD_KEY,
 } from '../runs/settings.ts';
 import { resolveExternal } from '../runs/external.ts';
+import { lineRework } from '../runs/line-comments.ts';
 import { Triggers } from '../runs/triggers.ts';
 
 const TICK_MS = 10_000;
@@ -50,7 +52,14 @@ const textSchema = z.object({
     .optional(),
   text: z.string().trim().min(1).max(20_000),
 });
-const feedbackSchema = z.object({ feedback: z.string().trim().min(1).max(20_000) });
+const reworkSchema = z
+  .object({
+    feedback: z.string().trim().min(1).max(20_000).optional(),
+    comments: z.array(lineCommentSchema).max(MAX_LINE_COMMENTS).default([]),
+  })
+  .refine((body) => body.feedback !== undefined || body.comments.length > 0, {
+    message: 'feedback oder comments fehlt.',
+  });
 
 type Id = { Params: { id: string } };
 
@@ -258,8 +267,12 @@ const runs: FastifyPluginAsync = async (app) => {
   });
 
   app.post<Id>('/api/runs/:id/rework', async (request, reply) => {
-    const { feedback } = parse(feedbackSchema, request.body);
-    const run = service.rework(request.params.id, feedback, actorOf(request));
+    const { feedback = '', comments } = parse(reworkSchema, request.body);
+    const { id } = request.params;
+    const order = comments.length
+      ? lineRework(ctx, id, feedback, comments)
+      : { prompt: feedback, comment: feedback };
+    const run = service.rework(id, order.prompt, actorOf(request), order.comment);
     return reply.status(201).send({ run: runSummary(run) });
   });
 

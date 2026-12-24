@@ -20,6 +20,7 @@ export * from './worktrees.ts';
 export { ASK_USER_TOOL, TERMINAL_LOG_PREFIX } from './executors/claude-code-terminal.ts';
 export * from './terminal/hosts.ts';
 export * from './restricted.ts';
+export * from './run-diff.ts';
 export * from './terminal/control.ts';
 export * from './terminal/pty.ts';
 export * from './terminal/stream.ts';

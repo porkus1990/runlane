@@ -1,0 +1,209 @@
+.rld {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  font-size: 13px;
+}
+.rld code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.rld .rld-branch,
+.rld .rld-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rld-branch code,
+.rld-merge code,
+.rld-path,
+.rld-list span {
+  overflow-wrap: anywhere;
+}
+.rld-merge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.rld-merge p {
+  width: 100%;
+}
+.rld-merge code {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  user-select: all;
+}
+.rld-plus {
+  color: var(--success);
+}
+.rld-minus {
+  color: var(--danger);
+}
+.rld-list {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.rld-list button,
+.rld-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+.rld-list button span,
+.rld-path {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+.rld-list button:hover,
+.rld-head:hover {
+  background: var(--surface-2);
+}
+.rld-file {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.rld-status {
+  color: var(--muted);
+}
+.rld-empty {
+  padding: 8px 10px;
+  color: var(--muted);
+}
+.rld-body {
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.rld-chunk {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 2000px;
+}
+.rld .rld-hunk {
+  padding: 2px 10px;
+  color: var(--muted);
+  background: var(--surface-2);
+  overflow-wrap: anywhere;
+}
+.rld-line {
+  display: flex;
+  align-items: stretch;
+}
+.rld-line.can {
+  cursor: pointer;
+}
+.rld-line.add {
+  background: var(--success-bg);
+}
+.rld-line.del {
+  background: var(--danger-bg);
+}
+.rld-line.can:hover {
+  box-shadow: inset 3px 0 var(--brand-line);
+}
+.rld-no {
+  display: grid;
+  grid-template-columns: 4ch 4ch;
+  flex: none;
+  gap: 6px;
+  align-content: start;
+  padding: 0 6px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+button.rld-no {
+  cursor: pointer;
+}
+.rld-line code {
+  flex: 1;
+  min-width: 0;
+  padding-right: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.rld-line code b {
+  display: inline-block;
+  width: 2ch;
+  font-weight: 400;
+  color: var(--muted);
+}
+.rld-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-block: 1px solid var(--brand-line);
+  background: var(--brand-wash);
+  font-size: 13px;
+}
+.rld-note textarea {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  resize: vertical;
+}
+.rld-text {
+  display: flex;
+  gap: 8px;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.rld-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rld-showmore {
+  margin: 8px 10px;
+}
+.rld-send {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.rld-send > [role] {
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .rld-no {
+    grid-template-columns: 4ch;
+  }
+  .rld-line:not(.del) .rld-old,
+  .rld-line.del .rld-new {
+    display: none;
+  }
+}
+/* The pages have a fixed navigation at the bottom; the side panel does not. */
+@media (max-width: 1000px) {
+  .ops-page .rld-send,
+  .pull-review .rld-send {
+    bottom: calc(59px + env(safe-area-inset-bottom));
+  }
+}

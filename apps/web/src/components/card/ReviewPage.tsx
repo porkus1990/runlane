@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, lazy, Suspense, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@runlane/shared';
@@ -15,6 +15,8 @@ import { PracticeReviewPreview } from './PracticeReviewPreview.tsx';
 import { ReviewImage } from './ReviewImage.tsx';
 import { ScreenshotCompare } from './ScreenshotCompare.tsx';
 import type { Changes } from './Review.tsx';
+
+const DiffView = lazy(() => import('../diff/DiffView.tsx'));
 
 type Side = 'before' | 'after';
 type Revision = Pick<Changes, 'sha' | 'url' | 'base' | 'checks'>;
@@ -168,6 +170,12 @@ export function ReviewPage({
   };
   const image = mode === 'diff' || mode === failed ? null : data.screenshots?.[mode];
   const practicePreview = mode !== 'diff' && practice?.preview === 'elevation';
+  /** The PR may have moved since the changes were shown. */
+  const assertSameRevision = async () => {
+    onDecisionStart();
+    const current = await api<Revision>(path + 'review');
+    if (!sameRevision(data, current)) throw new ApiRequestError(409, 'git.pr_changed');
+  };
   const showImage = !!image?.startsWith('data:image/png;base64,');
   const executor = reviewedRun?.executor ?? latest?.executor ?? card.agent_config.executor;
   const agent =
@@ -243,35 +251,60 @@ export function ReviewPage({
           ) : (
             <>
               {mode !== 'diff' && <p className="tiny">{t('noImage', { side: t(mode) })}</p>}
-              <div className="diff">
-                {data.files.map((f) => (
-                  <Fragment key={f.filename}>
-                    <b>{f.filename}</b>
-                    {f.patch
-                      ?.split('\n')
-                      .filter(
-                        (line) =>
-                          mode === 'diff' || !line.startsWith(mode === 'before' ? '+' : '-'),
-                      )
-                      .map((line, i) => (
-                        <pre
-                          key={i}
-                          className={
-                            mode === 'diff'
-                              ? line.startsWith('+')
-                                ? 'green'
-                                : line.startsWith('-')
-                                  ? 'red'
+              {(() => {
+                const patches = (
+                  <div className="diff">
+                    {data.files.map((f) => (
+                      <Fragment key={f.filename}>
+                        <b>{f.filename}</b>
+                        {f.patch
+                          ?.split('\n')
+                          .filter(
+                            (line) =>
+                              mode === 'diff' || !line.startsWith(mode === 'before' ? '+' : '-'),
+                          )
+                          .map((line, i) => (
+                            <pre
+                              key={i}
+                              className={
+                                mode === 'diff'
+                                  ? line.startsWith('+')
+                                    ? 'green'
+                                    : line.startsWith('-')
+                                      ? 'red'
+                                      : ''
                                   : ''
-                              : ''
-                          }
-                        >
-                          {mode === 'diff' ? line.replace(/^-/, '−') : line.replace(/^[-+ ]/, '')}
-                        </pre>
-                      )) ?? t('card:review.binary')}
-                  </Fragment>
-                ))}
-              </div>
+                              }
+                            >
+                              {mode === 'diff'
+                                ? line.replace(/^-/, '−')
+                                : line.replace(/^[-+ ]/, '')}
+                            </pre>
+                          )) ?? t('card:review.binary')}
+                      </Fragment>
+                    ))}
+                  </div>
+                );
+                // The stored changes of the matching run allow comments on lines.
+                return mode === 'diff' && !isPractice && reviewedRun ? (
+                  <Suspense fallback={patches}>
+                    <DiffView
+                      key={reviewedRun.id}
+                      runId={reviewedRun.id}
+                      status={reviewedRun.status}
+                      canComment={canRevise}
+                      beforeSend={assertSameRevision}
+                      onStarted={() => {
+                        setDecision({ type: 'revise' });
+                        onDecision('revise');
+                      }}
+                      fallback={patches}
+                    />
+                  </Suspense>
+                ) : (
+                  patches
+                );
+              })()}
             </>
           )}
           <div className="meta">

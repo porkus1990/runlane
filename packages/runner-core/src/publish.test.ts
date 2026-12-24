@@ -6,6 +6,7 @@ import { createFakeProvider, type FakeGitProvider } from '@runlane/providers';
 import { runFixture } from '@runlane/shared/fixtures/entities';
 import type { Project, ProjectRepo, RunEventData } from '@runlane/shared';
 import type { RunOutcome } from './executor.ts';
+import type { RunDiff } from '@runlane/shared/run-diff';
 import { ReportWatch } from './mcp.ts';
 import { createPublishStep } from './publish.ts';
 import { commitFile, createSandbox, git, testCard, testProject, testRepo } from './testing/git.ts';
@@ -297,5 +298,49 @@ describe('report of the agent (AP 6.7)', () => {
     const report = { summary: 'Bericht', completed: false, missing: 'Zugang' };
     for (const event of call('mcp__werkbank__report_result', false, report)) watch.see(event);
     expect(watch.report).toEqual(report);
+  });
+});
+
+describe('changes for the review', () => {
+  const changes = async (outcome: RunOutcome) => {
+    const repo = testRepo(box.remote);
+    const workspace = await prepare(repo);
+    writeFileSync(join(workspace.workdir, 'Über.txt'), 'neu\n');
+    const uploaded: RunDiff[] = [];
+    const done = await createPublishStep()({
+      assignment: {
+        type: 'assign',
+        run: runFixture,
+        card,
+        project: testProject,
+        repo,
+        prompt: '',
+        mcp_config: null,
+        secrets: {},
+        limits: { max_runtime_min: 1, max_cost_usd: null },
+      },
+      workspace,
+      outcome,
+      emit: (event) => events.push(event),
+      signal: new AbortController().signal,
+      uploadDiff: async (diff) => void uploaded.push(diff),
+      redact: (text) => text,
+    });
+    return { done, uploaded };
+  };
+
+  test('are uploaded once, with the branch ready to merge', async () => {
+    const { done, uploaded } = await changes(success);
+    expect(done.status).toBe('succeeded');
+    expect(uploaded).toHaveLength(1);
+    expect(uploaded[0]).toMatchObject({ mergeable: true, files: [{ path: 'Über.txt' }] });
+  });
+
+  test('are uploaded for an unfinished task as well', async () => {
+    const { uploaded } = await changes({
+      ...success,
+      result: { summary: 'Halb.', completed: false },
+    });
+    expect(uploaded).toMatchObject([{ mergeable: false, files: [{ path: 'Über.txt' }] }]);
   });
 });

@@ -9,6 +9,7 @@ import {
 } from '@runlane/runner-core';
 import { createAgentSdkExecutor } from '../executors/agent-sdk.ts';
 import { readEnv } from '../env.ts';
+import { storeRunDiff } from '../runs/diff.ts';
 import { runnerHub } from './hub.ts';
 
 export async function startEmbeddedRunner(
@@ -21,6 +22,9 @@ export async function startEmbeddedRunner(
       const [serverSide, runnerSide] = connectionPair();
       hub.accept(serverSide, { kind: 'embedded' });
       // Read when needed: the server may start listening after the runner connected.
+      // No token here: the same check, called directly.
+      runnerSide.uploadDiff = async (runId, body) =>
+        storeRunDiff(app.ctx, runner.runnerId!, runId, JSON.parse(body));
       return Object.defineProperty(runnerSide, 'serverUrl', { get: () => localUrl(app) });
     },
     executors: [

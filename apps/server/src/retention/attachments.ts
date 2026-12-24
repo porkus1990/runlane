@@ -1,11 +1,11 @@
 /**
- * Orphaned attachments (HD-1): files without a row and rows without a file. There is no upload
- * route yet (HO-9), so this only looks at `<data>/attachments`; paths that point elsewhere are
- * never touched.
+ * Files of attachments (HD-1): those of deleted runs, and orphans (files without a row, rows
+ * without a file). Only `<data>/attachments` is touched; paths that point elsewhere never are.
  */
 import { existsSync, readdirSync, statSync, unlinkSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { join } from 'node:path';
 import type { AppContext } from '../context.ts';
+import { filesDir, storedPath } from '../storage/files.ts';
 
 const MAX_ENTRIES = 200_000;
 /** A file this young may belong to an upload that has no row yet. */
@@ -18,20 +18,13 @@ export interface AttachmentOrphans {
   rows: string[];
 }
 
-const attachmentsDir = (ctx: AppContext) => resolve(ctx.config.dataDir, 'attachments');
-
-const inside = (dir: string, path: string) => {
-  const rel = relative(dir, path);
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
-};
-
 export function findAttachmentOrphans(ctx: AppContext, now: number): AttachmentOrphans {
-  const dir = attachmentsDir(ctx);
+  const dir = filesDir(ctx);
   const known = new Set<string>();
   const rows: string[] = [];
   for (const row of ctx.repos.attachments.list()) {
-    const path = resolve(dir, row.path);
-    if (!inside(dir, path)) continue;
+    const path = storedPath(ctx, row);
+    if (!path) continue;
     known.add(path);
     if (!existsSync(path)) rows.push(row.id);
   }
@@ -50,6 +43,24 @@ export function findAttachmentOrphans(ctx: AppContext, now: number): AttachmentO
   return { files, rows };
 }
 
+/**
+ * Call before runs are deleted; the returned function then removes the files whose rows went with
+ * them (the rows cascade, the files do not).
+ */
+export function watchRunFiles(ctx: AppContext): () => number {
+  const before = ctx.repos.attachments.list().filter((row) => row.run_id);
+  return () => {
+    let removed = 0;
+    for (const row of before) {
+      const path = storedPath(ctx, row);
+      if (!path || !existsSync(path) || ctx.repos.attachments.get(row.id)) continue;
+      unlinkSync(path);
+      removed++;
+    }
+    return removed;
+  };
+}
+
 /** Deletes what `findAttachmentOrphans` found; returns the numbers removed. */
 export function removeAttachmentOrphans(
   ctx: AppContext,
@@ -57,7 +68,7 @@ export function removeAttachmentOrphans(
 ): { files: number; rows: number } {
   let files = 0;
   for (const path of orphans.files) {
-    if (!inside(attachmentsDir(ctx), path)) continue;
+    if (!storedPath(ctx, { path })) continue;
     unlinkSync(path);
     files++;
   }

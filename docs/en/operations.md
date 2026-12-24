@@ -237,7 +237,7 @@ The server deletes nothing on its own except expired sessions. Periods are opt-i
 | `RUNLANE_RETENTION_RUNS_DAYS` | Deletes finished runs (succeeded, failed, cancelled, timed out) older than this, with their events. Runs of open cards (not archived and not in a "Done" column) stay. |
 | `RUNLANE_AUDIT_RETENTION_DAYS` | Deletes older audit events (existing variable). |
 | `RUNLANE_AUDIT_EXPORT_BEFORE_DELETE_DIR` | Each audit batch is written there as JSONL (mode 0600, redacted) before deletion. If that fails, nothing is deleted. In a container use a writable path (data volume). |
-| `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` | `1`: deletes files in `<data>/attachments` without a database row (older than 24 hours) and rows without a file. Without it they are only counted. There is currently no upload route for attachments (see HO-9). |
+| `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS` | `1`: deletes files in `<data>/attachments` without a database row (older than 24 hours) and rows without a file. Without it they are only counted. For what the folder holds see [Attachments](#attachments). |
 | `RUNLANE_RETENTION_NOTIFICATIONS_DAYS` | Notification delivery log (default 30, `0` = never delete): sent rows after this period, failed and given-up rows after three times as long (90 days). Rows that are not final stay. Unlike the other tables this period is on by default because the log would grow without limit. |
 | `RUNLANE_RETENTION_SYNC_RUNS_DAYS` | Sync log (default 30, `0` = never delete): finished sync runs after this period, resolved conflicts after three times as long (90 days). Open conflicts and running runs stay. Runs hold counters and codes only, no content; 30 days leaves enough history for troubleshooting without unbounded growth under frequent syncs. |
 | `RUNLANE_RETENTION_PLUGIN_CALLS_DAYS` | Plugin call logs (`<data>/logs/plugin-calls/<run>.jsonl`, default 30, `0` = never delete by age). They hold tool inputs such as recipients and mail texts, so this period is on by default. Logs of deleted runs and projects are always removed. Expired marks of processed events (Stripe 90 days, webhook drafts 180 days) are removed as well. |
@@ -355,7 +355,7 @@ Options: `--cards`, `--events`, `--runs`, `--projects`, `--members`, `--clients`
 
 ## Attachments
 
-Attachments are files under `<data>/attachments` with one row each in the `attachments` table (path, size, SHA-256). Alpha status: Runlane has **no way to create attachments** (no upload in the UI or API; runner results and the board import do not create attachments). The table and folder are prepared; size limits, filename sanitising and a content-type allowlist will be introduced together with an upload path, not before. Files placed in the folder by hand are not shown by Runlane.
+Attachments are files under `<data>/attachments` (the file name is the id, mode 0600) with one row each in the `attachments` table (path, size, SHA-256). In this alpha Runlane only stores the **changes of a code run** there (at most 2 MB per run, uploaded by the runner); there is no upload for your own files yet. Deleting old runs (`RUNLANE_RETENTION_RUNS_DAYS`) removes their files.
 
 - Deletion: retention counts orphaned files and rows, `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS=1` deletes them (see [Retention](#retention)); deleting a project removes its attachment files ([Data flow](data-flow.md#deletion-paths)).
 - Backup: the folder is part of the backup.

@@ -67,6 +67,12 @@ Bestehende Projekte verwenden `trusted`. In den Projekteinstellungen kennzeichne
 
 `no_shell` setzt einen Executor mit Werkzeugbegrenzung und aktuellem Fähigkeitsnachweis voraus. Der Server prüft bei Remote-Runnern die vom Betreiber ausgestellte Freigabe für das Projekt bei Vergabe und Wiederaufnahme. Der Runner überspringt Einrichtung, Tests und automatische Veröffentlichung. Wenn ein Lauf ein Plugin-Geheimnis benötigt, gelten dieselben Einschränkungen auch im Profil `trusted`. Ein Profilwechsel sperrt bereits eingereihte Läufe mit der alten Richtlinie.
 
+## Änderungen eines Laufs
+
+Der Runner lädt die Änderungen eines Code-Laufs hoch, damit man sie in Runlane ansehen kann. Er erzeugt sie in einem frischen Repository, das nur die Objekte des Spiegels mitbenutzt: ohne die Git-Konfiguration des Spiegels, des Benutzers und des Systems, ohne externe Diff- und Textkonvertierprogramme. Pfade und Zeilen bleiben Text; die Oberfläche macht unsichtbare und richtungsändernde Zeichen sichtbar, und im Folgeauftrag stehen sie als fremder Text.
+
+Bekannte Geheimnisse und erkennbare Token werden geschwärzt. Ein Geheimnis, das Runlane nicht kennt und dessen Form es nicht erkennt, steht so in `<Daten>/attachments` und damit auch in jeder Sicherung. Wer das Projekt lesen darf, sieht die Änderungen.
+
 ## Schlüssel und Geheimnisse der Konfiguration
 
 Geheime Werte der Konfiguration (Tresor-Schlüssel, OIDC-Client-Secret, Metrik-Token, Besitzerpasswort) lassen sich statt als Umgebungsvariable als Datei übergeben (`<NAME>_FILE`, siehe [Betrieb](betrieb.md#geheimnisse-aus-dateien)). Umgebungsvariablen sind für Prozesse desselben Benutzers sichtbar, Dateien mit Rechten `0400` nur für den Eigentümer. Mit `RUNLANE_REQUIRE_EXTERNAL_KEY=1` liegt der Tresor-Schlüssel nie neben der Datenbank. Das Besitzerpasswort wird nur zur Einrichtung gebraucht; der Server warnt, solange es noch gesetzt ist.

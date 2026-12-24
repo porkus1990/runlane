@@ -41,6 +41,8 @@ As the owner you can merge open GitHub pull requests in the card under "Runs". C
 
 **Review changes** shows the file comparisons delivered by GitHub. GitHub may shorten large changes. "Comment on GitHub" publishes a general PR comment.
 
+**Changes** on the run and in the card under "Runs" shows what a run changed, also for local repositories. Click a line to comment on it; **Rework** sends all comments into a follow-up run. For a local repository the branch and the command to merge it are there as well. Very large changes come without the content of the files concerned.
+
 Which column starts runs is set in the settings of the column on the board.
 
 ## Repository and commands

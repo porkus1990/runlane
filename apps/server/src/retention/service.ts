@@ -6,7 +6,7 @@
 import type { RetentionTable } from '@runlane/db';
 import type { AppContext } from '../context.ts';
 import { exportAuditBatch } from './export.ts';
-import { findAttachmentOrphans, removeAttachmentOrphans } from './attachments.ts';
+import { findAttachmentOrphans, removeAttachmentOrphans, watchRunFiles } from './attachments.ts';
 import { findExpiredCallLogs, removeCallLogs, tightenCallLogs } from './plugin-calls.ts';
 
 export const RETENTION_KEYS = [
@@ -163,11 +163,13 @@ export function createRetention(ctx: AppContext, options: RetentionOptions) {
         await attempt(key, async () => {
           if (key === 'audit_log') deleted[key] += await auditBatches(before, deadline);
           else if (key === 'runs') {
+            const removeFiles = watchRunFiles(ctx);
             deleted.run_events += await loop(
               () => repo.deleteEventsOfExpiredRuns(before, batch),
               deadline,
             );
             deleted.runs += await loop(() => repo.deleteBatch('runs', before, batch), deadline);
+            deleted.attachment_files += removeFiles();
           } else deleted[key] += await loop(() => repo.deleteBatch(key, before, batch), deadline);
         });
       }

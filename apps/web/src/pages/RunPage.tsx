@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@runlane/shared';
+import { RunChanges } from '../components/diff/RunChanges.tsx';
 import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { RunActions } from '../components/run/RunActions.tsx';
@@ -159,6 +160,17 @@ function RunView({ id }: { id: string }) {
         )}
         {context_stale && <p role="status">{t('planning:errors.knowledge_stale')}</p>}
       </Panel>
+
+      {run.branch && isFinalStatus(run.status) && (
+        <Panel className="min-w-0">
+          <RunChanges
+            runId={run.id}
+            status={run.status}
+            canComment={edit}
+            onStarted={(next) => void navigate({ to: `/runs/${next.id}` })}
+          />
+        </Panel>
+      )}
 
       <Panel className="flex flex-col gap-4">
         <h2 className="ops-heading">

@@ -12,7 +12,9 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `GET /api/runs/:id/stream` | Projektmitglied | Livestrom (SSE) eines Laufs |
 | `POST /api/runs/:id/cancel` | Entwicklung, Leitung | Abbrechen |
 | `POST /api/runs/:id/retry` | Entwicklung, Leitung | Neu starten (201) |
-| `POST /api/runs/:id/rework` | Entwicklung, Leitung | Nacharbeit mit `feedback` (201) |
+| `POST /api/runs/:id/rework` | Entwicklung, Leitung | Nacharbeit mit `feedback` und/oder Zeilenhinweisen `comments` (201) |
+| `GET /api/runs/:id/diff` | Projektmitglied | Änderungen des Laufs |
+| `PUT /api/runs/:id/diff` | Runner-Token des Laufs | Änderungen speichern |
 | `POST /api/runs/:id/input` | Entwicklung, Leitung | Eingabe an einen wartenden Lauf (`text`) |
 | `POST /api/runs/:id/interrupt` | Besitzer (Sitzung) | Lauf unterbrechen (nur Besitzer) |
 | `GET /api/runs/:id/terminal` | Besitzer (Sitzung) | WebSocket des Web-Terminals (nur Besitzer, Herkunft geprüft) |

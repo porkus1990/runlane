@@ -195,14 +195,14 @@ export class RunService implements Dispatcher {
   }
 
   /** "Nachbessern": continues on the same branch and session with the given feedback. */
-  rework(runId: string, feedback: string, actor: Actor): Run {
+  rework(runId: string, feedback: string, actor: Actor, comment = feedback): Run {
     const parent = getRun(this.#ctx, runId);
     if (!isFinalStatus(parent.status)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
     const byPerson = actor.startsWith('user:');
     const run = this.enqueue(parent.card_id, { actor, parent, feedback, byPerson });
-    addComment(this.#ctx, parent.card_id, { body: feedback, kind: 'comment' }, actor);
+    addComment(this.#ctx, parent.card_id, { body: comment, kind: 'comment' }, actor);
     return run;
   }
 

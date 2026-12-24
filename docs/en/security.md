@@ -14,6 +14,12 @@ Only the owner can manage connections and automation limits, interrupt runs and 
 
 Outgoing calls to addresses supplied by users or browsers (push services, ntfy, Git servers) resolve the name once, check every answer and connect only to the checked IP; for https the name still decides certificate and SNI. Push services must be public, Git and ntfy servers may be internal (D-200). Redirects are never followed unchecked and responses are limited in size and time.
 
+## Changes of a run
+
+The runner uploads the changes of a code run so that they can be read in Runlane. It produces them in a fresh repository that only borrows the objects of the mirror: without the Git configuration of the mirror, the user or the system, and without external diff or text conversion programs. Paths and lines stay text; the interface makes invisible and direction-changing characters visible, and a follow-up order quotes them as foreign text.
+
+Known secrets and recognisable tokens are redacted. A secret that Runlane does not know and whose form it does not recognise is stored in `<data>/attachments` and therefore also in every backup. Everyone who may read the project sees the changes.
+
 ## State of sign-in flows
 
 Open OIDC and Google sign-ins are stored encrypted or as hashes in the database (single use, five minutes, limited per client address) and survive a restart. Details: [Enterprise use](enterprise.md).

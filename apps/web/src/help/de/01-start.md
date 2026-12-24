@@ -41,6 +41,8 @@ Als Besitzer kannst du offene GitHub-PRs direkt in der Karte unter „Läufe“ 
 
 Unter **Änderungen prüfen** siehst du die von GitHub gelieferten Dateivergleiche. GitHub kann große Änderungen kürzen. „Auf GitHub kommentieren“ veröffentlicht einen allgemeinen PR-Kommentar.
 
+Was ein Lauf geändert hat, zeigt **Änderungen** am Lauf und in der Karte unter „Läufe“, auch bei lokalen Repositories. Ein Klick auf eine Zeile öffnet ein Kommentarfeld; **Nachbessern** schickt alle Hinweise in einen Folgelauf. Bei einem lokalen Repository stehen dort auch der Branch und der Befehl zum Zusammenführen. Sehr große Änderungen erscheinen ohne Inhalt der betroffenen Dateien.
+
 Welche Spalte Läufe startet, stellst du in den Einstellungen der Spalte am Board ein.
 
 ## Repository und Befehle

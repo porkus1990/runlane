@@ -8,5 +8,6 @@ export function attachmentRepository(db: Db) {
   return {
     ...base,
     listByCard: (cardId: string) => base.list(eq(attachments.card_id, cardId)),
+    listByRun: (runId: string) => base.list(eq(attachments.run_id, runId)),
   };
 }

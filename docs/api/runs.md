@@ -15,7 +15,9 @@ Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steh
 | `POST /api/cards/:id/criteria/suggest` | | 201 `{ card_id, run_id }`: nur lesender Lauf, der Kriterien vorschlägt; nichts wird gespeichert |
 | `POST /api/runs/:id/cancel` | | `{ run }` (sofort `cancelled`) |
 | `POST /api/runs/:id/retry` | | 201 `{ run }`: neuer Versuch mit neuer Sitzung, nur nach `failed`, `cancelled`, `timed_out` |
-| `POST /api/runs/:id/rework` | `{ feedback }` | 201 `{ run }`: Nachbessern auf demselben Branch und derselben Sitzung, nur nach beendetem Lauf |
+| `POST /api/runs/:id/rework` | `{ feedback?, comments? }`, eines von beiden | 201 `{ run }`: Nachbessern auf demselben Branch und derselben Sitzung, nur nach beendetem Lauf; `comments`: höchstens 50 `{ file, side: "old"\|"new", line, text }` zu Zeilen der gespeicherten Änderungen (sonst 422 `changes.line`) |
+| `GET /api/runs/:id/diff` | | `{ diff: { files, more } \| null, branch, merge_command }`: Änderungen mit Zeilennummern; Pfade und Inhalte sind Text des Agents |
+| `PUT /api/runs/:id/diff` | `{ epoch, diff }`, höchstens 2 MB | 204; nur das Runner-Token, dem der laufende Lauf gehört, mit passender Epoche |
 | `POST /api/runs/:id/input` | `{ text }` | `{ run }`: Antwort auf eine Rückfrage (Status `needs_input`) |
 | `GET /api/runs/:id/events` | `after?` (-1), `limit?` (500, max. 2000) | `{ events: RunEventRecord[] }` |
 | `GET /api/runs/:id/stream` | `after?` oder Header `Last-Event-ID` | SSE: gespeicherte Ereignisse, dann live |

@@ -2,7 +2,7 @@
  * Deterministic executor for tests (PLAN 6.4). The script is JSON, taken from (in this order) the
  * constructor, a fenced ```werkbank-fake block in the prompt, or the file in `RUNLANE_FAKE_SCRIPT`.
  */
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { PENDING_MARKER } from '@runlane/mcp-gateway/approvals';
@@ -19,6 +19,8 @@ const stepSchema = z.union([
   z.strictObject({ sleep_ms: z.number().int().nonnegative() }),
   /** Writes a file inside the work directory. */
   z.strictObject({ write: z.string(), content: z.string() }),
+  /** Deletes a file inside the work directory. */
+  z.strictObject({ remove: z.string() }),
   /** Reports an environment variable of the run (tests only). */
   z.strictObject({ env: z.string() }),
   /** Asks the server for the approval of a plugin call, like the gateway does. */
@@ -133,14 +135,16 @@ export function createFakeExecutor(fixed?: FakeScript): Executor {
             const slept = new Promise<void>((done) => (timer = setTimeout(done, step.sleep_ms)));
             await Promise.race([slept, cancelled]);
             clearTimeout(timer);
-          } else if ('write' in step) {
-            const target = resolve(ctx.workdir, step.write);
+          } else if ('write' in step || 'remove' in step) {
+            const target = resolve(ctx.workdir, 'write' in step ? step.write : step.remove);
             const inside = relative(ctx.workdir, target);
             if (inside.startsWith('..') || isAbsolute(inside)) {
               throw new Error('Fake script writes outside the work directory');
             }
-            await mkdir(dirname(target), { recursive: true });
-            await writeFile(target, step.content);
+            if ('write' in step) {
+              await mkdir(dirname(target), { recursive: true });
+              await writeFile(target, step.content);
+            } else await rm(target, { force: true });
           } else {
             say(step.ask);
             events.push({ type: 'status', payload: { status: 'needs_input' } });

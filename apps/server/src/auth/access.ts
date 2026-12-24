@@ -6,6 +6,8 @@ import type { Auth } from './guard.ts';
 
 /** Issues one-time worker tokens; the handler checks the project of the run (HW-1). */
 export const WORKER_TOKEN_ROUTE = 'POST /api/runners/worker-tokens';
+/** Changes of a run, from the runner that holds it; the handler checks run and epoch. */
+const RUN_DIFF_UPLOAD = 'PUT /api/runs/:id/diff';
 
 export function restricted(auth: Auth) {
   return auth.kind === 'token' ? auth.token.project_id !== null : auth.user.role !== 'owner';
@@ -98,6 +100,7 @@ const read = new Set([
   '/api/cards/:id/runs',
   '/api/runs/:id',
   '/api/runs/:id/events',
+  '/api/runs/:id/diff',
   '/api/runs/:id/stream',
   '/api/approvals/:id',
 ]);
@@ -183,7 +186,12 @@ export function routeClass(
 ): RouteClass {
   if (config.public) return 'public';
   const key = (method === 'HEAD' ? 'GET' : method) + ' ' + path;
-  if (key === 'GET /api/runners/ws' || key === 'DELETE /api/runners/session') return 'runner';
+  if (
+    key === 'GET /api/runners/ws' ||
+    key === 'DELETE /api/runners/session' ||
+    key === RUN_DIFF_UPLOAD
+  )
+    return 'runner';
   if (key === WORKER_TOKEN_ROUTE) return 'worker';
   if (review.has(key)) return 'review';
   if (manage.has(key)) return 'manage';
@@ -230,6 +238,11 @@ export function authorizeProject(ctx: AppContext, request: FastifyRequest, auth:
     return;
   const denied = new AppError(403, 'auth.forbidden', 'Keine Projektberechtigung.');
   const key = method + ' ' + path;
+  if (key === RUN_DIFF_UPLOAD && auth.kind === 'token' && auth.token.scopes.includes('runner')) {
+    const { id } = request.params as { id: string };
+    if (auth.token.project_id === projectOf(ctx, path, id)) return;
+    throw denied;
+  }
   // Only a project-bound token with write access; the handler matches the project it names.
   if (key === WORKER_TOKEN_ROUTE) {
     if (auth.kind === 'token' && auth.token.scopes.includes('api:write')) return;

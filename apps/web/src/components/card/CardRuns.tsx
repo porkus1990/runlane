@@ -8,6 +8,7 @@ import { workspaceQuery } from '../../board/workspace.ts';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../i18n/format.ts';
 import { isFinalStatus } from '@runlane/shared';
+import { RunChanges } from '../diff/RunChanges.tsx';
 import { Glyph } from '../Glyph.tsx';
 import type { ApiCard, BoardData } from '../../board/types.ts';
 import { api } from '../../lib/api.ts';
@@ -93,6 +94,7 @@ export function CardRuns({
     enabled: latest?.status === 'queued',
   }).data?.byId.get(card.id)?.queueReason;
   const open = latest && !isFinalStatus(latest.status);
+  const changed = runs.find((run) => run.branch && isFinalStatus(run.status));
 
   return (
     <section aria-label={t('list.title')} className="flex flex-col gap-2">
@@ -152,6 +154,14 @@ export function CardRuns({
           </li>
         ))}
       </ul>
+      {changed && (
+        <RunChanges
+          key={'changes:' + changed.id}
+          runId={changed.id}
+          status={changed.status}
+          canComment={!readOnly && !card.archived && changed === latest}
+        />
+      )}
       {!readOnly && latest?.status === 'needs_input' && (
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
       )}

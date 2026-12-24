@@ -14,6 +14,7 @@ import type { ProjectRepo, RunEventData, RunResult } from '@runlane/shared';
 import { agentEnv, gitSecret } from './env.ts';
 import { followUp, loadHooks, newProjectOf, type LoadedHooks } from './new-project.ts';
 import { exec } from './process.ts';
+import { shareRunDiff } from './run-diff.ts';
 import type { RunnerOptions } from './runner.ts';
 import {
   authEnv,
@@ -58,6 +59,8 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     emit,
     signal,
     repositoryToken,
+    uploadDiff,
+    redact,
   }) => {
     const { card, project, repo, secrets } = assignment;
     if (!workspace || !repo || outcome.status !== 'succeeded') return outcome;
@@ -73,6 +76,19 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     delete result.tests;
     const openPoints = [...(result.open_points ?? [])];
 
+    /** For the review in the web app; `base` is `null` for the first commit of a project. */
+    const share = (base: string | null, head: string, mergeable: boolean) =>
+      shareRunDiff({
+        mirror: workspace.mirror,
+        base,
+        head,
+        mergeable,
+        upload: uploadDiff,
+        redact,
+        log,
+        signal,
+      });
+
     try {
       await commitLeftovers(workspace, ref, signal);
       // Unfinished work stays on the local branch, where the next run goes on: no push, no PR.
@@ -81,6 +97,12 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
           `Aufgabe nicht erledigt: nichts gepusht, kein Pull Request. Der Stand liegt auf „${workspace.branch}“.`,
           'warn',
         );
+        if (!workspace.initial)
+          await share(
+            `refs/remotes/origin/${workspace.defaultBranch}`,
+            `refs/heads/${workspace.branch}`,
+            false,
+          );
         return { ...outcome, result };
       }
       if (workspace.initial) {
@@ -95,6 +117,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         const names = await mirror(['ls-tree', '-r', '--name-only', revision]);
         result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
         await test(assignment, workspace, result, openPoints, log, signal);
+        await share(null, revision, false);
         const token = repositoryToken ? await repositoryToken('push') : gitSecret(secrets, 'TOKEN');
         const base = gitSecret(secrets, 'BASE_URL');
         await pushFirst(
@@ -120,6 +143,11 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       await test(assignment, workspace, result, openPoints, log, signal);
       if ((await mirror(['rev-parse', head])) !== result.revision)
         throw new Error('Der Branch wurde während des Tests geändert.');
+      await share(
+        base,
+        result.revision,
+        repo.provider === 'local' && isAbsolute(workspace.remoteUrl),
+      );
 
       // Without a host there is nothing to send to, unless the remote is a folder on this machine.
       if (repo.provider === 'local' && !isAbsolute(workspace.remoteUrl)) {

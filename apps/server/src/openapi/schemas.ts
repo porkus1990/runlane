@@ -32,6 +32,8 @@ import {
   runnerSchema,
   setupSchema,
 } from '@runlane/shared';
+import { lineCommentSchema, MAX_LINE_COMMENTS } from '@runlane/shared/run-diff';
+import { diffUploadSchema } from '../runs/diff.ts';
 import {
   cardAddSchema,
   cardListQuerySchema,
@@ -164,6 +166,18 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
     response: list('events', cardEventSchema),
   },
   'GET /api/runs/:id': { summary: 'One run', response: one('run', runSchema) },
+  'PUT /api/runs/:id/diff': {
+    summary: 'Runner: store the changes of its running run',
+    body: diffUploadSchema,
+  },
+  'GET /api/runs/:id/diff': { summary: 'Changes of a run with line numbers, or null' },
+  'POST /api/runs/:id/rework': {
+    summary: 'Follow-up run with feedback and/or comments on lines of the changes',
+    body: z.looseObject({
+      feedback: z.string().max(20_000).optional(),
+      comments: z.array(lineCommentSchema).max(MAX_LINE_COMMENTS).optional(),
+    }),
+  },
   'GET /api/runs/:id/events': {
     summary: 'Events of a run',
     response: list('events', runEventSchema),

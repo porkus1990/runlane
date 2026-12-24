@@ -6,6 +6,7 @@
 
 - Ohne Netz zeigt Runlane sofort einen Hinweis mit den wartenden Änderungen und warnt vor dem Schließen. Ein noch nicht gesendeter Kommentar bleibt auch nach dem Schließen des Tabs erhalten und wird beim Senden nicht doppelt gespeichert.
 - „Alle Projekte“ zeigt am Handy die vier Zustände als Reiter; jede Spalte lädt zuerst 50 Karten.
+- Änderungen eines Laufs lassen sich direkt in Runlane ansehen, auch bei lokalen Repositories mit Branch und Merge-Befehl; Kommentare zu einzelnen Zeilen starten gemeinsam einen Folgelauf.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

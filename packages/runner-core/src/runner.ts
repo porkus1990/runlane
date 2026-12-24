@@ -25,6 +25,7 @@ import {
   type RunEventData,
   type RunnerLimits,
 } from '@runlane/shared';
+import type { RunDiff } from '@runlane/shared/run-diff';
 import { CLEANUP_INTERVAL_MS, removeEmptyRunDirs, removeIfEmpty, worktreeDays } from './cleanup.ts';
 import { assertRequiredTools, checkWorkspace, ConfigError } from './preflight.ts';
 import { detectCapabilities, isReadOnlyCard } from './capabilities.ts';
@@ -137,6 +138,10 @@ export interface RunnerOptions {
     emit: (event: RunEventData) => void;
     signal: AbortSignal;
     repositoryToken?: (capability: 'fetch' | 'inspect' | 'push' | 'pull') => Promise<string>;
+    /** Sends the changes of the run to the server; missing if the connection cannot. */
+    uploadDiff?: (diff: RunDiff) => Promise<void>;
+    /** Removes the secrets of the run from a text. */
+    redact?: (text: string) => string;
   }) => Promise<RunOutcome>;
   /** The server rejected the runner for good (token, protocol version, replaced). */
   onFatal?: (message: string) => void;
@@ -1081,6 +1086,19 @@ export class RunnerAgent {
           },
           emit: (event) => this.#emit(run, event),
           signal: run.abort.signal,
+          redact: run.redactor.redact,
+          ...(this.#connection?.uploadDiff
+            ? {
+                uploadDiff: async (diff: RunDiff) => {
+                  const body = JSON.stringify({
+                    ...(run.epoch === undefined ? {} : { epoch: run.epoch }),
+                    diff,
+                  });
+                  if (!this.#connection?.uploadDiff) throw new Error('Keine Verbindung.');
+                  await this.#connection.uploadDiff(run.id, body, run.abort.signal);
+                },
+              }
+            : {}),
           ...(assignment.secrets.RUNLANE_GIT_GRANT
             ? {
                 repositoryToken: async (capability) => {

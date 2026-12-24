@@ -23414,6 +23414,278 @@
         }
       }
     },
+    "/runs/{id}/diff": {
+      "get": {
+        "operationId": "getRunsIdDiff",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Changes of a run with line numbers, or null",
+        "description": "Rolle: Mitglied des Projekts (jede Rolle).",
+        "x-runlane-class": "read",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden (`common.not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putRunsIdDiff",
+        "tags": [
+          "runs"
+        ],
+        "summary": "Runner: store the changes of its running run",
+        "description": "Rolle: Runner-Token.",
+        "x-runlane-class": "runner",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "epoch": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "diff": {
+                    "type": "object",
+                    "properties": {
+                      "files": {
+                        "maxItems": 500,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4096
+                            },
+                            "old_path": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4096
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "added",
+                                "modified",
+                                "deleted",
+                                "renamed",
+                                "copied",
+                                "type_changed"
+                              ]
+                            },
+                            "additions": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
+                            "deletions": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
+                            "binary": {
+                              "type": "boolean"
+                            },
+                            "omitted": {
+                              "type": "string",
+                              "enum": [
+                                "too_large",
+                                "limit"
+                              ]
+                            },
+                            "hunks": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "old_start": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000000000
+                                  },
+                                  "new_start": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 1000000000
+                                  },
+                                  "header": {
+                                    "type": "string",
+                                    "maxLength": 200
+                                  },
+                                  "lines": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 2003,
+                                      "pattern": "^[ +-]"
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "old_start",
+                                  "new_start",
+                                  "header",
+                                  "lines"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "path",
+                            "status",
+                            "additions",
+                            "deletions",
+                            "hunks"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "more": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000000000
+                      },
+                      "mergeable": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "files",
+                      "more",
+                      "mergeable"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "diff"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ungültige Eingabe (`common.validation`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden (`common.not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/runs/{id}/events": {
       "get": {
         "operationId": "getRunsIdEvents",
@@ -23807,7 +24079,7 @@
         "tags": [
           "runs"
         ],
-        "summary": "POST /api/runs/:id/rework",
+        "summary": "Follow-up run with feedback and/or comments on lines of the changes",
         "description": "Rolle: Projektrolle Entwickler oder Leitung.",
         "x-runlane-class": "develop",
         "parameters": [
@@ -23821,12 +24093,56 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": true
+                "properties": {
+                  "feedback": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "comments": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "file": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 4096
+                        },
+                        "side": {
+                          "type": "string",
+                          "enum": [
+                            "old",
+                            "new"
+                          ]
+                        },
+                        "line": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 1000000000
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2000
+                        }
+                      },
+                      "required": [
+                        "file",
+                        "side",
+                        "line",
+                        "text"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "additionalProperties": {}
               }
             }
           }

@@ -9,6 +9,8 @@ export interface Connection {
   close(): void;
   /** Address under which the runner reaches the server's HTTP API, if there is one. */
   readonly serverUrl?: string;
+  /** Stores the changes of one of this runner's runs (`PUT /api/runs/:id/diff`). */
+  uploadDiff?: (runId: string, body: string, signal: AbortSignal) => Promise<void>;
 }
 
 /** A connected pair for the embedded runner; delivery is asynchronous and ordered. */
@@ -88,6 +90,20 @@ export function connectWebSocket(
       }, pingMs);
       resolve({
         serverUrl: server,
+        uploadDiff: async (runId, body, signal) => {
+          const response = await fetch(
+            `${server.replace(/\/+$/, '')}/api/runs/${encodeURIComponent(runId)}/diff`,
+            {
+              method: 'PUT',
+              headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+              body,
+              redirect: 'error',
+              signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+            },
+          );
+          await response.body?.cancel().catch(() => {});
+          if (!response.ok) throw new Error(`Server antwortet mit Status ${response.status}.`);
+        },
         send: (data) => {
           if (socket.readyState === WebSocket.OPEN) socket.send(data);
         },

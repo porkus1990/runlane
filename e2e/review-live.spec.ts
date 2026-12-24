@@ -184,3 +184,53 @@ test('live rework reloads a changed revision before continuing its matching run'
   await expect(page.getByRole('main').getByRole('status')).toContainText(request);
   expect(followUps).toEqual([{ feedback: request }]);
 });
+
+test('a pull request with stored changes takes comments on lines', async ({ page }) => {
+  const followUps: unknown[] = [];
+  await page.route('**/api/runs/existing-run/diff', (route) =>
+    route.fulfill({
+      json: {
+        branch: 'runlane/demo-1',
+        merge_command: null,
+        diff: {
+          more: 0,
+          files: [
+            {
+              path: 'src/disk.ts',
+              status: 'modified',
+              additions: 1,
+              deletions: 0,
+              hunks: [
+                {
+                  header: '',
+                  lines: [{ kind: '+', old: null, new: 7, text: 'const free = disk.free;' }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route('**/api/runs/existing-run/rework', (route) => {
+    followUps.push(route.request().postDataJSON());
+    return route.fulfill({ json: { run: { id: 'follow-up', status: 'queued' } } });
+  });
+  const { state } = await openReview(page, 'live-lines');
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'Diff', exact: true }).click();
+  await main.getByRole('button', { name: 'Zeile 7 kommentieren' }).click();
+  await main.getByLabel('Hinweis zu src/disk.ts, Zeile 7').fill('Einheit fehlt.');
+  const send = main.getByRole('button', { name: 'Nachbessern (1 Hinweis)' });
+  // A pull request that moved meanwhile takes no comments on the old lines.
+  state.sha = updatedSha;
+  await send.click();
+  await expect(main.getByRole('alert')).toBeVisible();
+  expect(followUps).toHaveLength(0);
+  state.sha = initialSha;
+  await send.click();
+  await expect(main.getByRole('status').filter({ hasText: 'Nachbesserung' })).toBeVisible();
+  expect(followUps).toEqual([
+    { comments: [{ file: 'src/disk.ts', side: 'new', line: 7, text: 'Einheit fehlt.' }] },
+  ]);
+});
