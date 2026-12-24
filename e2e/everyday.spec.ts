@@ -131,3 +131,15 @@ test('signed in, /login and /setup lead to the overview', async ({ page }) => {
     await expect(page).toHaveURL(/\/$/);
   }
 });
+
+test('the owner switches between active runs, history and runners', async ({ page }) => {
+  await page.goto('/agents');
+  const tabs = page.getByRole('navigation', { name: 'Agenten' });
+  await expect(tabs.getByRole('link')).toHaveText(['Aktiv', 'Verlauf', 'Runner']);
+  await tabs.getByRole('link', { name: 'Verlauf' }).click();
+  await expect(page.getByRole('heading', { name: /Laufverlauf/ })).toBeVisible();
+  await tabs.getByRole('link', { name: 'Runner' }).click();
+  await expect(page.getByText('Eingebaut', { exact: false }).first()).toBeVisible();
+  await tabs.getByRole('link', { name: 'Aktiv' }).click();
+  await expect(page).toHaveURL(/\/agents$/);
+});

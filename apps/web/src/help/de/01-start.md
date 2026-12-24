@@ -19,7 +19,7 @@ Der [Einrichtungsassistent](/welcome) führt durch dieselben Schritte; jeder lä
 
 ## Agenten und Verlauf
 
-Unter [Agenten](/agents) findest du Runner, Modelle, die Warteschlange und den Laufverlauf. Der Anmeldestatus von Claude Code und Codex bezieht sich auf den eingebauten Runner. Eine Modellliste gibt die Konfiguration wieder. Der Anbieter entscheidet, welche Modelle dein Konto nutzen kann.
+Unter [Agenten](/agents) zeigt „Aktiv“ die laufenden und wartenden Läufe, „Verlauf“ die früheren. Beides sehen auch Mitglieder, für ihre Projekte. „Runner“ mit Modellen und Limits sieht nur der Besitzer. Der Anmeldestatus von Claude Code und Codex bezieht sich auf den eingebauten Runner. Eine Modellliste gibt die Konfiguration wieder. Der Anbieter entscheidet, welche Modelle dein Konto nutzen kann.
 
 Die Suche im Verlauf berücksichtigt gespeicherte Nachrichten und Ergebnisberichte. Ein Klick öffnet das zugehörige Protokoll. Kosten und Tokenzahlen werden nur erfasst, soweit der Ausführer sie meldet. Bei Abo-Modellen können Kostendaten fehlen.
 

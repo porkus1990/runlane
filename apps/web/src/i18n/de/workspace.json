@@ -194,6 +194,12 @@
   "tenant": "Cloud-Subdomain",
   "driveToken": "OAuth-Zugriffstoken für Google Drive (zeitlich begrenzt)",
   "token": "API-Schlüssel oder Token",
+  "agentIntroMember": "Laufende und frühere Läufe deiner Projekte.",
+  "agentTabs": {
+    "active": "Aktiv",
+    "history": "Verlauf",
+    "runners": "Runner"
+  },
   "agentIntro": "Laufende Aufträge und verfügbare Runner.",
   "pause": "Neue Läufe pausieren",
   "continue": "Aktive Läufe arbeiten weiter.",

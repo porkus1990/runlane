@@ -17,9 +17,8 @@ import connections from '../settings/connections.tsx';
 import runners from '../settings/runners.tsx';
 import { isWorking } from '../runs/format.ts';
 import { isPractice } from '../lib/practice.ts';
-function History() {
+function RunnerSetup() {
   const { t } = useTranslation('home');
-  const setup = useLocation({ select: (l) => l.hash === 'runners' });
   const owner = useQuery(meQuery).data?.role === 'owner';
   const hosts = useQuery({ ...runnersQuery, refetchInterval: 15000 });
   const config = useQuery(modelsQuery);
@@ -37,23 +36,6 @@ function History() {
     retry: false,
     staleTime: 15000,
   });
-  const [term, setTerm] = useState('');
-  const history = useInfiniteQuery({
-    queryKey: ['runs', 'history', term],
-    initialPageParam: '',
-    queryFn: ({ pageParam }) =>
-      api<{ runs: Entry[]; next_cursor: string | null }>(
-        '/runs?limit=200&q=' +
-          encodeURIComponent(term) +
-          (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : ''),
-      ),
-    getNextPageParam: (last) => last.next_cursor,
-    select: (data) => data.pages.flatMap((page) => page.runs),
-  });
-  const current = useQuery(active);
-  useLiveRuns();
-  const [q, setQ] = useState('');
-  const [filter, setFilter] = useState('all');
   const ids = new Set([
     'codex-cli',
     'claude-code',
@@ -61,27 +43,9 @@ function History() {
     ...Object.keys(config.data?.executors ?? {}),
     ...(hosts.data ?? []).flatMap((r) => r.capabilities.executors),
   ]);
-  useEffect(() => {
-    const timer = setTimeout(() => setTerm(q.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [q]);
-  const rows = history.data?.filter(
-    (r) => filter === 'all' || (filter === 'queue' ? r.status === 'queued' : isWorking(r.status)),
-  );
-  const shown =
-    filter !== 'all' && !term
-      ? current.data?.filter((r) =>
-          filter === 'queue' ? r.status === 'queued' : isWorking(r.status),
-        )
-      : rows;
-  const failure = current.error ?? hosts.error ?? config.error ?? history.error;
+  const failure = hosts.error ?? config.error;
   return (
     <div className="agent-history">
-      <Link to="/agents" className="agent-back">
-        <Glyph name="ArrowLeft" size={16} />
-        {t('desk.agents')}
-      </Link>
-      <h1>{t(setup ? runners.titleKey : 'desk.history')}</h1>
       {failure && (
         <p role="alert" className="text-danger">
           {errorText(t, failure)}
@@ -146,7 +110,7 @@ function History() {
             <details
               key={titleKey}
               id={titleKey === runners.titleKey ? 'runners' : undefined}
-              open={setup && titleKey === runners.titleKey ? true : undefined}
+              open={titleKey === runners.titleKey ? true : undefined}
               className="min-w-0 self-start rounded-panel border border-border bg-surface p-4"
             >
               <summary className="cursor-pointer font-medium">{t(titleKey)}</summary>
@@ -156,6 +120,49 @@ function History() {
             </details>
           ))}
       </div>
+    </div>
+  );
+}
+/** Past runs of the projects the user may see; the server filters. */
+function RunHistory() {
+  const { t } = useTranslation('home');
+  const [term, setTerm] = useState('');
+  const history = useInfiniteQuery({
+    queryKey: ['runs', 'history', term],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      api<{ runs: Entry[]; next_cursor: string | null }>(
+        '/runs?limit=200&q=' +
+          encodeURIComponent(term) +
+          (pageParam ? '&cursor=' + encodeURIComponent(pageParam) : ''),
+      ),
+    getNextPageParam: (last) => last.next_cursor,
+    select: (data) => data.pages.flatMap((page) => page.runs),
+  });
+  const current = useQuery(active);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('all');
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(q.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [q]);
+  const rows = history.data?.filter(
+    (r) => filter === 'all' || (filter === 'queue' ? r.status === 'queued' : isWorking(r.status)),
+  );
+  const shown =
+    filter !== 'all' && !term
+      ? current.data?.filter((r) =>
+          filter === 'queue' ? r.status === 'queued' : isWorking(r.status),
+        )
+      : rows;
+  const failure = current.error ?? history.error;
+  return (
+    <div className="agent-history">
+      {failure && (
+        <p role="alert" className="text-danger">
+          {errorText(t, failure)}
+        </p>
+      )}
       <Panel className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{t('desk.recent')}</h2>
@@ -208,10 +215,8 @@ function History() {
     </div>
   );
 }
-function Agents() {
+function ActiveRuns({ owner }: { owner: boolean }) {
   const { t } = useTranslation('workspace');
-  const more = useLocation({ select: (l) => l.hash === 'runners' || l.hash === 'history' });
-  const owner = useQuery(meQuery).data?.role === 'owner';
   const hosts = useQuery({ ...runnersQuery, enabled: owner, refetchInterval: 15000 });
   const state = useAutomation(owner);
   const save = useSave();
@@ -230,30 +235,16 @@ function Agents() {
     retry: false,
     staleTime: 15000,
   });
-  useLiveRuns();
-  if (!owner) return <p>{t('owner')}</p>;
-  if (more && !isPractice)
-    return (
-      <div className="editor">
-        <History />
-      </div>
-    );
   const err = hosts.error ?? state.error ?? save.error;
   return (
-    <>
-      <div className="pagetitle">
-        <h1>{t('home:desk.agents')}</h1>
-        <p>{t('agentIntro')}</p>
-      </div>
-      <div className="grid">
-        <section>
-          <h2>
-            <Link to={isPractice ? '/board' : '/agents'} hash={isPractice ? '' : 'history'}>
-              {t('home:desk.active')}
-            </Link>
-          </h2>
-          <Jobs showPause={false} />
-        </section>
+    <div className="grid">
+      <section>
+        <h2>
+          {isPractice ? <Link to="/board">{t('home:desk.active')}</Link> : t('home:desk.active')}
+        </h2>
+        <Jobs showPause={false} />
+      </section>
+      {owner && (
         <section>
           <h2>
             {isPractice ? (
@@ -313,7 +304,46 @@ function Agents() {
             {err && <p role="alert">{errorText(t, err)}</p>}
           </div>
         </section>
+      )}
+    </div>
+  );
+}
+
+const TABS = ['active', 'history', 'runners'] as const;
+
+function Agents() {
+  const { t } = useTranslation('workspace');
+  const hash = useLocation({ select: (l) => l.hash });
+  const owner = useQuery(meQuery).data?.role === 'owner';
+  useLiveRuns();
+  const tabs = TABS.filter((tab) => owner || tab !== 'runners');
+  const tab = isPractice ? 'active' : (tabs.find((name) => name === hash) ?? 'active');
+  return (
+    <>
+      <div className="pagetitle">
+        <h1>{t('home:desk.agents')}</h1>
+        <p>{t(owner ? 'agentIntro' : 'agentIntroMember')}</p>
       </div>
+      {!isPractice && (
+        <nav className="ws-tabs" aria-label={t('home:desk.agents')}>
+          {tabs.map((name) => (
+            <Link
+              key={name}
+              to="/agents"
+              hash={name === 'active' ? '' : name}
+              aria-current={tab === name ? 'page' : undefined}
+              resetScroll={false}
+            >
+              {t('agentTabs.' + name)}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {tab === 'active' ? (
+        <ActiveRuns owner={owner} />
+      ) : (
+        <div className="editor mt-5">{tab === 'history' ? <RunHistory /> : <RunnerSetup />}</div>
+      )}
     </>
   );
 }

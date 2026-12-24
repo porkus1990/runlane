@@ -19,7 +19,7 @@ Open the global search with **Ctrl + K** or **⌘ + K**. The star remembers favo
 
 ## Agents and history
 
-[Agents](/agents) shows runners, models, the queue and the run history. The sign-in status of Claude Code and Codex refers to the built-in runner. A model list reflects the configuration. The provider decides which models your account can use.
+In [Agents](/agents), "Active" shows running and waiting runs and "History" the earlier ones. Members see both for their projects. "Runner", with models and limits, is for the owner only. The sign-in status of Claude Code and Codex refers to the built-in runner. A model list reflects the configuration. The provider decides which models your account can use.
 
 The history search covers stored messages and result reports. A click opens the log. Costs and token counts are only recorded as far as the executor reports them. Subscription models may have no cost data.
 

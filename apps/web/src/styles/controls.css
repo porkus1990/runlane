@@ -184,17 +184,6 @@
   line-height: 1.35;
   letter-spacing: -0.029em;
 }
-.rl .agent-history .agent-back {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 13px;
-}
-.rl .agent-history .agent-back:hover {
-  color: var(--ink);
-}
 .rl .agent-history details[open] > summary {
   font-weight: 635;
 }

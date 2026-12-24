@@ -332,12 +332,10 @@ export function Layout() {
                 {t('home:new.button')}
               </button>
             )}
-            {owner && (
-              <Link className="nav" to="/agents" hash="history" onClick={close}>
-                <Glyph name="History" />
-                {t('home:desk.history')}
-              </Link>
-            )}
+            <Link className="nav" to="/agents" hash="history" onClick={close}>
+              <Glyph name="History" />
+              {t('home:desk.history')}
+            </Link>
             <div className="account-controls editor">
               <Language />
               <Theme />

@@ -109,7 +109,9 @@
   border-radius: 11px;
   padding: 4px;
 }
-.ws-tabs button {
+.ws-tabs :is(button, a) {
+  display: inline-flex;
+  align-items: center;
   min-height: 40px;
   padding: 0 14px;
   font-weight: 550;
@@ -117,12 +119,13 @@
   font-size: 13px;
   color: var(--ws-muted);
 }
-.ws-tabs button[aria-pressed='true'] {
+.ws-tabs button[aria-pressed='true'],
+.ws-tabs a[aria-current='page'] {
   color: var(--text);
   background: var(--surface);
   box-shadow: 0 1px 3px var(--shadow);
 }
-.ws-tabs button:hover {
+.ws-tabs :is(button, a):hover {
   color: var(--text);
 }
 .waiting-list {

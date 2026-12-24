@@ -201,7 +201,7 @@ test.describe('alpha media (explicit capture)', () => {
             await page.screenshot({
               path: testInfo.outputPath('agents-overview-' + language + '-' + width + '.png'),
             });
-            await page.goto('/agents#history');
+            await page.goto('/agents#runners');
             await page.locator('details').first().waitFor({ state: 'attached' });
             await expect(page.getByText('Alpha-Test-Runner', { exact: true })).toBeAttached();
             await page.evaluate(() => {

@@ -63,3 +63,18 @@ test('a foreign project says "no access" instead of jumping away', async ({ page
   await expect(view).toHaveURL(/\/projects\/fremdes$/);
   await view.context().close();
 });
+
+test('a member sees active runs and the history of their projects under agents', async ({
+  page,
+  browser,
+}) => {
+  const view = await memberPage(page, browser);
+  await view.getByRole('link', { name: 'Agenten' }).first().click();
+  const tabs = view.getByRole('navigation', { name: 'Agenten' });
+  await expect(tabs.getByRole('link')).toHaveText(['Aktiv', 'Verlauf']);
+  await expect(view.getByText('Gerade läuft kein Auftrag.')).toBeVisible();
+  await tabs.getByRole('link', { name: 'Verlauf' }).click();
+  await expect(view).toHaveURL(/\/agents#history$/);
+  await expect(view.getByRole('heading', { name: /Laufverlauf/ })).toBeVisible();
+  await view.context().close();
+});
