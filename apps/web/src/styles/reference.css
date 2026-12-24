@@ -1008,6 +1008,13 @@ body:has(.rl) {
     overflow: hidden;
     display: block;
   }
+  /* The list scrolls, so an outline outside the entry would be cut off. */
+  #results .nav:focus-visible {
+    outline-offset: -3px;
+  }
+  #results h3 {
+    margin: 0 0 4px;
+  }
   #toast {
     position: fixed;
     bottom: 80px;
