@@ -9,8 +9,9 @@ the automatic `GITHUB_TOKEN`.
 
 ## Steps
 
-1. **Bump the version:** set `version` in the root `package.json` (without `v`, for example `0.2.0` or `0.2.0-alpha.1`).
-   It is the single source of the version and ends up in the image label `org.opencontainers.image.version`.
+1. **Bump the version:** set `version` in the root `package.json` and in `apps/server/package.json` (without `v`, for
+   example `0.2.0` or `0.2.0-alpha.1`), then regenerate the OpenAPI document (`pnpm openapi:generate`). `release:check`
+   compares both; the version ends up in the image label `org.opencontainers.image.version`.
 2. **Finish the changelog:** rename the section in `CHANGELOG.md` and `docs/en/changelog.md` to `## <version>` or
    `## <version> – YYYY-MM-DD` (no longer "in development") and list new features, environment variables, migrations and
    steps needed when updating. Rules below.

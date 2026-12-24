@@ -2,7 +2,21 @@
 
 [English](docs/en/changelog.md)
 
-## Unveröffentlicht
+## 0.1.0-alpha.4 – 2026-12-24
+
+Erste veröffentlichte Version seit 0.1.0-alpha.1. Sie enthält auch die Änderungen der lokalen Kandidaten alpha.2 und alpha.3 (Abschnitte unten).
+
+**Vor dem Update** ([Aktualisieren und zurückkehren](docs/upgrade.md)):
+
+- Sicherung samt Tresorschlüssel anlegen. Die Datenbank wird beim Start umgestellt; der Rückweg geht nur mit dieser Sicherung.
+- Zuerst alle Runner aktualisieren, danach den Server ([Hinweis](docs/upgrade.md#runner-vor-server-aktualisieren)).
+- Der eingebaute Runner ist standardmäßig aus, und bestehende Sitzungen werden beendet ([Umstieg und Teamzugriff](docs/enterprise.md)).
+- Eine eigene `docker-compose.override.yml` an den Dienstnamen `runlane` anpassen ([Umbenennung](docs/umbenennung.md#bestehende-compose-installation)).
+- Bereits aktivierte Plugins einmal bestätigen; in Projekten mit weiteren Mitgliedern Plugin-Werkzeuge freigeben ([Hinweis](docs/upgrade.md#plugin-freigabe-je-projekt)).
+
+Fertige Images gibt es zu dieser Version nicht; Server und Worker werden aus dem Quelltext gebaut (`docker compose up --build`).
+
+**Änderungen:**
 
 - Nach drei echten Durchläufen (Issue, Agent, Pull Request, Merge) behoben: „Kriterien vorschlagen“ endete mit einem Serverfehler; der Karten-Link im Pull Request zeigt jetzt auf die öffentliche Adresse (`RUNLANE_PUBLIC_URL`); Agenten können auch auf Rechnern ohne Git-Identität committen. Runner aktualisieren.
 - Pull Requests aus GitHub-Issues schließen ihr Issue beim Merge (`Closes #…` statt `Refs #…`).
@@ -56,7 +70,7 @@
 - Betrieb: Aufbewahrungsfristen, Zustellprotokoll für Benachrichtigungen, mehr Kennzahlen und Alarme, Request-ID in Logs, Seitenweise Listen, große Boards, Lasttest, Überlappungsregel für Zeitpläne.
 - API unter `/api/v1` mit OpenAPI-Vertrag; `/api/...` bleibt als veralteter Alias. `GET /api/runs` und `/api/cards` liefern seitenweise.
 - Umbenennung Werkbank → Runlane: `RUNLANE_*`, `@runlane/*`, Compose-Dienst `runlane`, `runlane-runner.mjs`. Alte Namen bleiben übergangsweise gültig; eine eigene `docker-compose.override.yml` muss angepasst werden ([Umbenennung](docs/umbenennung.md#bestehende-compose-installation)).
-- CI: Lizenz-, Bündel- und Coverage-Prüfung, Upgrade-Test; Unit- und Browsertests laufen als eigene Jobs gleichzeitig. Release-Workflow vorbereitet (noch nichts veröffentlicht).
+- CI: Lizenz-, Bündel- und Coverage-Prüfung, Upgrade-Test; Unit- und Browsertests laufen als eigene Jobs gleichzeitig. Release-Workflow für Versions-Tags.
 
 ## 0.1.0-alpha.3 · Lokaler Kandidat
 

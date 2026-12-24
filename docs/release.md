@@ -9,8 +9,9 @@ Geheimnisse außer dem automatischen `GITHUB_TOKEN`.
 
 ## Ablauf in Schritten
 
-1. **Version anheben:** `version` in der `package.json` im Wurzelordner setzen (ohne `v`, zum Beispiel `0.2.0` oder
-   `0.2.0-alpha.1`). Es gibt genau eine Versionsquelle; sie wird als Image-Label `org.opencontainers.image.version` übernommen.
+1. **Version anheben:** `version` in der `package.json` im Wurzelordner und in `apps/server/package.json` setzen (ohne
+   `v`, zum Beispiel `0.2.0` oder `0.2.0-alpha.1`), danach das OpenAPI-Dokument neu erzeugen (`pnpm openapi:generate`).
+   `release:check` vergleicht beide; die Version wird als Image-Label `org.opencontainers.image.version` übernommen.
 2. **Changelog abschließen:** Den Abschnitt in `CHANGELOG.md` und `docs/en/changelog.md` auf `## <Version>` oder
    `## <Version> – JJJJ-MM-TT` umbenennen (nicht mehr „in Vorbereitung“) und neue Funktionen, Umgebungsvariablen,
    Migrationen und nötige Schritte beim Update nennen. Regeln unten.

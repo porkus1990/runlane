@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Runlane API",
-    "version": "0.1.0-alpha.3",
+    "version": "0.1.0-alpha.4",
     "description": "Versionierte API unter `/api/v1`. Der Pfad `/api/...` ist ein veralteter Alias (Header `Deprecation`). Fehlerformat: `{ \"error\": { \"code\", \"message\", \"details\"? }, \"request_id\" }`.",
     "license": {
       "name": "MIT",

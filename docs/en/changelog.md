@@ -2,7 +2,21 @@
 
 [Deutsch](../../CHANGELOG.md)
 
-## Unreleased
+## 0.1.0-alpha.4 – 2026-12-24
+
+First published version since 0.1.0-alpha.1. It also contains the changes of the local candidates alpha.2 and alpha.3 (sections below).
+
+**Before you update** ([upgrade and rollback](upgrade.md)):
+
+- Create a backup together with the vault key. The database is migrated on start; going back needs this backup.
+- Update all runners first, then the server ([note](upgrade.md#update-runners-before-the-server)).
+- The embedded runner is off by default, and existing sessions end ([deployment notes](enterprise.md)).
+- Adapt your own `docker-compose.override.yml` to the service name `runlane` ([rename](upgrade.md#rename-werkbank-to-runlane)).
+- Confirm already enabled plugins once; in projects with other members, release plugin tools ([note](upgrade.md#plugin-release-per-project)).
+
+There are no prebuilt images for this version; server and worker are built from source (`docker compose up --build`).
+
+**Changes:**
 
 - Fixed after three real runs (issue, agent, pull request, merge): “Suggest criteria” ended in a server error; the card link in the pull request now uses the public address (`RUNLANE_PUBLIC_URL`); agents can commit on machines without a git identity. Update the runner.
 - Pull requests from GitHub issues close their issue on merge (`Closes #…` instead of `Refs #…`).
@@ -56,7 +70,7 @@
 - Operations: retention periods, delivery log for notifications, more metrics and alerts, request id in logs, paged lists, large boards, load test, overlap rule for schedules.
 - API under `/api/v1` with an OpenAPI contract; `/api/...` stays as a deprecated alias. `GET /api/runs` and `/api/cards` are paged.
 - Rename Werkbank → Runlane: `RUNLANE_*`, `@runlane/*`, Compose service `runlane`, `runlane-runner.mjs`. Old names stay valid for a transition; your own `docker-compose.override.yml` has to be adjusted ([rename](rename.md#existing-compose-installation)).
-- CI: licence, bundle and coverage checks, upgrade test; unit and browser tests run as separate jobs at the same time. Release workflow prepared (nothing published yet).
+- CI: licence, bundle and coverage checks, upgrade test; unit and browser tests run as separate jobs at the same time. Release workflow for version tags.
 
 ## 0.1.0-alpha.3 · Local candidate
 

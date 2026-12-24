@@ -112,6 +112,10 @@ export function scanSecrets(name, text) {
   return SECRET_PATTERNS.filter(([, re]) => re.test(text)).map(([label]) => `${name}: ${label}`);
 }
 
+/** Relative changelog links only work inside the repository; a release page needs the full address. */
+export const absoluteLinks = (text, docs) =>
+  text.replace(/\]\((?![a-z]+:|#|\/)([^)\s]+)\)/g, `](${docs}/$1)`);
+
 /** Release notes for the draft: changelog section, image references, verification, upgrade and rollback. */
 export function buildNotes(o) {
   const repo = o.repo ?? '<owner>/<repo>';
@@ -136,7 +140,7 @@ export function buildNotes(o) {
     '',
     '## Changes (CHANGELOG.md)',
     '',
-    o.body,
+    absoluteLinks(o.body, docs),
     '',
     '## Images',
     '',
@@ -241,6 +245,10 @@ function run(argv) {
   step('package.json version', () => {
     const v = JSON.parse(readFileSync('package.json', 'utf8')).version;
     if (v !== version) throw new Error(`package.json has ${v}, release is ${version}`);
+    // The interface, the API and diagnostics show the version of the server package.
+    const server = JSON.parse(readFileSync('apps/server/package.json', 'utf8')).version;
+    if (server !== version)
+      throw new Error(`apps/server/package.json has ${server}, release is ${version}`);
     return v;
   });
   if (values['--tag'] !== undefined)
@@ -370,6 +378,10 @@ function selfTest() {
   ])
     assert.ok(!isVersion(bad), bad);
   assert.ok(isPrerelease('0.1.0-alpha.2') && !isPrerelease('0.1.0'));
+  assert.equal(
+    absoluteLinks('[a](docs/x.md#y) [b](https://example.org) [c](#z)', 'https://e.org/blob/v1'),
+    '[a](https://e.org/blob/v1/docs/x.md#y) [b](https://example.org) [c](#z)',
+  );
 
   const log =
     '# Changes\n\n## 0.2.0 – 2026-12-20\n\n- New thing.\n\n## 0.1.0-alpha.2 in Vorbereitung\n\n- WIP\n\n## 0.1.0\n\n- Old.\n';
@@ -457,6 +469,8 @@ function selfTest() {
     g('init', '-q');
     mkdirSync(join(dir, DRIZZLE_DIR, 'meta'), { recursive: true });
     writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: '0.2.0' }));
+    mkdirSync(join(dir, 'apps/server'), { recursive: true });
+    writeFileSync(join(dir, 'apps/server/package.json'), JSON.stringify({ version: '0.2.0' }));
     writeFileSync(join(dir, 'CHANGELOG.md'), '## 0.2.0 – 2026-12-20\n\n- x\n');
     writeFileSync(join(dir, DRIZZLE_DIR, '0000_m.sql'), 'select 1;\n');
     writeFileSync(join(dir, DRIZZLE_DIR, 'meta', '0000_snapshot.json'), '{}');

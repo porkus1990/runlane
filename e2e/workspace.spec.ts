@@ -141,7 +141,10 @@ test('a blocked start survives reload, leads to the right card and can be fixed'
     await entry.click();
     const panel = page.getByRole('main');
     await expect(panel.getByRole('heading', { name: 'Start vorbereiten' })).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Lauf starten' })).toBeDisabled();
+    // Without an installed agent (as in CI) the runner cannot take the card, so the button offers the queue.
+    await expect(
+      panel.getByRole('button', { name: /^(Lauf starten|In Warteschlange stellen)$/ }),
+    ).toBeDisabled();
     await expect(panel.getByText('Nicht gestartet', { exact: true }).first()).toBeVisible();
     await capture(page, 'check');
     await panel.getByRole('button', { name: 'Verbinden', exact: true }).click();
