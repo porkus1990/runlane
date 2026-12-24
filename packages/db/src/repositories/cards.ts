@@ -77,7 +77,10 @@ function pageWhere(filter: CardPageFilter): SQL | undefined {
   const text = filter.q
     ? phrase
       ? sql`${likeAny(filter.q, ref)} OR ${cards.id} IN ${cardTextMatches(phrase)}`
-      : likeAny(filter.q, ref, sql`${cards.title}`, sql`${cards.body}`, sql`${cards.acceptance}`)
+      : // Too short for the index: scan, comments included.
+        sql`${likeAny(filter.q, ref, sql`${cards.title}`, sql`${cards.body}`, sql`${cards.acceptance}`)}
+          OR EXISTS (SELECT 1 FROM ${cardComments} WHERE ${cardComments.card_id} = ${cards.id}
+            AND ${likeAny(filter.q, sql`${cardComments.body}`)})`
     : undefined;
   return and(
     filter.project_id ? eq(cards.project_id, filter.project_id) : undefined,

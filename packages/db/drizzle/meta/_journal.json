@@ -64,6 +64,13 @@
       "when": 1798047681080,
       "tag": "0008_search_marks",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798150344856,
+      "tag": "0009_search_comments",
+      "breakpoints": true
     }
   ]
 }

@@ -21,9 +21,10 @@ beforeEach(() => {
 });
 afterEach(() => db.$client.close());
 
-/** Full text index of migration 0008 (virtual tables with their shadow tables). */
+/** Full text index of migrations 0008 and 0009 (virtual tables with their shadow tables). */
 const searchTables = [
   ...['', '_config', '_data', '_docsize', '_idx'].map((s) => `search_cards_fts${s}`),
+  ...['', '_config', '_data', '_docsize', '_idx'].map((s) => `search_comments_fts${s}`),
   'search_docs',
   ...['', '_config', '_data', '_docsize', '_idx'].map((s) => `search_runs_fts${s}`),
 ];

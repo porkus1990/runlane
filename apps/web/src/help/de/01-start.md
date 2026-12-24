@@ -15,7 +15,7 @@ Der [Einrichtungsassistent](/welcome) führt durch dieselben Schritte; jeder lä
 
 „Braucht dich“ bündelt Rückfragen, offene Freigaben, Fehler, blockierte Starts und fertige Prüfungen. Ein Klick auf die Überschrift der Übersicht blendet die Prüfungen aus, ein zweiter zeigt sie wieder. Karten, die nur in einer Warte-Spalte liegen (zum Beispiel nach einem Import), stehen darunter zugeklappt unter „Wartet“ und zählen nicht. Steht ein [Abgleich](/help/abgleich) still, weist die Übersicht den Besitzer darauf hin. „Neue Aufgabe“ legt eine Karte im ausgewählten Projekt an, ohne einen Lauf zu starten.
 
-Öffne die globale Suche mit **Strg + K** oder **⌘ + K**. Der Stern merkt sich bevorzugte Projekte in diesem Browser. Die Suche findet Projekte sowie Karten anhand von Nummer, Titel und Beschreibung.
+Öffne die globale Suche mit **Strg + K** oder **⌘ + K**. Der Stern merkt sich bevorzugte Projekte in diesem Browser. Die Suche findet Projekte sowie Karten anhand von Nummer, Titel, Beschreibung, Akzeptanzkriterien und Kommentaren. Mit den Pfeiltasten wählst du einen Treffer, **Enter** öffnet ihn.
 
 ## Agenten und Verlauf
 

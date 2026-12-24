@@ -15,7 +15,7 @@ The [setup wizard](/welcome) leads through the same steps; each can be skipped.
 
 "Needs you" collects questions, open approvals, failures, blocked starts and finished reviews. A click on its heading in the overview hides the reviews, a second click shows them again. Cards that only sit in a waiting column (for example after an import) are listed below, collapsed under "Waiting", and are not counted. If a [sync](/help/abgleich) stops, the overview tells the owner. "New task" creates a card in the selected project without starting a run.
 
-Open the global search with **Ctrl + K** or **⌘ + K**. The star remembers favorite projects in this browser. The search finds projects and cards by number, title and description.
+Open the global search with **Ctrl + K** or **⌘ + K**. The star remembers favorite projects in this browser. The search finds projects and cards by number, title, description, acceptance criteria and comments. Pick a result with the arrow keys and open it with **Enter**.
 
 ## Agents and history
 

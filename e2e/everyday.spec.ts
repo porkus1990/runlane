@@ -64,7 +64,7 @@ test('board filters stay in the address, count the matches and can be reset', as
     .getByRole('button', { name: /Zwetschgen/ })
     .first()
     .click();
-  await page.getByRole('button', { name: 'Schließen' }).click();
+  await page.locator('.tk-close').click();
   await expect(page).toHaveURL(/\/projects\/alltag\?q=Zwetschgen/);
 
   await page.getByRole('searchbox', { name: 'Karten suchen' }).fill('zzzz-nichts');
@@ -73,4 +73,33 @@ test('board filters stay in the address, count the matches and can be reset', as
   await page.getByRole('button', { name: 'Filter zurücksetzen' }).click();
   await expect(page).toHaveURL(/\/projects\/alltag$/);
   await expect(page.getByRole('searchbox', { name: 'Karten suchen' })).toHaveValue('');
+});
+
+test('the global search works with the arrow keys and finds comments', async ({ page }) => {
+  const ref = await addCard(page, 'Brunnen reinigen');
+  await api(page, 'post', `/cards/${ref}/comments`, {
+    body: 'Dafür braucht es die Teleskopbürste.',
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Globale Suche' }).click();
+  const box = page.getByRole('searchbox', { name: 'Globale Suche' });
+  await box.fill('Teleskopbürste');
+  const found = page.getByRole('link', { name: `Brunnen reinigen · ${ref}` });
+  await expect(found).toBeVisible();
+  await box.press('ArrowDown');
+  await expect(found).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(box).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/tasks/alltag/${ref}$`));
+
+  // Enter in the box opens the first result.
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Globale Suche' })).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await box.fill('Brunnen reinigen');
+  await expect(found).toBeVisible();
+  await box.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`/tasks/alltag/${ref}$`));
 });

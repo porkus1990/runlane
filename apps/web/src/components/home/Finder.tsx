@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { navigation } from '../../app/pages.ts';
 import { projectsQuery } from '../../board/api.ts';
 import { meQuery } from '../../lib/auth.ts';
@@ -69,67 +69,87 @@ function Finder({ close }: { close: () => void }) {
       {c.title + ' · ' + c.ref}
     </Link>
   );
+  /** Arrow keys walk through the results, the input stays the way back; Enter opens. */
+  const walk = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    const links = [...e.currentTarget.querySelectorAll<HTMLAnchorElement>('#results a')];
+    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    const input = e.currentTarget.querySelector('input');
+    if (e.key === 'Enter') {
+      // A focused link opens natively; from the input the first result, once it is up to date.
+      if (document.activeElement !== input || e.nativeEvent.isComposing || !current) return;
+      e.preventDefault();
+      links[0]?.click();
+      return;
+    }
+    e.preventDefault();
+    if (e.key === 'ArrowDown') links[Math.min(at + 1, links.length - 1)]?.focus();
+    else if (at > 0) links[at - 1]?.focus();
+    else input?.focus();
+  };
   return (
     <Dialog workspace title={t('workspace:search')} onClose={close}>
-      <input
-        id="q"
-        // A search box holds nothing worth keeping, so Escape closes without asking.
-        type="search"
-        data-autofocus
-        aria-label={t('desk.search')}
-        placeholder={t('workspace:searchHint')}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
-      <div id="results">
-        {(cards.error || archived.error || projects.error) && (
-          <p role="alert">{errorText(t, cards.error ?? archived.error ?? projects.error)}</p>
-        )}
-        {found?.filter((c) => slugs.has(c.project_id)).map(card)}
-        {destinations.map(({ path, label }) => (
-          <Link key={path} to={path} className="nav" onClick={close}>
-            {label}
-          </Link>
-        ))}
-        {list?.map((p) => (
-          <div key={p.id} className="pin-row">
-            <Link className="nav" to="/board" search={{ project: p.slug }} onClick={close}>
-              {p.name}
+      <div onKeyDown={walk}>
+        <input
+          id="q"
+          // A search box holds nothing worth keeping, so Escape closes without asking.
+          type="search"
+          data-autofocus
+          aria-label={t('desk.search')}
+          placeholder={t('workspace:searchHint')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <div id="results">
+          {(cards.error || archived.error || projects.error) && (
+            <p role="alert">{errorText(t, cards.error ?? archived.error ?? projects.error)}</p>
+          )}
+          {found?.filter((c) => slugs.has(c.project_id)).map(card)}
+          {destinations.map(({ path, label }) => (
+            <Link key={path} to={path} className="nav" onClick={close}>
+              {label}
             </Link>
-            <button
-              aria-label={t('desk.pin') + ' ' + p.name}
-              aria-pressed={pins.includes(p.id)}
-              onClick={() => {
-                const next = pins.includes(p.id)
-                  ? pins.filter((id) => id !== p.id)
-                  : [p.id, ...pins];
-                setPins(next);
-                try {
-                  if (isPractice) practicePins = next;
-                  else localStorage.setItem(key, next.join(','));
-                } catch {
-                  /* private mode */
-                }
-              }}
-            >
-              ★
-            </button>
-          </div>
-        ))}
-        {!!old?.length && (
-          <section aria-labelledby="finder-archive">
-            <h3 id="finder-archive" className="px-2 pt-3 text-sm font-semibold text-muted">
-              {t('desk.archive')}
-            </h3>
-            {old.map(card)}
-          </section>
-        )}
-        {!destinations.length &&
-          !list?.length &&
-          term === q.trim() &&
-          term &&
-          cards.data?.cards.length === 0 &&
-          archived.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
+          ))}
+          {list?.map((p) => (
+            <div key={p.id} className="pin-row">
+              <Link className="nav" to="/board" search={{ project: p.slug }} onClick={close}>
+                {p.name}
+              </Link>
+              <button
+                aria-label={t('desk.pin') + ' ' + p.name}
+                aria-pressed={pins.includes(p.id)}
+                onClick={() => {
+                  const next = pins.includes(p.id)
+                    ? pins.filter((id) => id !== p.id)
+                    : [p.id, ...pins];
+                  setPins(next);
+                  try {
+                    if (isPractice) practicePins = next;
+                    else localStorage.setItem(key, next.join(','));
+                  } catch {
+                    /* private mode */
+                  }
+                }}
+              >
+                ★
+              </button>
+            </div>
+          ))}
+          {!!old?.length && (
+            <section aria-labelledby="finder-archive">
+              <h3 id="finder-archive" className="px-2 pt-3 text-sm font-semibold text-muted">
+                {t('desk.archive')}
+              </h3>
+              {old.map(card)}
+            </section>
+          )}
+          {!destinations.length &&
+            !list?.length &&
+            term === q.trim() &&
+            term &&
+            cards.data?.cards.length === 0 &&
+            archived.data?.cards.length === 0 && <p>{t('desk.noResults')}</p>}
+        </div>
       </div>
     </Dialog>
   );
