@@ -40,9 +40,17 @@ function onQueryError(error: unknown, query: { queryKey: QueryKey }) {
   onError(error);
   if (error instanceof ApiRequestError && error.status === 403) {
     const slug = projectSlugOf(query.queryKey);
-    if (slug) handleAccessDenied(queryClient, slug);
+    // Only what was readable can be withdrawn; otherwise the page says "no access" itself.
+    if (slug && hasRead(queryClient, slug)) handleAccessDenied(queryClient, slug);
   }
 }
+
+/** Whether anything of the project is cached. */
+const hasRead = (client: QueryClient, slug: string): boolean =>
+  client
+    .getQueryCache()
+    .findAll({ predicate: (query) => projectSlugOf(query.queryKey) === slug })
+    .some((query) => query.state.data !== undefined);
 
 export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: onQueryError }),

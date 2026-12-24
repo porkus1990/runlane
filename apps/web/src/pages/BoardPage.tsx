@@ -18,7 +18,7 @@ import { Glyph } from '../components/Glyph.tsx';
 import { StaleBanner } from '../components/StaleBanner.tsx';
 import '../styles/project-board.css';
 import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
-import { api, errorText } from '../lib/api.ts';
+import { api, ApiRequestError, errorText } from '../lib/api.ts';
 import { resolvePermissions } from '../lib/permissions.ts';
 import { LimitsButton } from '../components/project/ProjectLimits.tsx';
 import { ProjectSync } from '../components/sync/ProjectSync.tsx';
@@ -114,6 +114,16 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
 
   // Data that is already shown stays; a failed refresh only adds a banner.
   if (board.error && !board.data) {
+    if (board.error instanceof ApiRequestError && board.error.status === 403)
+      return (
+        <div role="alert" className="flex flex-col items-start gap-2 p-4">
+          <h1 className="text-xl font-bold">{t('noAccess.title')}</h1>
+          <p className="text-muted">{t('noAccess.hint')}</p>
+          <Link to="/" className="text-accent underline">
+            {t('common:notFound.back')}
+          </Link>
+        </div>
+      );
     return (
       <p role="alert" className="p-4 text-danger">
         {errorText(t, board.error)}

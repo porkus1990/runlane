@@ -28,6 +28,10 @@
     "invalid_cursor": "Der Seitenverweis ist ungültig.",
     "comment_kind": "Hier sind nur normale Kommentare möglich. Antworten auf Rückfragen gehen an den Lauf."
   },
+  "noAccess": {
+    "title": "Kein Zugriff auf dieses Projekt",
+    "hint": "Bitte die Leitung des Projekts oder den Besitzer, dich aufzunehmen."
+  },
   "back": "Projekte",
   "paused": "Automatik pausiert",
   "kind": {

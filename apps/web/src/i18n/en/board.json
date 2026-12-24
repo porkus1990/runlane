@@ -28,6 +28,10 @@
     "invalid_cursor": "The page cursor is invalid.",
     "comment_kind": "Only plain comments are possible here. Answers to questions go to the run."
   },
+  "noAccess": {
+    "title": "No access to this project",
+    "hint": "Ask the project lead or the owner to add you."
+  },
   "back": "Projects",
   "paused": "Automation paused",
   "kind": {

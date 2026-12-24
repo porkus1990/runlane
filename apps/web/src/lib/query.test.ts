@@ -44,3 +44,17 @@ test('a failing project query with status 403 triggers the cleanup through the g
   expect(queryClient.getQueryData(['card', 'GAMMA-2'])).toBeUndefined();
   dismissAccessRevoked();
 });
+
+test('a project that was never readable is not reported as withdrawn', async () => {
+  queryClient.setQueryData(['card', 'DELTA-1'], undefined);
+  queryClient.setQueryData(['auth', 'me'], { id: 'u' });
+  await queryClient
+    .fetchQuery({
+      queryKey: ['board', 'epsilon'],
+      queryFn: () => Promise.reject(new ApiRequestError(403, 'auth.forbidden')),
+      retry: false,
+    })
+    .catch(() => undefined);
+  expect(queryClient.getQueryState(['board', 'epsilon'])?.status).toBe('error');
+  expect(queryClient.getQueryState(['auth', 'me'])?.isInvalidated).toBe(false);
+});

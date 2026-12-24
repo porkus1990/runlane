@@ -149,7 +149,8 @@ export default function SettingsPage() {
   }, [owner, target]);
   const words = norm(search.trim()).split(/\s+/);
   const items = sections
-    .filter(({ id }) => owner || id === 'account')
+    // Appearance and language are kept in the browser and belong to everybody.
+    .filter(({ id }) => owner || id === 'account' || id === 'appearance')
     .map((section) => {
       const { id, group, titleKey } = section;
       const label = t(titleKey);
