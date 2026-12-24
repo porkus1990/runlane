@@ -250,11 +250,21 @@ describe('connectors', () => {
   });
 
   test('names the stored profiles of a connector', async () => {
-    registerSyncProfile(app.ctx, 'fake-board', 'zweit', {});
-    registerSyncProfile(app.ctx, 'fake-board', 'erst', {});
-    registerSyncProfile(app.ctx, 'other', 'fremd', {});
-    const reply = await call('GET', '/api/sync/connectors', { cookies: owner });
-    expect(reply.body.connectors[0].profiles).toEqual(['erst', 'zweit']);
+    // Profiles cannot be unregistered: use a server of its own so that no other test sees them.
+    const shared = { app, owner };
+    app = await createTestApp();
+    try {
+      app.ctx.sync = fakeServices(app);
+      owner = await loginOwner(app);
+      registerSyncProfile(app.ctx, 'fake-board', 'zweit', {});
+      registerSyncProfile(app.ctx, 'fake-board', 'erst', {});
+      registerSyncProfile(app.ctx, 'other', 'fremd', {});
+      const reply = await call('GET', '/api/sync/connectors', { cookies: owner });
+      expect(reply.body.connectors[0].profiles).toEqual(['erst', 'zweit']);
+    } finally {
+      await app.close();
+      ({ app, owner } = shared);
+    }
   });
 
   test('is also served under /api/v1', async () => {
@@ -317,6 +327,8 @@ describe('sources: owner only', () => {
       ['POST', `/api/sync/sources/${source.id}/boards/link`, { boards: [] }],
       ['POST', `/api/sync/sources/${source.id}/boards/x/ignore`, {}],
     ];
+    // `calls` is shared by the whole file: only look at what this test causes.
+    const callsBefore = calls.length;
     for (const caller of who) {
       for (const [method, url, body] of routes) {
         const reply = await call(method, url, caller, body ?? {});
@@ -324,7 +336,7 @@ describe('sources: owner only', () => {
         expect(reply.body.error.code).toBe('auth.forbidden');
       }
     }
-    expect(calls.filter((c) => c.startsWith('discover:')).length).toBe(0);
+    expect(calls.slice(callsBefore).filter((c) => c.startsWith('discover:'))).toEqual([]);
     // Still there.
     expect((await call('GET', `/api/sync/sources/${source.id}`, O())).status).toBe(200);
   });

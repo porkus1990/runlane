@@ -2,7 +2,7 @@
 import { createECDH, randomBytes, randomUUID } from 'node:crypto';
 import { createServer, type AddressInfo, type Server } from 'node:net';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { createApprovalService } from '../approvals/service.ts';
 import { notifierOf } from '../modules/notifications.ts';
 import { runService } from '../runs/service.ts';
@@ -68,6 +68,16 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => smtp.listen(0, '127.0.0.1', resolve));
   smtpPort = (smtp.address() as AddressInfo).port;
+});
+afterAll(() => {
+  smtp.close();
+});
+
+/** A server with a project and nothing configured, for every test that needs one. */
+async function freshApp() {
+  sent.length = 0;
+  mails.length = 0;
+  status = 201;
   app = await createTestApp(
     { RUNLANE_PUBLIC_URL: 'https://runlane.example.org' },
     undefined,
@@ -76,11 +86,7 @@ beforeAll(async () => {
   );
   cookies = await loginOwner(app);
   await call('POST', '/api/projects', { slug: 'demo', name: 'Demo' });
-});
-afterAll(async () => {
-  await app.close();
-  smtp.close();
-});
+}
 
 const off = { enabled: false };
 const settings = (patch: object = {}) => ({
@@ -148,6 +154,9 @@ describe('outgoing addresses', () => {
 });
 
 describe('settings', () => {
+  beforeEach(freshApp);
+  afterEach(() => app.close());
+
   test('only a browser session may see or change them', async () => {
     const token = await call('POST', '/api/api-tokens', {
       name: 't',
@@ -209,6 +218,20 @@ describe('settings', () => {
 });
 
 describe('sending', () => {
+  // Every test starts with one push device and ntfy switched on.
+  beforeEach(async () => {
+    await freshApp();
+    const saved = await call('PUT', '/api/notifications', {
+      ...settings({ ntfy: ntfyOn }),
+      ntfy_token: 'tk_secretsecretsecret',
+    });
+    expect(saved.statusCode).toBe(200);
+    const endpoint = 'https://fcm.googleapis.com/fcm/send/abc';
+    const added = await call('POST', '/api/notifications/push', subscription(endpoint));
+    expect(added.statusCode).toBeLessThan(300);
+  });
+  afterEach(() => app.close());
+
   test('a test goes over every channel; push is signed and encrypted', async () => {
     await call('PUT', '/api/notifications', {
       ...settings({

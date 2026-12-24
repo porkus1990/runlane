@@ -143,6 +143,9 @@ test('a consent that grants fewer scopes is reported; asking again upgrades it',
 });
 
 test('a revoked grant gives a defined error on the next use, not a silent failure', async () => {
+  // Connect here: this test must not rely on a grant left behind by another one.
+  const state = (await authorize()).searchParams.get('state')!;
+  expect((await callback(state)).headers.location).toBe('/settings?google=ok');
   const run = app.ctx.repos.runs.create({
     card_id: app.ctx.repos.cards.create({
       project_id: (await createProject()).id,

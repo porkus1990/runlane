@@ -2,18 +2,20 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
-const tmp = mkdtempSync(join(tmpdir(), 'runlane-cockpit-'));
+let tmp: string;
 let app: FastifyInstance;
 let cookies: Record<string, string>;
 
-beforeAll(async () => {
+// A fresh server per test: each one states itself whether the plugin is on and what was imported.
+beforeEach(async () => {
+  tmp = mkdtempSync(join(tmpdir(), 'runlane-cockpit-'));
   app = await createTestApp({ RUNLANE_DATA: join(tmp, 'data') });
   cookies = await loginOwner(app);
 });
-afterAll(async () => {
+afterEach(async () => {
   await app.close();
   rmSync(tmp, { recursive: true, force: true });
 });
@@ -37,22 +39,27 @@ const cards = [
 const keys = ['vogelhaus/v-1', 'vogelhaus/v-2', 'vogelhaus/v-3'];
 const files = [file('vogelhaus.json', cards)];
 
+async function enablePlugin() {
+  const origin = { source: 'builtin', location: 'personal-cockpit' };
+  const { plugin } = (await call('POST', '/api/plugins/preview', origin)).json();
+  await call('POST', '/api/plugins', origin);
+  const enabled = await call('POST', '/api/plugins/personal-cockpit/enable', {
+    digest: plugin.digest,
+    permissions: plugin.permissions,
+  });
+  expect(enabled.json().plugin.problem).toBeNull();
+}
+
 describe('cockpit import', () => {
   test('is off until the plugin is enabled', async () => {
     const response = await call('POST', '/api/cockpit-import/preview', { files });
     expect(response.json().error.code).toBe('cockpit.disabled');
 
-    const origin = { source: 'builtin', location: 'personal-cockpit' };
-    const { plugin } = (await call('POST', '/api/plugins/preview', origin)).json();
-    await call('POST', '/api/plugins', origin);
-    const enabled = await call('POST', '/api/plugins/personal-cockpit/enable', {
-      digest: plugin.digest,
-      permissions: plugin.permissions,
-    });
-    expect(enabled.json().plugin.problem).toBeNull();
+    await enablePlugin();
   });
 
   test('the old routes are deprecated aliases', async () => {
+    await enablePlugin();
     const preview = await call('POST', '/api/cockpit-import/preview', { files });
     expect(preview.headers['deprecation']).toBe('true');
     expect(preview.headers['link']).toContain('successor-version');
@@ -61,6 +68,7 @@ describe('cockpit import', () => {
   });
 
   test('previews without creating anything', async () => {
+    await enablePlugin();
     const preview = (await call('POST', '/api/cockpit-import/preview', { files })).json();
     expect(preview.boards[0]).toMatchObject({ slug: 'vogelhaus', project: 'new' });
     expect(preview.boards[0].cards.map((c: { role: string }) => c.role)).toEqual([
@@ -71,6 +79,7 @@ describe('cockpit import', () => {
   });
 
   test('imports once and never starts anything', async () => {
+    await enablePlugin();
     const first = await call('POST', '/api/cockpit-import', { files, cards: keys });
     expect(first.json()).toEqual({ projects: 1, cards: 2, skipped: 0 });
     const again = await call('POST', '/api/cockpit-import', { files, cards: keys });
@@ -90,6 +99,9 @@ describe('cockpit import', () => {
   });
 
   test('adds only new and selected cards and avoids columns that start runs', async () => {
+    await enablePlugin();
+    const first = await call('POST', '/api/cockpit-import', { files, cards: keys });
+    expect(first.json()).toEqual({ projects: 1, cards: 2, skipped: 0 });
     const project = app.ctx.repos.projects.findBySlug('vogelhaus')!;
     const todo = app.ctx.repos.columns.listByProject(project.id).find((c) => c.role === 'todo')!;
     app.ctx.repos.columns.update(todo.id, { trigger: { on_enter: 'start_run' } });

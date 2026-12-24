@@ -26,7 +26,8 @@ type Script = (call: Call, options: Options) => Promise<string>;
 let box: Sandbox;
 let app: FastifyInstance;
 let cookies: Record<string, string>;
-let runner: RunnerAgent;
+// Not every test starts a runner.
+let runner: RunnerAgent | undefined;
 let columns: Column[];
 let script: Script;
 let seen: { prompt: string; options: Options }[];
@@ -78,7 +79,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await runner.stop();
+  await runner?.stop();
+  runner = undefined;
   await app.close();
   box.remove();
 });

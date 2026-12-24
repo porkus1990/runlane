@@ -158,23 +158,23 @@ afterAll(async () => {
 describe('registry', () => {
   test('lists built-in and plugin connectors together; the fake is registered only here', () => {
     const registry = syncRegistry(app.ctx);
+    const listed = () =>
+      registry
+        .list()
+        .map((e) => `${e.origin}:${e.key}`)
+        .filter((key) => key !== 'builtin:git-files' && key !== 'builtin:git-issues'); // registered by builtin-connectors.ts
+    // Other tests install plugins of their own, so compare against what is there now.
+    const before = listed();
+    expect(before).toContain('plugin:probe-plugin.probe');
+    expect(before).not.toContain('builtin:fake');
     registry.registerBuiltin(fakeConnectorFactory(createFakeSystem()));
-    const keys = registry
-      .list()
-      .map((e) => `${e.origin}:${e.key}`)
-      .filter((key) => key !== 'builtin:git-files' && key !== 'builtin:git-issues'); // registered by builtin-connectors.ts
-    expect(keys).toEqual(['builtin:fake', 'plugin:probe-plugin.probe']);
+    expect(listed()).toEqual(['builtin:fake', ...before]);
     expect(registry.get('probe-plugin.probe')?.capabilities).toContain('webhook');
     expect(() => registry.registerBuiltin(fakeConnectorFactory(createFakeSystem()))).toThrow(
       /already/,
     );
     registry.unregisterBuiltin('fake');
-    expect(
-      registry
-        .list()
-        .map((e) => e.key)
-        .filter((key) => key !== 'git-files' && key !== 'git-issues'),
-    ).toEqual(['probe-plugin.probe']);
+    expect(listed()).toEqual(before);
   });
 
   test('a plugin without the capability sync is never listed or called', async () => {

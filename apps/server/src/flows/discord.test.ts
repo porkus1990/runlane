@@ -177,7 +177,7 @@ test('sends a reviewed question and answer only to the selected thread, with dur
   await toggle();
   const draft = await request('draft', msg());
   expect(draft.target).toContain(guild + ' · ' + channel + ' · ' + thread);
-  expect(draft.text).toContain('/tasks/fixture/FIXTURE-1');
+  expect(draft.text).toContain('/tasks/fixture/' + card);
   expect(writes).toEqual([]);
   await request('send', { ...msg('Changed'), hash: draft.hash }, 409);
   await request('send', { ...msg(), thread: secondThread, hash: draft.hash }, 409);
@@ -187,7 +187,7 @@ test('sends a reviewed question and answer only to the selected thread, with dur
     state: 'done',
     discord: {
       messageId: questionId,
-      runlaneUrl: app.ctx.config.publicUrl + '/tasks/fixture/FIXTURE-1',
+      runlaneUrl: app.ctx.config.publicUrl + '/tasks/fixture/' + card,
     },
   });
   await request('send', { ...msg(), hash: draft.hash }, 409);

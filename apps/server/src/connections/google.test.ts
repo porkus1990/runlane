@@ -8,14 +8,14 @@ import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { createGateway, type GatewayConfig } from '@runlane/mcp-gateway';
 import { resolveTokens } from '@runlane/mcp-gateway/token';
 import { pluginRuntime } from '../plugins/runtime.ts';
 import { reserveExternal } from '../runs/external.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
-const tmp = mkdtempSync(join(tmpdir(), 'runlane-google-'));
+let tmp: string;
 const CLIENT_SECRET = 'client-secret-value';
 const REFRESH = 'refresh-token-value';
 const requests: URLSearchParams[] = [];
@@ -58,7 +58,11 @@ const freePort = () =>
 const call = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
   app.inject({ method, url, cookies, ...(payload ? { payload } : {}) });
 
-beforeAll(async () => {
+// A fresh server per test: each one sets up exactly the state it needs with the helpers below.
+beforeEach(async () => {
+  tmp = mkdtempSync(join(tmpdir(), 'runlane-google-'));
+  requests.length = 0;
+  refreshError = null;
   port = await freePort();
   app = await createTestApp(
     { RUNLANE_DATA: join(tmp, 'data'), RUNLANE_PORT: String(port) },
@@ -68,10 +72,48 @@ beforeAll(async () => {
   await app.listen({ port, host: '127.0.0.1' });
   cookies = await loginOwner(app);
 });
-afterAll(async () => {
+afterEach(async () => {
   await app.close();
   rmSync(tmp, { recursive: true, force: true });
 });
+
+async function createConnection() {
+  const created = await call('POST', '/api/connections', {
+    type: 'google',
+    name: 'Google',
+    secret: CLIENT_SECRET,
+    config: { client_id: ' client-1 ', extra: 'x' },
+  });
+  id = created.json().connection.id;
+  return created;
+}
+
+async function installGmail() {
+  const origin = { source: 'builtin', location: 'gmail' };
+  const { plugin } = (await call('POST', '/api/plugins/preview', origin)).json();
+  await call('POST', '/api/plugins', origin);
+  const enabled = await call('POST', '/api/plugins/gmail/enable', {
+    digest: plugin.digest,
+    permissions: plugin.permissions,
+  });
+  expect(enabled.json().plugin).toMatchObject({ enabled: true, problem: null });
+  scopes = (await call('GET', '/api/google')).json().scopes;
+  grantedScope = scopes.join(' ');
+}
+
+/** A connection with the Gmail plugin, not yet authorized. */
+async function prepare() {
+  await createConnection();
+  await installGmail();
+}
+
+/** The same, after a successful consent. */
+async function connect() {
+  await prepare();
+  const state = (await authorize()).searchParams.get('state')!;
+  const done = await call('GET', `/api/google/callback?state=${state}&code=the-code`);
+  expect(done.headers.location).toBe('/settings?google=ok');
+}
 
 function createRun() {
   const project = app.ctx.repos.projects.list()[0]!;
@@ -109,36 +151,22 @@ const authorize = async () => {
 
 describe('connecting', () => {
   test('needs a plugin that asks for Google', async () => {
-    const created = await call('POST', '/api/connections', {
-      type: 'google',
-      name: 'Google',
-      secret: CLIENT_SECRET,
-      config: { client_id: ' client-1 ', extra: 'x' },
-    });
+    const created = await createConnection();
     expect(created.json().connection).toMatchObject({
       config: { client_id: 'client-1' },
       secret_hint: null,
     });
-    id = created.json().connection.id;
     const response = await call('POST', `/api/connections/${id}/google/authorize`);
     expect(response.json().error.code).toBe('google.no_scopes');
 
-    const origin = { source: 'builtin', location: 'gmail' };
-    const { plugin } = (await call('POST', '/api/plugins/preview', origin)).json();
-    await call('POST', '/api/plugins', origin);
-    const enabled = await call('POST', '/api/plugins/gmail/enable', {
-      digest: plugin.digest,
-      permissions: plugin.permissions,
-    });
-    expect(enabled.json().plugin).toMatchObject({ enabled: true, problem: null });
+    await installGmail();
     const setup = (await call('GET', '/api/google')).json();
     expect(setup.redirect_uri).toBe(`http://localhost:${port}/api/google/callback`);
-    scopes = setup.scopes;
     expect(scopes).toHaveLength(3);
-    grantedScope = scopes.join(' ');
   });
 
   test('code flow with state and PKCE; the refresh token is stored encrypted', async () => {
+    await prepare();
     const url = await authorize();
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
     expect(Object.fromEntries(url.searchParams)).toMatchObject({
@@ -175,12 +203,14 @@ describe('connecting', () => {
   });
 
   test('a cancelled consent changes nothing', async () => {
+    await prepare();
     const state = (await authorize()).searchParams.get('state')!;
     const response = await call('GET', `/api/google/callback?state=${state}&error=access_denied`);
     expect(response.headers.location).toBe('/settings?google=denied');
   });
 
   test('the check refreshes; a revoked grant is reported and keeps the scopes', async () => {
+    await connect();
     const ok = await call('POST', `/api/connections/${id}/check`);
     expect(ok.json().result.code).toBe('ok');
     refreshError = 'invalid_grant';
@@ -195,7 +225,8 @@ describe('connecting', () => {
 });
 
 describe('tokens of a run', () => {
-  beforeAll(async () => {
+  beforeEach(async () => {
+    await connect();
     await call('POST', '/api/projects', { slug: 'demo', name: 'Demo' });
   });
 
