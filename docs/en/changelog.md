@@ -9,7 +9,7 @@ First published version since 0.1.0-alpha.1. It also contains the changes of the
 **Before you update** ([upgrade and rollback](upgrade.md)):
 
 - Create a backup together with the vault key. The database is migrated on start; going back needs this backup.
-- Update all runners first, then the server ([note](upgrade.md#update-runners-before-the-server)).
+- Update all runners to 0.6.0 first, then the server ([note](upgrade.md#update-runners-before-the-server)).
 - The embedded runner is off by default, and existing sessions end ([deployment notes](enterprise.md)).
 - Adapt your own `docker-compose.override.yml` to the service name `runlane` ([rename](upgrade.md#rename-werkbank-to-runlane)).
 - Confirm already enabled plugins once; in projects with other members, release plugin tools ([note](upgrade.md#plugin-release-per-project)).

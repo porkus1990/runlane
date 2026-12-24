@@ -9,7 +9,7 @@ Erste veröffentlichte Version seit 0.1.0-alpha.1. Sie enthält auch die Änderu
 **Vor dem Update** ([Aktualisieren und zurückkehren](docs/upgrade.md)):
 
 - Sicherung samt Tresorschlüssel anlegen. Die Datenbank wird beim Start umgestellt; der Rückweg geht nur mit dieser Sicherung.
-- Zuerst alle Runner aktualisieren, danach den Server ([Hinweis](docs/upgrade.md#runner-vor-server-aktualisieren)).
+- Zuerst alle Runner auf 0.6.0 aktualisieren, danach den Server ([Hinweis](docs/upgrade.md#runner-vor-server-aktualisieren)).
 - Der eingebaute Runner ist standardmäßig aus, und bestehende Sitzungen werden beendet ([Umstieg und Teamzugriff](docs/enterprise.md)).
 - Eine eigene `docker-compose.override.yml` an den Dienstnamen `runlane` anpassen ([Umbenennung](docs/umbenennung.md#bestehende-compose-installation)).
 - Bereits aktivierte Plugins einmal bestätigen; in Projekten mit weiteren Mitgliedern Plugin-Werkzeuge freigeben ([Hinweis](docs/upgrade.md#plugin-freigabe-je-projekt)).

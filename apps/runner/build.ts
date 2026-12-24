@@ -1,5 +1,5 @@
 /** Single-file build of the runner (PLAN 4, AP 6.2): `node build.ts [outfile]`. */
-import { chmodSync } from 'node:fs';
+import { chmodSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -21,6 +21,18 @@ await build({
   banner: {
     js: `// Runlane Runner ${RUNNER_VERSION}\nimport { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);`,
   },
+  plugins: [
+    {
+      // The runner only reads its version; dependency specs of the workspace do not belong in the release file.
+      name: 'manifest-version-only',
+      setup(builder) {
+        builder.onLoad({ filter: /[\\/]runner-core[\\/]package\.json$/ }, ({ path }) => ({
+          contents: JSON.stringify({ version: JSON.parse(readFileSync(path, 'utf8')).version }),
+          loader: 'json',
+        }));
+      },
+    },
+  ],
   logLevel: 'warning',
 });
 chmodSync(outfile, 0o755);
