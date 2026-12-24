@@ -6,7 +6,7 @@ Runlane ist ein selbst gehosteter Arbeitsbereich für KI-Agenten. Die Übersicht
 
 **Alpha für vertrauenswürdige Projekte.** Der eingebaute Runner ist standardmäßig deaktiviert. Verwende einen eigenen Runner ohne Zugriff auf Serverdaten. Beim Upgrade von Alpha 1 ist eine erneute Anmeldung erforderlich. [Teamzugriff, SSO und Betriebsgrenzen](docs/enterprise.md). Lies vor dem ersten Agentenlauf die [Sicherheitshinweise](SECURITY.md).
 
-Aufgabenpläne, versioniertes Projektwissen und die Modellauswertung stehen im angemeldeten Arbeitsbereich bereit. Die automatische Vergabe geplanter Arbeit an echte Anbieter bleibt bis zum Nachweis einer verbindlichen Kostenobergrenze gesperrt. [Prüfstand und offene Abnahmen](docs/umsetzungsstand.md).
+Aufgabenpläne, versioniertes Projektwissen und die Modellauswertung stehen im angemeldeten Arbeitsbereich bereit. Geplante Arbeit geht auch an echte Anbieter; die Kostenschätzung je Versuch ist dabei eine weiche Grenze, Tages- und Projektbudget halten wie bei jedem Lauf an. Nur mit strengem Budget (`strict_budget`) bleibt diese Vergabe bis zum Nachweis einer verbindlichen Obergrenze gesperrt. [Prüfstand und offene Abnahmen](docs/umsetzungsstand.md).
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/de/home-390.png">
@@ -84,7 +84,7 @@ Mit `docker compose down` stoppst du die Instanz. Das Datenvolume bleibt erhalte
 
 ## Betrieb im Unternehmen
 
-Alpha 2 ist für einen kontrollierten Pilot gedacht (eine Instanz je Vertrauensbereich), hat aber **kein unabhängiges Audit** durchlaufen. Stand und bekannte Grenzen nennt [Stand und bekannte Grenzen](docs/enterprise.md#stand-und-bekannte-grenzen); vor dem Pilot die [Betriebs-Checkliste](docs/betriebs-checkliste.md) abarbeiten. Unterlagen für eine Prüfung: [Architektur](docs/pruefung/architektur.md) und die [Vorlage für das Abnahmeprotokoll](docs/pruefung/abnahmeprotokoll-vorlage.md).
+Version 0.1.0-alpha.4 ist für einen kontrollierten Pilot gedacht (eine Instanz je Vertrauensbereich), hat aber **kein unabhängiges Audit** durchlaufen. Stand und bekannte Grenzen nennt [Stand und bekannte Grenzen](docs/enterprise.md#stand-und-bekannte-grenzen); vor dem Pilot die [Betriebs-Checkliste](docs/betriebs-checkliste.md) abarbeiten. Unterlagen für eine Prüfung: [Architektur](docs/pruefung/architektur.md) und die [Vorlage für das Abnahmeprotokoll](docs/pruefung/abnahmeprotokoll-vorlage.md).
 
 ## Weiterführende Informationen
 

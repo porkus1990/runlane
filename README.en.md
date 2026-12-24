@@ -6,7 +6,7 @@ Runlane is a self-hosted workspace for AI agents. See which tasks are running, a
 
 Runlane is in alpha and intended for trusted projects. The embedded runner is disabled by default. Use a separate worker without access to server files. Upgrading from Alpha 1 ends existing browser sessions. See [team access and deployment](docs/en/enterprise.md). See [security and privacy](docs/en/security.md) before running an agent.
 
-The signed-in workspace includes task plans, versioned project knowledge and model reports. Assigning planned work to real providers remains blocked until an enforceable spending ceiling is verified. [Local verification and outstanding checks (German)](docs/umsetzungsstand.md).
+The signed-in workspace includes task plans, versioned project knowledge and model reports. Planned work can go to real providers too; the cost estimate per attempt is a soft limit there, and the daily and project budgets stop it like any run. Only with a strict budget (`strict_budget`) does this assignment remain blocked until an enforceable ceiling is verified. [Local verification and outstanding checks (German)](docs/umsetzungsstand.md).
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/en/home-390.png">
@@ -74,7 +74,7 @@ docker compose logs runlane
 
 ## Running it in a company
 
-Alpha 2 is meant for a controlled pilot (one instance per trust zone) but has **not had an independent audit**. [State and known limits](docs/en/enterprise.md#state-and-known-limits) lists the state and the known limits; work through the [operations checklist](docs/en/operations-checklist.md) before the pilot. Material for a review is in [Architecture and acceptance](docs/en/architecture-review.md).
+Version 0.1.0-alpha.4 is meant for a controlled pilot (one instance per trust zone) but has **not had an independent audit**. [State and known limits](docs/en/enterprise.md#state-and-known-limits) lists the state and the known limits; work through the [operations checklist](docs/en/operations-checklist.md) before the pilot. Material for a review is in [Architecture and acceptance](docs/en/architecture-review.md).
 
 ## Documentation
 
