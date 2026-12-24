@@ -11,6 +11,12 @@
 - Queued cards say why they wait (project limit with the blocking card, global limit, runner busy); concurrent runs per project can be set (1 to 10, default 1).
 - When a run cannot start, the card names the reason (missing repository folder, daily limit); linking a repository warns about a missing folder or a folder without a Git repository.
 - Projects can be renamed, described, archived, restored and deleted in the web app. A project with an open run cannot be archived (409 `board.project_busy`).
+- A project's archive can be shown, searched and restored; archiving offers “Undo”.
+- Search also finds comments and can be used with the arrow keys. The database is extended once at start (migration 0009).
+- Board filters are kept in the address, show the number of matches and can be reset.
+- The Agents page has the tabs “Active”, “History” and “Runners”; members see the first two. Every user can set language and appearance; missing project access is named.
+- Code runs that changed nothing say so on the card and on the run.
+- Fixed: status of cancelled runs, a false “access revoked” message, “Reset demo” outside the demo, the login page while signed in, contrast on the import page in the dark theme.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

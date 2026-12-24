@@ -11,6 +11,12 @@
 - Wartende Karten nennen den Grund (Projektgrenze mit blockierender Karte, globale Grenze, Runner belegt); die Zahl gleichzeitiger Läufe je Projekt ist einstellbar (1 bis 10, Standard 1).
 - Kann ein Lauf nicht starten, nennt die Karte den Grund (Repository-Ordner fehlt, Tageslimit); beim Verknüpfen warnt Runlane vor einem fehlenden Ordner oder fehlenden Git-Repository.
 - Projekte lassen sich in der Oberfläche umbenennen, beschreiben, archivieren, zurückholen und löschen. Projekte mit offenem Lauf lassen sich nicht archivieren (409 `board.project_busy`).
+- Das Archiv eines Projekts lässt sich anzeigen, durchsuchen und wiederherstellen; nach dem Archivieren gibt es „Rückgängig“.
+- Die Suche findet auch Kommentare und lässt sich mit den Pfeiltasten bedienen. Die Datenbank wird beim Start einmalig ergänzt (Migration 0009).
+- Boardfilter stehen in der Adresse, zeigen die Trefferzahl und lassen sich zurücksetzen.
+- Die Seite „Agenten“ hat die Reiter „Aktiv“, „Verlauf“ und „Runner“; Mitglieder sehen die ersten beiden. Sprache und Darstellung stellen alle Nutzer selbst ein; fehlender Projektzugriff wird benannt.
+- Code-Läufe ohne Änderung sagen das auf der Karte und am Lauf.
+- Behoben: Status abgebrochener Läufe, falsche Meldung „Zugriff entzogen“, „Demo zurücksetzen“ außerhalb der Demo, Anmeldeseite trotz Anmeldung, Kontrast auf der Importseite im dunklen Design.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 
