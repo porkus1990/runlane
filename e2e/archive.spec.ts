@@ -11,8 +11,8 @@ const tile = (page: Page, title: string) =>
 const archive = (page: Page) => page.getByRole('region', { name: 'Archiv', exact: true });
 
 async function card(page: Page, title: string): Promise<string> {
-  const board = await (await page.request.get('/api/projects/ablage/board')).json();
-  const response = await page.request.post('/api/projects/ablage/cards', {
+  const board = await (await page.request.get('/api/projects/archiv/board')).json();
+  const response = await page.request.post('/api/projects/archiv/cards', {
     data: { title, column_id: board.columns[0].id },
   });
   return (await response.json()).card.ref;
@@ -21,7 +21,7 @@ async function card(page: Page, title: string): Promise<string> {
 test.beforeAll(async ({ browser }) => {
   const context = await browser.newContext({ storageState: signedIn });
   const made = await context.request.post('/api/projects', {
-    data: { slug: 'ablage', name: 'Ablage-Test' },
+    data: { slug: 'archiv', name: 'Archiv-Test' },
   });
   expect([201, 409]).toContain(made.status());
   await context.close();
@@ -29,7 +29,7 @@ test.beforeAll(async ({ browser }) => {
 
 test('archive, undo, find in the archive and restore with the mouse', async ({ page }) => {
   const ref = await card(page, 'Kuckucksuhr ölen');
-  await page.goto('/projects/ablage');
+  await page.goto('/projects/archiv');
   await tile(page, 'Kuckucksuhr ölen')
     .getByRole('button', { name: /Kuckucksuhr/ })
     .click();
@@ -59,7 +59,7 @@ test('archive, undo, find in the archive and restore with the mouse', async ({ p
 
 test('the same with the keyboard only, and found by the global search', async ({ page }) => {
   const ref = await card(page, 'Pendel richten');
-  await page.goto(`/projects/ablage/${ref}`);
+  await page.goto(`/projects/archiv/${ref}`);
   const drawer = page.getByRole('dialog', { name: ref });
   await drawer.getByText('Weitere Optionen').press('Enter');
   await drawer.getByRole('button', { name: 'Karte archivieren' }).press('Enter');
@@ -84,13 +84,13 @@ test('the same with the keyboard only, and found by the global search', async ({
 test('a viewer sees the archive without a way to restore', async ({ page }) => {
   const ref = await card(page, 'Nur ansehen');
   await page.request.patch(`/api/cards/${ref}`, { data: { archived: true } });
-  await page.route('**/api/projects/ablage/board?*', async (route) => {
+  await page.route('**/api/projects/archiv/board?*', async (route) => {
     const response = await route.fetch();
     const json = await response.json();
     json.permissions = { edit: false, manage: false, review: false, admin: false };
     await route.fulfill({ response, json });
   });
-  await page.goto('/projects/ablage');
+  await page.goto('/projects/archiv');
   await page.getByRole('button', { name: /^Filter/ }).click();
   await page.getByLabel('Archivierte anzeigen').check();
   await expect(archive(page).getByText('Nur ansehen')).toBeVisible();

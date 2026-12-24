@@ -65,7 +65,8 @@ test('project drawer preserves the board, filters, focus and checklist Markdown'
   await expect(panel.getByRole('tabpanel').getByRole('listitem').first()).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
-  await expect(page).toHaveURL(/\/projects\/overlay$/);
+  // The filter is part of the address, so closing the card returns to it.
+  await expect(page).toHaveURL(/\/projects\/overlay\?q=Check$/);
   await expect(search).toHaveValue('Check');
   await expect(tile).toBeFocused();
   expect(await list.evaluate((el) => el.scrollTop)).toBe(scroll);
