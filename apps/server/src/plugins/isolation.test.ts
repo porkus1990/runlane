@@ -311,6 +311,10 @@ describe('allowed sources', () => {
 describe('diagnostics', () => {
   test('points out the missing source list while external plugins exist', async () => {
     const { readDiagnostics } = await import('../diagnostics/report.ts');
+    const location = plugin('noticed');
+    expect(
+      (await call('POST', '/api/plugins', { source: 'local-path', location })).statusCode,
+    ).toBe(201);
     expect((await readDiagnostics(app.ctx)).notices).toContain('plugin_sources_open');
     await call('PUT', '/api/plugins/sources', {
       policy: { npm: [], git_hosts: [], local_path: true },

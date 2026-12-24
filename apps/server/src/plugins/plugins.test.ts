@@ -55,6 +55,13 @@ describe('plugin API', () => {
       sync: undefined,
     });
     const origin = { source: 'local-path', location };
+    // Other tests of this file may have left plugins behind.
+    const installedIds = async () =>
+      (await call('GET', '/api/plugins'))
+        .json()
+        .plugins.filter((p: { installed: boolean }) => p.installed)
+        .map((p: { plugin_id: string }) => p.plugin_id);
+    const before = await installedIds();
 
     const preview = (await call('POST', '/api/plugins/preview', origin)).json().plugin;
     expect(preview.tools).toEqual([
@@ -63,8 +70,8 @@ describe('plugin API', () => {
     ]);
     expect(preview.server.command).toBe('node ./src/mcp.ts');
     // Only the built-in plugins are offered; nothing is installed by a preview.
-    const listed = (await call('GET', '/api/plugins')).json().plugins;
-    expect(listed.filter((p: { installed: boolean }) => p.installed)).toEqual([]);
+    expect(await installedIds()).toEqual(before);
+    expect(before).not.toContain('demo');
 
     const installed = await call('POST', '/api/plugins', origin);
     expect(installed.json().plugin).toMatchObject({ enabled: false, plugin_id: 'demo' });
@@ -84,7 +91,10 @@ describe('plugin API', () => {
     // Any change of the manifest switches the plugin off until it is confirmed again.
     const file = join(location, 'runlane.plugin.json');
     writeFileSync(file, `${readFileSync(file, 'utf8')}\n`);
-    expect((await call('GET', '/api/plugins')).json().plugins[0].problem.code).toBe('changed');
+    const changed = (await call('GET', '/api/plugins'))
+      .json()
+      .plugins.find((p: { plugin_id: string }) => p.plugin_id === 'demo');
+    expect(changed.problem.code).toBe('changed');
     expect((await call('GET', '/api/plugins/demo/ui/0')).statusCode).toBe(404);
     expect(pluginRuntime(app.ctx).forRun(run(['demo.template.hello'])).config).toBeNull();
 
