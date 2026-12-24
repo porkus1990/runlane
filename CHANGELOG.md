@@ -17,6 +17,7 @@
 - Die Seite „Agenten“ hat die Reiter „Aktiv“, „Verlauf“ und „Runner“; Mitglieder sehen die ersten beiden. Sprache und Darstellung stellen alle Nutzer selbst ein; fehlender Projektzugriff wird benannt.
 - Code-Läufe ohne Änderung sagen das auf der Karte und am Lauf.
 - Behoben: Status abgebrochener Läufe, falsche Meldung „Zugriff entzogen“, „Demo zurücksetzen“ außerhalb der Demo, Anmeldeseite trotz Anmeldung, Kontrast auf der Importseite im dunklen Design.
+- Einem arbeitenden Agenten lassen sich Hinweise geben: „Danach berücksichtigen“ startet nach dem Lauf einen Folgelauf, „Jetzt umsteuern“ unterbricht und setzt mit dem Hinweis fort. Bei echten Ausführern bestätigt der Besitzer mit dem Klick, dass ein begonnener Befehl schon gewirkt haben kann; steuert jemand anderes um, gibt der Besitzer die Fortsetzung unter „Braucht dich“ frei (Migration 0010).
 
 ## 0.1.0-alpha.4 – 2026-12-24
 
