@@ -55,6 +55,10 @@ Beim nächsten Lauf mit Repository liegen die Dateien für den Agenten im Ordner
 
 Am Board unter „Einstellungen“ verknüpfst du Repositories und trägst Einrichtungs- und Testbefehl ein. Beides geht nur mit deiner Anmeldung, nicht mit einem API-Token: Die Befehle laufen auf dem Runner mit dessen Rechten.
 
+## Projekt verwalten
+
+Am Board unter „Einstellungen“ ändert der Besitzer Name, Beschreibung und die Regeln für Agenten; das Kürzel bleibt fest. Ganz unten lässt sich das Projekt archivieren oder löschen. Ein archiviertes Projekt startet keine Läufe und steht auf der Übersicht unter „Archivierte Projekte“, von dort holst du es zurück. Löschen verlangt das Kürzel und entfernt Karten, Läufe und Protokolle endgültig; dein Repository bleibt bestehen.
+
 ## Was die Oberfläche noch nicht kann
 
 - Ein lokales Repository ohne Anbieter bekommt keinen Pull Request: Das Ergebnis ist ein Branch, die Karte bleibt in „Review“.

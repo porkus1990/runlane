@@ -2,7 +2,13 @@
 import { permissions, projectFor, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { sqliteProjectData } from '@runlane/db/project-data';
-import { projectCreateSchema, projectLimitsSchema, type Project } from '@runlane/shared';
+import {
+  isFinalStatus,
+  projectCreateSchema,
+  projectLimitsSchema,
+  runStatusSchema,
+  type Project,
+} from '@runlane/shared';
 import { actorOf, assertOwnerChange, type Auth } from '../auth/guard.ts';
 import { cardRef, apiCards, findProject, sortFor } from '../board/common.ts';
 import { localPathWarning } from '../board/repo-path.ts';
@@ -55,6 +61,12 @@ const projects: FastifyPluginAsync = async (app) => {
     columns: repos.columns.listByProject(project.id),
     repos: repos.projectRepos.listByProject(project.id),
   });
+
+  /** Queued, working or waiting for a person: a run that archiving would strand. */
+  const hasOpenRun = (projectId: string) =>
+    repos.runs
+      .listByStatus(runStatusSchema.options.filter((status) => !isFinalStatus(status)))
+      .some((run) => repos.cards.get(run.card_id)?.project_id === projectId);
 
   app.get('/api/projects', async (request) => {
     const archived = toArchived(parse(projectListQuerySchema, request.query).archived);
@@ -154,6 +166,13 @@ const projects: FastifyPluginAsync = async (app) => {
     }
     if (patch.slug && patch.slug !== project.slug && repos.projects.findBySlug(patch.slug)) {
       throw slugTaken();
+    }
+    if (patch.archived && !project.archived && hasOpenRun(project.id)) {
+      throw new AppError(
+        409,
+        'board.project_busy',
+        'In diesem Projekt läuft oder wartet noch ein Lauf. Beende ihn vor dem Archivieren.',
+      );
     }
     if (Object.keys(patch).length === 0) return { project: projectFor(ctx, request.auth, project) };
     const updated = repos.projects.update(project.id, patch as Partial<Project>)!;

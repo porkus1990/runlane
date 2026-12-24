@@ -10,6 +10,7 @@
     "unknown_repo": "Dieses Repository gehört nicht zum Projekt.",
     "repo_in_use": "Das Repository lässt sich nicht wechseln, solange ein Lauf daran arbeitet.",
     "no_done": "Eine Abschlussspalte ohne automatischen Start fehlt.",
+    "project_busy": "In diesem Projekt läuft oder wartet noch ein Lauf. Beende ihn vor dem Archivieren.",
     "slug_taken": "Dieses Kürzel wird schon verwendet.",
     "project_not_archived": "Archiviere das Projekt, bevor du es löschst.",
     "confirm_mismatch": "Zur Bestätigung das Kürzel des Projekts angeben.",

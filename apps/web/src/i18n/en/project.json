@@ -27,6 +27,26 @@
     "not_a_repo": "This folder holds no Git repository.",
     "saveAnyway": "Save anyway"
   },
+  "general": {
+    "title": "General",
+    "name": "Project name",
+    "description": "Description",
+    "rules": "Rules for agents",
+    "save": "Save general settings"
+  },
+  "danger": {
+    "title": "Archive and delete",
+    "archive": "Archive project",
+    "restore": "Restore",
+    "archiveHint": "An archived project starts no runs and is listed on the overview under “Archived projects”. All data stays.",
+    "confirmArchive": "Archive “{{name}}”? You can restore the project at any time.",
+    "delete": "Delete project",
+    "deleteTitle": "Delete “{{name}}” for good",
+    "deleteMessage": "Cards, comments, runs and logs are deleted, including work that only exists in Runlane. Your repository stays. The only way back is a backup.",
+    "deleteConfirm": "Delete for good",
+    "key": "Type the project key “{{key}}” to confirm"
+  },
+  "archived": { "title": "Archived projects ({{total}})", "restoreNamed": "Restore {{name}}" },
   "commands": "Commands",
   "execution": {
     "label": "Execution profile",

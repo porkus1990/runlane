@@ -14,6 +14,7 @@ import { meQuery } from '../lib/auth.ts';
 import { projectsQuery } from '../board/api.ts';
 
 import type { ProjectSummary } from '../board/types.ts';
+import { ArchivedProjects } from '../components/home/ArchivedProjects.tsx';
 import { NewProjectDialog } from '../components/home/NewProjectDialog.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { errorText } from '../lib/api.ts';
@@ -120,6 +121,7 @@ function Home() {
           />
         ))}
       </div>
+      {admin && <ArchivedProjects />}
       {creating && <NewProjectDialog onClose={() => setCreating(false)} />}
     </>
   );

@@ -19,6 +19,8 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `PATCH /api/projects/:id/repos/:repoId` | Besitzer (Sitzung) | Repository ändern |
 | `DELETE /api/projects/:id/repos/:repoId` | Besitzer (Sitzung) | Repository entfernen (204) |
 
+Archivieren (`PATCH` mit `archived: true`) wird mit 409 `board.project_busy` abgelehnt, solange ein Lauf wartet, arbeitet oder auf eine Antwort wartet. Ein archiviertes Projekt startet weder Läufe noch Zeitpläne.
+
 Lokale Ordner: Läuft der eingebaute Runner, prüft `POST`/`PATCH …/repos` bei `provider: local` den Ordner. Die Antwort trägt dann `warning`: `path_missing` oder `not_a_repo`; gespeichert wird trotzdem. Mit `?check=true` wird bei einer Warnung nichts gespeichert, die Antwort ist `200 { "warning": ... }`.
 
 Fehler: `auth.required` (401), `auth.forbidden` (403), `common.not_found` (404), `common.validation` (400, `details` nennt die Felder). Format siehe [README](README.md#fehlerformat).

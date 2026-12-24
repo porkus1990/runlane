@@ -27,6 +27,29 @@
     "not_a_repo": "In diesem Ordner liegt kein Git-Repository.",
     "saveAnyway": "Trotzdem speichern"
   },
+  "general": {
+    "title": "Allgemein",
+    "name": "Projektname",
+    "description": "Beschreibung",
+    "rules": "Regeln für Agenten",
+    "save": "Allgemeines speichern"
+  },
+  "danger": {
+    "title": "Archivieren und Löschen",
+    "archive": "Projekt archivieren",
+    "restore": "Wiederherstellen",
+    "archiveHint": "Ein archiviertes Projekt startet keine Läufe und steht in der Übersicht unter „Archivierte Projekte“. Alle Daten bleiben erhalten.",
+    "confirmArchive": "„{{name}}“ archivieren? Du kannst das Projekt jederzeit wiederherstellen.",
+    "delete": "Projekt löschen",
+    "deleteTitle": "„{{name}}“ endgültig löschen",
+    "deleteMessage": "Gelöscht werden Karten, Kommentare, Läufe und Protokolle, auch Arbeitsstände, die nur in Runlane liegen. Dein Repository bleibt bestehen. Zurück geht es nur über eine Sicherung.",
+    "deleteConfirm": "Endgültig löschen",
+    "key": "Zur Bestätigung das Kürzel „{{key}}“ eintippen"
+  },
+  "archived": {
+    "title": "Archivierte Projekte ({{total}})",
+    "restoreNamed": "{{name}} wiederherstellen"
+  },
   "commands": "Befehle",
   "execution": {
     "label": "Ausführungsprofil",

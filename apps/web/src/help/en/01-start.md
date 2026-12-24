@@ -55,6 +55,10 @@ With the next run with a repository the files are in the folder `.runlane-attach
 
 On the board under "Settings" you link repositories and enter the setup and test command. Both need your sign-in, not an API token: the commands run on the runner with its permissions.
 
+## Managing a project
+
+On the board under "Settings" the owner changes the name, the description and the rules for agents; the project key stays fixed. At the bottom the project can be archived or deleted. An archived project starts no runs and is listed on the overview under "Archived projects", where you can restore it. Deleting asks for the key and removes cards, runs and logs for good; your repository stays.
+
 ## What the interface cannot do yet
 
 - A local repository without a provider gets no pull request: the result is a branch and the card stays in "Review".
