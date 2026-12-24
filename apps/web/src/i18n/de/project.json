@@ -47,7 +47,8 @@
     "key": "Zur Bestätigung das Kürzel „{{key}}“ eintippen"
   },
   "archived": {
-    "title": "Archivierte Projekte ({{total}})",
+    "title": "Archivierte Projekte",
+    "empty": "Keine archivierten Projekte.",
     "restoreNamed": "{{name}} wiederherstellen"
   },
   "commands": "Befehle",

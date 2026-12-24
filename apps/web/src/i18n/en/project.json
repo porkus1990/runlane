@@ -46,7 +46,11 @@
     "deleteConfirm": "Delete for good",
     "key": "Type the project key “{{key}}” to confirm"
   },
-  "archived": { "title": "Archived projects ({{total}})", "restoreNamed": "Restore {{name}}" },
+  "archived": {
+    "title": "Archived projects",
+    "empty": "No archived projects.",
+    "restoreNamed": "Restore {{name}}"
+  },
   "commands": "Commands",
   "execution": {
     "label": "Execution profile",
