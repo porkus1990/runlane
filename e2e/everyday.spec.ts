@@ -123,3 +123,11 @@ test('"reset demo" only shows inside the demo, the demo stays in the account men
   await expect(page).toHaveURL(/\/demo$/);
   await expect(page.getByRole('button', { name: 'Demo zurücksetzen' })).toBeVisible();
 });
+
+test('signed in, /login and /setup lead to the overview', async ({ page }) => {
+  for (const path of ['/login', '/setup']) {
+    await page.goto(path);
+    await expect(page.getByRole('button', { name: 'Globale Suche' })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+  }
+});

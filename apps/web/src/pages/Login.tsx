@@ -13,12 +13,26 @@ import { takeTarget } from '../lib/return-to.ts';
 function Login() {
   const { t } = useTranslation('auth');
   const status = useQuery(statusQuery);
+  // Somebody who is signed in has nothing to do here. Own query: a 401 is the normal case and
+  // must not reset the cache like an expired session does.
+  const session = useQuery({
+    queryKey: ['auth', 'signed-in'],
+    queryFn: () =>
+      api('/auth/me').then(
+        () => true,
+        () => false,
+      ),
+    staleTime: 0,
+    gcTime: 0,
+  });
   const login = useMutation({
     mutationFn: (body: Record<string, unknown>) => api('/auth/login', { method: 'POST', body }),
     onSuccess: () => location.assign(takeTarget()),
   });
 
   if (status.data?.setup_required) return <Navigate to="/setup" hash={location.hash.slice(1)} />;
+
+  if (session.data && !login.isPending && !login.isSuccess) return <Navigate to="/" replace />;
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
