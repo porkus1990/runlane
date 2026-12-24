@@ -20,6 +20,9 @@ Anmeldung, Fehlerformat und `snake_case` wie in [board.md](board.md). `Run` steh
 | `PUT /api/runs/:id/diff` | `{ epoch, diff }`, höchstens 2 MB | 204; nur das Runner-Token, dem der laufende Lauf gehört, mit passender Epoche |
 | `GET /api/runs/:id/attachments/:attachment?epoch=` | | Inhalt eines Anhangs der Karte; nur das Runner-Token, dem der laufende Lauf gehört, mit passender Epoche |
 | `POST /api/runs/:id/input` | `{ text }` | `{ run }`: Antwort auf eine Rückfrage (Status `needs_input`) |
+| `GET /api/runs/:id/messages` | | `{ messages, waiting_for_check }`: Hinweise an den Agenten für die Karte dieses Laufs |
+| `POST /api/runs/:id/messages` | `{ text, mode: 'after' \| 'now' }` | 201 `{ message, run }`, siehe unten |
+| `DELETE /api/runs/:id/messages/:message` | | `{ message }`: wartenden Hinweis zurückziehen |
 | `GET /api/runs/:id/events` | `after?` (-1), `limit?` (500, max. 2000) | `{ events: RunEventRecord[] }` |
 | `GET /api/runs/:id/stream` | `after?` oder Header `Last-Event-ID` | SSE: gespeicherte Ereignisse, dann live |
 | `GET /api/automation` | | `{ paused, daily_budget_usd, spent_today_usd, budget_warning, budget_exhausted, max_parallel, max_runs_per_card_per_day }` |
@@ -80,3 +83,13 @@ Kartenbewegungen und Kommentare kommen wie gewohnt als `card.moved`, `card.comme
 `runService(app.ctx)` aus `apps/server/src/runs/service.ts`: `enqueue`, `get`, `openRun`, `cancel`, `rework`,
 `events`, `subscribe`. Kartenbewegung: `followRun(ctx, cardId, runId, 'done' | 'pr_opened' | …)` aus
 `runs/movement.ts`.
+
+## Hinweise an einen arbeitenden Agenten
+
+Kein Ausführer nimmt während des Laufs verlässlich Eingaben an. Ein Hinweis erreicht den Agenten deshalb immer mit einem Folgelauf, der die Sitzung fortsetzt. Lesen darf jedes Projektmitglied, senden und zurückziehen die Rollen Entwickler und Leitung.
+
+- `after`: Die wartenden Hinweise der Karte starten nach dem erfolgreichen Ende zusammen **einen** Folgelauf, vor automatischer Nacharbeit und Prüfung. Nach Abbruch, Fehler oder Nutzungsgrenze starten sie nichts; sie gehen mit, sobald jemand den Lauf wiederholt, nachbessert oder die Karte neu startet, oder nach dem nächsten erfolgreichen Lauf. Automatische Wiederholungen nehmen sie nicht mit.
+- `now`: Bei einem arbeitenden Lauf (`running`) werden Unterbrechen und Folgelauf in einer Transaktion gespeichert, der Runner erfährt danach davon. Vorher (`queued` bis `preparing`) gibt es nichts zu unterbrechen, der Hinweis wartet. Bei echten Ausführern gilt wie beim Unterbrechen: Die Fortsetzung startet erst, wenn der Besitzer den Vorgang außerhalb geprüft hat (`waiting_for_check`, `POST /api/cards/:id/resolve-external`).
+- Folgeläufe zählen für das Tageslimit der Karte und brauchen freies Tagesbudget. Sonst bleibt der Hinweis mit `reason` (`runs.daily_limit`, `runs.budget_exhausted`, …) stehen, und ein laufender Agent wird nicht unterbrochen.
+- Derselbe Text zweimal an denselben Lauf ist ein Hinweis. Je Karte warten höchstens 20 (`runs.too_many_hints`), je Hinweis höchstens 20000 Zeichen.
+- `reason` eines wartenden Hinweises ist ein Fehlercode oder `hint_run_cancelled`, `hint_run_failed`, `hint_usage_limit`.

@@ -107,6 +107,7 @@ const read = new Set([
   '/api/runs/:id',
   '/api/runs/:id/events',
   '/api/runs/:id/diff',
+  '/api/runs/:id/messages',
   '/api/runs/:id/stream',
   '/api/approvals/:id',
 ]);
@@ -127,6 +128,8 @@ const develop = new Set([
   'POST /api/runs/:id/retry',
   'POST /api/runs/:id/rework',
   'POST /api/runs/:id/input',
+  'POST /api/runs/:id/messages',
+  'DELETE /api/runs/:id/messages/:message',
 ]);
 const manage = new Set([
   'POST /api/projects/:id/columns',

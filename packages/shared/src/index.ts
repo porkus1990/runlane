@@ -20,6 +20,7 @@ export * from './entities/project.ts';
 export * from './entities/project-repo.ts';
 export * from './entities/run.ts';
 export * from './entities/run-event.ts';
+export * from './entities/run-message.ts';
 export * from './entities/runner.ts';
 export * from './entities/secret.ts';
 export * from './entities/session.ts';

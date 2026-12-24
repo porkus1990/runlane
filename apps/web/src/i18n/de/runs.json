@@ -164,7 +164,10 @@
     "runner_offline": "Der Runner ist gerade nicht verbunden.",
     "external_unknown": "Externe Aktion in der Aufgabe prüfen, bevor du den Lauf erneut startest.",
     "criteria_pending": "Ein Vorschlag wird bereits erarbeitet.",
-    "no_backlog": "Es fehlt eine Backlog-Spalte."
+    "no_backlog": "Es fehlt eine Backlog-Spalte.",
+    "budget_exhausted": "Das Tagesbudget ist verbraucht.",
+    "too_many_hints": "Es warten schon zu viele Hinweise. Ziehe zuerst einen zurück.",
+    "hint_used": "Dieser Hinweis ist schon bei einem Lauf."
   },
   "control": {
     "interrupt": "Unterbrechen",
@@ -173,5 +176,24 @@
     "note": "Wie soll der Agent weiterarbeiten?",
     "start": "Fortsetzung starten",
     "summary": "{{messages}} Nachrichten · {{tools}} Werkzeugaufrufe · {{errors}} Werkzeugfehler"
+  },
+  "hints": {
+    "label": "Hinweis an den Agenten",
+    "after": "Danach berücksichtigen",
+    "now": "Jetzt umsteuern",
+    "explain": "„Danach“ startet nach diesem Lauf einen Folgelauf. „Jetzt“ unterbricht und setzt sofort fort; ein begonnener Schritt kann dabei halb fertig bleiben.",
+    "checkFirst": "Bei „Jetzt“ startet die Fortsetzung erst, wenn der Besitzer in der Aufgabe geprüft hat, ob außerhalb schon etwas passiert ist.",
+    "waitingTitle": "Wartende Hinweise",
+    "withdraw": "Zurückziehen",
+    "withdrawNamed": "Hinweis zurückziehen: {{text}}",
+    "nextRun": "Geht an den nächsten Lauf.",
+    "waitingForCheck": "Die Fortsetzung wartet, bis der Besitzer in der Aufgabe geprüft hat, was der unterbrochene Lauf außerhalb getan hat.",
+    "openTask": "Zur Aufgabe",
+    "reason": {
+      "hint_run_cancelled": "Nicht gestartet: Der Lauf wurde abgebrochen.",
+      "hint_run_failed": "Nicht gestartet: Der Lauf ist fehlgeschlagen.",
+      "hint_usage_limit": "Nicht gestartet: Die Nutzungsgrenze des Anbieters ist erreicht.",
+      "other": "Nicht gestartet: {{why}}"
+    }
   }
 }

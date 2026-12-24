@@ -9,6 +9,7 @@ import { RunChanges } from '../components/diff/RunChanges.tsx';
 import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { RunActions } from '../components/run/RunActions.tsx';
+import { RunHints } from '../components/run/RunHints.tsx';
 import { RunFacts, RunResult } from '../components/run/RunDetails.tsx';
 import { StatusBadge } from '../components/run/StatusBadge.tsx';
 import { Timeline } from '../components/run/Timeline.tsx';
@@ -119,6 +120,12 @@ function RunView({ id }: { id: string }) {
       {edit && run.status !== 'needs_input' && (
         <RunActions run={run} onStarted={(next) => void navigate({ to: `/runs/${next.id}` })} />
       )}
+      <RunHints
+        run={run}
+        edit={edit}
+        taskPath={`/tasks/${slug}/${card.ref}`}
+        onStarted={(next) => void navigate({ to: `/runs/${next.id}` })}
+      />
       {admin && terminal?.web && !isFinalStatus(run.status) && (
         <Suspense fallback={<p className="text-muted">{t('common:loading')}</p>}>
           <WebTerminal runId={run.id} />

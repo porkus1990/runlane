@@ -24,6 +24,7 @@ import { appSelection, isGithubApp } from '../git/github-app.ts';
 import { maxRunsPerCard } from './settings.ts';
 import { countedToday } from './daily.ts';
 import { RUN_LOST } from './lost.ts';
+import { hintSection, pendingHints, takesHints } from './messages.ts';
 
 const executionBlocked = (code: 'unknown_profile' | 'vm_unavailable' | 'no_shell_executor') =>
   new AppError(
@@ -140,7 +141,8 @@ export class RunQueue {
       trigger?.executor ??
       project.defaults.executor ??
       fallbackExecutor(this.#ctx, parent, card);
-    const prompt = buildRunPrompt(
+    const hints = takesHints(options) ? pendingHints(ctx, card.id) : [];
+    let prompt = buildRunPrompt(
       this.#ctx,
       card,
       project,
@@ -151,6 +153,7 @@ export class RunQueue {
       answer,
       approval,
     );
+    if (hints.length && !options.hints) prompt += '\n\n' + ctx.redactor.redact(hintSection(hints));
     if (executionProfile === 'no_shell' && !RESTRICTABLE.includes(executor)) {
       throw executionBlocked('no_shell_executor');
     }
@@ -254,6 +257,12 @@ export class RunQueue {
             ...(selection.independent_review ? { independent_review: true } : {}),
           },
         });
+        for (const hint of hints)
+          repos.runMessages.update(hint.id, {
+            state: 'used',
+            used_run_id: created.id,
+            reason: null,
+          });
         if (knowledge.length)
           repos.runKnowledge.create({ run_id: created.id, refs: knowledgeFrom(knowledge) });
         if (assignment && dispatch) {
@@ -302,6 +311,9 @@ export class RunQueue {
       { behavior: 'immediate' },
     );
     if (replayed) return run;
+    // As comments they stay part of the task for every later run of the card.
+    for (const hint of hints)
+      addComment(ctx, card.id, { body: hint.body, kind: 'comment' }, hint.author);
     this.#journal.publish(run);
     // Not inside a surrounding transaction: a runner could claim what is not committed yet.
     ctx.events.defer(() => runnerHub(ctx).wake());

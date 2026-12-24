@@ -18,6 +18,7 @@ import { formatCost } from '../../runs/format.ts';
 import { Button } from '../Button.tsx';
 import { costBlocksStart } from '../run/CostPreview.tsx';
 import { RunActions } from '../run/RunActions.tsx';
+import { RunHints } from '../run/RunHints.tsx';
 import { StatusBadge } from '../run/StatusBadge.tsx';
 import { formatTime } from './actor.ts';
 import { resolvePermissions } from '../../lib/permissions.ts';
@@ -175,6 +176,9 @@ export function CardRuns({
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
       )}
       {!readOnly && latest && <RunActions key={latest.id} run={latest} answer={false} />}
+      {latest && (
+        <RunHints key={`hints-${latest.id}`} run={latest} edit={!readOnly && !card.archived} />
+      )}
     </section>
   );
 }

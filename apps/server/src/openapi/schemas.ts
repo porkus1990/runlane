@@ -28,6 +28,8 @@ import {
   publicConnectionSchema,
   publicUserSchema,
   runEventSchema,
+  runMessageInputSchema,
+  runMessageSchema,
   runSchema,
   runnerSchema,
   setupSchema,
@@ -192,6 +194,19 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
   'GET /api/runs/:id/events': {
     summary: 'Events of a run',
     response: list('events', runEventSchema),
+  },
+  'GET /api/runs/:id/messages': {
+    summary: 'Hints to the agent of the card of this run, oldest first',
+    response: ok(z.object({ messages: z.array(runMessageSchema), waiting_for_check: z.boolean() })),
+  },
+  'POST /api/runs/:id/messages': {
+    summary:
+      'Give the agent a hint: `after` with a follow-up once the run finished, `now` by stopping and continuing',
+    body: runMessageInputSchema,
+  },
+  'DELETE /api/runs/:id/messages/:message': {
+    summary: 'Withdraw a hint that has not started anything yet',
+    response: one('message', runMessageSchema),
   },
   'GET /api/approvals/:id': { summary: 'One approval', response: one('approval', approvalSchema) },
   'POST /api/approvals/:id/decision': {

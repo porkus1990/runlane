@@ -183,6 +183,7 @@ describe('migrations', () => {
         'projects',
         'run_events',
         'run_knowledge',
+        'run_messages',
         'runner_pairings',
         'runners',
         'runs',

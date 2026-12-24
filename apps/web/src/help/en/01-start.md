@@ -25,6 +25,13 @@ The history search covers stored messages and result reports. A click opens the 
 
 **Interrupt** stops a running process and moves the card to "Waiting for you" if that column exists. "Continue with instructions" starts another run. Whether the earlier session can be reused depends on the stored session and the runner. Actions already carried out remain.
 
+Below a working run is the field **Hint for the agent**. Developers, project leads and the owner can use it to steer:
+
+- **Use afterwards:** the agent finishes its work. Then one follow-up run starts with all waiting hints in order, before any automatic rework or review.
+- **Redirect now:** the run is interrupted and continued with the hint at once. A step that has begun may be left half done; the agent is told so. With real agents the continuation starts only after the owner has checked in the task whether something already happened outside.
+
+Waiting hints are listed below the field and can be withdrawn. If the run is cancelled, fails or hits the usage limit, they start nothing; they go along when you continue. Follow-up runs count towards the daily limit and the budget. If that does not suffice, the hint stays with the reason.
+
 ## Planning tasks
 
 "Split into subtasks" takes the open checklist items from the description and the acceptance criteria. Without a list, Runlane suggests three steps. Edit the lines before creating them. If you wish, each new card waits for the previous one. The original card remains.

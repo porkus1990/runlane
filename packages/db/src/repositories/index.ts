@@ -27,6 +27,7 @@ import {
 } from './planning.ts';
 import { retentionRepository } from './retention.ts';
 import { runEventRepository } from './run-events.ts';
+import { runMessageRepository } from './run-messages.ts';
 import { runnerPairingRepository } from './runner-pairings.ts';
 import { runnerRepository } from './runners.ts';
 import { runRepository } from './runs.ts';
@@ -71,6 +72,7 @@ export function createRepositories(db: Db) {
     runKnowledge: runKnowledgeRepository(db),
     retention: retentionRepository(db),
     runEvents: runEventRepository(db),
+    runMessages: runMessageRepository(db),
     runnerPairings: runnerPairingRepository(db),
     runners: runnerRepository(db),
     runs: runRepository(db),

@@ -97,6 +97,7 @@ export async function deleteProject(
       }
     };
     // The big tables first and in parts; the rest follows by cascade from the project row.
+    byChunk(runIds, (m) => `DELETE FROM run_messages WHERE run_id IN (${m})`, 'run_messages');
     byChunk(runIds, (m) => `DELETE FROM run_events WHERE run_id IN (${m})`, 'run_events');
     byChunk(cardIds, (m) => `DELETE FROM card_events WHERE card_id IN (${m})`, 'card_events');
     byChunk(cardIds, (m) => `DELETE FROM card_comments WHERE card_id IN (${m})`, 'card_comments');

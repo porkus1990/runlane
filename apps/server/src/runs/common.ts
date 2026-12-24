@@ -65,6 +65,8 @@ export interface EnqueueOptions {
   automaticRetry?: boolean;
   /** Automatic rework after red tests or CI (P4-4); limited by `repair_rounds`. */
   repair?: RepairSource;
+  /** `feedback` already holds the waiting hints of the card (`messages.ts`). */
+  hints?: boolean;
   /** Rework a person asked for: does not count against the daily limit. */
   byPerson?: boolean;
   /** Earliest start (ISO) of an automatic retry after a transient failure (HL-7). */

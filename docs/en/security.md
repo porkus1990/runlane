@@ -10,7 +10,7 @@ The local diagnostic report can be reviewed before download. Share only informat
 
 If the hosting repository offers GitHub private vulnerability reporting under Security, use it. If that option is unavailable, ask the operator for a confidential contact route before sharing technical details. No public private contact address is provided.
 
-Only the owner can manage connections and automation limits, interrupt runs and merge pull requests. Project leads and reviewers can decide approvals and comment on pull requests in assigned projects. Developers and leads can cancel runs there. See [deployment boundaries](enterprise.md).
+Only the owner can manage connections and automation limits, interrupt runs and merge pull requests. Project leads and reviewers can decide approvals and comment on pull requests in assigned projects. Developers and leads can cancel runs there and redirect a working run with a hint, which interrupts it and continues with that hint. See [deployment boundaries](enterprise.md).
 
 Outgoing calls to addresses supplied by users or browsers (push services, ntfy, Git servers) resolve the name once, check every answer and connect only to the checked IP; for https the name still decides certificate and SNI. Push services must be public, Git and ntfy servers may be internal (D-200). Redirects are never followed unchecked and responses are limited in size and time.
 

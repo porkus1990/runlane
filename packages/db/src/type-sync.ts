@@ -27,6 +27,7 @@ export type TypeSync = [
   Check<Same<typeof t.attachments.$inferSelect, s.Attachment>>,
   Check<Same<typeof t.runs.$inferSelect, s.Run>>,
   Check<Same<typeof t.runEvents.$inferSelect, s.RunEventRecord>>,
+  Check<Same<typeof t.runMessages.$inferSelect, s.RunMessage>>,
   Check<Same<typeof t.approvals.$inferSelect, s.Approval>>,
   Check<Same<typeof t.jobs.$inferSelect, s.Job>>,
   Check<Same<typeof t.runners.$inferSelect, s.Runner>>,

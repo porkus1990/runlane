@@ -210,12 +210,31 @@ export class RunService implements Dispatcher {
     const run = getRun(this.#ctx, runId);
     if (run.status !== 'running')
       throw new AppError(409, 'runs.not_active', 'Der Lauf ist nicht aktiv.');
-    trackRunnerStop(this.#ctx, run);
-    this.#journal.store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
-    const stopped = this.#ending.end(run, 'cancelled', 'interrupted', false);
+    const stopped = this.#interrupted(run, actor);
     runnerHub(this.#ctx).cancel(run.id);
     followRun(this.#ctx, run.card_id, run.id, 'waiting');
     return stopped;
+  }
+
+  /**
+   * The interrupt of "Jetzt umsteuern" (`messages.ts`), inside its transaction: the card stays
+   * where it is and the runner only learns about it once the follow-up is committed.
+   */
+  stopForHint(runId: string, actor: Actor): Run {
+    const stopped = this.#interrupted(getRun(this.#ctx, runId), actor);
+    this.#ctx.events.defer(() => runnerHub(this.#ctx).cancel(runId));
+    return stopped;
+  }
+
+  /** Tells listeners that something about this run changed. */
+  changed(runId: string): void {
+    this.#journal.publish(getRun(this.#ctx, runId));
+  }
+
+  #interrupted(run: Run, actor: Actor): Run {
+    trackRunnerStop(this.#ctx, run);
+    this.#journal.store(run, { type: 'status', payload: { status: 'cancelled', reason: actor } });
+    return this.#ending.end(run, 'cancelled', 'interrupted', false);
   }
 
   cancel(runId: string, actor: Actor): Run {

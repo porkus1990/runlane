@@ -97,6 +97,10 @@ export function exportMember(ctx: AppContext, id: string): Record<string, unknow
       'SELECT id, card_id, type, created_at FROM card_events WHERE actor = ? ORDER BY created_at',
       actor,
     ),
+    run_hints: rows(
+      'SELECT id, run_id, body, mode, state, created_at FROM run_messages WHERE author = ? ORDER BY created_at, rowid',
+      actor,
+    ),
     approvals_decided: rows(
       'SELECT id, run_id, card_id, decided_at FROM approvals WHERE decided_by = ? ORDER BY decided_at',
       actor,
@@ -177,6 +181,7 @@ export async function removeMember(
       db.prepare('UPDATE audit_log SET target = ? WHERE target = ?').run(DELETED_USER, id);
       db.prepare('UPDATE card_events SET actor = ? WHERE actor = ?').run(DELETED_USER, actor);
       db.prepare('UPDATE card_comments SET author = ? WHERE author = ?').run(DELETED_USER, actor);
+      db.prepare('UPDATE run_messages SET author = ? WHERE author = ?').run(DELETED_USER, actor);
       db.prepare('UPDATE cards SET assignee = ? WHERE assignee = ?').run(DELETED_USER, actor);
       db.prepare('UPDATE approvals SET decided_by = ? WHERE decided_by = ?').run(
         DELETED_USER,

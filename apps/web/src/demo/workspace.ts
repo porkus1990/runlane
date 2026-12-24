@@ -304,6 +304,9 @@ export function createPracticeWorkspace(now = Date.now()) {
             ],
           };
       }
+      // The practice run takes no hints; it has none to show either.
+      if (group === 'runs' && resource === 'messages')
+        return { messages: [], waiting_for_check: false };
       if (group === 'runs' && resource === 'task') {
         const run = runs.find((row) => row.id === id);
         const slug = projects.find((row) => row.id === run?.card.project_id)?.slug;

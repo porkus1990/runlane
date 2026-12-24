@@ -19,6 +19,7 @@ export * from './project-repos.ts';
 export * from './projects.ts';
 export * from './runner-pairings.ts';
 export * from './run-events.ts';
+export * from './run-messages.ts';
 export * from './runners.ts';
 export * from './runs.ts';
 export * from './secrets.ts';

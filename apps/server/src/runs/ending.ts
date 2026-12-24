@@ -1,10 +1,16 @@
 import type { AppContext } from '../context.ts';
-import { getRun } from './state.ts';
 import type { RunService } from './service.ts';
 import { RESTRICTABLE, CONFIRMED_KINDS, NOT_COMPLETED } from './common.ts';
 import { closeCost } from './run-costs.ts';
 import type { RunJournal } from './journal.ts';
-import { canTransition, isFinalStatus, type Card, type Run, type RunStatus } from '@runlane/shared';
+import {
+  canTransition,
+  isFinalStatus,
+  type ApprovalLevel,
+  type Card,
+  type Run,
+  type RunStatus,
+} from '@runlane/shared';
 import { approvalsOfChain } from '../approvals/store.ts';
 import { addComment, createCard } from '../board/cards.ts';
 import { cardRef } from '../board/common.ts';
@@ -17,6 +23,9 @@ import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts'
 import { checkCriteria, deliverSuggestion } from './criteria.ts';
 import { deliverReview, REVIEW_OF, reviewRequest } from './review.ts';
 import { markRed, repairTests, testStop } from './repair.ts';
+import { dispatchHints, holdHints, pendingHints } from './messages.ts';
+import { atomically } from './transitions.ts';
+import { getRun, levelOf } from './state.ts';
 
 /** Plain words for configuration errors of a runner; other reasons are shown as they are. */
 const CONFIG_TEXT: Record<string, string> = {
@@ -79,6 +88,13 @@ export class RunEnding {
 
   /** Moves a run into a final state and drops its job. */
   end(run: Run, status: RunStatus, exit_reason: string | null, move = true): Run {
+    // With waiting hints the end and their follow-up are one step, also across a crash.
+    if (move && pendingHints(this.#ctx, run.card_id).length)
+      return atomically(this.#ctx, () => this.#end(run, status, exit_reason, move));
+    return this.#end(run, status, exit_reason, move);
+  }
+
+  #end(run: Run, status: RunStatus, exit_reason: string | null, move: boolean): Run {
     closeCost(this.#ctx, run.id);
     let from = run.status;
     // E.g. `finished: succeeded` while the last report was a question.
@@ -89,6 +105,8 @@ export class RunEnding {
       if (!canTransition(from, status)) status = 'failed';
     }
     const now = new Date().toISOString();
+    // Read before the job, and with it a column's level, is dropped.
+    const level = levelOf(this.#ctx, run);
     const updated = this.#ctx.repos.runs.update(run.id, {
       status,
       exit_reason,
@@ -100,8 +118,9 @@ export class RunEnding {
       if (approval.run_id !== run.id) continue;
       this.#ctx.repos.approvals.update(approval.id, { status: 'expired' });
     }
+    holdHints(this.#ctx, updated);
     this.#journal.publish(updated);
-    if (move) this.report(updated);
+    if (move) this.report(updated, level);
     // The hub frees the runner's slot after this call returns.
     setImmediate(() => runnerHub(this.#ctx).wake());
     this.#ctx.events.defer(() => this.#service.onRunEnded(updated));
@@ -114,7 +133,7 @@ export class RunEnding {
   }
 
   /** Comment and card movement for the end of a run (PLAN 7.2). */
-  report(run: Run): void {
+  report(run: Run, level?: ApprovalLevel): void {
     const card = this.#ctx.repos.cards.get(run.card_id)!;
     const actor = runActor(run.id);
     if (run.status === 'succeeded') {
@@ -122,6 +141,8 @@ export class RunEnding {
         addComment(this.#ctx, card.id, { body: run.result.summary, kind: 'summary' }, actor);
       }
       finishProject(this.#ctx, card);
+      // Hints of the team go first: before an automatic rework, review or check.
+      if (dispatchHints(this.#ctx, this.#service, run, level)) return;
       const red = run.result?.tests?.passed === false;
       // A rework that follows right away: the card stays where it is.
       if (red && repairTests(this.#ctx, this.#service, card, run)) return;
@@ -176,6 +197,7 @@ export class RunEnding {
         { body: `Lauf ${run.attempt}: Aufgabe nicht erledigt.\n\n${missing}`, kind: 'comment' },
         'system',
       );
+      if (dispatchHints(this.#ctx, this.#service, run, level)) return;
       // A refused plan is no failure (PLAN 6.6); without a column for failures the owner is asked.
       const waits = this.#planRefused(run.id) || !hasColumnFor(this.#ctx, card.id, 'failed');
       followRun(this.#ctx, card.id, run.id, waits ? 'waiting' : 'failed');
