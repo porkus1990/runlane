@@ -7,8 +7,8 @@ export const WINDOW_THRESHOLD = 100;
 export const WINDOW_STEP = 50;
 
 /** How many cards of `total` are rendered when `requested` were asked for (initially the step). */
-export function shownCount(total: number, requested: number): number {
-  if (total <= WINDOW_THRESHOLD) return total;
+export function shownCount(total: number, requested: number, threshold = WINDOW_THRESHOLD): number {
+  if (total <= threshold) return total;
   return Math.min(total, Math.max(WINDOW_STEP, requested));
 }
 
@@ -29,7 +29,7 @@ export function windowCards<T extends { id: string }>(
 }
 
 /** Cards still hidden, and how many the next click reveals. */
-export function remaining(total: number, requested: number) {
-  const hidden = total - shownCount(total, requested);
+export function remaining(total: number, requested: number, threshold = WINDOW_THRESHOLD) {
+  const hidden = total - shownCount(total, requested, threshold);
   return { hidden, next: Math.min(WINDOW_STEP, hidden) };
 }

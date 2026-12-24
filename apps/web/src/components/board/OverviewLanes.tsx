@@ -20,10 +20,13 @@ const COLORS = { open: 'gray', running: 'blue', attention: 'amber', done: 'green
 export function OverviewLane({
   name,
   count,
+  titled = true,
   children,
 }: {
   name: Lane;
   count: number;
+  /** Without the heading where the tabs above already name the lane. */
+  titled?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation('workspace');
@@ -35,10 +38,12 @@ export function OverviewLane({
       aria-label={t(name)}
       data-lane={name}
     >
-      <h3>
-        <Badge text={t(name)} color={COLORS[name]} />
-        <em>{count}</em>
-      </h3>
+      {titled && (
+        <h3>
+          <Badge text={t(name)} color={COLORS[name]} />
+          <em>{count}</em>
+        </h3>
+      )}
       {children}
     </section>
   );

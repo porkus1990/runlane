@@ -57,3 +57,37 @@ test('a column of 120 cards shows a window, loads more and accepts a drop', asyn
   await expect(target.getByRole('listitem')).toHaveCount(121);
   await expect(target.getByRole('button', { name: /anzeigen/ })).toHaveCount(0);
 });
+
+test('all projects with 620 cards: a lane shows 50, on a phone only one lane', async ({ page }) => {
+  test.setTimeout(120_000);
+  const project = await page.request.post('/api/projects', {
+    data: { slug: 'many-cards', name: 'Many Cards' },
+  });
+  expect(project.ok()).toBe(true);
+  const { columns } = await project.json();
+  for (let i = 1; i <= 620; i += 1) {
+    const response = await page.request.post('/api/projects/many-cards/cards', {
+      // The first columns and the last one: open and done.
+      data: { title: `Menge ${i}`, column_id: columns[i % 2 ? 0 : columns.length - 1].id },
+    });
+    expect(response.ok()).toBe(true);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/board?only=many-cards&lane=open');
+  await expect(page.locator('.ticket')).toHaveCount(50);
+  await expect(page.locator('[data-lane]')).toHaveCount(1);
+  const height = () => page.evaluate(() => document.documentElement.scrollHeight);
+  expect(await height()).toBeLessThan(10_000);
+  await page.getByRole('button', { name: /Weitere 50 anzeigen \(260 übrig\)/ }).click();
+  await expect(page.locator('.ticket')).toHaveCount(100);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  const lanes = page.locator('[data-lane]');
+  await expect(lanes).toHaveCount(4);
+  await expect(page.locator('[data-lane=open] .ticket')).toHaveCount(50);
+  await expect(page.locator('[data-lane=done] .ticket')).toHaveCount(50);
+  const tops = await lanes.evaluateAll((all) => all.map((l) => l.getBoundingClientRect().top));
+  expect(new Set(tops).size).toBe(1);
+});

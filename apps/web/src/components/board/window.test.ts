@@ -30,3 +30,9 @@ test('a dragged card behind the window stays rendered', () => {
   expect(windowCards(list, 50, 'c10')).toHaveLength(50);
   expect(windowCards(list, 50, 'unknown')).toHaveLength(50);
 });
+
+test('a lower threshold windows from there on', () => {
+  expect(shownCount(50, WINDOW_STEP, WINDOW_STEP)).toBe(50);
+  expect(shownCount(80, WINDOW_STEP, WINDOW_STEP)).toBe(50);
+  expect(remaining(80, WINDOW_STEP, WINDOW_STEP)).toEqual({ hidden: 30, next: 30 });
+});

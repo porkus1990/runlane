@@ -1,4 +1,11 @@
-import { DndContext, MouseSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
+import {
+  DndContext,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  useSensor,
+  useSensors,
+} from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch, useLocation, useRouter } from '@tanstack/react-router';
@@ -8,7 +15,9 @@ import { useNotice } from '../app/notice.ts';
 import { boardQuery, projectsQuery } from '../board/api.ts';
 import { LANE_ROLES, lanes, targetColumn, type Lane } from '../board/lanes.ts';
 import { workspaceQuery, lane, type WorkCard } from '../board/workspace.ts';
+import { droppedLane, LaneTabs, usePhone } from '../components/board/LaneTabs.tsx';
 import { OverviewLane, OverviewTicket } from '../components/board/OverviewLanes.tsx';
+import { remaining, shownCount, WINDOW_STEP } from '../components/board/window.ts';
 import { useConfirm } from '../components/Confirmation.tsx';
 import { Glyph } from '../components/Glyph.tsx';
 import { NewTask } from '../components/home/NewTask.tsx';
@@ -39,17 +48,22 @@ export default function Workspace() {
   const byId = new Map(projects.data?.map((p) => [p.id, p]));
   const filtered = projects.data?.find((p) => p.slug === selection);
   const q = needle.trim().toLowerCase();
-  const cards = items.data?.cards.filter(
-    (c) =>
-      byId.has(c.project_id) &&
-      (!filtered || c.project_id === filtered.id) &&
-      (!q || (c.ref + ' ' + c.title).toLowerCase().includes(q)),
+  const inProject = items.data?.cards.filter(
+    (c) => byId.has(c.project_id) && (!filtered || c.project_id === filtered.id),
   );
+  const cards = inProject?.filter((c) => !q || (c.ref + ' ' + c.title).toLowerCase().includes(q));
+  // A phone shows one lane; the text filter must not switch it while somebody types.
+  const phone = usePhone();
+  const tab =
+    lanes.find((name) => name === search['lane']) ??
+    (inProject?.some((c) => lane(c) === 'attention') ? 'attention' : 'open');
+  const [requested, setRequested] = useState<Partial<Record<Lane, number>>>({});
   const editable = owner
     ? (projects.data ?? [])
     : (projects.data ?? []).filter((p) => p.permissions?.edit === true);
-  const params = (next: { ticketProject?: string; ticket?: string; only?: string }) => ({
-    ...(filtered && !isPractice && { only: filtered.slug }),
+  const params = (next: { ticketProject?: string; ticket?: string; lane?: Lane }) => ({
+    ...(filtered && (isPractice ? { project: filtered.slug } : { only: filtered.slug })),
+    ...(phone && { lane: tab }),
     ...next,
   });
   const open = (ref: string) => {
@@ -102,7 +116,7 @@ export default function Workspace() {
   );
   const drop = ({ active, over }: DragEndEvent) => {
     const card = cards?.find((c) => c.id === active.id);
-    const to = over?.id as Lane | undefined;
+    const to = over ? droppedLane(over.id) : undefined;
     if (card && to && LANE_ROLES[to] && lane(card) !== to) move.mutate({ card, to });
   };
 
@@ -127,7 +141,10 @@ export default function Workspace() {
             void navigate({
               to: '/board',
               replace: true,
-              search: next ? (isPractice ? { project: next } : { only: next }) : {},
+              search: {
+                ...(next && (isPractice ? { project: next } : { only: next })),
+                ...(typeof search['lane'] === 'string' && { lane: search['lane'] }),
+              },
             });
           }}
         >
@@ -162,13 +179,40 @@ export default function Workspace() {
           <p>{t('common:loading')}</p>
         )
       ) : (
-        <DndContext sensors={sensors} onDragEnd={drop}>
+        <DndContext
+          sensors={sensors}
+          onDragEnd={drop}
+          // A ticket is wider than a tab, so on a phone the finger decides.
+          {...(phone && { collisionDetection: pointerWithin })}
+        >
+          {phone && (
+            <LaneTabs
+              active={tab}
+              counts={{
+                open: cards.filter((c) => lane(c) === 'open').length,
+                running: cards.filter((c) => lane(c) === 'running').length,
+                attention: cards.filter((c) => lane(c) === 'attention').length,
+                done: cards.filter((c) => lane(c) === 'done').length,
+              }}
+              onSelect={(next) =>
+                void navigate({
+                  to: '/board',
+                  replace: true,
+                  resetScroll: false,
+                  search: params({ lane: next }),
+                })
+              }
+            />
+          )}
           <div className="lanes">
-            {lanes.map((name) => {
+            {(phone ? [tab] : lanes).map((name) => {
               const matches = cards.filter((c) => lane(c) === name);
+              const wanted = requested[name] ?? WINDOW_STEP;
+              const shown = shownCount(matches.length, wanted, WINDOW_STEP);
+              const rest = remaining(matches.length, wanted, WINDOW_STEP);
               return (
-                <OverviewLane key={name} name={name} count={matches.length}>
-                  {matches.map((card) => (
+                <OverviewLane key={name} name={name} count={matches.length} titled={!phone}>
+                  {matches.slice(0, shown).map((card) => (
                     <OverviewTicket
                       key={card.id}
                       card={card}
@@ -182,6 +226,20 @@ export default function Workspace() {
                       onOpen={open}
                     />
                   ))}
+                  {rest.hidden > 0 && (
+                    <button
+                      type="button"
+                      className="btn add"
+                      onClick={() => setRequested({ ...requested, [name]: shown + WINDOW_STEP })}
+                    >
+                      {t('board:column.more', { count: rest.next, hidden: rest.hidden })}
+                    </button>
+                  )}
+                  {matches.length > WINDOW_STEP && (
+                    <p role="status" className="px-2 text-xs text-muted">
+                      {t('board:column.shown', { shown, total: matches.length })}
+                    </p>
+                  )}
                   {name === 'open' && editable.length > 0 && (
                     <button className="btn add" onClick={() => setAdding(true)}>
                       <Glyph name="Plus" size={16} />

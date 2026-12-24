@@ -1,6 +1,7 @@
-/** AP 1.2: the board on a phone (touch, swipeable columns, full-page task editor). */
+/** AP 1.2: the board on a phone (touch, swipeable columns, full-page task editor, all projects). */
 import { devices, expect, test, type Page } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
+import { createRepo } from './support/repo.ts';
 
 const { defaultBrowserType: _chromium, ...phone } = devices['Pixel 7'];
 test.use({ ...phone, storageState: signedIn });
@@ -96,4 +97,67 @@ test('navigate the board, search and add in the visible column', async ({ page }
   await page.getByRole('searchbox').fill('Erste');
   await expect(column(page, 'Erledigt').getByRole('listitem')).toHaveCount(1);
   await expectNoPageOverflow(page);
+});
+
+test('all projects: one lane at a time, kept in the address, a ticket dropped on a tab', async ({
+  page,
+}) => {
+  await page.goto('/board?only=handy');
+  const tabs = page.getByRole('group', { name: 'Board' });
+  const tab = (name: string) => tabs.getByRole('button', { name: new RegExp('^' + name) });
+  // Nothing needs the owner here: the open cards come first.
+  await expect(tab('Offen')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tab('Erledigt')).toContainText('1');
+  await expect(page.locator('[data-lane]')).toHaveCount(1);
+  await expectNoPageOverflow(page);
+
+  await tab('Erledigt').tap();
+  await expect(page).toHaveURL(/lane=done/);
+  await expect(page.locator('[data-lane=done] .ticket')).toHaveText([/Erste Karte/]);
+  await page.reload();
+  await expect(tab('Erledigt')).toHaveAttribute('aria-pressed', 'true');
+
+  // Closing a ticket returns to the same lane.
+  await page.locator('.ticket', { hasText: 'Erste Karte' }).tap();
+  await page.locator('dialog.tk-drawer .tk-close').tap();
+  await expect(tab('Erledigt')).toHaveAttribute('aria-pressed', 'true');
+
+  await tab('Offen').tap();
+  const from = (await page.locator('.ticket', { hasText: 'Zweite Karte' }).boundingBox())!;
+  const to = (await tab('Erledigt').boundingBox())!;
+  await touchDrag(
+    page,
+    { x: from.x + 60, y: from.y + from.height / 2 },
+    { x: to.x + to.width / 2, y: to.y + to.height / 2 },
+  );
+  await expect(tab('Erledigt')).toContainText('2');
+});
+
+test('all projects: what needs you is the lane to start with', async ({ page }) => {
+  const post = async (path: string, data: object) => {
+    const response = await page.request.post('/api' + path, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const { columns } = await post('/projects', { slug: 'handy-frage', name: 'Handyfrage' });
+  await post('/projects/handy-frage/repos', {
+    provider: 'local',
+    name: 'handy-frage',
+    local_path: createRepo('handy-frage'),
+  });
+  const script = { steps: [{ ask: 'Weiter so?' }] };
+  await post('/projects/handy-frage/cards', {
+    column_id: columns[0].id,
+    title: 'Fragt nach',
+    body: `Text\n\n\`\`\`runlane-fake\n${JSON.stringify(script)}\n\`\`\``,
+    agent_config: { executor: 'fake' },
+  });
+  const board = await (await page.request.get('/api/projects/handy-frage/board')).json();
+  const { run } = await post(`/cards/${board.cards[0].ref}/runs`, {});
+
+  await page.goto('/board?only=handy-frage');
+  const attention = page.getByRole('button', { name: /^Braucht dich/ });
+  await expect(attention).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-lane=attention] .ticket')).toHaveText([/Fragt nach/]);
+  await post(`/runs/${run.id}/cancel`, {});
 });
