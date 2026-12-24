@@ -1,5 +1,6 @@
 /** Notices typed text in a form that was neither sent nor stored, before a panel drops it. */
 import { useEffect, useState, type RefObject } from 'react';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 
 type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 
@@ -40,4 +41,22 @@ export function useUnsavedInput(root: RefObject<HTMLElement | null>): () => bool
   }, [root, state]);
   return () =>
     [...state].some(([control, initial]) => control.isConnected && valueOf(control) !== initial);
+}
+
+/** Is a change still on its way: held back without network, or tried again after a failure? */
+export const hasUnsentChanges = (client: QueryClient) =>
+  client
+    .getMutationCache()
+    .getAll()
+    .some(
+      ({ state }) =>
+        state.status === 'pending' &&
+        (state.isPaused || state.failureCount > 0 || !onlineManager.isOnline()),
+    );
+
+/** Closing or reloading the tab would lose such a change, so the browser asks first. */
+export function warnBeforeLosingChanges(client: QueryClient): void {
+  window.addEventListener('beforeunload', (event) => {
+    if (hasUnsentChanges(client)) event.preventDefault();
+  });
 }

@@ -5,6 +5,7 @@ import { boardQuery, cardQuery, projectsQuery } from '../../board/api.ts';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { Glyph, ProjectGlyph, KIND_ICONS } from '../Glyph.tsx';
 import { Recovery } from '../Recovery.tsx';
+import { ConnectionBanner } from '../ConnectionBanner.tsx';
 import { StaleBanner } from '../StaleBanner.tsx';
 import { useConfirm } from '../Confirmation.tsx';
 import { useUnsavedInput } from '../../lib/unsaved.ts';
@@ -148,6 +149,7 @@ export default function TaskDrawer({ slug, cardRef, order, onOpen, onClose }: Pr
           {icon('X', t('common:close'), close, 'tk-close')}
         </div>
       </header>
+      <ConnectionBanner offlineOnly />
       {error && board.data && detail.data && (
         <StaleBanner
           error={error}

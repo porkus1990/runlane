@@ -11,6 +11,7 @@ import type {
 import { api, ApiRequestError } from '../lib/api.ts';
 import { fetchPagedList } from '../lib/paged.ts';
 import { applyMove, type MoveTarget } from './move.ts';
+import { sendComment } from './send-comment.ts';
 import type { ApiCard, BoardCard, BoardData, CardDetail, ProjectSummary } from './types.ts';
 
 export const projectsQuery = queryOptions({
@@ -152,7 +153,11 @@ export function useCreateCard(slug: string) {
 export function useAddComment(ref: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: CommentCreate) => api(`/cards/${ref}/comments`, { method: 'POST', body }),
+    mutationKey: ['comment', ref],
+    // Short: the field is locked meanwhile. Without network the retries wait for it anyway.
+    retry: (count, error) => count < 2 && error instanceof ApiRequestError && error.status === 0,
+    retryDelay: (attempt) => 500 * (attempt + 1),
+    mutationFn: (body: CommentCreate) => sendComment(client, ref, body),
     onSuccess: () => refresh(client),
   });
 }

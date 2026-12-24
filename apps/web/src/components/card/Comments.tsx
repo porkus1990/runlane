@@ -1,16 +1,18 @@
 import { useQuestion } from './useQuestion.ts';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { QuestionChoices } from '@runlane/shared';
 import { useNotice } from '../../app/notice.ts';
 import { isPractice } from '../../lib/practice.ts';
 import { useStoredText } from '../../lib/stored-text.ts';
 import { useTranslation } from 'react-i18next';
 import { useAddComment } from '../../board/api.ts';
+import { forgetAttempt } from '../../board/send-comment.ts';
+import { onDraftReset, resetDraft } from '../../lib/draft-store.ts';
 import type { CardDetail } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { useRunAction } from '../../runs/api.ts';
 import { Glyph, initials } from '../Glyph.tsx';
-import { useQuery } from '@tanstack/react-query';
+import { useMutationState, useQuery } from '@tanstack/react-query';
 import { meQuery } from '../../lib/auth.ts';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 import { actorName, formatTime } from './actor.ts';
@@ -52,7 +54,24 @@ export function CommentForm({
   const { waiting, question } = useQuestion(detail);
   // Only a waiting run takes an answer; everything else is a plain comment.
   const answering = !commentOnly && !!waiting;
-  const [body, change] = useStoredText(detail.card.id + ':comment');
+  const draftKey = detail.card.id + ':comment';
+  const [body, change] = useStoredText(draftKey);
+  // A panel that was closed and opened again learns here that its text arrived.
+  useEffect(() => onDraftReset(draftKey, change));
+  // Also what such an earlier panel sent is still on its way; `true` means: waits for the network.
+  const unsent = useMutationState({
+    filters: {
+      status: 'pending',
+      predicate: (mutation) => {
+        const key = mutation.options.mutationKey;
+        if (key) return key[0] === 'comment' && key[1] === detail.card.ref;
+        const sent = mutation.state.variables as { type?: string; id?: string } | undefined;
+        return sent?.type === 'input' && sent.id === waiting?.id;
+      },
+    },
+    select: (mutation) => mutation.state.isPaused,
+  });
+  const busy = add.isPending || action.isPending || unsent.length > 0;
   const optionEvent =
     question &&
     detail.events.findLast(
@@ -67,7 +86,7 @@ export function CommentForm({
   const notify = useNotice();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!body.trim() || add.isPending || action.isPending) return;
+    if (!body.trim() || busy) return;
     // The run stores the answer on the card itself.
     const sent =
       !commentOnly && waiting
@@ -83,7 +102,7 @@ export function CommentForm({
     const answered = !commentOnly && !!waiting;
     sent.then(
       () => {
-        change('');
+        resetDraft(draftKey, '');
         if (answered) notify(t(isPractice ? 'demo:practice.replied' : 'workspace:answerSaved'));
       },
       () => undefined,
@@ -158,10 +177,18 @@ export function CommentForm({
         }}
         value={body}
         data-persisted
-        disabled={add.isPending || action.isPending}
-        onChange={(e) => change(e.target.value)}
+        disabled={busy}
+        onChange={(e) => {
+          forgetAttempt(detail.card.ref);
+          change(e.target.value);
+        }}
         className="field-sizing-content max-h-[24dvh] flex-1 min-w-0"
       />
+      {unsent.some(Boolean) && (
+        <p role="status" className="order-last w-full text-sm text-muted">
+          {t('comment.waiting')}
+        </p>
+      )}
       {(add.error ?? action.error) && (
         <p role="alert" className="order-last w-full text-danger">
           {errorText(t, add.error ?? action.error)}
@@ -172,7 +199,7 @@ export function CommentForm({
         className="btn primary"
         aria-label={t('comment.send')}
         title={t('comment.send')}
-        disabled={add.isPending || action.isPending || !body.trim()}
+        disabled={busy || !body.trim()}
       >
         <Glyph name="Send" size={16} />
       </button>

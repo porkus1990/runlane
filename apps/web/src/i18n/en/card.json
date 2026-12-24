@@ -147,6 +147,7 @@
     "new": "Write a comment",
     "answer": "Answer question",
     "send": "Send",
+    "waiting": "Waiting for connection",
     "kind": {
       "question": "Question",
       "answer": "Answer",

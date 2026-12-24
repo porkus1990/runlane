@@ -32,7 +32,10 @@
   "close": "Schließen",
   "connection": {
     "lost": "Verbindung getrennt – versuche erneut …",
-    "denied": "Zugriff entzogen. Live-Updates sind beendet."
+    "denied": "Zugriff entzogen. Live-Updates sind beendet.",
+    "offline": "Keine Verbindung. Änderungen werden gesendet, sobald du wieder online bist.",
+    "waiting_one": "{{count}} Änderung wartet.",
+    "waiting_other": "{{count}} Änderungen warten."
   },
   "access": {
     "revoked": "Zugriff entzogen. Du hast keine Berechtigung mehr für dieses Projekt."

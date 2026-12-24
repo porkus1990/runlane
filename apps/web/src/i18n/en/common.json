@@ -32,7 +32,10 @@
   "close": "Close",
   "connection": {
     "lost": "Connection lost – retrying …",
-    "denied": "Access revoked. Live updates have stopped."
+    "denied": "Access revoked. Live updates have stopped.",
+    "offline": "No connection. Changes are sent as soon as you are online again.",
+    "waiting_one": "{{count}} change is waiting.",
+    "waiting_other": "{{count}} changes are waiting."
   },
   "access": {
     "revoked": "Access revoked. You no longer have permission for this project."
