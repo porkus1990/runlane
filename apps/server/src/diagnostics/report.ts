@@ -46,6 +46,23 @@ function readRunCounts(ctx: AppContext, now: Date): Diagnostics['runs24h'] {
   return diagnosticsSchema.shape.runs24h.parse(counts);
 }
 
+function readStorage(ctx: AppContext): Diagnostics['storage'] {
+  return ctx.db.$client
+    .prepare(
+      `
+    SELECT projects.name AS project, COUNT(*) AS files, SUM(attachments.size) AS bytes
+    FROM attachments
+    LEFT JOIN runs ON runs.id = attachments.run_id
+    JOIN cards ON cards.id = COALESCE(attachments.card_id, runs.card_id)
+    JOIN projects ON projects.id = cards.project_id
+    GROUP BY projects.id
+    ORDER BY bytes DESC
+    LIMIT 20
+  `,
+    )
+    .all() as NonNullable<Diagnostics['storage']>;
+}
+
 function readTokens(ctx: AppContext, now: Date): TokensSnapshot {
   const total: TokensSnapshot = {
     unlimited: 0,
@@ -153,6 +170,7 @@ export async function readDiagnostics(ctx: AppContext, now = new Date()): Promis
     0,
   );
   const orphans = await bounded(async () => membersWithoutAccess(ctx).length, 0);
+  const storage = await bounded(async () => readStorage(ctx), []);
   return diagnosticsSchema.parse({
     schema: 1,
     checkedAt: now.toISOString(),
@@ -162,6 +180,7 @@ export async function readDiagnostics(ctx: AppContext, now = new Date()): Promis
     tokens,
     notificationsFailed24h: notificationsFailed,
     membersWithoutAccess: orphans,
+    ...(storage?.length ? { storage } : {}),
     notices: collectNotices(
       ctx,
       system,

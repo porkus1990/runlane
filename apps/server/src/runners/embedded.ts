@@ -9,6 +9,7 @@ import {
 } from '@runlane/runner-core';
 import { createAgentSdkExecutor } from '../executors/agent-sdk.ts';
 import { readEnv } from '../env.ts';
+import { readRunAttachment } from '../attachments/service.ts';
 import { storeRunDiff } from '../runs/diff.ts';
 import { runnerHub } from './hub.ts';
 
@@ -25,6 +26,8 @@ export async function startEmbeddedRunner(
       // No token here: the same check, called directly.
       runnerSide.uploadDiff = async (runId, body) =>
         storeRunDiff(app.ctx, runner.runnerId!, runId, JSON.parse(body));
+      runnerSide.fetchAttachment = async (runId, attachmentId, epoch) =>
+        readRunAttachment(app.ctx, runner.runnerId!, runId, attachmentId, epoch);
       return Object.defineProperty(runnerSide, 'serverUrl', { get: () => localUrl(app) });
     },
     executors: [

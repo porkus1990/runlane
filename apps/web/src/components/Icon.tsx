@@ -8,6 +8,7 @@ const paths = {
   right: 'M9 6l6 6-6 6',
   more: 'M4 12h1m6 0h1m6 0h1',
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
 };
 export function Icon({ name }: { name: keyof typeof paths }) {
   return (

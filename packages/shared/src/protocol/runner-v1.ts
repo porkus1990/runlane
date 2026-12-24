@@ -1,5 +1,6 @@
 /** Runner protocol v1 (PLAN 6.1): JSON messages over WebSocket, also used in-process. */
 import { z } from 'zod';
+import { ATTACHMENT_LIMITS, runAttachmentSchema } from '../attachments.ts';
 import { idSchema, jsonRecordSchema } from '../common.ts';
 import { cardSchema } from '../entities/card.ts';
 import { projectRepoSchema } from '../entities/project-repo.ts';
@@ -87,6 +88,8 @@ export const serverToRunnerSchema = z.discriminatedUnion('type', [
     execution_profile: executionProfileSchema.optional(),
     /** Rework (P4-7): merge the current target branch into the card's branch before the agent. */
     merge_base: z.boolean().optional(),
+    /** Files of the card for the work folder (additive; older runners ignore them). */
+    attachments: z.array(runAttachmentSchema).max(ATTACHMENT_LIMITS.perCard).optional(),
     repo: projectRepoSchema.nullable(),
     prompt: z.string(),
     /** Address of the web app for people; the runner may reach the server under another one. */

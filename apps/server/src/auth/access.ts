@@ -8,6 +8,10 @@ import type { Auth } from './guard.ts';
 export const WORKER_TOKEN_ROUTE = 'POST /api/runners/worker-tokens';
 /** Changes of a run, from the runner that holds it; the handler checks run and epoch. */
 const RUN_DIFF_UPLOAD = 'PUT /api/runs/:id/diff';
+/** A file of the card, for the runner that holds the run; the handler checks run and epoch. */
+const RUN_ATTACHMENT = 'GET /api/runs/:id/attachments/:attachment';
+/** Runner routes about one run: a project-bound token must be of the run's project. */
+const RUN_ROUTES = new Set([RUN_DIFF_UPLOAD, RUN_ATTACHMENT]);
 
 export function restricted(auth: Auth) {
   return auth.kind === 'token' ? auth.token.project_id !== null : auth.user.role !== 'owner';
@@ -97,6 +101,8 @@ const read = new Set([
   '/api/cards/:id',
   '/api/cards/:id/comments',
   '/api/cards/:id/events',
+  '/api/cards/:id/attachments',
+  '/api/attachments/:id',
   '/api/cards/:id/runs',
   '/api/runs/:id',
   '/api/runs/:id/events',
@@ -113,6 +119,8 @@ const develop = new Set([
   'PATCH /api/cards/:id',
   'PATCH /api/cards/:id/agent-config',
   'POST /api/cards/:id/move',
+  'POST /api/cards/:id/attachments',
+  'DELETE /api/attachments/:id',
   'POST /api/cards/:id/runs',
   'POST /api/cards/:id/criteria/suggest',
   'POST /api/runs/:id/cancel',
@@ -186,11 +194,7 @@ export function routeClass(
 ): RouteClass {
   if (config.public) return 'public';
   const key = (method === 'HEAD' ? 'GET' : method) + ' ' + path;
-  if (
-    key === 'GET /api/runners/ws' ||
-    key === 'DELETE /api/runners/session' ||
-    key === RUN_DIFF_UPLOAD
-  )
+  if (key === 'GET /api/runners/ws' || key === 'DELETE /api/runners/session' || RUN_ROUTES.has(key))
     return 'runner';
   if (key === WORKER_TOKEN_ROUTE) return 'worker';
   if (review.has(key)) return 'review';
@@ -215,6 +219,8 @@ function projectOf(ctx: AppContext, path: string, id: string) {
       return findCard(ctx, id).card.project_id;
     case 'columns':
       return findColumn(ctx, id).project_id;
+    case 'attachments':
+      return ctx.repos.cards.get(ctx.repos.attachments.get(id)?.card_id ?? '')?.project_id;
     case 'approvals':
       return ctx.repos.cards.get(ctx.repos.approvals.get(id)?.card_id ?? '')?.project_id;
     case 'runs':
@@ -238,7 +244,7 @@ export function authorizeProject(ctx: AppContext, request: FastifyRequest, auth:
     return;
   const denied = new AppError(403, 'auth.forbidden', 'Keine Projektberechtigung.');
   const key = method + ' ' + path;
-  if (key === RUN_DIFF_UPLOAD && auth.kind === 'token' && auth.token.scopes.includes('runner')) {
+  if (RUN_ROUTES.has(key) && auth.kind === 'token' && auth.token.scopes.includes('runner')) {
     const { id } = request.params as { id: string };
     if (auth.token.project_id === projectOf(ctx, path, id)) return;
     throw denied;

@@ -1,0 +1,24 @@
+{
+  "title": "Anhänge",
+  "add": "Datei anhängen",
+  "hint": "Dateien hierher ziehen oder ein Bild einfügen. Höchstens 10 MB je Datei und 20 je Karte. Der Agent bekommt sie beim nächsten Lauf mit Repository.",
+  "uploading": "Wird hochgeladen …",
+  "download": "{{name}} herunterladen",
+  "open": "{{name}} öffnen",
+  "remove": "{{name}} löschen",
+  "confirm": "Anhang „{{name}}“ endgültig löschen?",
+  "delete": "Löschen",
+  "failed": "{{name}}: {{reason}}",
+  "size": {
+    "kb": "{{value}} KB",
+    "mb": "{{value}} MB"
+  },
+  "errors": {
+    "not_found": "Anhang nicht gefunden.",
+    "empty": "Datei und Dateiname dürfen nicht leer sein.",
+    "too_large": "Die Datei ist größer als 10 MB.",
+    "type": "Dieser Dateityp ist nicht erlaubt. Möglich sind PNG, JPEG, WebP, GIF, PDF, TXT, MD, CSV, JSON und LOG.",
+    "limit": "Die Karte hat schon 20 Anhänge. Lösche zuerst einen.",
+    "forbidden": "Der Lauf gehört nicht zu diesem Runner."
+  }
+}

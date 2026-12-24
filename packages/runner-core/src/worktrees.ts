@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { createHostedProvider, githubCloneUrl, isBelow } from '@runlane/providers';
 import type { Card, Project, ProjectRepo } from '@runlane/shared';
 import { agentEnv } from './env.ts';
+import { finishStaged, removeStagedFiles } from './attachments.ts';
 import { exec } from './process.ts';
 import { acquireWorktreeLock, releaseWorktreeLock, worktreeLocked } from './worktree-lock.ts';
 import { trimTrailingSlashes } from './trim-slashes.ts';
@@ -673,7 +674,10 @@ export class Worktrees {
 
   /** Commits leftovers of an earlier run so that removing its folder loses nothing. */
   async #keepChanges(workdir: string, when: string): Promise<void> {
+    // Files of a run that was cut off go first, before anything is committed.
+    await removeStagedFiles(this.#dataDir, workdir);
     await this.concludeMerge(workdir);
+    await finishStaged(this.#dataDir, workdir);
     if ((await this.#git(workdir, ['status', '--porcelain'])) === '') return;
     // Filters and the like from a config the agent wrote must not see the runner's secrets.
     const env = agentEnv(process.env);

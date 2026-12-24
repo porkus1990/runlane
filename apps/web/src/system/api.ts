@@ -23,6 +23,7 @@ export interface Diagnostics {
   tokens?: { unlimited: number; globalWrite: number; globalRunner?: number; expiringSoon: number };
   notificationsFailed24h?: number;
   membersWithoutAccess?: number;
+  storage?: { project: string; files: number; bytes: number }[];
   notices: string[];
 }
 

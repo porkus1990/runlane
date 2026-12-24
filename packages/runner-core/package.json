@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@runlane/mcp-gateway": "workspace:*",
+    "@runlane/prompts": "workspace:*",
     "@runlane/providers": "workspace:*",
     "@runlane/shared": "workspace:*",
     "ws": "^8.18.3",

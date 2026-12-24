@@ -473,6 +473,9 @@ importers:
       '@runlane/mcp-gateway':
         specifier: workspace:*
         version: link:../mcp-gateway
+      '@runlane/prompts':
+        specifier: workspace:*
+        version: link:../prompts
       '@runlane/providers':
         specifier: workspace:*
         version: link:../providers

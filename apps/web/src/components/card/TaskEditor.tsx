@@ -14,6 +14,7 @@ import { isFinalStatus } from '@runlane/shared';
 import { MarkdownEditor, MarkdownView } from '../MarkdownEditor.tsx';
 import { PluginSlot } from '../plugins/PluginSlot.tsx';
 import { AgentSettings } from './AgentSettings.tsx';
+import { Attachments } from './Attachments.tsx';
 import { CardRuns, RunFooter } from './CardRuns.tsx';
 import { Link } from '@tanstack/react-router';
 import { Comments, CommentForm } from './Comments.tsx';
@@ -185,6 +186,7 @@ export function TaskEditor({
                     </>
                   )}
                 </div>
+                <Attachments cardRef={card.ref} canEdit={!readOnly && !card.archived} />
                 <RunResults
                   cardRef={card.ref}
                   events={detail.events}

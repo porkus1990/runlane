@@ -166,6 +166,17 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
     response: list('events', cardEventSchema),
   },
   'GET /api/runs/:id': { summary: 'One run', response: one('run', runSchema) },
+  'POST /api/cards/:id/attachments': {
+    summary: 'Attach a file: raw body as application/octet-stream, name in `?name=`, at most 10 MB',
+    query: z.object({ name: z.string() }),
+  },
+  'GET /api/cards/:id/attachments': { summary: 'Files of a card' },
+  'GET /api/attachments/:id': { summary: 'Content of a file; only images are shown inline' },
+  'DELETE /api/attachments/:id': { summary: 'Delete a file of a card' },
+  'GET /api/runs/:id/attachments/:attachment': {
+    summary: 'A file of the card, for the runner that holds the run',
+    query: z.object({ epoch: z.number().int().min(0).optional() }),
+  },
   'PUT /api/runs/:id/diff': {
     summary: 'Runner: store the changes of its running run',
     body: diffUploadSchema,

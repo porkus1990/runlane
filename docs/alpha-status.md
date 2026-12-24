@@ -25,7 +25,7 @@
 | Worker-Profil / Worker profile | Skripte und Tests vorhanden, Docker-Lauf ist Betreiberschritt / Scripts and tests exist, the Docker run is an operator step | Server-Verbindung des Runners ohne Proxy; Egress-Proxy nur als Beispiel. / The runner's server connection has no proxy; the egress proxy is an example only. |
 | Release-Workflow / Release workflow | Nie in GitHub Actions ausgeführt / Never run in GitHub Actions | Standard ist ein Trockenlauf; ein Docker-Test des Workflows steht aus. / The default is a dry run; a Docker test of the workflow is outstanding. |
 | API-Vertrag / API contract | `/api/v1` mit OpenAPI und Vertragstest / `/api/v1` with OpenAPI and contract test | 123 von 149 Operationen mit allgemeinem Objekt als Erfolgsschema. / 123 of 149 operations use a generic object as the success schema. |
-| Anhänge / Attachments | Kein Upload / No upload | Tabelle und Ordner vorbereitet; keine Größen- oder Typgrenzen, weil nichts hochgeladen werden kann. / Table and folder are prepared; no size or type limits because nothing can be uploaded. |
+| Anhänge / Attachments | Dateien an Karten / Files on cards | PNG, JPEG, WebP, GIF, PDF, Text; 10 MB je Datei, 20 je Karte / per file and card. Keine Virenprüfung / no virus scanning. |
 | Datenbank / Database | SQLite, ein Knoten / SQLite, single node | Postgres nur als Entscheidungsvorlage; keine Hochverfügbarkeit. / Postgres only as a decision paper; no high availability. |
 | Unabhängiges Audit / Independent audit | Nicht durchgeführt / Not performed | Unterlagen: [pruefung](pruefung/architektur.md), [Architecture and acceptance](en/architecture-review.md). / Documents: [pruefung](pruefung/architektur.md), [architecture and acceptance](en/architecture-review.md). |
 

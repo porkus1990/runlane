@@ -45,6 +45,12 @@ Was ein Lauf geändert hat, zeigt **Änderungen** am Lauf und in der Karte unter
 
 Welche Spalte Läufe startet, stellst du in den Einstellungen der Spalte am Board ein.
 
+## Bilder und Dateien
+
+Unter **Anhänge** in der Karte fügst du Dateien hinzu: mit dem Knopf (am Handy Kamera oder Galerie), durch Hineinziehen oder indem du ein Bild aus der Zwischenablage einfügst. Erlaubt sind PNG, JPEG, WebP, GIF, PDF, TXT, MD, CSV, JSON und LOG, höchstens 10 MB je Datei und 20 je Karte. Anhängen und löschen darf, wer die Karte bearbeiten darf; lesen, wer das Projekt sieht.
+
+Beim nächsten Lauf mit Repository liegen die Dateien für den Agenten im Ordner `.runlane-attachments` seines Arbeitsordners. Der Ordner wird nach dem Lauf entfernt und kommt nicht in Commits. Karten ohne Repository (Aktion, Recherche) bekommen die Dateien nicht. Ein eigener Runner muss dafür aktuell sein.
+
 ## Repository und Befehle
 
 Am Board unter „Einstellungen“ verknüpfst du Repositories und trägst Einrichtungs- und Testbefehl ein. Beides geht nur mit deiner Anmeldung, nicht mit einem API-Token: Die Befehle laufen auf dem Runner mit dessen Rechten.

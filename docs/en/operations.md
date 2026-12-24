@@ -355,11 +355,11 @@ Options: `--cards`, `--events`, `--runs`, `--projects`, `--members`, `--clients`
 
 ## Attachments
 
-Attachments are files under `<data>/attachments` (the file name is the id, mode 0600) with one row each in the `attachments` table (path, size, SHA-256). In this alpha Runlane only stores the **changes of a code run** there (at most 2 MB per run, uploaded by the runner); there is no upload for your own files yet. Deleting old runs (`RUNLANE_RETENTION_RUNS_DAYS`) removes their files.
+Attachments are files under `<data>/attachments` (the file name is the id, mode 0600) with one row each in the `attachments` table (path, size, SHA-256). The folder holds the **files of cards** (at most 10 MB per file, 20 per card) and the **changes of a code run** (at most 2 MB per run, uploaded by the runner). Deleting old runs (`RUNLANE_RETENTION_RUNS_DAYS`) removes the files of runs; attachments stay until they or their project are deleted. **System** shows the space used per project. A reverse proxy in front of Runlane has to let requests of up to 10 MB pass.
 
 - Deletion: retention counts orphaned files and rows, `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS=1` deletes them (see [Retention](#retention)); deleting a project removes its attachment files ([Data flow](data-flow.md#deletion-paths)).
 - Backup: the folder is part of the backup.
-- Virus scanning is the operator's responsibility (scanner on the data volume or the backup). Runlane ships no scanner; an extension point will be defined together with an upload path.
+- Virus scanning is up to the operator (scanner on the data volume or on the backup). Runlane does not ship a scanner.
 
 ## Time zones and daylight saving time
 

@@ -2,6 +2,7 @@
  * Deterministic executor for tests (PLAN 6.4). The script is JSON, taken from (in this order) the
  * constructor, a fenced ```werkbank-fake block in the prompt, or the file in `RUNLANE_FAKE_SCRIPT`.
  */
+import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { z } from 'zod';
@@ -21,6 +22,8 @@ const stepSchema = z.union([
   z.strictObject({ write: z.string(), content: z.string() }),
   /** Deletes a file inside the work directory. */
   z.strictObject({ remove: z.string() }),
+  /** Reports size and checksum of a file inside the work directory. */
+  z.strictObject({ read: z.string() }),
   /** Reports an environment variable of the run (tests only). */
   z.strictObject({ env: z.string() }),
   /** Asks the server for the approval of a plugin call, like the gateway does. */
@@ -135,13 +138,18 @@ export function createFakeExecutor(fixed?: FakeScript): Executor {
             const slept = new Promise<void>((done) => (timer = setTimeout(done, step.sleep_ms)));
             await Promise.race([slept, cancelled]);
             clearTimeout(timer);
-          } else if ('write' in step || 'remove' in step) {
-            const target = resolve(ctx.workdir, 'write' in step ? step.write : step.remove);
+          } else if ('write' in step || 'remove' in step || 'read' in step) {
+            const path = 'write' in step ? step.write : 'read' in step ? step.read : step.remove;
+            const target = resolve(ctx.workdir, path);
             const inside = relative(ctx.workdir, target);
             if (inside.startsWith('..') || isAbsolute(inside)) {
               throw new Error('Fake script writes outside the work directory');
             }
-            if ('write' in step) {
+            if ('read' in step) {
+              const data = await readFile(target);
+              const sha256 = createHash('sha256').update(data).digest('hex');
+              say(`gelesen ${path}: ${data.length} Bytes, ${sha256}`);
+            } else if ('write' in step) {
               await mkdir(dirname(target), { recursive: true });
               await writeFile(target, step.content);
             } else await rm(target, { force: true });

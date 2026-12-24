@@ -1,5 +1,6 @@
 /** Both transports carry the same JSON strings, so the embedded runner runs the same code. */
 import WebSocket from 'ws';
+import { ATTACHMENT_LIMITS } from '@runlane/shared/attachments';
 import { HEARTBEAT_INTERVAL_MS, MAX_MESSAGE_BYTES, RUNNER_WS_PATH } from './protocol.ts';
 
 export interface Connection {
@@ -11,6 +12,13 @@ export interface Connection {
   readonly serverUrl?: string;
   /** Stores the changes of one of this runner's runs (`PUT /api/runs/:id/diff`). */
   uploadDiff?: (runId: string, body: string, signal: AbortSignal) => Promise<void>;
+  /** A file of the card of one of this runner's runs (`GET /api/runs/:id/attachments/:id`). */
+  fetchAttachment?: (
+    runId: string,
+    attachmentId: string,
+    epoch: number | undefined,
+    signal: AbortSignal,
+  ) => Promise<Buffer>;
 }
 
 /** A connected pair for the embedded runner; delivery is asynchronous and ordered. */
@@ -103,6 +111,29 @@ export function connectWebSocket(
           );
           await response.body?.cancel().catch(() => {});
           if (!response.ok) throw new Error(`Server antwortet mit Status ${response.status}.`);
+        },
+        fetchAttachment: async (runId, attachmentId, epoch, signal) => {
+          const query = epoch === undefined ? '' : `?epoch=${epoch}`;
+          const response = await fetch(
+            `${server.replace(/\/+$/, '')}/api/runs/${encodeURIComponent(runId)}/attachments/${encodeURIComponent(attachmentId)}${query}`,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+              redirect: 'error',
+              signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+            },
+          );
+          if (!response.ok) {
+            await response.body?.cancel().catch(() => {});
+            throw new Error(`Server antwortet mit Status ${response.status}.`);
+          }
+          const chunks: Uint8Array[] = [];
+          let size = 0;
+          for await (const chunk of response.body!) {
+            size += chunk.length;
+            if (size > ATTACHMENT_LIMITS.bytes) throw new Error('Die Antwort ist zu groß.');
+            chunks.push(chunk);
+          }
+          return Buffer.concat(chunks);
         },
         send: (data) => {
           if (socket.readyState === WebSocket.OPEN) socket.send(data);

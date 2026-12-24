@@ -26,6 +26,13 @@ import {
   type RunnerLimits,
 } from '@runlane/shared';
 import type { RunDiff } from '@runlane/shared/run-diff';
+import { attachmentNote } from '@runlane/prompts';
+import {
+  finishAllStaged,
+  finishStaged,
+  removeStagedFiles,
+  stageAttachments,
+} from './attachments.ts';
 import { CLEANUP_INTERVAL_MS, removeEmptyRunDirs, removeIfEmpty, worktreeDays } from './cleanup.ts';
 import { assertRequiredTools, checkWorkspace, ConfigError } from './preflight.ts';
 import { detectCapabilities, isReadOnlyCard } from './capabilities.ts';
@@ -261,6 +268,7 @@ export class RunnerAgent {
     await reapOrphans(this.#dataDir, { log: (level, message) => this.#log(level, message) }).catch(
       (error: Error) => this.#log('warn', `Verwaiste Prozesse nicht geprüft: ${error.message}`),
     );
+    await finishAllStaged(this.#dataDir, (message) => this.#log('warn', message));
     await this.#recoverOutboxes();
     void this.#connect();
     void this.cleanup();
@@ -983,12 +991,15 @@ export class RunnerAgent {
       const commits = readOnly && workspace ? await recentCommits(workdir) : null;
       const review = head && workspace ? await reviewPrompt(this.worktrees, workspace) : null;
 
+      const attached = await this.#stageAttachments(run, assignment, workspace);
+
       run.phase = 'agent';
       run.handle = await executor.start({
         runId: run.id,
         workdir,
         prompt: [
           assignment.prompt,
+          attachmentNote(attached),
           merge ? mergeNote(workspace!, merge.conflicts) : null,
           review,
           commits ? `## Letzte Commits\n\n${commits}` : null,
@@ -1032,6 +1043,8 @@ export class RunnerAgent {
       for (const text of run.inputs.splice(0)) await run.handle.sendInput(text);
 
       outcome = await this.#follow(run, run.handle, limits);
+      // Before anything commits or looks at the folder.
+      if (workspace) await removeStagedFiles(this.#dataDir, workdir);
       // A run that waits for the human (question, approval) or may only plan or read is not
       // done: nothing to test or publish yet.
       const planning = restriction === 'plan';
@@ -1064,6 +1077,7 @@ export class RunnerAgent {
           outcome = { ...outcome, status: 'failed', exit_reason: 'merge_conflict' };
         }
       }
+      if (workspace) await finishStaged(this.#dataDir, workdir);
       if (
         this.#options.afterRun &&
         !run.stopReason &&
@@ -1153,6 +1167,12 @@ export class RunnerAgent {
     } finally {
       clearTimeout(timeout);
       this.resources.releaseHolder(run.id);
+      // Also after a failure or a cancel: nothing of the attachments stays behind.
+      if (workspace) {
+        await finishStaged(this.#dataDir, workspace.workdir).catch((error: Error) =>
+          this.#log('warn', `Anhänge nicht aufgeräumt: ${error.message}`),
+        );
+      }
       // An agent that could not be ended may still write there: the folder stays locked (HL-11).
       if (workspace && !run.cancelFailed) this.worktrees.release(workspace.workdir);
       if (workspace && readOnly && !run.cancelFailed) {
@@ -1325,6 +1345,37 @@ export class RunnerAgent {
       usage: null,
       session_ref: null,
     };
+  }
+
+  /** The files of the card for the agent; only runs with a repository have file tools for them. */
+  async #stageAttachments(
+    run: ActiveRun,
+    assignment: Assignment,
+    workspace: Workspace | null,
+  ): Promise<string[]> {
+    const files = assignment.attachments ?? [];
+    if (!files.length) return [];
+    const log = (level: 'info' | 'warn', message: string) =>
+      this.#emit(run, { type: 'log', payload: { level, message } });
+    if (!workspace) {
+      log('info', 'Anhänge werden nur Läufen mit Repository mitgegeben.');
+      return [];
+    }
+    const paths = await stageAttachments({
+      dataDir: this.#dataDir,
+      workdir: workspace.workdir,
+      branch: workspace.branch,
+      files,
+      download: async (file) => {
+        const fetchAttachment = this.#connection?.fetchAttachment;
+        if (!fetchAttachment) throw new Error('Keine Verbindung.');
+        return fetchAttachment(run.id, file.id, run.epoch, run.abort.signal);
+      },
+      warn: (message) => log('warn', message),
+    });
+    run.abort.signal.throwIfAborted();
+    if (paths.length) log('info', `${paths.length} Anhänge im Arbeitsordner.`);
+    return paths;
   }
 
   /** `setup_command` of the project (PLAN 6.5 step 2), without the run's secrets. */

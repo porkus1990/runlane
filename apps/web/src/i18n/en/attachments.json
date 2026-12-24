@@ -1,0 +1,24 @@
+{
+  "title": "Attachments",
+  "add": "Attach file",
+  "hint": "Drop files here or paste an image. Up to 10 MB per file and 20 per card. The agent gets them with its next run with a repository.",
+  "uploading": "Uploading …",
+  "download": "Download {{name}}",
+  "open": "Open {{name}}",
+  "remove": "Delete {{name}}",
+  "confirm": "Delete attachment “{{name}}” for good?",
+  "delete": "Delete",
+  "failed": "{{name}}: {{reason}}",
+  "size": {
+    "kb": "{{value}} KB",
+    "mb": "{{value}} MB"
+  },
+  "errors": {
+    "not_found": "Attachment not found.",
+    "empty": "The file and its name must not be empty.",
+    "too_large": "The file is larger than 10 MB.",
+    "type": "This file type is not allowed. Possible are PNG, JPEG, WebP, GIF, PDF, TXT, MD, CSV, JSON and LOG.",
+    "limit": "The card already has 20 attachments. Delete one first.",
+    "forbidden": "The run does not belong to this runner."
+  }
+}

@@ -16,6 +16,10 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `GET /api/cards/:id/comments` | Projektmitglied | Kommentare |
 | `POST /api/cards/:id/comments` | Entwicklung, Prüfung, Leitung | Kommentar anlegen (201, `body`) |
 | `GET /api/cards/:id/events` | Projektmitglied | Verlauf der Karte |
+| `GET /api/cards/:id/attachments` | Projektmitglied | Anhänge der Karte (`id`, `filename`, `mime_type`, `size`, `created_at`) |
+| `POST /api/cards/:id/attachments` | Entwicklung, Leitung | Datei anhängen (201); siehe [Anhänge](#anhänge) |
+| `GET /api/attachments/:id` | Projektmitglied | Inhalt; Bilder werden angezeigt, alles andere als Download |
+| `DELETE /api/attachments/:id` | Entwicklung, Leitung | Anhang löschen (204), mit Eintrag im Verlauf |
 | `GET /api/cards/:id/runs` | Projektmitglied | Läufe der Karte |
 | `POST /api/cards/:id/runs` | Entwicklung, Leitung | Lauf starten (201) |
 | `POST /api/cards/:id/criteria/suggest` | Entwicklung, Leitung | Akzeptanzkriterien vorschlagen lassen (201 `{ card_id, run_id }`; 409 `runs.criteria_pending`, `runs.no_backlog`) |
@@ -31,6 +35,15 @@ Fehler: `auth.required` (401), `auth.forbidden` (403), `common.not_found` (404),
 curl -H "Authorization: Bearer rl_beispiel" -H "Content-Type: application/json" \
   -d '{"title":"Login-Fehler beheben","column_id":"01JF0000000000000000000001"}' \
   https://run.example.org/api/v1/projects/01JF0000000000000000000002/cards
+```
+
+## Anhänge
+
+`POST /api/cards/:id/attachments?name=fehler.png` mit den Rohdaten als Body und `Content-Type: application/octet-stream` (andere Typen: 415). Höchstens 10 MB je Datei und 20 Dateien je Karte. Erlaubt: PNG, JPEG, WebP, GIF, PDF, TXT, MD, CSV, JSON, LOG; der Inhalt muss zur Endung passen. SVG und HTML werden abgelehnt. Fehler: `attachments.too_large` (413), `attachments.type` (415), `attachments.limit` (409), `attachments.empty` (400).
+
+```
+curl -H "Authorization: Bearer rl_beispiel" -H "Content-Type: application/octet-stream" \
+  --data-binary @fehler.png "https://run.example.org/api/v1/cards/DEMO-3/attachments?name=fehler.png"
 ```
 
 ## Gleichzeitige Änderungen

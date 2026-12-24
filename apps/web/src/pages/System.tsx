@@ -150,6 +150,29 @@ export default function System() {
                 </ul>
               )}
             </Panel>
+            {data.storage && (
+              <Panel>
+                <h2 className="ops-heading">
+                  <Glyph name="FileText" />
+                  {t('storage')}
+                </h2>
+                <dl className="ops-facts">
+                  {data.storage.map((entry, i) => (
+                    <div key={i}>
+                      <dt className="wrap-anywhere">{entry.project}</dt>
+                      <dd>
+                        {t('storageSize', {
+                          count: entry.files,
+                          mb: new Intl.NumberFormat(i18n.language, {
+                            maximumFractionDigits: 1,
+                          }).format(entry.bytes / 1024 / 1024),
+                        })}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </Panel>
+            )}
             <Panel className="col-span-full flex flex-col items-start gap-3">
               <h2 className="ops-heading">
                 <Glyph name="FileText" />

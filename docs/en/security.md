@@ -20,6 +20,12 @@ The runner uploads the changes of a code run so that they can be read in Runlane
 
 Known secrets and recognisable tokens are redacted. A secret that Runlane does not know and whose form it does not recognise is stored in `<data>/attachments` and therefore also in every backup. Everyone who may read the project sees the changes.
 
+## Attachments on cards
+
+Uploaded files count as untrusted. The server checks the type from the content, refuses SVG and HTML and limits size and number. Names are never paths: on disk a file is named by its id. It is served with `nosniff` and a CSP that runs nothing; only images are shown, everything else downloads. A runner only gets the attachments of the card of its running assignment.
+
+The runner puts them into a folder it creates itself and follows no link of the repository there. It removes the folder after the run, also after a cancel or a restart; commits that hold it anyway are replaced before publishing. This does not stop an agent from copying content elsewhere on purpose. The order marks names and content as foreign text, which lowers the risk of injected instructions but does not rule it out.
+
 ## State of sign-in flows
 
 Open OIDC and Google sign-ins are stored encrypted or as hashes in the database (single use, five minutes, limited per client address) and survive a restart. Details: [Enterprise use](enterprise.md).

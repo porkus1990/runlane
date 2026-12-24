@@ -302,6 +302,7 @@ interface Target {
   run: string;
   approval: string;
   plan: string;
+  attachment: string;
 }
 interface World {
   cookies: Record<Identity, Record<string, string> | undefined>;
@@ -340,7 +341,16 @@ async function world(withForeign = false): Promise<World> {
       request: {},
       expires_at: new Date(Date.now() + 300_000).toISOString(),
     });
+    const attachment = repos.attachments.create({
+      card_id: card,
+      filename: 'a.txt',
+      mime_type: 'text/plain',
+      size: 1,
+      sha256: '0'.repeat(64),
+      path: 'fehlt',
+    });
     return {
+      attachment: attachment.id,
       project: body.project.id,
       slug,
       card,
@@ -410,6 +420,7 @@ function urlFor(route: RouteInfo, target: Target): string {
       runs: target.run,
       approvals: target.approval,
       plans: target.plan,
+      attachments: target.attachment,
     }[first!] ?? FIXTURE_ID;
   return route.url
     .replace(':id', id)

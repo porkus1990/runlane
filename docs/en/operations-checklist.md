@@ -55,7 +55,7 @@ Commands with `docker compose` assume the shipped `docker-compose.yml` or `docke
 - [ ] **Document the data flow** (data classes, providers, regions, controllers) based on [Data flow and deletion paths](data-flow.md). Legal texts are the operator's responsibility.
 - [ ] **Practise the deletion paths:** remove or anonymise a member, export personal data, delete a project. Docs: [Deletion paths](data-flow.md#deletion-paths). Check: create a test member, export, remove; afterwards no plain text remains in the history.
 - [ ] **Archive the audit export** externally and read-only (`GET /api/audit-log/export`). The local database is mutable.
-- [ ] **Attachments:** there is no upload; `<data>/attachments` stays empty. Check: `ls` the folder.
+- [ ] **Attachments:** files of cards are stored in `<data>/attachments`; disk space and, if needed, virus scanning are planned for. Check: **System** shows the size per project.
 
 ## 7. Metrics and alerts
 

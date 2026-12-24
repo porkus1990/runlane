@@ -452,11 +452,11 @@ Parameter: `--cards`, `--events`, `--runs`, `--projects`, `--members`, `--client
 
 ## Anhänge
 
-Anhänge liegen als Dateien unter `<Daten>/attachments` (Dateiname ist die ID, Rechte 0600), dazu je Datei eine Zeile in der Tabelle `attachments` (Pfad, Größe, SHA-256). Stand Alpha legt Runlane dort nur die **Änderungen eines Code-Laufs** ab (je Lauf höchstens 2 MB, vom Runner hochgeladen); einen Hochladeweg für eigene Dateien gibt es noch nicht. Beim Löschen alter Läufe (`RUNLANE_RETENTION_RUNS_DAYS`) gehen ihre Dateien mit.
+Anhänge liegen als Dateien unter `<Daten>/attachments` (Dateiname ist die ID, Rechte 0600), dazu je Datei eine Zeile in der Tabelle `attachments` (Pfad, Größe, SHA-256). Dort liegen die **Dateien der Karten** (höchstens 10 MB je Datei, 20 je Karte, siehe [API](api/cards.md#anhänge)) und die **Änderungen eines Code-Laufs** (je Lauf höchstens 2 MB, vom Runner hochgeladen). Beim Löschen alter Läufe (`RUNLANE_RETENTION_RUNS_DAYS`) gehen die Dateien der Läufe mit; Anhänge bleiben, bis sie oder das Projekt gelöscht werden. Unter **System** steht der belegte Platz je Projekt. Ein Reverse Proxy vor Runlane muss Anfragen bis 10 MB durchlassen.
 
 - Löschen: Die Aufbewahrung zählt verwaiste Dateien und Zeilen, `RUNLANE_RETENTION_ORPHAN_ATTACHMENTS=1` löscht sie (siehe [Aufbewahrung](#aufbewahrung)); das Löschen eines Projekts entfernt dessen Anhangsdateien ([Datenfluss](datenfluss.md#löschwege)).
 - Sicherung: Der Ordner ist Teil der Sicherung.
-- Virenprüfung ist Sache des Betreibers (Scanner auf dem Datenvolume oder der Sicherung). Runlane bringt keinen Scanner mit; eine Erweiterungsstelle wird erst mit einem Hochladeweg definiert.
+- Virenprüfung ist Sache des Betreibers (Scanner auf dem Datenvolume oder der Sicherung). Runlane bringt keinen Scanner mit.
 
 ## Zeitzonen und Sommerzeit
 

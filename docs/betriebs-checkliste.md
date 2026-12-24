@@ -55,7 +55,7 @@ Befehle mit `docker compose` setzen die mitgelieferte `docker-compose.yml` bzw. 
 - [ ] **Datenfluss dokumentieren** (Datenklassen, Anbieter, Regionen, Verantwortliche) auf Basis von [Datenfluss und Löschwege](datenfluss.md). Rechtstexte sind Sache des Betreibers.
 - [ ] **Löschwege üben:** Mitglied entfernen oder anonymisieren, Export der personenbezogenen Daten, Projekt löschen. Doku: [Löschwege](datenfluss.md#löschwege), API [Team](api/team.md). Prüfung: Testmitglied anlegen, Daten exportieren, entfernen; danach kein Klartext im Verlauf.
 - [ ] **Audit-Export** extern und schreibgeschützt ablegen (`GET /api/audit-log/export`). Die lokale Datenbank ist änderbar.
-- [ ] **Anhänge:** Es gibt keinen Upload; der Ordner `<Daten>/attachments` bleibt leer. Prüfung: `ls` des Ordners.
+- [ ] **Anhänge:** Dateien an Karten liegen unter `<Daten>/attachments`; Plattenplatz und bei Bedarf Virenprüfung dafür eingeplant. Prüfung: **System** zeigt die Größe je Projekt.
 
 ## 7. Metriken und Alarme
 

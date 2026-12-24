@@ -4,9 +4,10 @@
  * own data folder; their worktrees age out with `RUNLANE_WORKTREE_DAYS` (see docs/datenfluss.md).
  */
 import { rm } from 'node:fs/promises';
-import { isAbsolute, join, resolve, sep } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { purgeProjectFiles } from '@runlane/runner-core/purge';
 import { isFinalStatus, type Project } from '@runlane/shared';
+import { storedPath } from '../storage/files.ts';
 import type { AppContext } from '../context.ts';
 import { removeRunCallLogs } from '../retention/plugin-calls.ts';
 import { runService } from '../runs/service.ts';
@@ -170,8 +171,11 @@ export async function deleteProject(
   const files = { attachments: 0, plugin_calls: 0, worktrees: 0, mirrors: 0, run_folders: 0 };
   const dataDir = resolve(ctx.config.dataDir);
   for (const { path } of attachments) {
-    const full = isAbsolute(path) ? resolve(path) : join(dataDir, path);
-    if (!full.startsWith(dataDir + sep)) continue;
+    // `storage/files.ts` stores names relative to the folder; very old rows name the folder.
+    const full = path.startsWith('attachments/')
+      ? resolve(dataDir, path)
+      : storedPath(ctx, { path });
+    if (!full?.startsWith(dataDir + sep)) continue;
     await rm(full, { force: true }).then(
       () => (files.attachments += 1),
       () => undefined,

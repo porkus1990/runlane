@@ -73,6 +73,12 @@ Der Runner lädt die Änderungen eines Code-Laufs hoch, damit man sie in Runlane
 
 Bekannte Geheimnisse und erkennbare Token werden geschwärzt. Ein Geheimnis, das Runlane nicht kennt und dessen Form es nicht erkennt, steht so in `<Daten>/attachments` und damit auch in jeder Sicherung. Wer das Projekt lesen darf, sieht die Änderungen.
 
+## Anhänge an Karten
+
+Hochgeladene Dateien gelten als fremd. Der Server prüft den Typ am Inhalt, lehnt SVG und HTML ab und begrenzt Größe und Anzahl. Namen sind nie Pfade: Auf der Platte heißt die Datei wie ihre ID. Ausgeliefert wird mit `nosniff` und einer CSP, die nichts ausführt; nur Bilder werden angezeigt, alles andere ist ein Download. Ein Runner bekommt nur die Anhänge der Karte seines laufenden Auftrags.
+
+Der Runner legt sie in einen Ordner, den er selbst neu anlegt, und folgt dort keinem Link aus dem Repository. Nach dem Lauf entfernt er ihn, auch nach Abbruch oder Neustart; Commits, die ihn dennoch enthalten, ersetzt er vor dem Veröffentlichen. Was ein Agent bewusst an eine andere Stelle kopiert, verhindert das nicht. Im Auftrag sind Namen und Inhalt als fremder Text gekennzeichnet; das senkt das Risiko eingeschleuster Anweisungen, schließt es aber nicht aus.
+
 ## Schlüssel und Geheimnisse der Konfiguration
 
 Geheime Werte der Konfiguration (Tresor-Schlüssel, OIDC-Client-Secret, Metrik-Token, Besitzerpasswort) lassen sich statt als Umgebungsvariable als Datei übergeben (`<NAME>_FILE`, siehe [Betrieb](betrieb.md#geheimnisse-aus-dateien)). Umgebungsvariablen sind für Prozesse desselben Benutzers sichtbar, Dateien mit Rechten `0400` nur für den Eigentümer. Mit `RUNLANE_REQUIRE_EXTERNAL_KEY=1` liegt der Tresor-Schlüssel nie neben der Datenbank. Das Besitzerpasswort wird nur zur Einrichtung gebraucht; der Server warnt, solange es noch gesetzt ist.

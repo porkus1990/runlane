@@ -168,6 +168,8 @@
     "moved": "von „{{from}}“ nach „{{to}}“ verschoben",
     "updated": "geändert",
     "archived": "archiviert",
+    "attachment_added": "Anhang „{{name}}“ hinzugefügt",
+    "attachment_removed": "Anhang „{{name}}“ gelöscht",
     "restored": "wiederhergestellt",
     "accepted": "Ergebnis abgenommen",
     "start_blocked": "Start verhindert",

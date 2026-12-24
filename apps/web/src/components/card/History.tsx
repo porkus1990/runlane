@@ -16,6 +16,7 @@ export function History({ events }: { events: CardEvent[] }) {
             ref: event.payload['ref'],
             field: t(`history.field.${String(event.payload['field'])}`),
             winner: event.payload['winner'],
+            name: event.payload['name'],
           })}
           {/* Both sides of a conflict are kept (PLAN 10.3). */}
           {event.type === 'issue_conflict' && (

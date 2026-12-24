@@ -120,6 +120,11 @@ export const diagnosticsSchema = z.strictObject({
   notificationsFailed24h: count.optional(),
   /** Active members without any project membership (HD-4); a count, never names. */
   membersWithoutAccess: count.optional(),
+  /** Stored files (attachments and changes of runs) per project, largest first; not exported. */
+  storage: z
+    .array(z.strictObject({ project: z.string(), files: count, bytes: count }))
+    .max(20)
+    .optional(),
   notices,
 });
 

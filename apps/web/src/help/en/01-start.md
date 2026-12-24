@@ -45,6 +45,12 @@ As the owner you can merge open GitHub pull requests in the card under "Runs". C
 
 Which column starts runs is set in the settings of the column on the board.
 
+## Images and files
+
+Add files under **Attachments** on the card: with the button (on a phone camera or gallery), by dropping them, or by pasting an image from the clipboard. Allowed are PNG, JPEG, WebP, GIF, PDF, TXT, MD, CSV, JSON and LOG, up to 10 MB per file and 20 per card. Who may edit the card may attach and delete; who sees the project may read.
+
+With the next run with a repository the files are in the folder `.runlane-attachments` of the agent's work folder. The folder is removed after the run and is not committed. Cards without a repository (action, research) do not get the files. A runner of your own has to be up to date for this.
+
 ## Repository and commands
 
 On the board under "Settings" you link repositories and enter the setup and test command. Both need your sign-in, not an API token: the commands run on the runner with its permissions.

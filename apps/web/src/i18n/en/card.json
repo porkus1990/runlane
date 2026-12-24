@@ -168,6 +168,8 @@
     "moved": "moved from “{{from}}” to “{{to}}”",
     "updated": "updated",
     "archived": "archived",
+    "attachment_added": "added attachment “{{name}}”",
+    "attachment_removed": "deleted attachment “{{name}}”",
     "restored": "restored",
     "accepted": "Result accepted",
     "start_blocked": "Start blocked",

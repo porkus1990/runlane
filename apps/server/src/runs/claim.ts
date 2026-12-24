@@ -1,3 +1,4 @@
+import { runAttachments } from '../attachments/service.ts';
 import type { AppContext } from '../context.ts';
 import { levelOf, isParked } from './state.ts';
 import {
@@ -391,6 +392,7 @@ export class RunClaims {
         execution_profile: noShell ? 'no_shell' : profile,
         ...(ctx.repos.jobs.findByRun(run.id)?.payload.merge_base ? { merge_base: true } : {}),
         repo,
+        ...runAttachments(ctx, card.id),
         prompt: assignmentPrompt,
         public_url: ctx.config.publicUrl,
         mcp_config: {
