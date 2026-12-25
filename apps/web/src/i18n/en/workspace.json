@@ -35,6 +35,8 @@
   "bodyMissing": "Add a description to this task.",
   "unstartedHint": "Check the requirements and try starting the run again.",
   "failedHint": "Review the last run and decide what to do next.",
+  "unfinished": "Not finished yet",
+  "unfinishedHint": "The agent is through, but something is open. The last run says what is missing.",
   "blockedHint": "Check what is blocking this task.",
   "questionHint": "The agent is waiting for your reply.",
   "waitingHint": "Check if this task can move forward.",

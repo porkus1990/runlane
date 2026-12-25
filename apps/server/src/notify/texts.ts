@@ -6,6 +6,7 @@ export const HEADLINES = {
     question: 'Rückfrage wartet',
     done: 'Lauf fertig',
     failed: 'Lauf fehlgeschlagen',
+    unfinished: 'Es fehlt noch etwas',
   },
   en: {
     approval: 'Approval needed',
@@ -13,6 +14,7 @@ export const HEADLINES = {
     question: 'A question is waiting',
     done: 'Run finished',
     failed: 'Run failed',
+    unfinished: 'Something is still open',
   },
 } as const;
 

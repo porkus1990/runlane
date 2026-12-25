@@ -128,6 +128,7 @@ export function runRepository(db: Db) {
           model: runs.model,
           started_at: runs.started_at,
           finished_at: runs.finished_at,
+          exit_reason: runs.exit_reason,
         })
         .from(runs)
         .innerJoin(cards, eq(cards.id, runs.card_id))

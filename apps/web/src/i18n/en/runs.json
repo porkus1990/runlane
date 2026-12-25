@@ -9,6 +9,7 @@
     "needs_input": "Waiting for an answer",
     "succeeded": "Succeeded",
     "failed": "Failed",
+    "not_completed": "Not completed",
     "cancelled": "Canceled",
     "timed_out": "Timed out"
   },
@@ -28,7 +29,7 @@
     "prepare_failed": "Preparation failed.",
     "executor_error": "The executor reported an error.",
     "secret_unavailable": "The repository credentials are missing.",
-    "not_completed": "The agent did not complete the task.",
+    "not_completed": "The agent reports that something is still missing.",
     "external_unknown": "Outcome of the external action is unknown. Check with the provider.",
     "tokens_exceeded": "The run's token limit was exceeded.",
     "turns_exceeded": "The run's turn limit was exceeded.",
@@ -98,7 +99,8 @@
     "branch": "Branch"
   },
   "result": {
-    "notCompleted": "Incomplete: {{missing}}",
+    "missing": "Still missing",
+    "missingUnknown": "The agent did not say what is missing.",
     "title": "Result",
     "pr": "Open pull request",
     "testsPassed": "Tests passed",

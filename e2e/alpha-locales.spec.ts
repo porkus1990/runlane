@@ -155,10 +155,13 @@ test('a card and its run show the texts of Runlane in the chosen language', asyn
 
   // What Runlane wrote on the card, and the reason on the run page.
   const texts = {
-    en: { card: 'Run 1: Task not completed.', run: 'The agent did not complete the task.' },
+    en: {
+      card: 'Run 1: Task not completed.',
+      run: 'The agent reports that something is still missing.',
+    },
     de: {
       card: 'Lauf 1: Aufgabe nicht erledigt.',
-      run: 'Der Agent hat die Aufgabe nicht erledigt.',
+      run: 'Der Agent meldet, dass noch etwas fehlt.',
     },
   } as const;
   await page.goto('/');
@@ -171,6 +174,18 @@ test('a card and its run show the texts of Runlane in the chosen language', asyn
       await page.goto(route);
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       await expect(page.getByText(expected).first()).toBeVisible();
+      // Yellow and with the open work instead of a red failure, on the card and on the run.
+      const words =
+        language === 'en'
+          ? ['Not completed', 'Still missing']
+          : ['Nicht abgeschlossen', 'Das fehlt noch'];
+      await expect(page.getByText(words[0]!, { exact: true }).first()).toHaveClass(/text-warning/);
+      if (route.startsWith('/projects/'))
+        await page.getByRole('tab', { name: /^(Runs|Läufe)/ }).click();
+      await expect(page.getByRole('region', { name: words[1]! })).toContainText(
+        'Access to the test data',
+      );
+      await expect(page.getByText(/^(Failed|Fehlgeschlagen)$/)).toHaveCount(0);
       if (language === 'en') {
         await expect(page.getByText(texts.de.card)).toHaveCount(0);
         await expect(page.getByText(texts.de.run)).toHaveCount(0);

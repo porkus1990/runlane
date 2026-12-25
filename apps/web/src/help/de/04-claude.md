@@ -40,7 +40,7 @@ Aktion ist nur für Wirkung nach außen (Mail, Termin), Recherche nur für reine
 
 ## Wann gilt eine Karte als erledigt?
 
-Der Agent meldet am Ende ausdrücklich, ob er die Aufgabe erledigt hat. Hat er sie nicht erledigt, gilt der Lauf als fehlgeschlagen, ein Kommentar nennt, was fehlt, und die Karte geht nach „blockiert“ bzw. „Wartet auf dich“. Es entsteht kein Pull Request; angefangene Arbeit bleibt auf dem Branch des Runners. Eine Aktion oder Recherche ohne diese Meldung wartet auf deine Prüfung, statt nach „Erledigt“ zu wandern.
+Der Agent meldet am Ende ausdrücklich, ob er die Aufgabe erledigt hat. Nach einer Freigabe zählt der freigegebene Plan: Sind alle Schritte ausgeführt, ist der Lauf erfolgreich, auch wenn danach noch etwas für dich bleibt, zum Beispiel Handtests in Folgekarten. Hat er sie nicht erledigt, steht der Lauf gelb auf „Nicht abgeschlossen“, darunter „Das fehlt noch“; ein Kommentar nennt es ebenfalls, und die Karte geht nach „blockiert“ bzw. „Wartet auf dich“. Es entsteht kein Pull Request; angefangene Arbeit bleibt auf dem Branch des Runners. Eine Aktion oder Recherche ohne diese Meldung wartet auf deine Prüfung, statt nach „Erledigt“ zu wandern.
 
 ## Automatische Nacharbeit, Prüfung, Kriterien
 

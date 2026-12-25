@@ -9,6 +9,7 @@
     "needs_input": "Wartet auf Antwort",
     "succeeded": "Erfolgreich",
     "failed": "Fehlgeschlagen",
+    "not_completed": "Nicht abgeschlossen",
     "cancelled": "Abgebrochen",
     "timed_out": "Zeitlimit erreicht"
   },
@@ -28,7 +29,7 @@
     "prepare_failed": "Die Vorbereitung ist gescheitert.",
     "executor_error": "Der Ausführer hat einen Fehler gemeldet.",
     "secret_unavailable": "Das Zugangsgeheimnis des Repos fehlt.",
-    "not_completed": "Der Agent hat die Aufgabe nicht erledigt.",
+    "not_completed": "Der Agent meldet, dass noch etwas fehlt.",
     "external_unknown": "Ergebnis der externen Aktion unklar. Prüfe den Vorgang beim Anbieter.",
     "tokens_exceeded": "Das Token-Limit des Laufs wurde überschritten.",
     "turns_exceeded": "Das Schrittlimit des Laufs wurde überschritten.",
@@ -98,7 +99,8 @@
     "branch": "Branch"
   },
   "result": {
-    "notCompleted": "Nicht erledigt: {{missing}}",
+    "missing": "Das fehlt noch",
+    "missingUnknown": "Der Agent hat nicht angegeben, was fehlt.",
     "title": "Ergebnis",
     "pr": "Pull Request öffnen",
     "testsPassed": "Tests erfolgreich",

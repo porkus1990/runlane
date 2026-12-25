@@ -9,6 +9,7 @@ import { isFinalStatus, type Run, type ServerEvent } from '@runlane/shared';
 import { CONTINUED, onApproval } from '../approvals/store.ts';
 import { onParked, PARKED_EXPIRED } from '../runs/parked.ts';
 import { cardRef } from '../board/common.ts';
+import { NOT_COMPLETED } from '../runs/common.ts';
 import type { AppContext } from '../context.ts';
 import { sendMail, sendNtfy, sendPush, SendError, type Message } from './channels.ts';
 import { createDeliveryQueue, type Refs } from './delivery.ts';
@@ -26,8 +27,6 @@ export interface Result {
   /** Fixed reason, for a view in another language than the words of `error`. */
   code?: string;
 }
-
-type Kind = Exclude<DeliveryEventKind, 'alert'>;
 
 export type { AlertCode };
 
@@ -102,10 +101,17 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
       : row.run_id
         ? `/runs/${row.run_id}`
         : '/settings';
-    return message(row.event_kind, cardRef(project, card), card.title, path);
+    const run = row.event_kind === 'failed' && row.run_id && ctx.repos.runs.get(row.run_id);
+    const kind = run && run.exit_reason === NOT_COMPLETED ? 'unfinished' : row.event_kind;
+    return message(kind, cardRef(project, card), card.title, path);
   }
 
-  function message(kind: Kind, ref: string, title: string, path: string): Message {
+  function message(
+    kind: keyof (typeof HEADLINES)['de'],
+    ref: string,
+    title: string,
+    path: string,
+  ): Message {
     const text = ctx.redactor.redact(title).replace(/\s+/g, ' ').trim();
     const short = text.length > 100 ? `${text.slice(0, 99)}…` : text;
     return { title: `Runlane: ${HEADLINES[language()][kind]}`, body: `${ref}: ${short}`, path };

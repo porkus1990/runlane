@@ -27,7 +27,7 @@ export function BoardRunStatus({
       className={pending ? 'flex flex-wrap items-center gap-1.5 text-sm text-warning' : 'text-xs'}
     >
       {pending && <Icon name="clock" />}
-      <StatusBadge status={status} />
+      <StatusBadge status={status} reason={run.exit_reason} />
       <span className="block break-all text-xs text-muted">
         {run.executor} {run.model} · <Elapsed run={run} />
       </span>

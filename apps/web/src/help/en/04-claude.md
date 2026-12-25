@@ -40,7 +40,7 @@ Action is only for effects outside (mail, event), Research only for pure researc
 
 ## When is a card done?
 
-At the end the agent reports explicitly whether it completed the task. If not, the run counts as failed, a comment names what is missing and the card moves to "blocked" or "Wartet auf dich". No pull request is created; started work stays on the branch of the runner. An action or research without this report waits for your review instead of moving to "Erledigt".
+At the end the agent reports explicitly whether it completed the task. After an approval the approved plan counts: once all its steps are carried out the run is successful, even if something is left for you, such as manual tests in follow-up cards. If the task is not complete, the run shows a yellow "Not completed" with "Still missing" below it, a comment names it as well and the card moves to "blocked" or "Wartet auf dich". No pull request is created; started work stays on the branch of the runner. An action or research without this report waits for your review instead of moving to "Erledigt".
 
 ## Automatic rework, review, criteria
 

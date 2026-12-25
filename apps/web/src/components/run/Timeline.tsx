@@ -70,7 +70,7 @@ function Item({ item }: { item: TimelineItem }) {
     case 'status':
       return (
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <StatusBadge status={item.status} past />
+          <StatusBadge status={item.status} reason={item.reason} past />
           <span className="text-muted">{formatTime(item.at)}</span>
           {/* A cancel stores who did it; that is no reason to read. */}
           {item.reason && item.status !== 'cancelled' && (

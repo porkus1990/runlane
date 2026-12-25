@@ -29,6 +29,9 @@ describe('needsYou', () => {
     [{ status: 'queued', queueReason: 'runner_busy' }, null],
     [{ status: 'queued', queueReason: 'runner_offline' }, 'startBlocked'],
     [{ status: 'needs_input' }, 'question'],
+    [{ status: 'failed' }, 'failed'],
+    [{ status: 'failed', unfinished: true }, 'unfinished'],
+    [{ attention_kind: 'failed', unfinished: true }, 'unfinished'],
     [{ role: 'done', status: 'failed' }, null],
   ])('%o gives %s', (over, reason) => {
     expect(needsYou(card(over))).toBe(reason);

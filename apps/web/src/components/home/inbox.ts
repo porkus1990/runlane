@@ -17,7 +17,14 @@ import { isWorking } from '../../runs/format.ts';
 
 type Marked = WorkCard & { attention_kind?: string };
 export type Reason =
-  'question' | 'approval' | 'failed' | 'unstarted' | 'startBlocked' | 'review' | 'gmailDelivery';
+  | 'question'
+  | 'approval'
+  | 'failed'
+  | 'unfinished'
+  | 'unstarted'
+  | 'startBlocked'
+  | 'review'
+  | 'gmailDelivery';
 
 /** The server's `attention_kind` decides; `waiting` never needs the owner. */
 export function needsYou(card: Marked): Reason | null {
@@ -26,9 +33,10 @@ export function needsYou(card: Marked): Reason | null {
       return null;
     case 'question':
     case 'approval':
-    case 'failed':
     case 'review':
       return card.attention_kind;
+    case 'failed':
+      return card.unfinished ? 'unfinished' : 'failed';
     case 'delivery':
       return 'gmailDelivery';
     case 'start':
@@ -42,7 +50,7 @@ export function needsYou(card: Marked): Reason | null {
     return card.status === 'queued' && card.queueReason && !isCapacityWait(card.queueReason)
       ? 'startBlocked'
       : null;
-  return reason;
+  return reason === 'failed' && card.unfinished ? 'unfinished' : reason;
 }
 
 const active = (card: WorkCard) =>

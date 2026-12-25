@@ -78,7 +78,7 @@ export const projectRunsQuery = (projectId: string) =>
       type BoardRun = Pick<
         RunSummary,
         'id' | 'card_id' | 'status' | 'executor' | 'model' | 'started_at' | 'finished_at'
-      >;
+      > & { exit_reason?: string | null };
       const latest: Record<string, BoardRun> = {};
       let offset: number | null = 0;
       do {

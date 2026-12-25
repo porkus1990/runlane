@@ -13,6 +13,16 @@ export const STATUS_STYLES: Record<RunStatus, string> = {
   timed_out: 'text-danger',
 };
 
+/** The agent worked to the end and says that something is still open: no failure of the run. */
+export const isUnfinished = (run: { status: RunStatus; exit_reason?: string | null }) =>
+  run.status === 'failed' && run.exit_reason === 'not_completed';
+
+/** Name (below `runs:status`) and colour of a run or of one entry of its log. */
+export const runLook = (run: { status: RunStatus; exit_reason?: string | null }) =>
+  isUnfinished(run)
+    ? { name: 'not_completed', style: 'text-warning' }
+    : { name: run.status, style: STATUS_STYLES[run.status] };
+
 export const isWorking = (status: RunStatus) =>
   status === 'claimed' || status === 'preparing' || status === 'running';
 

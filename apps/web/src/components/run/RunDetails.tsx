@@ -3,7 +3,13 @@ import { useResultText } from '../system-text.tsx';
 import type { Run } from '@runlane/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatCost, formatDuration, formatNumber, totalTokens } from '../../runs/format.ts';
+import {
+  formatCost,
+  formatDuration,
+  formatNumber,
+  isUnfinished,
+  totalTokens,
+} from '../../runs/format.ts';
 import { formatTime } from '../card/actor.ts';
 import { Glyph } from '../Glyph.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
@@ -58,6 +64,24 @@ export function RunFacts({ run, runner }: { run: Run; runner: string | undefined
   );
 }
 
+/** What is still open after a run whose agent did not finish the task. */
+export function MissingWork({ run }: { run: Omit<Run, 'prompt'> }) {
+  const { t } = useTranslation('runs');
+  if (!isUnfinished(run)) return null;
+  return (
+    <section
+      aria-label={t('result.missing')}
+      className="flex min-w-0 flex-col gap-2 rounded-control border border-warning p-3"
+    >
+      <h3 className="flex items-center gap-2 font-medium text-warning">
+        <Glyph name="ListChecks" size={16} />
+        {t('result.missing')}
+      </h3>
+      <MarkdownView text={run.result?.missing || t('result.missingUnknown')} />
+    </section>
+  );
+}
+
 export function RunResult({ run }: { run: Run }) {
   const { t } = useTranslation('runs');
   const result = run.result;
@@ -73,11 +97,6 @@ export function RunResult({ run }: { run: Run }) {
         <Glyph name="ListChecks" />
         {t('result.title')}
       </h2>
-      {result.completed === false && (
-        <p className="text-warning">
-          {t('result.notCompleted', { missing: result.missing ?? '' })}
-        </p>
-      )}
       {result.summary && <MarkdownView text={words(result, result.summary)} />}
       {pr && /^https?:\/\//.test(pr) && (
         <a href={pr} target="_blank" rel="noreferrer" className="ops-link self-start">

@@ -40,6 +40,7 @@ export const active = {
 const signals = {
   unstarted: ['red', 'CircleAlert', 'solve'],
   failed: ['red', 'CircleAlert', 'solve'],
+  unfinished: ['amber', 'ListChecks', 'check'],
   blocked: ['red', 'CircleAlert', 'solve'],
   question: ['amber', 'MessageCircleQuestion', 'answer'],
   waiting: ['amber', 'Clock3', 'openCard'],
@@ -61,7 +62,8 @@ export function WorkBadge({ card }: { card: WorkCard }) {
   const { t } = useTranslation('workspace');
   if (card.status === 'queued' && card.queueReason)
     return <Badge text={t('queue.' + card.queueReason)} color="amber" />;
-  const reason = attention(card);
+  const found = attention(card);
+  const reason = found === 'failed' && card.unfinished ? 'unfinished' : found;
   const col = lane(card);
   if (reason) return <Badge color={signals[reason][0]} text={t(reason)} />;
   if (card.pending) return <Badge color="gray" text={t('dependencies')} />;

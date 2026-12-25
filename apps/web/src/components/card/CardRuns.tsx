@@ -19,6 +19,7 @@ import { Button } from '../Button.tsx';
 import { costBlocksStart } from '../run/CostPreview.tsx';
 import { RunActions } from '../run/RunActions.tsx';
 import { RunHints } from '../run/RunHints.tsx';
+import { MissingWork } from '../run/RunDetails.tsx';
 import { StatusBadge } from '../run/StatusBadge.tsx';
 import { formatTime } from './actor.ts';
 import { resolvePermissions } from '../../lib/permissions.ts';
@@ -150,7 +151,7 @@ export function CardRuns({
               className="flex min-h-11 flex-wrap items-center gap-x-3 px-3 py-2 hover:bg-surface-2"
             >
               <span className="font-medium">{t('list.attempt', { attempt: run.attempt })}</span>
-              <StatusBadge status={run.status} />
+              <StatusBadge status={run.status} reason={run.exit_reason} />
               <span className="text-sm text-muted">{formatTime(run.created_at)}</span>
               {run.usage?.cost_usd !== undefined && (
                 <span className="text-sm text-muted">
@@ -164,6 +165,7 @@ export function CardRuns({
           </li>
         ))}
       </ul>
+      {latest && <MissingWork run={latest} />}
       {changed && (
         <RunChanges
           key={'changes:' + changed.id}

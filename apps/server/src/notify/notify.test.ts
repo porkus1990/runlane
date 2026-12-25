@@ -335,6 +335,8 @@ describe('sending', () => {
     expect(await titles()).toEqual(['Runlane: Lauf fertig']);
     publish({ status: 'failed', exit_reason: 'boom' });
     expect(await titles()).toEqual(['Runlane: Lauf fehlgeschlagen']);
+    publish({ status: 'failed', exit_reason: 'not_completed' });
+    expect(await titles()).toEqual(['Runlane: Es fehlt noch etwas']);
     publish({ status: 'succeeded', exit_reason: 'answered' });
     publish({ status: 'cancelled' });
     expect(await titles()).toEqual([]);

@@ -162,6 +162,8 @@ test('an action is planned, approved, carried out and done, without a repository
   // The run that carries out the approved plan is not asked to plan again.
   expect(seen[1]!.prompt).toContain('Freigegeben');
   expect(seen[1]!.prompt).not.toContain('Erstelle zuerst einen Plan');
+  // Done means: the plan is carried out, not that nothing is left for people.
+  expect(seen[1]!.prompt).toContain('Dein Auftrag in diesem Lauf ist genau dieser Plan');
   expect(done).toMatchObject({ executor: 'agent-sdk', branch: null, session_ref: 'sdk-1' });
   expect(done!.usage?.cost_usd).toBeDefined();
   expect(done!.result).toEqual({ summary: 'Gesendet, Message-ID 42.', completed: true });
@@ -236,6 +238,12 @@ test('an action that only says its tools are missing is not done', async () => {
   expect(app.ctx.repos.cardComments.listByCard(item.id).at(-1)!.body).toContain(
     'Ein Werkzeug zum Senden von Mails.',
   );
+  // The overview tells it apart from a crash and says what is open.
+  const { cards } = (await app.inject({ url: '/api/workspace', cookies })).json();
+  expect(cards.find((c: { id: string }) => c.id === item.id)).toMatchObject({
+    unfinished: true,
+    hint: 'Ein Werkzeug zum Senden von Mails.',
+  });
 });
 
 test.each(['action', 'research'])('%s without a report is not done by itself', async (kind) => {

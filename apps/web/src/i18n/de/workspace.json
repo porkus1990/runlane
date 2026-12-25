@@ -35,6 +35,8 @@
   "bodyMissing": "Die Aufgabe braucht eine Beschreibung.",
   "unstartedHint": "Prüfe die Voraussetzungen und starte den Lauf erneut.",
   "failedHint": "Prüfe den letzten Lauf und entscheide, wie es weitergeht.",
+  "unfinished": "Noch nicht fertig",
+  "unfinishedHint": "Der Agent ist durch, aber etwas ist offen. Sieh im letzten Lauf nach, was fehlt.",
   "blockedHint": "Prüfe, was die Aufgabe aufhält.",
   "questionHint": "Der Agent wartet auf deine Antwort.",
   "waitingHint": "Prüfe, ob die Aufgabe weitergehen kann.",

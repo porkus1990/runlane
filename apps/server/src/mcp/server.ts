@@ -206,7 +206,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
     'report_result',
     {
       description:
-        'Am Ende der Arbeit den Bericht abgeben. `completed` ist nur true, wenn die Aufgabe wirklich erledigt ist; sonst false und in `missing`, was fehlt.',
+        'Am Ende der Arbeit den Bericht abgeben. `completed` ist nur true, wenn die Aufgabe wirklich erledigt ist (nach einer Freigabe: der freigegebene Plan ist ausgeführt); sonst false und in `missing`, was fehlt. Was danach für Menschen bleibt, gehört in `open_points`.',
       inputSchema: z.object({
         summary: text,
         completed: z.boolean(),

@@ -11,7 +11,7 @@ import { Glyph } from '../components/Glyph.tsx';
 import { Panel } from '../components/Panel.tsx';
 import { RunActions } from '../components/run/RunActions.tsx';
 import { RunHints } from '../components/run/RunHints.tsx';
-import { RunFacts, RunResult } from '../components/run/RunDetails.tsx';
+import { MissingWork, RunFacts, RunResult } from '../components/run/RunDetails.tsx';
 import { StatusBadge } from '../components/run/StatusBadge.tsx';
 import { Timeline } from '../components/run/Timeline.tsx';
 import { errorText } from '../lib/api.ts';
@@ -77,7 +77,7 @@ function RunView({ id }: { id: string }) {
           {t('view.back', { ref: card.ref })}
         </Link>
         <p role="status" className="run-status flex flex-wrap items-center gap-3">
-          <StatusBadge status={run.status} />
+          <StatusBadge status={run.status} reason={run.exit_reason} />
           {reason && (
             <span className="text-sm break-all text-muted">
               {translate(
@@ -105,6 +105,7 @@ function RunView({ id }: { id: string }) {
         <NoChanges run={run} />
       </header>
 
+      <MissingWork run={run} />
       {run.status === 'needs_input' && (
         <Panel className="run-attention flex flex-col gap-3">
           <h2 className="ops-heading">

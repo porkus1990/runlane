@@ -15,7 +15,7 @@ import automation, { useSave } from '../settings/automation.tsx';
 import models from '../settings/models.tsx';
 import connections from '../settings/connections.tsx';
 import runners from '../settings/runners.tsx';
-import { isWorking } from '../runs/format.ts';
+import { isWorking, runLook } from '../runs/format.ts';
 import { isPractice } from '../lib/practice.ts';
 function RunnerSetup() {
   const { t } = useTranslation('home');
@@ -189,7 +189,7 @@ function RunHistory() {
         <div className="mt-2 divide-y divide-border">
           {shown?.map((r) => (
             <Link key={r.id} className="block p-3 text-sm hover:bg-surface-2" to={'/runs/' + r.id}>
-              {r.card.ref} · {r.card.title} · {t('runs:status.' + r.status)}
+              {r.card.ref} · {r.card.title} · {t('runs:status.' + runLook(r).name)}
             </Link>
           ))}
         </div>

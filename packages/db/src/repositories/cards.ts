@@ -187,6 +187,12 @@ export function cardRepository(db: Db) {
               >`case when ${columns.role} = 'review' then substr(json_extract(${latest.result},'$.summary'),1,160) end`,
           has_body: sql<number>`length(trim(${cards.body})) > 0`,
           status: latest.status,
+          unfinished: sql<number>`${latest.status} = 'failed' and ${latest.exit_reason} = 'not_completed'`,
+          missing: counts
+            ? sql<string | null>`null`
+            : sql<
+                string | null
+              >`case when ${latest.exit_reason} = 'not_completed' then substr(json_extract(${latest.result},'$.missing'),1,160) end`,
           lastAction,
           gmailPending,
         })

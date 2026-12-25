@@ -42,6 +42,8 @@ export interface WorkCard {
   missingBody: boolean;
   missingRepo: boolean;
   gmailPending?: boolean;
+  /** With `failed`: the agent worked to the end but something is open; `hint` says what. */
+  unfinished?: boolean;
   /** Set by the server for entries of the inbox ("needs you") and of the waiting list. */
   attention_kind?: AttentionKind;
   /** What the owner has to decide; `null` for waiting entries. */
