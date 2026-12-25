@@ -26,7 +26,8 @@
     "dependency_cycle": "This would create a circular dependency.",
     "limit_exceeded": "This setting is outside the project limits. A lead can change it.",
     "invalid_cursor": "The page cursor is invalid.",
-    "comment_kind": "Only plain comments are possible here. Answers to questions go to the run."
+    "comment_kind": "Only plain comments are possible here. Answers to questions go to the run.",
+    "unknown_card": "Not all cards belong to the project. Nothing was changed."
   },
   "noAccess": {
     "title": "No access to this project",
@@ -157,5 +158,48 @@
   "due": {
     "on": "Due {{date}}",
     "overdue": "Overdue {{date}}"
+  },
+  "bulk": {
+    "select": "Select",
+    "title": "Bulk change",
+    "selected_one": "{{count}} card selected",
+    "selected_other": "{{count}} cards selected",
+    "hidden_one": "{{count}} more is hidden and stays unchanged",
+    "hidden_other": "{{count}} more are hidden and stay unchanged",
+    "all": "Select all {{count}}",
+    "none": "Clear selection",
+    "close": "Done",
+    "action": "Action",
+    "column": "Target column",
+    "type": {
+      "move": "Move",
+      "priority": "Set priority",
+      "add_label": "Add label",
+      "remove_label": "Remove label",
+      "archive": "Archive"
+    },
+    "apply": {
+      "move_one": "Move {{count}} card",
+      "move_other": "Move {{count}} cards",
+      "priority_one": "Set for {{count}} card",
+      "priority_other": "Set for {{count}} cards",
+      "add_label_one": "Add to {{count}} card",
+      "add_label_other": "Add to {{count}} cards",
+      "remove_label_one": "Remove from {{count}} card",
+      "remove_label_other": "Remove from {{count}} cards",
+      "archive_one": "Archive {{count}} card",
+      "archive_other": "Archive {{count}} cards"
+    },
+    "noStart": "A bulk change starts no runs.",
+    "limit": "At most {{max}} cards at a time.",
+    "result": "Result of the bulk change",
+    "summary": "{{changed}} changed, {{skipped}} skipped",
+    "undo": "Undo",
+    "skip": {
+      "running": "Run active",
+      "archived": "Archived",
+      "unchanged": "Already so",
+      "refused": "Not possible"
+    }
   }
 }

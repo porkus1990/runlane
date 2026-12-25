@@ -14,18 +14,19 @@ export function shownCount(total: number, requested: number, threshold = WINDOW_
 
 /**
  * The cards to render. A card that is being dragged stays in the list even when it sits behind the
- * window, otherwise the sortable would lose its active item mid-drag.
+ * window, otherwise the sortable would lose its active item mid-drag. Selected cards stay too: what
+ * a bulk change hits is on the board.
  */
 export function windowCards<T extends { id: string }>(
   cards: readonly T[],
   requested: number,
   pinnedId: string | null,
+  keep?: ReadonlySet<string>,
 ): T[] {
   const count = shownCount(cards.length, requested);
   const head = cards.slice(0, count);
-  if (count >= cards.length || pinnedId === null) return head;
-  const pinned = cards.find((c) => c.id === pinnedId);
-  return pinned && !head.includes(pinned) ? [...head, pinned] : head;
+  if (count >= cards.length || (pinnedId === null && !keep?.size)) return head;
+  return cards.filter((c, i) => i < count || c.id === pinnedId || keep?.has(c.id));
 }
 
 /** Cards still hidden, and how many the next click reveals. */

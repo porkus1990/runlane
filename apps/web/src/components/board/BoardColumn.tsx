@@ -28,6 +28,8 @@ export function BoardColumn({
   onExpand,
   onOpen,
   draggedId = null,
+  selected,
+  onToggle,
 }: {
   canManage: boolean;
   canEdit: boolean;
@@ -47,6 +49,9 @@ export function BoardColumn({
   onOpen: (ref: string) => void;
   /** Card being dragged, kept rendered even behind the window. */
   draggedId?: string | null;
+  /** While cards are selected for a bulk change; `onToggle` is set then. */
+  selected?: ReadonlySet<string> | undefined;
+  onToggle?: ((id: string) => void) | undefined;
 }) {
   const { t } = useTranslation('board');
   const {
@@ -65,7 +70,7 @@ export function BoardColumn({
   const [requested, setRequested] = useState(WINDOW_STEP);
   const status = useRef<HTMLParagraphElement>(null);
   const focusStatus = useRef(false);
-  const rendered = windowCards(cards, requested, draggedId);
+  const rendered = windowCards(cards, requested, draggedId, selected);
   const { hidden, next } = remaining(cards.length, requested);
   useEffect(() => {
     // The button disappears after the last batch; keep the keyboard focus on the page.
@@ -166,6 +171,8 @@ export function BoardColumn({
                 blocked={isBlocked(card)}
                 done={column.role === 'done'}
                 onOpen={onOpen}
+                checked={onToggle && selected?.has(card.id)}
+                onToggle={onToggle}
               />
             ))}
           </ul>

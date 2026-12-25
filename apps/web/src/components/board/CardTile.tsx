@@ -109,10 +109,15 @@ export const CardTile = memo(function CardTile({
   blocked,
   done,
   onOpen,
+  checked = false,
+  onToggle,
 }: {
   card: BoardCard;
   blocked: boolean;
   done: boolean;
+  checked?: boolean | undefined;
+  /** Set while cards are selected: the tile is then a checkbox and cannot be dragged. */
+  onToggle?: ((id: string) => void) | undefined;
   canEdit: boolean;
   canManage?: boolean;
   onOpen: (ref: string) => void;
@@ -121,7 +126,7 @@ export const CardTile = memo(function CardTile({
   const selected = useParams({ strict: false, select: (params) => params.card === card.ref });
   const [quick, setQuick] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    disabled: !canEdit,
+    disabled: !canEdit || !!onToggle,
     id: card.id,
     data: { type: 'card' },
   });
@@ -129,15 +134,25 @@ export const CardTile = memo(function CardTile({
     // Long lists stay fast: cards outside the view are not laid out.
     <li className="relative [contain-intrinsic-size:auto_5rem] [content-visibility:auto]">
       <div
-        aria-haspopup="dialog"
-        aria-current={selected || undefined}
         ref={setNodeRef}
-        {...(canEdit ? attributes : { role: 'button', tabIndex: 0 })}
-        {...listeners}
+        {...(onToggle
+          ? { role: 'checkbox', tabIndex: 0, 'aria-checked': checked }
+          : {
+              'aria-haspopup': 'dialog' as const,
+              'aria-current': selected || undefined,
+              ...(canEdit ? attributes : { role: 'button', tabIndex: 0 }),
+              ...listeners,
+            })}
         style={{ transform: CSS.Translate.toString(transform), transition }}
-        className={`${CARD_CLASS} cursor-pointer hover:border-accent ${isDragging ? 'opacity-40' : ''}`}
-        onClick={() => onOpen(card.ref)}
+        className={`${CARD_CLASS} cursor-pointer hover:border-accent ${isDragging ? 'opacity-40' : ''} ${checked ? 'border-accent outline-2 -outline-offset-2 outline-accent' : ''}`}
+        onClick={() => (onToggle ? onToggle(card.id) : onOpen(card.ref))}
         onKeyDown={(event) => {
+          if (onToggle) {
+            if (event.key !== ' ' && event.key !== 'Enter') return;
+            event.preventDefault();
+            onToggle(card.id);
+            return;
+          }
           // Space picks the card up (dnd-kit), Enter opens it.
           if ((event.key === 'Enter' || (!canEdit && event.key === ' ')) && !isDragging) {
             event.preventDefault();
@@ -147,7 +162,15 @@ export const CardTile = memo(function CardTile({
       >
         <CardFace card={card} blocked={blocked} canManage={canManage} done={done} />
       </div>
-      {canEdit && (
+      {onToggle && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-2 top-2 grid size-6 place-items-center rounded border-2 font-bold ${checked ? 'border-accent bg-accent text-accent-text' : 'border-muted bg-surface'}`}
+        >
+          {checked ? '✓' : ''}
+        </span>
+      )}
+      {canEdit && !onToggle && (
         <button
           type="button"
           className="absolute right-0 top-0 grid size-10 place-items-center rounded-control text-muted hover:bg-surface-2"

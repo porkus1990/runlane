@@ -51,7 +51,7 @@ export class Triggers {
     this.#runs = runs;
   }
 
-  entered({ card, from_column_id, to_column_id, actor }: CardEntered): void {
+  entered({ card, from_column_id, to_column_id, actor, bulk }: CardEntered): void {
     const ctx = this.#ctx;
     // Cards moved by their own run must not start the next one.
     if (actor.startsWith('agent:')) {
@@ -68,6 +68,8 @@ export class Triggers {
     if (trigger?.on_enter !== 'start_run') {
       this.#withdraw(card.id, from_column_id, actor);
     } else if (
+      // Every card of a bulk move would need its own decision to run.
+      !bulk &&
       // Issue and sync texts are untrusted: what mirroring imports or moves never starts a run.
       actor !== ISSUE_SYNC_ACTOR &&
       !isSyncActor(actor) &&

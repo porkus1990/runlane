@@ -14,6 +14,7 @@ import { arrayMove, horizontalListSortingStrategy, SortableContext } from '@dnd-
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useColumnChange, useMoveCard } from '../../board/api.ts';
+import { BULK_LIMIT } from '../../board/bulk.ts';
 import { isFiltering, matches, NO_FILTERS, type Filters } from '../../board/filters.ts';
 import { neighbours } from '../../board/move.ts';
 import type { BoardCard, BoardData } from '../../board/types.ts';
@@ -21,6 +22,9 @@ import { errorText } from '../../lib/api.ts';
 import { Dialog } from '../Dialog.tsx';
 import { Icon } from '../Icon.tsx';
 import { FilterBar } from './FilterBar.tsx';
+import { BulkBar } from './BulkBar.tsx';
+import { useSelection } from './useSelection.ts';
+import { Glyph } from '../Glyph.tsx';
 import { BoardColumn } from './BoardColumn.tsx';
 import { Button } from '../Button.tsx';
 import { ArchiveList } from './ArchiveList.tsx';
@@ -114,6 +118,13 @@ export function Board({
     return lists;
   }, [board.columns, board.cards, filters]);
   const lists = dragged?.lists ?? visible;
+  const selection = useSelection();
+  const selecting = selection.active && canEdit && !filters.archived;
+  // Only what is on the board counts: not filtered away and not in a folded column.
+  const shown = selecting
+    ? columns.filter((c) => !(canManage && c.collapsed)).flatMap((c) => visible[c.id] ?? [])
+    : [];
+  const chosen = shown.filter((id) => selection.ids.has(id)).flatMap((id) => byId.get(id) ?? []);
 
   /** A card waits while one of its dependencies is not in a `done` column. */
   const isBlocked = useCallback(
@@ -234,6 +245,17 @@ export function Board({
         onChange={onChange}
         actions={
           <>
+            {canEdit && !filters.archived && (
+              <button
+                className="tool"
+                aria-label={t('bulk.select')}
+                aria-pressed={selecting}
+                onClick={selection.toggleMode}
+              >
+                <Glyph name="ListChecks" size={16} />
+                <span className="hidden sm:inline">{t('bulk.select')}</span>
+              </button>
+            )}
             {canEdit && (
               <button
                 className="tool brand"
@@ -380,6 +402,8 @@ export function Board({
                   }
                   onOpen={onOpen}
                   draggedId={dragged?.id ?? null}
+                  selected={selecting ? selection.ids : undefined}
+                  onToggle={selecting ? selection.toggle : undefined}
                 />
               ))}
             </SortableContext>
@@ -396,6 +420,18 @@ export function Board({
             )}
           </DragOverlay>
         </DndContext>
+      )}
+      {selecting && (
+        <BulkBar
+          slug={slug}
+          columns={board.columns}
+          chosen={chosen}
+          hidden={[...selection.ids].filter((id) => byId.has(id)).length - chosen.length}
+          selectable={shown.length}
+          onSelectAll={() => selection.set(shown.slice(0, BULK_LIMIT))}
+          onClear={selection.clear}
+          onClose={selection.toggleMode}
+        />
       )}
       {(selected || newColumn) && (
         <ColumnDialog

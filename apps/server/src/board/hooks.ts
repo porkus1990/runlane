@@ -9,6 +9,8 @@ export interface CardEntered {
   from_column_id: string | null;
   to_column_id: string;
   actor: Actor;
+  /** Part of a bulk change: nothing may start a run. */
+  bulk?: boolean;
 }
 
 interface MovedData {
@@ -37,7 +39,13 @@ export function onCardEntered(
       if (!card || reason === 'column_deleted' || from_column_id === card.column_id) return;
       queueMicrotask(async () => {
         try {
-          await handler({ card, from_column_id, to_column_id: card.column_id, actor });
+          await handler({
+            card,
+            from_column_id,
+            to_column_id: card.column_id,
+            actor,
+            bulk: reason === 'bulk',
+          });
         } catch (error) {
           app.log.error({ err: error, card_id: card.id }, 'card hook failed');
         }

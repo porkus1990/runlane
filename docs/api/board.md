@@ -89,9 +89,19 @@ Enthält die Spalte Karten (auch archivierte) und fehlt `move_to`: 409 `board.co
 | `GET /api/cards/:id` | | `{ card, comments, events, dependencies, dependents }` |
 | `PATCH /api/cards/:id` | Kartenfelder, `archived` (nicht `column_id`) | `{ card }` |
 | `POST /api/cards/:id/move` | `column_id`, Position | `{ card }` |
+| `POST /api/projects/:id/cards/bulk` | `ids` (1 bis 200), `action` | `{ results }` |
 | `GET /api/cards/:id/comments` | | `{ comments }` (älteste zuerst) |
 | `POST /api/cards/:id/comments` | `body`, `kind?` (nur `comment`, sonst 422 `board.comment_kind`; Fragen, Antworten, Pläne und Zusammenfassungen schreiben nur Läufe, Antworten gehen an `POST /api/runs/:id/input`) | 201 `{ comment }` |
 | `GET /api/cards/:id/events` | | `{ events }` (älteste zuerst) |
+
+**Sammelaktion.** `action` ist genau eines: `{ "type": "move", "column_id" }` (ans Ende der Spalte),
+`{ "type": "priority", "priority" }`, `{ "type": "add_label" | "remove_label", "label" }`, `{ "type": "archive" }`,
+`{ "type": "restore" }`. Gehört eine Karte oder die Spalte nicht zum Projekt, ändert sich nichts (400
+`board.unknown_card` / `board.unknown_column`). Sonst je Karte `{ id, ref, status: "changed" | "skipped", reason? }` mit
+`reason` `running` (Archivieren bei offenem Lauf), `archived`, `unchanged` oder `refused`. Eine Sammelaktion startet nie
+einen Lauf: Spaltenauslöser greifen nicht; eine wartende Karte, deren Abhängigkeiten so erledigt werden, bleibt liegen
+(Kommentar auf der Karte); beim Wiederherstellen wird ein verstrichener einmaliger Zeitplan entfernt. Rechte wie beim
+Ändern einer Karte.
 
 Filter (kombinierbar): `column_id`, `role` (Status = Rolle der Spalte), `kind`, `priority`, `label` (mehrfach: alle
 nötig), `assignee` (`agent`, `user` oder genau `agent:<profil>`), `q` (Kennung, Titel, Text), `archived` (`false`,

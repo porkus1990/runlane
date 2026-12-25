@@ -99,6 +99,12 @@ Archive a card inside the card under “More options”; “Undo” in the notic
 
 Set the date in the card, among the order details, under “Due”. The tile shows “Due 28 Dec”; from the day after it says “Overdue 28 Dec” in red (the time zone of your browser counts). On a project board filter under **Filters → Due date** for “Overdue” or “This week” (today until Sunday). The overview lists overdue cards apart from “Needs you”. Finished and archived cards do not count.
 
+## Several cards at once
+
+On a project board **Select** puts checkboxes on the tiles (mouse, finger or space bar; Escape ends it). Below the board you move the selected cards, set the priority, add or remove a label, or archive them; after archiving, “Undo” brings them back. Only cards that are selected **and** visible change, at most 200; the button shows the number. Cards with a running or waiting run are skipped when archiving, and named.
+
+A bulk change never starts a run, not even when moving into a column that normally starts one. Move or start each card on its own for that. A one-off date that has already passed is removed when a card is restored.
+
 ## Long titles
 
 Tiles show at most three lines, the card has the full title. During import you can edit the suggested shorter title; the original goes into the description.

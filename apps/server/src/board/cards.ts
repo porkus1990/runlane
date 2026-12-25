@@ -27,8 +27,11 @@ import { checkSchedule } from '../schedule/cron.ts';
 import { apiCard, findCard, sortFor, type ApiCard } from './common.ts';
 import type { ExpectedCard, Position } from './schemas.ts';
 
-/** Why a card changed its column; automation must ignore `column_deleted`. */
-export type MoveReason = 'move' | 'column_deleted';
+/**
+ * Why a card changed its column. Automation ignores `column_deleted`; a `bulk` move never starts a
+ * run (`board/bulk.ts`).
+ */
+export type MoveReason = 'move' | 'column_deleted' | 'bulk';
 
 function transaction<T>(ctx: AppContext, work: (repos: Repositories) => T): T {
   return ctx.db.transaction((tx) => work(createRepositories(tx)));

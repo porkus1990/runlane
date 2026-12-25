@@ -26,7 +26,8 @@
     "dependency_cycle": "So würden die Karten gegenseitig aufeinander warten.",
     "limit_exceeded": "Diese Einstellung liegt außerhalb der Obergrenzen des Projekts. Die Leitung kann sie ändern.",
     "invalid_cursor": "Der Seitenverweis ist ungültig.",
-    "comment_kind": "Hier sind nur normale Kommentare möglich. Antworten auf Rückfragen gehen an den Lauf."
+    "comment_kind": "Hier sind nur normale Kommentare möglich. Antworten auf Rückfragen gehen an den Lauf.",
+    "unknown_card": "Nicht alle Karten gehören zum Projekt. Es wurde nichts geändert."
   },
   "noAccess": {
     "title": "Kein Zugriff auf dieses Projekt",
@@ -157,5 +158,48 @@
   "due": {
     "on": "Fällig {{date}}",
     "overdue": "Überfällig {{date}}"
+  },
+  "bulk": {
+    "select": "Auswählen",
+    "title": "Sammelaktion",
+    "selected_one": "{{count}} Karte ausgewählt",
+    "selected_other": "{{count}} Karten ausgewählt",
+    "hidden_one": "{{count}} weitere ist ausgeblendet und bleibt unverändert",
+    "hidden_other": "{{count}} weitere sind ausgeblendet und bleiben unverändert",
+    "all": "Alle {{count}} wählen",
+    "none": "Auswahl aufheben",
+    "close": "Fertig",
+    "action": "Aktion",
+    "column": "Zielspalte",
+    "type": {
+      "move": "Verschieben",
+      "priority": "Priorität setzen",
+      "add_label": "Label hinzufügen",
+      "remove_label": "Label entfernen",
+      "archive": "Archivieren"
+    },
+    "apply": {
+      "move_one": "{{count}} Karte verschieben",
+      "move_other": "{{count}} Karten verschieben",
+      "priority_one": "Bei {{count}} Karte setzen",
+      "priority_other": "Bei {{count}} Karten setzen",
+      "add_label_one": "Zu {{count}} Karte hinzufügen",
+      "add_label_other": "Zu {{count}} Karten hinzufügen",
+      "remove_label_one": "Von {{count}} Karte entfernen",
+      "remove_label_other": "Von {{count}} Karten entfernen",
+      "archive_one": "{{count}} Karte archivieren",
+      "archive_other": "{{count}} Karten archivieren"
+    },
+    "noStart": "Eine Sammelaktion startet keine Läufe.",
+    "limit": "Höchstens {{max}} Karten auf einmal.",
+    "result": "Ergebnis der Sammelaktion",
+    "summary": "{{changed}} geändert, {{skipped}} übersprungen",
+    "undo": "Rückgängig",
+    "skip": {
+      "running": "Lauf aktiv",
+      "archived": "Archiviert",
+      "unchanged": "Schon so",
+      "refused": "Nicht möglich"
+    }
   }
 }

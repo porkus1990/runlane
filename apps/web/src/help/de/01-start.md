@@ -98,6 +98,12 @@ Eine Karte archivierst du in der Karte unter „Weitere Optionen“; „Rückgä
 
 Das Datum setzt du in der Karte bei den Auftragsdetails unter „Fällig“. Die Kachel zeigt „Fällig 28.12.“; ab dem Tag danach steht dort rot „Überfällig 28.12.“ (maßgeblich ist die Zeitzone deines Browsers). Am Projektboard filterst du unter **Filter → Fälligkeit** nach „Überfällig“ oder „Diese Woche“ (heute bis Sonntag). Die Übersicht listet Überfälliges getrennt von „Braucht dich“. Erledigte und archivierte Karten zählen nicht.
 
+## Mehrere Karten auf einmal
+
+Am Projektboard schaltet **Auswählen** Kästchen auf den Kacheln ein (Maus, Finger oder Leertaste; Escape beendet). Unten verschiebst du die gewählten Karten, setzt die Priorität, fügst ein Label hinzu, entfernst eines oder archivierst sie; nach dem Archivieren holt „Rückgängig“ sie zurück. Geändert wird nur, was gewählt **und** zu sehen ist, höchstens 200 Karten; die Zahl steht im Knopf. Karten mit laufendem oder wartendem Lauf werden beim Archivieren übersprungen und genannt.
+
+Eine Sammelaktion startet nie einen Lauf, auch nicht beim Verschieben in eine Spalte, die sonst Läufe startet. Dafür verschiebst oder startest du jede Karte einzeln. Ein beim Wiederherstellen schon verstrichener einmaliger Termin wird entfernt.
+
 ## Lange Titel
 
 Kacheln zeigen höchstens drei Zeilen, der volle Titel steht in der Karte. Beim Import kannst du den vorgeschlagenen kürzeren Titel ändern; das Original steht in der Beschreibung.

@@ -113,6 +113,7 @@ const read = new Set([
 ]);
 const develop = new Set([
   'POST /api/projects/:id/cards',
+  'POST /api/projects/:id/cards/bulk',
   'POST /api/projects/:id/cost-previews',
   'POST /api/projects/:id/plans',
   'POST /api/projects/:id/plan-output',
