@@ -1,4 +1,5 @@
 /** Queries and mutations of the board. Changes of others arrive via SSE, see `live.ts`. */
+import { activeLanguage } from '../i18n/index.ts';
 import { queryOptions, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   CardCreate,
@@ -56,7 +57,8 @@ export const cardQuery = (ref: string) =>
 export function useCreateProject() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: ProjectCreate) => api('/projects', { method: 'POST', body }),
+    mutationFn: (body: ProjectCreate) =>
+      api('/projects', { method: 'POST', body: { ...body, locale: activeLanguage() } }),
     onSuccess: () => client.invalidateQueries({ queryKey: projectsQuery.queryKey }),
   });
 }

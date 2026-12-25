@@ -118,3 +118,63 @@ test('language selector changes the document language without reload', async ({ 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 });
+
+test('a card and its run show the texts of Runlane in the chosen language', async ({ page }) => {
+  const post = async (url: string, data: object) => {
+    const response = await page.request.post(`/api${url}`, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const { columns } = await post('/projects', {
+    slug: 'alpha-words',
+    name: 'Alpha Words',
+    locale: 'en',
+  });
+  expect(columns.map((c: { name: string }) => c.name)).toContain('Waiting for you');
+  const script = {
+    steps: [{ message: 'Looking at the export.' }],
+    outcome: {
+      result: {
+        summary: 'Half of the export works.',
+        completed: false,
+        missing: 'Access to the test data',
+      },
+    },
+  };
+  const { card } = await post('/projects/alpha-words/cards', {
+    column_id: columns[1].id,
+    title: 'Export the report',
+    kind: 'action',
+    body: `Export it.\n\n\`\`\`runlane-fake\n${JSON.stringify(script)}\n\`\`\``,
+    agent_config: { executor: 'fake' },
+  });
+  const { run } = await post(`/cards/${card.ref}/runs`, {});
+  await expect
+    .poll(async () => (await (await page.request.get(`/api/runs/${run.id}`)).json()).run.status)
+    .toBe('failed');
+
+  // What Runlane wrote on the card, and the reason on the run page.
+  const texts = {
+    en: { card: 'Run 1: Task not completed.', run: 'The agent did not complete the task.' },
+    de: {
+      card: 'Lauf 1: Aufgabe nicht erledigt.',
+      run: 'Der Agent hat die Aufgabe nicht erledigt.',
+    },
+  } as const;
+  await page.goto('/');
+  for (const language of ['en', 'de'] as const) {
+    await page.evaluate((value) => localStorage.setItem('runlane.language', value), language);
+    for (const [route, expected] of [
+      [`/projects/alpha-words/${card.ref}`, texts[language].card],
+      [`/runs/${run.id}`, texts[language].run],
+    ] as const) {
+      await page.goto(route);
+      await expect(page.locator('html')).toHaveAttribute('lang', language);
+      await expect(page.getByText(expected).first()).toBeVisible();
+      if (language === 'en') {
+        await expect(page.getByText(texts.de.card)).toHaveCount(0);
+        await expect(page.getByText(texts.de.run)).toHaveCount(0);
+      }
+    }
+  }
+});

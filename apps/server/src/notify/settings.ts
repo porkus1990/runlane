@@ -38,6 +38,8 @@ const emailSchema = z
   });
 
 export const settingsSchema = z.object({
+  /** Language of push, ntfy and e-mail messages; German as before. */
+  language: z.enum(['de', 'en']).default('de'),
   events: z.object({ waiting: z.boolean(), done: z.boolean(), failed: z.boolean() }),
   ntfy: ntfySchema,
   email: emailSchema,
@@ -45,6 +47,7 @@ export const settingsSchema = z.object({
 export type NotifySettings = z.infer<typeof settingsSchema>;
 
 const DEFAULTS: NotifySettings = {
+  language: 'de',
   events: { waiting: true, done: true, failed: true },
   ntfy: { enabled: false, url: 'https://ntfy.sh', topic: '' },
   email: { enabled: false, host: '', port: 587, security: 'starttls', user: '', from: '', to: '' },

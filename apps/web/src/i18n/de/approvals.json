@@ -1,4 +1,18 @@
 {
+  "createRepo": {
+    "title": "Repository „{{name}}“ anlegen",
+    "repository": "Repository",
+    "provider": "Anbieter",
+    "visibility": "Sichtbarkeit",
+    "template": "Vorlage",
+    "location": "Ort",
+    "description": "Beschreibung",
+    "private": "privat",
+    "public": "ÖFFENTLICH",
+    "tokenAccount": "(Konto des Tokens)",
+    "noTemplate": "keine (leeres Repository)",
+    "defaultLocation": "<projects_root des Runners>/{{name}}"
+  },
   "nav": "Freigaben",
   "title": "Freigaben",
   "empty": "Nichts wartet auf deine Freigabe.",

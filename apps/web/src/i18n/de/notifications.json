@@ -1,6 +1,10 @@
 {
   "title": "Benachrichtigungen",
   "intro": "Meldet sich, wenn etwas auf dich wartet, fertig ist oder fehlschlägt. Die Nachricht nennt nur Karte und Titel. Links zeigen auf {{url}} (einstellbar mit RUNLANE_PUBLIC_URL).",
+  "language": {
+    "label": "Sprache der Benachrichtigungen",
+    "hint": "Gilt für alle Nachrichten über Push, ntfy und E-Mail."
+  },
   "events": {
     "title": "Wobei benachrichtigen?",
     "waiting": "Wartet auf Freigabe oder Rückfrage",

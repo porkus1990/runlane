@@ -33,3 +33,4 @@ export const DEFAULT_PORT = 4317;
 export * from './costs.ts';
 export * from './entities/planning.ts';
 export * from './card-repository.ts';
+export * from './system-text.ts';

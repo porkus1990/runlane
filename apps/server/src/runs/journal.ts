@@ -3,6 +3,7 @@ import { runSummary } from './common.ts';
 import { createRepositories } from '@runlane/db';
 import { type JsonRecord, type Run, type RunEventData, type RunEventRecord } from '@runlane/shared';
 import { cardRef } from '../board/common.ts';
+import { checkedEvent } from './system-texts.ts';
 
 type EventListener = (event: RunEventRecord) => void;
 
@@ -31,7 +32,7 @@ export class RunJournal {
   }
 
   store(run: Run, event: RunEventData, seq?: number): void {
-    const clean = this.#ctx.redactor.redactDeep(event);
+    const clean = checkedEvent(this.#ctx.redactor.redactDeep(event));
     const record = this.#ctx.db.transaction((tx) => {
       const { runEvents } = createRepositories(tx);
       return runEvents.create({

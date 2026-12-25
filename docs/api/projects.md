@@ -7,7 +7,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | Route | Rolle | Zweck |
 |---|---|---|
 | `GET /api/projects` | angemeldet (sichtbare Projekte) | Sichtbare Projekte (`archived`-Filter) |
-| `POST /api/projects` | Besitzer, globales Token | Projekt anlegen (201) |
+| `POST /api/projects` | Besitzer, globales Token | Projekt anlegen (201); `locale` `de`\|`en` bestimmt die Spaltennamen, ohne Angabe `de` |
 | `GET /api/projects/:id` | Projektmitglied | Ein Projekt (Befehlsfelder nur für Leitung und Besitzer) |
 | `PATCH /api/projects/:id` | Besitzer, globales Token | Einstellungen ändern; Befehle und Freigabestufen nur durch den Besitzer (`auth.owner_only`) |
 | `PUT /api/projects/:id/limits` | Leitung | Obergrenzen setzen |

@@ -270,6 +270,30 @@ describe('sending', () => {
     expect(mails.at(-1)).toContain('https://runlane.example.org/settings');
   });
 
+  test('the language of the instance decides; an older client keeps the chosen one', async () => {
+    const save = (patch: object) =>
+      call('PUT', '/api/notifications', { ...settings({ ntfy: ntfyOn }), ...patch });
+    expect((await call('GET', '/api/notifications')).json().language).toBe('de');
+    expect((await save({ language: 'en' })).json().language).toBe('en');
+    expect((await save({})).json().language).toBe('en');
+    sent.length = 0;
+    await call('POST', '/api/notifications/test');
+    expect(ntfyMessages()[0]).toMatchObject({
+      title: 'Runlane: Test message',
+      message: expect.stringContaining('Notifications work.'),
+    });
+    sent.length = 0;
+    const run = createRun('Card');
+    runService(app.ctx).requestApproval(run.id, {
+      kind: 'send',
+      title: 'gmail.send',
+      text: 'x',
+      request: { tool: 'gmail.send', hash: randomUUID(), input: {} },
+    });
+    await notifierOf(app.ctx).idle();
+    expect(ntfyMessages()[0].title).toBe('Runlane: Approval needed');
+  });
+
   test('an approval request links to the approval and names only the card', async () => {
     sent.length = 0;
     const run = createRun(`Mail an Max ${'ghp_'}${'a'.repeat(36)}`);
@@ -335,7 +359,7 @@ describe('sending', () => {
     const failed = await call('POST', '/api/notifications/test');
     status = 201;
     expect(failed.json().results).toEqual([
-      { channel: 'ntfy', ok: false, error: 'ntfy meldet HTTP 500.' },
+      { channel: 'ntfy', ok: false, error: 'ntfy meldet HTTP 500.', code: 'http_5xx' },
     ]);
   });
 });

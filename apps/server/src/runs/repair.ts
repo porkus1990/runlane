@@ -4,7 +4,7 @@
  */
 import { foreignText } from '@runlane/prompts';
 import type { Card, Project, Run } from '@runlane/shared';
-import { addComment } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { projectBudgetSpent } from './limits.ts';
@@ -60,13 +60,6 @@ function blocked(ctx: AppContext, card: Card, project: Project, run: Run): Repai
   return overBudget(ctx, card, project, chain) ? 'budget' : null;
 }
 
-const STOP_TEXT: Record<RepairStop, string> = {
-  off: 'Die automatische Nacharbeit ist ausgeschaltet.',
-  limit: 'Die Grenze der automatischen Nacharbeiten ist erreicht.',
-  budget: 'Das Budget reicht nicht für eine weitere Nacharbeit.',
-  refused: 'Eine automatische Nacharbeit konnte nicht gestartet werden.',
-};
-
 /** Says clearly that the result is not clean. */
 export function markRed(
   ctx: AppContext,
@@ -82,15 +75,9 @@ export function markRed(
     type: CHECKS_FAILED,
     payload: { run_id: run.id, source, stopped: why, ...detail },
   });
-  addComment(
-    ctx,
-    card.id,
-    {
-      body: `${source === 'tests' ? 'Tests rot' : 'CI rot'}: kein sauberes Ergebnis. ${STOP_TEXT[why]} Bitte prüfen.`,
-      kind: 'comment',
-    },
-    'system',
-  );
+  addSystemComment(ctx, card.id, source === 'tests' ? 'repair.red_tests' : 'repair.red_ci', {
+    why: { code: `repair.stop_${why}` },
+  });
 }
 
 /** Queues the rework; `false` if the result has to stay red. */
@@ -111,15 +98,7 @@ function start(
     if (!(error instanceof AppError)) throw error;
     return 'refused';
   }
-  addComment(
-    ctx,
-    card.id,
-    {
-      body: `${source === 'tests' ? 'Die Tests schlagen fehl' : 'Die CI ist rot'}. Eine Nacharbeit startet automatisch.`,
-      kind: 'comment',
-    },
-    'system',
-  );
+  addSystemComment(ctx, card.id, source === 'tests' ? 'repair.started_tests' : 'repair.started_ci');
   return null;
 }
 

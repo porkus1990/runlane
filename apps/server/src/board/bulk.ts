@@ -11,7 +11,8 @@ import { AppError } from '../errors.ts';
 import { openDependencies } from '../runs/ready.ts';
 import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
-import { addComment, moveCard, updateCard } from './cards.ts';
+import { moveCard, updateCard } from './cards.ts';
+import { addSystemComment } from './system-comments.ts';
 import { cardRef } from './common.ts';
 
 export const BULK_LIMIT = 200;
@@ -120,14 +121,6 @@ function holdBack(ctx: AppContext, finished: ReadonlySet<string>): void {
     if (!card?.depends_on.some((id) => finished.has(id))) continue;
     if (openDependencies(ctx, card).length > 0) continue;
     ctx.repos.jobs.delete(job.id);
-    addComment(
-      ctx,
-      card.id,
-      {
-        body: 'Die erwarteten Karten wurden per Sammelaktion erledigt; dabei startet kein Lauf. Starte ihn bei Bedarf selbst.',
-        kind: 'comment',
-      },
-      'system',
-    );
+    addSystemComment(ctx, card.id, 'bulk.held');
   }
 }

@@ -11,7 +11,7 @@
  */
 import { isFinalStatus, type Actor, type ApprovalLevel, type Run } from '@runlane/shared';
 import type { RunMessage, RunMessageInput } from '@runlane/shared';
-import { addComment } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { NOT_COMPLETED, type EnqueueOptions } from './common.ts';
@@ -88,15 +88,9 @@ function followUp(
 /** The hints stay; they and the card say why nothing was started. */
 function refused(ctx: AppContext, cardId: string, error: AppError): void {
   ctx.repos.runMessages.holdPending(cardId, error.code);
-  addComment(
-    ctx,
-    cardId,
-    {
-      kind: 'comment',
-      body: `Der Hinweis wurde nicht gestartet: ${error.message} Er bleibt gespeichert.`,
-    },
-    'system',
-  );
+  addSystemComment(ctx, cardId, 'hint.refused', {
+    error: { error: error.code, text: error.message },
+  });
 }
 
 /**

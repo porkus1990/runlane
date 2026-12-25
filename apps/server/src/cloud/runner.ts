@@ -31,7 +31,16 @@ import {
   type RunResult,
   type RunUsage,
 } from '@runlane/shared';
-import { addComment } from '../board/cards.ts';
+import {
+  errorLog,
+  renderSystemText,
+  SystemError,
+  systemLog,
+  type SystemCode,
+  type SystemParam,
+  type SystemText,
+} from '@runlane/shared';
+import { addSystemComment } from '../board/system-comments.ts';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { gitService } from '../git/service.ts';
@@ -290,6 +299,9 @@ export class CloudRunner {
     try {
       outcome = await this.#execute(job);
     } catch (error) {
+      if (error instanceof SystemError && !job.cancelled) {
+        this.#emit(job, errorLog('error', error));
+      }
       outcome = {
         status: 'failed',
         exit_reason: this.#ctx.redactor.redact((error as Error).message),
@@ -313,8 +325,13 @@ export class CloudRunner {
     this.#send({ type: 'event', run_id: job.run.id, seq: job.seq++, event });
   }
 
-  #info(job: Job, message: string, level: 'info' | 'warn' = 'info'): void {
-    this.#emit(job, { type: 'log', payload: { level, message } });
+  #info(
+    job: Job,
+    code: SystemCode,
+    params?: Record<string, SystemParam>,
+    level: 'info' | 'warn' = 'info',
+  ): void {
+    this.#emit(job, systemLog(level, code, params));
   }
 
   /** Interruptible: cancel, webhook and stop wake it early. */
@@ -333,16 +350,16 @@ export class CloudRunner {
   async #execute(job: Job): Promise<Outcome> {
     const { repo } = job;
     if (repo?.provider !== 'github') {
-      throw new Error('Cloud-Läufe brauchen ein GitHub-Repository am Projekt.');
+      throw new SystemError('log.cloud_github_only');
     }
-    if (!job.token) throw new Error('Keine GitHub-Verbindung für dieses Repository.');
+    if (!job.token) throw new SystemError('log.cloud_no_connection');
     const { fetcher } = this;
     const api = actionsApi(job.token, fetcher);
     if (job.githubRunId === null) {
       const early = await this.#dispatch(job, repo, api);
       if (early) return early;
     } else {
-      this.#info(job, 'Runlane wurde neu gestartet, der Lauf bei GitHub wird weiter beobachtet.');
+      this.#info(job, 'log.cloud_restarted');
     }
     return this.#watch(job, repo, api, fetcher);
   }
@@ -351,20 +368,19 @@ export class CloudRunner {
     const { card, project, run } = job;
     this.#emit(job, { type: 'status', payload: { status: 'preparing' } });
     if (job.prompt.length > MAX_PROMPT_CHARS) {
-      throw new Error(
-        `Der Auftrag ist mit ${job.prompt.length} Zeichen zu lang für GitHub (höchstens ${MAX_PROMPT_CHARS}).`,
-      );
+      throw new SystemError('log.cloud_prompt_too_long', {
+        length: job.prompt.length,
+        max: MAX_PROMPT_CHARS,
+      });
     }
-    if (run.model && !MODEL.test(run.model)) throw new Error('Ungültiger Modellname.');
+    if (run.model && !MODEL.test(run.model)) throw new SystemError('log.cloud_bad_model');
     const workflowFile = await api.findWorkflow(repo);
     if (!workflowFile) {
-      throw new Error(
-        `Im Repository fehlt .github/workflows/${WORKFLOW_FILE} (Anleitung: Einstellungen, Cloud-Ausführung).`,
-      );
+      throw new SystemError('log.cloud_no_workflow', { file: WORKFLOW_FILE });
     }
     await this.#checkProtection(job, repo, api);
     if (job.card.agent_config.tools?.length) {
-      this.#info(job, 'Plugin-Werkzeuge gibt es bei Cloud-Läufen nicht.', 'warn');
+      this.#info(job, 'log.cloud_no_plugins', undefined, 'warn');
     }
     // A workflow installed before the rename only pushes to werkbank/*; the current one takes both.
     const prefix = workflowFile === LEGACY_WORKFLOW_FILE ? 'werkbank' : 'runlane';
@@ -395,10 +411,7 @@ export class CloudRunner {
       .dispatch(repo, repo.default_branch, inputs, workflowFile)
       .catch((error: Error) => {
         if (!job.noShell || !/unexpected inputs/i.test(error.message)) throw error;
-        throw new Error(
-          `Dieser Lauf darf keine Shell bekommen, aber .github/workflows/${workflowFile} ist zu alt dafür. ` +
-            'Bitte die aktuelle Vorlage aus den Einstellungen (Cloud-Ausführung) übernehmen.',
-        );
+        throw new SystemError('log.cloud_old_workflow', { file: workflowFile });
       });
     job.githubRunId = started.workflow_run_id;
     this.#send({
@@ -407,23 +420,27 @@ export class CloudRunner {
       workdir: started.html_url,
       branch: job.branch,
     });
-    this.#info(job, `GitHub-Actions-Lauf gestartet: ${started.html_url}`);
+    this.#info(job, 'log.cloud_started', { url: started.html_url });
     return null;
   }
 
   async #checkProtection(job: Job, repo: ProjectRepo, api: ActionsApi): Promise<void> {
     const protection = await api.protection(repo, repo.default_branch);
     if (protection === 'protected') return;
-    const text =
+    const note: SystemText =
       protection === 'unknown'
-        ? `Der Branch-Schutz von „${repo.default_branch}“ konnte nicht geprüft werden.`
-        : `„${repo.default_branch}“ in ${repo.owner}/${repo.name} hat keinen Branch-Schutz. ` +
-          'In der Cloud greifen die Sperren des Runners nicht: Bitte bei GitHub eine Regel anlegen, die Pull Requests verlangt.';
-    this.#info(job, text, 'warn');
+        ? { code: 'cloud.protection_unknown', params: { branch: repo.default_branch } }
+        : {
+            code: 'cloud.unprotected',
+            params: { branch: repo.default_branch, repo: `${repo.owner}/${repo.name}` },
+          };
+    const text = renderSystemText('de', note);
+    this.#info(job, note.code, note.params, 'warn');
+    const stored = this.#ctx.redactor.redact(text);
     const known = this.#ctx.repos.cardComments
       .listByCard(job.card.id)
-      .some((c) => c.author === 'system' && c.body === text);
-    if (!known) addComment(this.#ctx, job.card.id, { body: text, kind: 'comment' }, 'system');
+      .some((c) => c.author === 'system' && c.body === stored);
+    if (!known) addSystemComment(this.#ctx, job.card.id, note.code, note.params);
   }
 
   async #watch(
@@ -461,10 +478,11 @@ export class CloudRunner {
         // A lost token or run does not come back; network trouble and limits do.
         const fatal = ['unauthorized', 'forbidden', 'not_found'].includes(error.code);
         if (fatal && ++failures >= 3) throw error;
-        this.#info(job, error.message, 'warn');
+        this.#emit(job, { type: 'log', payload: { level: 'warn', message: error.message } });
       }
       if (Date.now() > deadline) {
         await api.cancel(repo, id).catch(() => {});
+        this.#emit(job, systemLog('error', 'log.time_limit'));
         return { status: 'timed_out', exit_reason: 'Zeitlimit erreicht' };
       }
       await this.#sleep(job);
@@ -480,11 +498,12 @@ export class CloudRunner {
         seen.add(key);
         if (step.conclusion === 'skipped') continue;
         const ok = step.conclusion === 'success';
-        this.#info(
-          job,
-          `${part.name} › ${step.name}: ${ok ? 'fertig' : (step.conclusion ?? 'unbekannt')}`,
-          ok ? 'info' : 'warn',
-        );
+        const name = `${part.name} › ${step.name}`;
+        if (ok) this.#info(job, 'log.cloud_step_done', { step: name });
+        else {
+          const result = step.conclusion ?? 'unbekannt';
+          this.#info(job, 'log.cloud_step', { step: name, result }, 'warn');
+        }
       }
     }
   }
@@ -525,12 +544,12 @@ export class CloudRunner {
     if (!changes || changes.ahead_by === 0) {
       return {
         status: 'succeeded',
-        result: { summary: summary || 'Der Agent hat nichts geändert.', no_changes: true },
+        result: { ...fallback(summary, { code: 'result.nothing_changed' }), no_changes: true },
         usage,
       };
     }
     const result: RunResult = {
-      summary: summary || `Änderungen auf dem Branch ${branch}.`,
+      ...fallback(summary, { code: 'result.changes_on_branch', params: { branch } }),
       files_changed: (changes.files ?? []).map((f) => f.filename),
     };
     const ref = cardRef(job.project, job.card);
@@ -545,6 +564,8 @@ export class CloudRunner {
       return { status: 'succeeded', result: { ...result, pr_url: pr.url }, usage };
     } catch (error) {
       if (!(error instanceof ProviderError)) throw error;
+      const failed = systemLog('error', 'log.pr_open_failed', { branch, message: error.message });
+      this.#emit(job, failed);
       return {
         status: 'failed',
         exit_reason: `Branch ${branch} ist gepusht, der Pull Request ließ sich nicht öffnen: ${error.message}`,
@@ -570,10 +591,17 @@ export class CloudRunner {
       )?.[1];
       return encoded ? parseReport(Buffer.from(encoded, 'base64').toString('utf8')) : null;
     } catch (error) {
-      this.#info(job, `Ergebnis nicht lesbar: ${(error as Error).message}`, 'warn');
+      this.#info(job, 'log.cloud_result_unreadable', { message: (error as Error).message }, 'warn');
       return null;
     }
   }
+}
+
+/** The agent's summary, or Runlane's own words with their code. */
+function fallback(summary: string, text: SystemText): Pick<RunResult, 'summary' | 'system_texts'> {
+  if (summary) return { summary };
+  const message = renderSystemText('de', text);
+  return { summary: message, system_texts: [{ message, ...text }] };
 }
 
 const NUMBERS = [

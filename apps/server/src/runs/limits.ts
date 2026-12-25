@@ -2,7 +2,7 @@
  * Hard cost and size limits of a run (HL-4): the effective per-run limits (card value inside the
  * project and instance caps) and the check against the usage a runner reports.
  */
-import type { Card, Project, Run } from '@runlane/shared';
+import type { SystemText, Card, Project, Run } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import {
   DEFAULT_MAX_COST_USD,
@@ -27,7 +27,7 @@ export interface LimitHit {
   reason: LimitReason;
   scope: LimitScope;
   /** Text for the run log; no secrets, only numbers. */
-  message: string;
+  text: SystemText;
 }
 
 /** The smallest of the given values; `null` if there is none. */
@@ -115,7 +115,10 @@ export function exceededLimit(
     return {
       reason: 'budget_exceeded',
       scope: 'run',
-      message: `Kostenlimit des Laufs überschritten (${usd(cost)} von ${usd(limits.max_cost_usd)} USD).`,
+      text: {
+        code: 'log.limit_cost',
+        params: { spent: usd(cost), limit: usd(limits.max_cost_usd) },
+      },
     };
   }
   const tokens = (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0);
@@ -123,14 +126,14 @@ export function exceededLimit(
     return {
       reason: 'tokens_exceeded',
       scope: 'run',
-      message: `Token-Limit des Laufs überschritten (${tokens} von ${limits.max_tokens}).`,
+      text: { code: 'log.limit_tokens', params: { used: tokens, limit: limits.max_tokens } },
     };
   }
   if (limits.max_turns !== null && (usage.turns ?? 0) > limits.max_turns) {
     return {
       reason: 'turns_exceeded',
       scope: 'run',
-      message: `Schrittlimit des Laufs überschritten (${usage.turns} von ${limits.max_turns}).`,
+      text: { code: 'log.limit_turns', params: { used: usage.turns!, limit: limits.max_turns } },
     };
   }
   const projectBudget = project.defaults.daily_budget_usd;
@@ -138,7 +141,10 @@ export function exceededLimit(
     return {
       reason: 'budget_exceeded',
       scope: 'project',
-      message: `Tagesbudget des Projekts überschritten (${usd(spentInProject)} von ${usd(projectBudget)} USD).`,
+      text: {
+        code: 'log.limit_project',
+        params: { spent: usd(spentInProject), limit: usd(projectBudget) },
+      },
     };
   }
   const dayBudget = ctx.repos.settings.getValue('daily_budget_usd');
@@ -146,7 +152,7 @@ export function exceededLimit(
     return {
       reason: 'budget_exceeded',
       scope: 'day',
-      message: `Tagesbudget überschritten (${usd(spentToday)} von ${usd(dayBudget)} USD).`,
+      text: { code: 'log.limit_day', params: { spent: usd(spentToday), limit: usd(dayBudget) } },
     };
   }
   return null;

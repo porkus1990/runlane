@@ -7,6 +7,7 @@ import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
 import { Check } from '../components/Check.tsx';
 import { Field } from '../components/Field.tsx';
+import { activeLanguage } from '../i18n/index.ts';
 import { api, errorText } from '../lib/api.ts';
 
 const queryKey = ['notifications'];
@@ -14,6 +15,7 @@ const EVENTS = ['waiting', 'done', 'failed'] as const;
 const SECURITY = ['starttls', 'tls', 'none'] as const;
 
 interface State {
+  language: 'de' | 'en';
   events: Record<(typeof EVENTS)[number], boolean>;
   ntfy: { enabled: boolean; url: string; topic: string };
   email: {
@@ -34,11 +36,13 @@ interface TestResult {
   channel: 'push' | 'ntfy' | 'email';
   ok: boolean;
   error?: string;
+  code?: string;
 }
 
 function Form({ state }: { state: State }) {
   const { t } = useTranslation('notifications');
   const client = useQueryClient();
+  const [language, setLanguage] = useState(state.language);
   const [events, setEvents] = useState(state.events);
   const [ntfy, setNtfy] = useState(state.ntfy);
   const [email, setEmail] = useState(state.email);
@@ -49,6 +53,7 @@ function Form({ state }: { state: State }) {
       api<State>('/notifications', {
         method: 'PUT',
         body: {
+          language,
           events,
           ntfy,
           email,
@@ -73,6 +78,19 @@ function Form({ state }: { state: State }) {
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 border-t border-border pt-3">
+      <label className="flex flex-col gap-1.5 text-sm font-medium">
+        {t('language.label')}
+        <select
+          className="min-h-11 rounded-control border border-border bg-bg px-3 text-base font-normal"
+          value={language}
+          onChange={(e) => setLanguage(e.target.value as State['language'])}
+        >
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+        </select>
+        <span className="font-normal text-muted">{t('language.hint')}</span>
+      </label>
+
       <fieldset>
         <legend className="font-medium">{t('events.title')}</legend>
         {EVENTS.map((name) => (
@@ -209,7 +227,12 @@ function Form({ state }: { state: State }) {
           {test.data.results.length === 0 && <li>{t('test.none')}</li>}
           {test.data.results.map((result) => (
             <li key={result.channel}>
-              {t(`channel.${result.channel}`)}: {result.ok ? t('test.ok') : result.error}
+              {t(`channel.${result.channel}`)}:{' '}
+              {result.ok
+                ? t('test.ok')
+                : activeLanguage() === 'de' || !result.code
+                  ? result.error
+                  : t(`delivery.code.${result.code}`)}
             </li>
           ))}
         </ul>

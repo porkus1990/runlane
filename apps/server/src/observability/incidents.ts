@@ -99,6 +99,8 @@ export function receiveAlerts(ctx: AppContext, target: Target, input: z.infer<ty
         card_id: card.id,
         author: 'system',
         body: `Entwarnung / Resolved · ${ended}`,
+        code: 'incident.resolved',
+        params: { time: ended },
       });
       changed.push({ card: resolved, created, comment });
     }

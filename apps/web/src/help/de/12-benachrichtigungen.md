@@ -26,3 +26,9 @@ ntfy und E-Mail stellt der Besitzer unter [Einstellungen](/settings) → „Bena
 „Testnachricht senden“ prüft alle eingerichteten Wege. Die Links in den Nachrichten kommen aus `RUNLANE_PUBLIC_URL`; soll das Handy sie öffnen, muss dort eine Adresse stehen, die es erreicht (z. B. über Tailscale).
 
 Die Testnachricht löst echte Zustellungen aus. Zum Abschalten entferne deine Push-Geräte unter „Konto“ und deaktiviere die eingerichteten Kanäle. Offene Entscheidungen stehen weiterhin unter [Freigaben](/approvals).
+
+## Sprache
+
+Unter [Einstellungen](/settings) → „Benachrichtigungen“ wählt der Besitzer die „Sprache der Benachrichtigungen“ (Deutsch oder Englisch). Sie gilt für alle Nachrichten der Instanz.
+
+Die Oberfläche folgt deiner eigenen Sprache, auch bei den Meldungen von Runlane an Karten und im Protokoll eines Laufs. Texte von Personen und Agenten bleiben, wie sie geschrieben wurden; ältere Meldungen und die eines älteren Runners bleiben deutsch. Ein neues Projekt bekommt seine Spaltennamen in der Sprache der Person, die es anlegt; bestehende Spalten werden nicht umbenannt.

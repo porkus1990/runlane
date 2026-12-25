@@ -1,4 +1,5 @@
 /** Import of Personal Cockpit boards with a preview (AP 6.6). */
+import { activeLanguage } from '../i18n/index.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +46,7 @@ function Import() {
     mutationFn: (cards: string[]) =>
       api<{ projects: number; cards: number; skipped: number }>('/cockpit-import', {
         method: 'POST',
-        body: { files, cards },
+        body: { files, cards, locale: activeLanguage() },
       }),
     onSuccess: () => {
       preview.reset();

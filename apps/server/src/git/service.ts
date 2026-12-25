@@ -24,7 +24,8 @@ import {
   type WebhookRequest,
 } from '@runlane/providers';
 import type { Actor, Card, Project, ProjectRepo, RunResult } from '@runlane/shared';
-import { addComment, moveCard } from '../board/cards.ts';
+import { moveCard } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import { apiCard, findCard } from '../board/common.ts';
 import { newProjectRepo } from '../new-project/state.ts';
 import type { AppContext } from '../context.ts';
@@ -174,7 +175,7 @@ export class GitService {
       project_id: project.id,
       data: { card_id: card.id, url, run_id: runId },
     });
-    this.#comment(card.id, `Pull Request #${number} geöffnet: ${url}`);
+    addSystemComment(this.#ctx, card.id, 'pr.opened', { number, url });
     followRun(this.#ctx, card.id, runId, 'pr_opened');
   }
 
@@ -542,10 +543,10 @@ export class GitService {
     this.#store(project, card.id, { pr: { ...current.pr, state, checks } });
     if (current.archived) return;
     if (state === 'merged') {
-      this.#comment(card.id, `Pull Request #${current.pr.number} wurde gemergt.`);
+      addSystemComment(this.#ctx, card.id, 'pr.merged', { number: current.pr.number });
       followRun(this.#ctx, card.id, this.#lastRun(card.id), 'done');
     } else if (state === 'closed') {
-      this.#comment(card.id, `Pull Request #${current.pr.number} wurde ohne Merge geschlossen.`);
+      addSystemComment(this.#ctx, card.id, 'pr.closed', { number: current.pr.number });
       this.#backToTodo(project, card.id);
     }
   }
@@ -559,10 +560,6 @@ export class GitService {
       project_id: project.id,
       data: { card: apiCard(project, card), actor },
     });
-  }
-
-  #comment(cardId: string, body: string): void {
-    addComment(this.#ctx, cardId, { body, kind: 'comment' }, 'system');
   }
 
   /** Moves made in the name of the card's run do not set off column triggers again. */

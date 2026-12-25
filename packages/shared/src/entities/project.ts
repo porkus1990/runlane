@@ -141,6 +141,8 @@ export const projectCreateSchema = z.object({
   color: editable.color.default(null),
   defaults: editable.defaults.default({}),
   rules: editable.rules.default(''),
+  /** Language of the standard column names; not stored. */
+  locale: z.enum(['de', 'en']).optional(),
 });
 export type ProjectCreate = z.input<typeof projectCreateSchema>;
 export const projectUpdateSchema = z.object({ ...editable, archived: z.boolean() }).partial();

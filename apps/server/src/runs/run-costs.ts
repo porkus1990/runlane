@@ -1,4 +1,5 @@
 /** The money side of one attempt: reservation, hand-over and booking. */
+import { systemLog } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import type { RunJournal } from './journal.ts';
 import { createRepositories } from '@runlane/db';
@@ -128,15 +129,14 @@ export function applyCost(
   const result = updateAttemptCost(ctx, run.id, eventId, kind, usd);
   if (!result) return;
   if (result.warning)
-    journal.store(run, {
-      type: 'log',
-      payload: { level: 'warn', message: 'costs.warning' },
-    });
+    journal.store(run, keyed(systemLog('warn', 'log.cost_warning'), 'costs.warning'));
   if (result.incident)
-    journal.store(run, {
-      type: 'log',
-      payload: { level: 'error', message: 'costs.incident' },
-    });
+    journal.store(run, keyed(systemLog('error', 'log.cost_incident'), 'costs.incident'));
   if ((result.incident || result.exhausted) && !isFinalStatus(run.status))
     runnerHub(ctx).cancel(run.id);
+}
+
+/** The `message` of the cost events is a fixed key other readers look for; the code translates it. */
+function keyed(event: ReturnType<typeof systemLog>, message: string) {
+  return { ...event, payload: { ...event.payload, message } };
 }

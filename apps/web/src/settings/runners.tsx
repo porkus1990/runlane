@@ -1,5 +1,6 @@
 import { useConfirm } from '../components/Confirmation.tsx';
 /** Runner inventory, device pairing and manual access for older clients. */
+import { useRunnerName } from '../components/system-text.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -244,6 +245,7 @@ function PairDevice({ projectId }: { projectId?: string }) {
 
 function Item({ runner }: { runner: Runner }) {
   const { t } = useTranslation('runners');
+  const name = useRunnerName()(runner);
   const { capabilities, limits } = runner;
   const lines = [
     [t('executors'), capabilities.executors.join(', ')],
@@ -256,12 +258,9 @@ function Item({ runner }: { runner: Runner }) {
     [t('seen'), runner.last_seen_at ? formatTime(runner.last_seen_at) : ''],
   ];
   return (
-    <li
-      aria-label={runner.name}
-      className="flex flex-col gap-1 rounded-control border border-border p-3"
-    >
+    <li aria-label={name} className="flex flex-col gap-1 rounded-control border border-border p-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <span className="font-medium break-all">{runner.name}</span>
+        <span className="font-medium break-all">{name}</span>
         <span className="text-sm text-muted">{t(`kind.${runner.kind}`)}</span>
         <span className={`ml-auto text-sm font-medium ${STATUS_STYLES[runner.status]}`}>
           {t(`status.${runner.status}`)}

@@ -9,7 +9,7 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { createRepositories, sortKeyBetween } from '@runlane/db';
 import {
-  DEFAULT_COLUMNS,
+  defaultColumns,
   projectCreateSchema,
   syncMappingSchema,
   type SyncMapping,
@@ -322,7 +322,7 @@ const syncModule: FastifyPluginAsync = async (app) => {
               sort: sortKeyBetween(last?.sort ?? null, null),
             });
             let sort: string | null = null;
-            for (const column of DEFAULT_COLUMNS) {
+            for (const column of defaultColumns(input.locale)) {
               sort = sortKeyBetween(sort, null);
               inTx.columns.create({ ...column, project_id: project.id, sort });
             }

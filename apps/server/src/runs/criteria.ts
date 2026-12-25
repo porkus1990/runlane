@@ -3,8 +3,9 @@
  * ticked off automatically. A suggestion run only proposes criteria for a person to take over.
  */
 import { acceptanceCriteria, foreignText, isForeignCard } from '@runlane/prompts';
-import type { Actor, Card, CriterionResult, Run } from '@runlane/shared';
-import { addComment, createCard } from '../board/cards.ts';
+import type { Actor, Card, CriterionResult, Run, SystemText } from '@runlane/shared';
+import { createCard } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
@@ -15,7 +16,6 @@ export const CRITERIA_RESULT = 'criteria_result';
 export const CRITERIA_FOR = 'criteria_for';
 export const CRITERIA_SUGGESTED = 'criteria_suggested';
 
-const STATUS_TEXT = { not_met: 'nicht erfüllt', unclear: 'unklar' } as const;
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** One entry per criterion of the card; without an answer it is `unclear`. */
@@ -44,26 +44,27 @@ export function checkCriteria(ctx: AppContext, card: Card, run: Run): void {
     type: CRITERIA_RESULT,
     payload: { run_id: run.id, criteria: results },
   });
-  const open = results.flatMap((r) =>
+  const open = results.flatMap((r): SystemText[] =>
     r.status === 'met'
       ? []
       : [
-          `- ${r.index}. ${r.text}: ${STATUS_TEXT[r.status]}${r.evidence ? ` (${r.evidence})` : ''}`,
+          {
+            code: 'criteria.item',
+            params: {
+              index: r.index,
+              text: r.text,
+              status: { code: `criteria.${r.status}` },
+              evidence: r.evidence ? ` (${r.evidence})` : '',
+            },
+          },
         ],
   );
   if (!open.length) return;
-  addComment(
-    ctx,
-    card.id,
-    {
-      kind: 'comment',
-      body: `Akzeptanzkriterien nicht alle erfüllt (${open.length} von ${results.length}):\n\n${open.join('\n')}`.slice(
-        0,
-        20_000,
-      ),
-    },
-    'system',
-  );
+  addSystemComment(ctx, card.id, 'criteria.open', {
+    open: open.length,
+    total: results.length,
+    items: open,
+  });
 }
 
 /** Creates the research card whose run proposes criteria for `card`. */
@@ -133,18 +134,9 @@ export function deliverSuggestion(ctx: AppContext, card: Card, run: Run): void {
     type: CRITERIA_SUGGESTED,
     payload: { run_id: run.id, suggestion_card_id: card.id, criteria: criteria ?? null },
   });
-  addComment(
-    ctx,
-    target.id,
-    {
-      kind: 'comment',
-      body: criteria?.length
-        ? `Vorschlag für Akzeptanzkriterien (nicht übernommen):\n\n${criteria.map((c) => `- ${c}`).join('\n')}`.slice(
-            0,
-            20_000,
-          )
-        : 'Der Lauf hat keine Kriterien vorgeschlagen.',
-    },
-    'system',
-  );
+  if (criteria?.length) {
+    addSystemComment(ctx, target.id, 'criteria.suggestion', {
+      items: criteria.map((c) => ({ code: 'criteria.suggested', params: { text: c } })),
+    });
+  } else addSystemComment(ctx, target.id, 'criteria.none');
 }

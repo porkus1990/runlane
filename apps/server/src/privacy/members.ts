@@ -97,9 +97,12 @@ export function exportMember(ctx: AppContext, id: string): Record<string, unknow
       actor,
     ),
     comments: rows(
-      'SELECT id, card_id, kind, body, created_at FROM card_comments WHERE author = ? ORDER BY created_at',
+      'SELECT id, card_id, kind, body, code, params, created_at FROM card_comments WHERE author = ? ORDER BY created_at',
       actor,
-    ),
+    ).map((row) => {
+      const r = row as { params: string | null };
+      return { ...r, params: r.params ? (JSON.parse(r.params) as unknown) : null };
+    }),
     card_events: rows(
       'SELECT id, card_id, type, created_at FROM card_events WHERE actor = ? ORDER BY created_at',
       actor,
@@ -158,11 +161,18 @@ export async function removeMember(
     const jsonColumns: [table: string, column: string][] = [
       ['audit_log', 'details'],
       ['card_events', 'payload'],
+      // Parameters of Runlane's own comments, and the German words written from them.
+      ['card_comments', 'params'],
+      ['card_comments', 'body'],
     ];
     for (const [table, column] of jsonColumns) {
       for (const needle of searched) {
+        // Comment texts people wrote stay as they are; only Runlane's own are rewritten.
+        const own = table === 'card_comments' ? ' AND code IS NOT NULL' : '';
         const rows = db
-          .prepare(`SELECT id, ${column} AS value FROM ${table} WHERE ${column} LIKE ? ESCAPE '\\'`)
+          .prepare(
+            `SELECT id, ${column} AS value FROM ${table} WHERE ${column} LIKE ? ESCAPE '\\'${own}`,
+          )
           .all(`%${needle.replace(/[\\%_]/g, '\\$&')}%`) as { id: string; value: string }[];
         for (const row of rows) {
           db.prepare(`UPDATE ${table} SET ${column} = ? WHERE id = ?`).run(

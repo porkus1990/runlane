@@ -6,13 +6,16 @@ import type { RunJournal } from './journal.ts';
 import {
   canTransition,
   isFinalStatus,
+  type Actor,
   type ApprovalLevel,
+  parseSystemText,
   type Card,
   type Run,
   type RunStatus,
 } from '@runlane/shared';
 import { approvalsOfChain } from '../approvals/store.ts';
 import { addComment, createCard } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import { cardRef } from '../board/common.ts';
 import { resourceLocks } from '../mcp/resources.ts';
 import { pluginHost } from '../plugins/host.ts';
@@ -82,8 +85,17 @@ export class RunEnding {
       .events(run.id)
       .filter((e) => e.type === 'message' && e.payload.role === 'assistant')
       .at(-1);
-    const body = reason || (message?.payload.text as string) || 'Der Agent hat eine Rückfrage.';
-    addComment(this.#ctx, run.card_id, { body, kind: 'question' }, runActor(run.id));
+    const body = reason || (message?.payload.text as string);
+    const options = { kind: 'question', actor: runActor(run.id) } as const;
+    // A reason Runlane's runner wrote itself keeps its code.
+    const status = this.#journal
+      .events(run.id)
+      .filter((e) => e.type === 'status' && e.payload.status === 'needs_input')
+      .at(-1);
+    const own = parseSystemText(status?.payload);
+    if (own && reason) addSystemComment(this.#ctx, run.card_id, own.code, own.params, options);
+    else if (body) addComment(this.#ctx, run.card_id, { body, kind: 'question' }, runActor(run.id));
+    else addSystemComment(this.#ctx, run.card_id, 'question.unnamed', undefined, options);
   }
 
   /** Moves a run into a final state and drops its job. */
@@ -137,9 +149,7 @@ export class RunEnding {
     const card = this.#ctx.repos.cards.get(run.card_id)!;
     const actor = runActor(run.id);
     if (run.status === 'succeeded') {
-      if (run.result?.summary) {
-        addComment(this.#ctx, card.id, { body: run.result.summary, kind: 'summary' }, actor);
-      }
+      this.#summary(card.id, run, actor);
       finishProject(this.#ctx, card);
       // Hints of the team go first: before an automatic rework, review or check.
       if (dispatchHints(this.#ctx, this.#service, run, level)) return;
@@ -157,15 +167,7 @@ export class RunEnding {
         run.result?.completed !== true
       ) {
         movement = 'waiting';
-        addComment(
-          this.#ctx,
-          card.id,
-          {
-            body: `Lauf ${run.attempt}: Der Agent hat nicht bestätigt, dass die Aufgabe erledigt ist. Bitte prüfen.`,
-            kind: 'comment',
-          },
-          'system',
-        );
+        addSystemComment(this.#ctx, card.id, 'run.unconfirmed', { attempt: run.attempt });
       }
       followRun(this.#ctx, card.id, run.id, movement);
       deliverReview(this.#ctx, this.#service, card, run);
@@ -175,27 +177,18 @@ export class RunEnding {
         try {
           this.#requestReview(card, run);
         } catch {
-          addComment(
-            this.#ctx,
-            card.id,
-            {
-              kind: 'comment',
-              body: 'Automatische Prüfung konnte nicht gestartet werden. Bitte die Projektspalten und Laufgrenzen prüfen.',
-            },
-            'system',
-          );
+          addSystemComment(this.#ctx, card.id, 'review.not_started');
         }
       }
     } else if (run.exit_reason === NOT_COMPLETED) {
-      if (run.result?.summary) {
-        addComment(this.#ctx, card.id, { body: run.result.summary, kind: 'summary' }, actor);
-      }
-      const missing = run.result?.missing ?? 'Der Agent hat nicht angegeben, was fehlt.';
-      addComment(
+      this.#summary(card.id, run, actor);
+      const missing = run.result?.missing;
+      addSystemComment(
         this.#ctx,
         card.id,
-        { body: `Lauf ${run.attempt}: Aufgabe nicht erledigt.\n\n${missing}`, kind: 'comment' },
-        'system',
+        missing === undefined ? 'run.not_completed_unexplained' : 'run.not_completed',
+        { attempt: run.attempt },
+        { rest: missing },
       );
       if (dispatchHints(this.#ctx, this.#service, run, level)) return;
       // A refused plan is no failure (PLAN 6.6); without a column for failures the owner is asked.
@@ -204,16 +197,33 @@ export class RunEnding {
     } else if (run.status === 'failed' || run.status === 'timed_out') {
       const why =
         run.status === 'timed_out'
-          ? 'Zeitlimit erreicht'
-          : (CONFIG_TEXT[run.exit_reason ?? ''] ?? run.exit_reason ?? 'unbekannt');
-      addComment(
-        this.#ctx,
-        card.id,
-        { body: `Lauf ${run.attempt} ist fehlgeschlagen: ${why}`, kind: 'comment' },
-        'system',
-      );
+          ? { reason: 'timed_out', text: 'Zeitlimit erreicht' }
+          : {
+              reason: run.exit_reason ?? 'unknown',
+              text: CONFIG_TEXT[run.exit_reason ?? ''] ?? run.exit_reason ?? 'unbekannt',
+            };
+      // A reason Runlane put into words itself is in the run log with its code.
+      const logged = this.#journal
+        .events(run.id)
+        .filter((e) => e.type === 'log' && e.payload.message === run.exit_reason)
+        .map((e) => parseSystemText(e.payload))
+        .at(-1);
+      addSystemComment(this.#ctx, card.id, 'run.failed', {
+        attempt: run.attempt,
+        why: logged && run.status !== 'timed_out' ? logged : why,
+      });
       followRun(this.#ctx, card.id, run.id, 'failed');
     }
+  }
+
+  /** The agent's report, or the runner's fallback words with their code. */
+  #summary(cardId: string, run: Run, actor: Actor): void {
+    const summary = run.result?.summary;
+    if (!summary) return;
+    const own = parseSystemText(run.result?.system_texts?.find((t) => t.message === summary));
+    const options = { kind: 'summary', actor } as const;
+    if (own) addSystemComment(this.#ctx, cardId, own.code, own.params, options);
+    else addComment(this.#ctx, cardId, { body: summary, kind: 'summary' }, actor);
   }
 
   #requestReview(card: Card, run: Run) {
@@ -228,15 +238,7 @@ export class RunEnding {
     const { review_after_success, model, ...settings } = card.agent_config;
     const executor = review_after_success === 'same' ? run.executor : review_after_success;
     if (!executor || !RESTRICTABLE.includes(executor)) {
-      addComment(
-        ctx,
-        card.id,
-        {
-          kind: 'comment',
-          body: 'Für die automatische Prüfung bitte einen Ausführer mit eingeschränkten Werkzeugen wählen.',
-        },
-        'system',
-      );
+      addSystemComment(ctx, card.id, 'review.needs_restricted_executor');
       return;
     }
     const code = runRepo(ctx, card) ? reviewRequest(run, executor) : null;
@@ -278,7 +280,7 @@ export class RunEnding {
       type: REVIEW_OF,
       payload: { card_id: card.id, run_id: run.id },
     });
-    addComment(ctx, card.id, { kind: 'comment', body: 'Prüfauftrag: ' + report.ref }, 'system');
+    addSystemComment(ctx, card.id, 'review.requested', { ref: report.ref });
     this.#service.enqueue(report.id, { actor: 'system' });
   }
 

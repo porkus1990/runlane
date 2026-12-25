@@ -40,6 +40,8 @@ export const decisionSchema = z.object({
   note: z.string().trim().max(5000).nullable().default(null),
   /** "Ändern": the call (or the plan, as `{ text }`) as the human wants it. */
   input: z.record(z.string(), z.unknown()).optional(),
+  /** Language of the person deciding: names the columns of a project that gets created. */
+  locale: z.enum(['de', 'en']).optional(),
 });
 export type Decision = z.infer<typeof decisionSchema>;
 
@@ -228,9 +230,15 @@ export function createApprovalService(ctx: AppContext) {
             ...request,
             text,
             original_text: request.text,
+            // The human's words replace a placeholder of the server.
+            text_code: undefined,
             hash: callHash('werkbank', approval.kind, { ...input, text }),
           };
         }
+      }
+      const changed = request !== approval.request;
+      if (approval.kind === 'create_repo' && decision.locale) {
+        request = { ...request, locale: decision.locale };
       }
       // Decision, end of the run and its follow-up are one step: a refused follow-up leaves
       // the approval open (P4-1).
@@ -250,7 +258,7 @@ export function createApprovalService(ctx: AppContext) {
             run_id: approval.run_id,
             title: str(request.title) || str(request.tool),
             hash: str(request.hash),
-            changed: request !== approval.request,
+            changed,
             started_by: four?.starters ?? [],
             decided_by: actor,
           },

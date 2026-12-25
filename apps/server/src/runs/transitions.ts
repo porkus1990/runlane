@@ -4,7 +4,7 @@
  * new run is refused the question or approval stays open with the reason.
  */
 import type { Approval, Run } from '@runlane/shared';
-import { addComment } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { announce, ttlHours } from '../approvals/store.ts';
@@ -46,16 +46,15 @@ export function voidedAnswers(ctx: AppContext, cardId: string): Set<string> {
   );
 }
 
-function explain(ctx: AppContext, run: Run, error: AppError, still: string): void {
-  addComment(
-    ctx,
-    run.card_id,
-    {
-      body: `Der Lauf konnte nicht fortgesetzt werden: ${error.message} ${still}`,
-      kind: 'comment',
-    },
-    'system',
-  );
+function explain(
+  ctx: AppContext,
+  run: Run,
+  error: AppError,
+  code: 'continue.question' | 'continue.approval',
+): void {
+  addSystemComment(ctx, run.card_id, code, {
+    error: { error: error.code, text: error.message },
+  });
   followRun(ctx, run.card_id, run.id, 'waiting');
 }
 
@@ -71,7 +70,7 @@ export function reopenQuestion(
     actor: 'system',
     payload: { run_id: run.id, comment_id: commentId, code: error.code, message: error.message },
   });
-  explain(ctx, run, error, 'Die Frage ist weiter offen, bitte erneut antworten.');
+  explain(ctx, run, error, 'continue.question');
 }
 
 export function reopenApproval(
@@ -94,5 +93,5 @@ export function reopenApproval(
     details: { run_id: run.id, code: error.code },
   });
   announce(ctx, 'requested', reopened);
-  explain(ctx, run, error, 'Die Freigabe ist wieder offen.');
+  explain(ctx, run, error, 'continue.approval');
 }

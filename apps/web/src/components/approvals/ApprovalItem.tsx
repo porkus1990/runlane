@@ -5,6 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDecide, useResume, type ApiApproval } from '../../approvals/api.ts';
+import { localizedRequest } from '../../approvals/localized.ts';
 import { edited, preview, type Preview } from '../../approvals/preview.ts';
 import { errorText } from '../../lib/api.ts';
 import { Button } from '../Button.tsx';
@@ -66,8 +67,9 @@ function initialValues(shown: Preview, request: Record<string, unknown>) {
 
 /** One request with its preview and the three answers. */
 export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?: boolean }) {
-  const { t } = useTranslation('approvals');
-  const { request } = approval;
+  const { t, i18n } = useTranslation('approvals');
+  const { request: stored } = approval;
+  const request = localizedRequest(stored, t, i18n.resolvedLanguage ?? i18n.language);
   const shown = preview(request);
   const isCall = typeof request.tool === 'string';
   const input = (isCall ? request.input : {}) as Record<string, unknown>;

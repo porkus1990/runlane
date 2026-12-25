@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import type { GatewayConfig, Upstream } from '@runlane/mcp-gateway';
 import { tokenMarker } from '@runlane/mcp-gateway/token';
 import { PLACEHOLDER } from '@runlane/plugin-sdk';
-import type { ApprovalLevel, PluginManifest, PublicConnection } from '@runlane/shared';
-import { GRAPH_CONNECTION_TYPE } from '@runlane/shared';
+import type { ApprovalLevel, PluginManifest, PublicConnection, SystemText } from '@runlane/shared';
+import { GRAPH_CONNECTION_TYPE, renderSystemText } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { includesDocuments } from '../connections/google.ts';
 import { workspaceTypes } from '../connections/workspace.ts';
@@ -33,6 +33,8 @@ export interface RunPlugins {
   secretive: boolean;
   /** Why a plugin of a released tool is missing, for the run log. */
   skipped: string[];
+  /** The same reasons with their code, for the run log. */
+  skippedTexts: SystemText[];
 }
 
 class Unavailable extends Error {}
@@ -149,6 +151,11 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
     forRun({ runId, cardId, tools, approvalLevel }: RunPluginRequest): RunPlugins {
       const plugins: Upstream[] = [];
       const skipped: string[] = [];
+      const skippedTexts: SystemText[] = [];
+      const skip = (text: SystemText) => {
+        skippedTexts.push(text);
+        skipped.push(renderSystemText('de', text));
+      };
       const secrets = new Set<string>();
       const guards = new Map<string, () => boolean>();
       const bindings = new Map<string, string>();
@@ -158,7 +165,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       for (const id of new Set(tools.map((tool) => tool.split('.')[0]!))) {
         const active = service.active(id);
         if (!active?.manifest.mcp) {
-          skipped.push(`Plugin ${id} ist nicht installiert, nicht aktiv oder hat keine Werkzeuge.`);
+          skip({ code: 'log.plugin_unavailable', params: { id } });
           continue;
         }
         try {
@@ -172,9 +179,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
           if (limited) {
             for (const tool of requested.filter((tool) => !limited.tools.includes(tool))) {
               allowed.delete(tool);
-              skipped.push(
-                `${tool}: vom Besitzer nicht für dieses Projekt freigegeben. / not released for this project by the owner.`,
-              );
+              skip({ code: 'log.plugin_not_released', params: { tool } });
             }
             requested = requested.filter((tool) => limited.tools.includes(tool));
             if (requested.length === 0) continue;
@@ -216,7 +221,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
             for (const tool of requested) {
               if (!permits(tool, google)) {
                 allowed.delete(tool);
-                skipped.push(`${tool}: Google-Berechtigung fehlt. / Google permission is missing.`);
+                skip({ code: 'log.plugin_google', params: { tool } });
                 continue;
               }
               guards.set(tool, grant);
@@ -250,10 +255,10 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
           if (!(error instanceof Unavailable)) throw error;
           for (const tool of tools.filter((tool) => tool.startsWith(`${id}.`)))
             allowed.delete(tool);
-          skipped.push(`Plugin ${id}: ${error.message}`);
+          skip({ code: 'log.plugin_error', params: { id, message: error.message } });
         }
       }
-      if (plugins.length === 0) return { config: null, secretive: false, skipped };
+      if (plugins.length === 0) return { config: null, secretive: false, skipped, skippedTexts };
       const config: GatewayConfig = {
         run_id: runId,
         card_id: cardId,
@@ -264,7 +269,7 @@ export function createPluginRuntime(ctx: AppContext, service: PluginService) {
       };
       liveGrants.set(config, (tool) => guards.get(tool)?.() ?? true);
       grantBindings.set(config, bindings);
-      return { config, secretive: secrets.size > 0, skipped };
+      return { config, secretive: secrets.size > 0, skipped, skippedTexts };
     },
   };
 }

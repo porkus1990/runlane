@@ -1,4 +1,5 @@
 {
+  "embeddedRunner": "Built-in",
   "status": {
     "queued": "Queued",
     "claimed": "Starting",

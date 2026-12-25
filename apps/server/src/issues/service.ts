@@ -22,7 +22,8 @@ import {
   type RepoRef,
 } from '@runlane/providers';
 import type { Actor, Card, CardUpdate, Column, Project, ProjectRepo } from '@runlane/shared';
-import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
+import { createCard, moveCard, updateCard } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import { apiCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
@@ -689,8 +690,13 @@ export class IssueSyncService {
     if (!issue.updated_at || issue.updated_at !== state.commentsAt) {
       for (const comment of await provider.listIssueComments(repo, issue.number)) {
         if (state.remoteComments.includes(comment.id)) continue;
-        const body = `**@${comment.author} auf GitHub:**\n\n${comment.body}`;
-        const added = addComment(this.#ctx, cardId, { body, kind: 'comment' }, 'system');
+        const added = addSystemComment(
+          this.#ctx,
+          cardId,
+          'issue.comment',
+          { author: comment.author },
+          { rest: comment.body },
+        );
         state.remoteComments.push(comment.id);
         state.localComments.push(added.id);
         this.#save(cardId, state);
@@ -723,9 +729,7 @@ export class IssueSyncService {
     for (const job of this.#ctx.repos.jobs.listByType(TRIGGER_JOB)) {
       if (job.payload['card_id'] !== cardId) continue;
       this.#ctx.repos.jobs.delete(job.id);
-      const body =
-        'Der Issue-Text wurde auf GitHub geändert. Der wartende Start wurde zurückgenommen.';
-      addComment(this.#ctx, cardId, { body, kind: 'comment' }, 'system');
+      addSystemComment(this.#ctx, cardId, 'issue.start_withdrawn');
     }
   }
 

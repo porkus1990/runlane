@@ -28,7 +28,7 @@ Nach Ablauf (Standard 24 h) bleibt der Lauf pausiert, bis jemand `resume` aufruf
 |---|---|---|
 | `GET /api/approvals` | `status?`, `card?` (ID oder Kennung), `open=1` (offen oder pausiert), `limit?` | `{ approvals }`, neueste zuerst, je mit `card`, `project`, `paused` |
 | `GET /api/approvals/:id` | | `{ approval }` |
-| `POST /api/approvals/:id/decision` | `{ decision: "approved"\|"rejected", hash, note?, input? }`; nur Browser-Sitzung | `{ approval }` |
+| `POST /api/approvals/:id/decision` | `{ decision: "approved"\|"rejected", hash, note?, input?, locale? }` (`locale` für die Spalten eines neu angelegten Projekts); nur Browser-Sitzung | `{ approval }` |
 | `POST /api/approvals/:id/resume` | nur Browser-Sitzung | `{ run }` |
 | `GET/PATCH /api/approval-settings` | `{ ttl_hours }` (1–720); Ändern nur Browser-Sitzung | `{ ttl_hours }` |
 | `POST /api/mcp/gateway/request`, `/take` | Lauf-Token; das Plugin-Gateway im Server nutzt den Dienst direkt (D-270) | `{ decision, approval_id?, input?, hash?, note? }` |

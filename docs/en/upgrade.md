@@ -15,6 +15,10 @@ The repository's [isolated alpha rehearsal](../upgrade.md#alpha-trockenlauf) use
 
 The API is now `/api/v1/...`. The previous `/api/...` path keeps working but answers with `Deprecation: true` and a `Link` header to the successor; it stays for at least two minor versions. Move scripts and integrations to `/api/v1` step by step. Webhook URLs, the runner connection and OIDC/Google redirect URIs are unchanged; nothing has to be changed at providers. Reverse proxies must keep forwarding all of `/api/`. See [API](api.md#versioning).
 
+## Messages in your own language (migration `system_texts`)
+
+The migration adds the empty columns `code` and `params` to `card_comments`; it changes no existing data. Older comments and older runners keep showing German text. Update runners as well so that their log lines are translated too. Notifications stay German until the owner changes the language. Going back to the old version needs the backup from before the update.
+
 ## Notifications per account (migration with `push_devices`)
 
 The migration creates `push_devices` and `notification_prefs` and adds `notification_deliveries.user_id`; it changes no existing data. On the first start afterwards the connected push devices move once to the oldest active owner, who hears about all cards as before. Push messages already waiting go to those devices. New: a person (`user:<id>`) is accepted as `assignee` only with access to the project. Going back to the old version needs the backup from before the update.

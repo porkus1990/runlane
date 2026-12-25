@@ -1,3 +1,4 @@
+import { activeLanguage } from '../i18n/index.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams } from '@tanstack/react-router';
 import type { Project, ProjectRepo, PublicConnection } from '@runlane/shared';
@@ -165,7 +166,7 @@ function FirstProject({
       if (!project) {
         const answer = await api<{ project: Project }>('/projects', {
           method: 'POST',
-          body: { slug: input.slug, name: input.name },
+          body: { slug: input.slug, name: input.name, locale: activeLanguage() },
         });
         project = answer.project;
         setCreated(project);

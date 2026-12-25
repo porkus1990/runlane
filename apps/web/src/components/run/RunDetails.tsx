@@ -1,4 +1,5 @@
 /** Figures and result of a run: cost, tokens, tests, pull request, changed files. */
+import { useResultText } from '../system-text.tsx';
 import type { Run } from '@runlane/shared';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -60,6 +61,7 @@ export function RunFacts({ run, runner }: { run: Run; runner: string | undefined
 export function RunResult({ run }: { run: Run }) {
   const { t } = useTranslation('runs');
   const result = run.result;
+  const words = useResultText();
   if (!result) return null;
   const { tests, files_changed: files, open_points: open, pr_url: pr } = result;
   return (
@@ -76,7 +78,7 @@ export function RunResult({ run }: { run: Run }) {
           {t('result.notCompleted', { missing: result.missing ?? '' })}
         </p>
       )}
-      {result.summary && <MarkdownView text={result.summary} />}
+      {result.summary && <MarkdownView text={words(result, result.summary)} />}
       {pr && /^https?:\/\//.test(pr) && (
         <a href={pr} target="_blank" rel="noreferrer" className="ops-link self-start">
           <Glyph name="GitPullRequest" size={16} />
@@ -123,7 +125,7 @@ export function RunResult({ run }: { run: Run }) {
           <h3 className="font-medium">{t('result.open')}</h3>
           <ul className="list-disc pl-5">
             {open.map((point) => (
-              <li key={point}>{point}</li>
+              <li key={words(result, point)}>{point}</li>
             ))}
           </ul>
         </div>

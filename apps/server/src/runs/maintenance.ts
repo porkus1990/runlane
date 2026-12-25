@@ -8,7 +8,8 @@ import type { RunRecovery } from './recovery.ts';
 import { runHandoffsCurrent } from '../planning/handoffs.ts';
 import { type Run } from '@runlane/shared';
 import { announce as announceApproval } from '../approvals/store.ts';
-import { addComment } from '../board/cards.ts';
+import { systemLog } from '@runlane/shared';
+import { addSystemComment } from '../board/system-comments.ts';
 import { cardRef } from '../board/common.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { executionCurrent } from '../runners/execution.ts';
@@ -165,15 +166,10 @@ export class RunMaintenance {
           payload: { status: 'cancelled', reason: PARKED_EXPIRED },
         });
         const ended = this.#ending.end(run, 'cancelled', PARKED_EXPIRED);
-        addComment(
-          ctx,
-          card.id,
-          {
-            body: `Lauf ${run.attempt} wurde beendet: Es kam keine Antwort oder Entscheidung innerhalb von ${ctx.config.parkedDays} Tagen. Die Karte kann neu gestartet werden.`,
-            kind: 'comment',
-          },
-          'system',
-        );
+        addSystemComment(ctx, card.id, 'parked.expired', {
+          attempt: run.attempt,
+          days: ctx.config.parkedDays,
+        });
         ctx.repos.auditLog.create({
           actor: 'system',
           action: 'run.parked_expired',
@@ -185,19 +181,8 @@ export class RunMaintenance {
         now >= deadline - PARKED_WARNING_LEAD_MS &&
         !ctx.repos.runEvents.hasLog(run.id, PARKED_WARNING_MESSAGE)
       ) {
-        this.#journal.store(run, {
-          type: 'log',
-          payload: { level: 'warn', message: PARKED_WARNING_MESSAGE },
-        });
-        addComment(
-          ctx,
-          card.id,
-          {
-            body: `Lauf ${run.attempt} wartet noch auf eine Antwort oder Entscheidung und läuft in etwa einem Tag ab.`,
-            kind: 'comment',
-          },
-          'system',
-        );
+        this.#journal.store(run, systemLog('warn', 'log.parked_warning'));
+        addSystemComment(ctx, card.id, 'parked.warning', { attempt: run.attempt });
         announceParked(ctx, notice('warning', run));
       }
     }

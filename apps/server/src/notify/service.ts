@@ -13,6 +13,7 @@ import type { AppContext } from '../context.ts';
 import { sendMail, sendNtfy, sendPush, SendError, type Message } from './channels.ts';
 import { createDeliveryQueue, type Refs } from './delivery.ts';
 import { firstOwner } from './prefs.ts';
+import { ALERTS, HEADLINES, TEST_MESSAGE, type AlertCode } from './texts.ts';
 import { mayReceive, pushRecipients } from './recipients.ts';
 import { readSettings, type NotifyEvent } from './settings.ts';
 
@@ -22,34 +23,13 @@ export interface Result {
   channel: Channel;
   ok: boolean;
   error?: string;
+  /** Fixed reason, for a view in another language than the words of `error`. */
+  code?: string;
 }
-
-const HEADLINES = {
-  approval: 'Freigabe nötig',
-  expiring: 'Wartender Lauf läuft bald ab',
-  question: 'Rückfrage wartet',
-  done: 'Lauf fertig',
-  failed: 'Lauf fehlgeschlagen',
-};
 
 type Kind = Exclude<DeliveryEventKind, 'alert'>;
 
-/** Operator alerts: fixed texts selected by a code, so the delivery log needs no text. */
-export const ALERTS = {
-  backup_failed: {
-    title: 'Sicherung fehlgeschlagen',
-    body: 'Die automatische Sicherung ist fehlgeschlagen.',
-  },
-  backup_hook_failed: {
-    title: 'Sicherungs-Hook fehlgeschlagen',
-    body: 'Die Kopie der Sicherung ans Ziel ist fehlgeschlagen.',
-  },
-  sync_failing: {
-    title: 'Abgleich fehlgeschlagen',
-    body: 'Ein Abgleich mit einem anderen System schlägt dauerhaft fehl. Details stehen in den Einstellungen.',
-  },
-} as const;
-export type AlertCode = keyof typeof ALERTS;
+export type { AlertCode };
 
 export interface NotifierOptions {
   now?: () => number;
@@ -60,6 +40,8 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
   const { fetcher, pushFetcher, lookup } = ctx;
   const running = new Set<Promise<unknown>>();
   const seen = new Set<string>();
+
+  const language = () => readSettings(ctx).language;
 
   /** The channels of the instance that are switched on right now; push belongs to accounts. */
   function active(): Exclude<Channel, 'push'>[] {
@@ -99,7 +81,8 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
           log(
             `Benachrichtigung über ${channel} nicht zugestellt (${error instanceof SendError ? error.code : 'internal'}).`,
           );
-          return { channel, ok: false, error: reason };
+          const code = error instanceof SendError ? error.code : 'internal';
+          return { channel, ok: false, error: reason, code };
         }
       }),
     );
@@ -109,9 +92,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
   function render(row: DeliveryRow): Message | null {
     if (row.event_kind === 'alert') {
       const alert = ALERTS[row.alert_code as AlertCode] as (typeof ALERTS)[AlertCode] | undefined;
-      return alert
-        ? { title: `Runlane: ${alert.title}`, body: alert.body, path: '/settings' }
-        : null;
+      return alert ? { ...alert[language()], path: '/settings' } : null;
     }
     const card = row.card_id ? ctx.repos.cards.get(row.card_id) : undefined;
     const project = card ? ctx.repos.projects.get(card.project_id) : undefined;
@@ -127,7 +108,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
   function message(kind: Kind, ref: string, title: string, path: string): Message {
     const text = ctx.redactor.redact(title).replace(/\s+/g, ' ').trim();
     const short = text.length > 100 ? `${text.slice(0, 99)}…` : text;
-    return { title: `Runlane: ${HEADLINES[kind]}`, body: `${ref}: ${short}`, path };
+    return { title: `Runlane: ${HEADLINES[language()][kind]}`, body: `${ref}: ${short}`, path };
   }
 
   /** Asked before every attempt: access and choice may have changed since the message was queued. */
@@ -218,15 +199,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
 
   return {
     /** Sends a test message over the instance channels and the caller's devices. */
-    test: (userId: string) =>
-      deliver(
-        {
-          title: 'Runlane: Testnachricht',
-          body: 'Benachrichtigungen funktionieren.',
-          path: '/settings',
-        },
-        userId,
-      ),
+    test: (userId: string) => deliver({ ...TEST_MESSAGE[language()], path: '/settings' }, userId),
     /** Operator alert (e.g. a failed backup); fixed text by code, sent when "failed" events are on. */
     alert(code: AlertCode): void {
       notify('failed', 'alert', { alert_code: code });

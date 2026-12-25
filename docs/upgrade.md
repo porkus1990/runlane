@@ -8,6 +8,10 @@ gleichzeitig auf dasselbe Datenverzeichnis zeigen lassen.
 
 Die API heißt jetzt `/api/v1/...`. Der bisherige Pfad `/api/...` funktioniert unverändert weiter, liefert aber `Deprecation: true` und einen `Link`-Header auf den Nachfolger; mindestens zwei Nebenversionen lang bleibt er erhalten. Skripte und Integrationen schrittweise auf `/api/v1` umstellen. Webhook-Adressen, Runner-Verbindung und OIDC-/Google-Rückkehradressen bleiben unverändert, nichts ist bei Anbietern umzutragen. Reverse-Proxys müssen `/api/` weiterhin vollständig durchreichen. Siehe [API](api/README.md#versionierung).
 
+## Meldungen in der eigenen Sprache (Migration `system_texts`)
+
+Die Migration ergänzt `card_comments` um die leeren Spalten `code` und `params`; bestehende Daten ändert sie nicht. Ältere Kommentare und ältere Runner zeigen weiter deutschen Text. Runner mit aktualisieren, damit auch ihre Protokollzeilen übersetzt werden. Die Sprache der Benachrichtigungen bleibt Deutsch, bis der Besitzer sie ändert. Ein Rückweg auf die alte Version braucht die Sicherung von vor dem Update.
+
 ## Datenschutz-Lebenszyklus (Migration `deleted_at`)
 
 Die Datenbankmigration fügt `users.deleted_at` hinzu (Anonymisierungsmarker, leer für alle bestehenden Konten); sie läuft beim Start automatisch. `DELETE /api/projects/:id` verlangt jetzt `{"confirm":"<Kürzel>"}` im Body und nicht mehr ein archiviertes Projekt. Skripte, die archivierte Projekte ohne Body löschten, müssen das Kürzel mitsenden. Ein Rückweg auf die alte Version braucht die Sicherung von vor dem Update.

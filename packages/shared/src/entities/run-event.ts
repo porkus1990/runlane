@@ -12,6 +12,11 @@ export const RUN_EVENT_TYPES = [
   'artifact',
   'usage',
 ] as const;
+/** Optional code of a text Runlane wrote itself, next to its German words. */
+const systemTextShape = {
+  code: z.string().max(80).optional().catch(undefined),
+  params: z.record(z.string(), z.unknown()).optional().catch(undefined),
+};
 export const runEventTypeSchema = z.enum(RUN_EVENT_TYPES);
 export type RunEventType = z.infer<typeof runEventTypeSchema>;
 
@@ -23,7 +28,11 @@ function event<T extends RunEventType, P extends z.ZodType>(type: T, payload: P)
 export const runEventDataSchema = z.discriminatedUnion('type', [
   event(
     'log',
-    z.object({ level: z.enum(['debug', 'info', 'warn', 'error']), message: z.string() }),
+    z.object({
+      level: z.enum(['debug', 'info', 'warn', 'error']),
+      message: z.string(),
+      ...systemTextShape,
+    }),
   ),
   event('tool_call', z.object({ call_id: z.string(), tool: z.string(), input: z.unknown() })),
   event(
@@ -31,7 +40,10 @@ export const runEventDataSchema = z.discriminatedUnion('type', [
     z.object({ call_id: z.string(), output: z.unknown(), is_error: z.boolean() }),
   ),
   event('message', z.object({ role: z.enum(['assistant', 'user', 'system']), text: z.string() })),
-  event('status', z.object({ status: runStatusSchema, reason: z.string().optional() })),
+  event(
+    'status',
+    z.object({ status: runStatusSchema, reason: z.string().optional(), ...systemTextShape }),
+  ),
   event(
     'approval',
     z.object({

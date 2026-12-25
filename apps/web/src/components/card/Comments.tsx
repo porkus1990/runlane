@@ -1,6 +1,7 @@
 import { useQuestion } from './useQuestion.ts';
 import { useEffect, useState, type FormEvent } from 'react';
-import type { QuestionChoices } from '@runlane/shared';
+import { systemEntry, type QuestionChoices } from '@runlane/shared';
+import { SystemSegments, useSystemText } from '../system-text.tsx';
 import { useNotice } from '../../app/notice.ts';
 import { isPractice } from '../../lib/practice.ts';
 import { useStoredText } from '../../lib/stored-text.ts';
@@ -34,12 +35,31 @@ export function Comments({ detail }: { detail: CardDetail }) {
                 <b>{name}</b> {formatTime(comment.created_at)}{' '}
                 {comment.kind !== 'comment' && ' · ' + t('comment.kind.' + comment.kind)}
               </p>
-              <MarkdownView text={comment.body} />
+              <CommentText comment={comment} />
             </div>
           </li>
         );
       })}
     </ul>
+  );
+}
+type Comment = CardDetail['comments'][number];
+
+/** A comment of Runlane in the reader's language, every other one as it was written. */
+export function CommentText({ comment }: { comment: Comment }) {
+  const system = useSystemText()(comment);
+  if (!system) return <MarkdownView text={comment.body} />;
+  const { rest, bold } = systemEntry(system.value.code);
+  const at = comment.body.indexOf('\n\n');
+  const words = <SystemSegments segments={system.segments} />;
+  return (
+    <>
+      {/* Set like the stored Markdown would be. */}
+      <div className="markdown break-words whitespace-pre-wrap">
+        <p>{bold ? <b>{words}</b> : words}</p>
+      </div>
+      {rest && at >= 0 && <MarkdownView text={comment.body.slice(at + 2)} />}
+    </>
   );
 }
 const isRefusal = (error: unknown) =>

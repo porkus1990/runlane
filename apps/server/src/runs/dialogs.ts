@@ -7,6 +7,8 @@ import { callHash } from '@runlane/mcp-gateway';
 import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import {
   questionChoicesSchema,
+  renderSystemText,
+  systemLog,
   type QuestionChoices,
   isFinalStatus,
   type Actor,
@@ -16,6 +18,7 @@ import {
 } from '@runlane/shared';
 import { announce, approvalsOfRun, planApproved, ttlHours } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import { AppError } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { createProject, createRepoRequest } from '../new-project/service.ts';
@@ -28,6 +31,8 @@ import {
   reopenQuestion,
   voidedAnswers,
 } from './transitions.ts';
+
+const NO_PLAN = renderSystemText('de', { code: 'approval.no_plan' });
 
 /** Questions and approvals: asking, waiting without an agent, and going on after the answer. */
 export class RunDialogs {
@@ -140,7 +145,7 @@ export class RunDialogs {
    * Creates the approval (or returns the pending one) and lets the run wait for it. The agent ends
    * its turn; the decision starts a run that continues the session, so waiting costs no runtime.
    */
-  requestApproval(runId: string, input: ApprovalInput): Approval {
+  requestApproval(runId: string, input: ApprovalInput, placeholder = false): Approval {
     const ctx = this.#ctx;
     const run = getRun(this.#ctx, runId);
     const pending = ctx.repos.approvals.listPending().find((a) => a.run_id === run.id);
@@ -153,6 +158,10 @@ export class RunDialogs {
       newProjectPhase(ctx, card) === 'plan';
     const text = typeof input.request.text === 'string' ? input.request.text : input.text;
     const clean = ctx.redactor.redactDeep(gate ? createRepoRequest(ctx, card, text) : input);
+    // Only the server says that the text is its own placeholder.
+    delete clean.request.text_code;
+    delete clean.request.locale;
+    if (placeholder) clean.request.text_code = 'approval.no_plan';
     // Kept for the run that continues: the job, and with it a column's level, is gone by then.
     clean.request.level = levelOf(this.#ctx, run);
     const approval = ctx.repos.approvals.create({
@@ -167,14 +176,24 @@ export class RunDialogs {
       type: 'approval',
       payload: { approval_id: approval.id, status: 'pending' },
     });
-    addComment(
+    const unwritten = clean.request.text_code === 'approval.no_plan';
+    const repoName = gate ? (clean.request.new_project as { name?: string })?.name : undefined;
+    addSystemComment(
       ctx,
       run.card_id,
+      repoName === undefined
+        ? unwritten
+          ? 'approval.requested_no_plan'
+          : 'approval.requested'
+        : unwritten
+          ? 'approval.requested_repo_no_plan'
+          : 'approval.requested_repo',
+      repoName === undefined ? { title: clean.title } : { name: repoName },
       {
-        body: `Freigabe angefordert: ${clean.title}\n\n${clean.text}`.trim(),
         kind: clean.kind === 'plan' || clean.kind === 'create_repo' ? 'plan' : 'comment',
+        actor: runActor(run.id),
+        rest: unwritten ? undefined : clean.text.trimEnd() || undefined,
       },
-      runActor(run.id),
     );
     this.#ending.advance(run, 'awaiting_approval', undefined);
     announce(ctx, 'requested', approval);
@@ -199,12 +218,7 @@ export class RunDialogs {
       type: 'approval',
       payload: { approval_id: approval.id, status: 'expired' },
     });
-    addComment(
-      this.#ctx,
-      run.card_id,
-      { body: 'Die Freigabe ist abgelaufen. Der Lauf ist pausiert.', kind: 'comment' },
-      'system',
-    );
+    addSystemComment(this.#ctx, run.card_id, 'approval.expired');
   }
 
   /** "Fortsetzen" of a paused run: the agent has to ask again. */
@@ -240,18 +254,26 @@ export class RunDialogs {
     const card = this.#ctx.repos.cards.get(run.card_id)!;
     const phase = newProjectPhase(this.#ctx, card);
     if (phase === 'plan') {
-      const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
-      return this.requestApproval(run.id, { kind: 'create_repo', title: '', text, request: {} });
+      const text = run.result?.summary || NO_PLAN;
+      return this.requestApproval(
+        run.id,
+        { kind: 'create_repo', title: '', text, request: {} },
+        !run.result?.summary,
+      );
     }
     if (phase) return undefined;
     if (levelOf(this.#ctx, run) !== 'plan' || planApproved(this.#ctx, run)) return undefined;
-    const text = run.result?.summary || 'Der Agent hat keinen Plan formuliert.';
-    return this.requestApproval(run.id, {
-      kind: 'plan',
-      title: 'Plan',
-      text,
-      request: { preview: 'plan', text, hash: callHash('werkbank', 'plan', { text }) },
-    });
+    const text = run.result?.summary || NO_PLAN;
+    return this.requestApproval(
+      run.id,
+      {
+        kind: 'plan',
+        title: 'Plan',
+        text,
+        request: { preview: 'plan', text, hash: callHash('werkbank', 'plan', { text }) },
+      },
+      !run.result?.summary,
+    );
   }
 
   /** The agent is gone: the run waits for the decision, or goes on if it is there already. */
@@ -310,7 +332,7 @@ export class RunDialogs {
       payload: { status: 'cancelled', reason: 'rejected' },
     });
     this.#ending.end(run, 'cancelled', 'rejected', false);
-    addComment(this.#ctx, run.card_id, { body: 'Freigabe abgelehnt.', kind: 'comment' }, actor);
+    addSystemComment(this.#ctx, run.card_id, 'approval.rejected', undefined, { actor });
     // A refused action or research just waits for its owner (PLAN 6.6); nothing is broken.
     const refusedPlan = approval.kind === 'plan' && ['action', 'research'].includes(card.kind);
     followRun(this.#ctx, run.card_id, run.id, refusedPlan ? 'waiting' : 'failed');
@@ -341,6 +363,8 @@ export class RunDialogs {
       const reason = this.#ctx.redactor.redact((error as Error).message);
       this.#service.log('Neues Projekt fehlgeschlagen', error);
       if (!isFinalStatus(getRun(this.#ctx, run.id).status)) {
+        const failed = systemLog('error', 'log.repo_create_failed', { message: reason });
+        this.#journal.store(getRun(this.#ctx, run.id), failed);
         this.#ending.fail(getRun(this.#ctx, run.id), `Repository nicht angelegt: ${reason}`);
       }
     } finally {

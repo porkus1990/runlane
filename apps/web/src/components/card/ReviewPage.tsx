@@ -1,4 +1,5 @@
 import { Fragment, lazy, Suspense, useState } from 'react';
+import { useResultText } from '../system-text.tsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@runlane/shared';
@@ -55,6 +56,7 @@ export function ReviewPage({
   onDecision: (decision: 'accept' | 'revise') => void;
 }) {
   const { t } = useTranslation('workspace');
+  const words = useResultText();
   const [mode, setMode] = useState<Side | 'diff'>('after');
   const [dialog, setDialog] = useState<ReviewDialog>();
   const [feedback, setFeedback] = useState<{ text: string; target: Revision }>();
@@ -144,7 +146,7 @@ export function ReviewPage({
         ? latest
         : undefined;
   const result = reviewedRun?.result;
-  const openPoints = result?.open_points ?? [];
+  const openPoints = (result?.open_points ?? []).map((point) => words(result, point));
   const confirmation = isPractice
     ? practice?.acceptanceNote
       ? t('review-practice:acceptWithNote', { note: practice.acceptanceNote })
@@ -223,7 +225,9 @@ export function ReviewPage({
               ))}
             </div>
           </div>
-          <MarkdownView text={result?.summary || data.title || card.body} />
+          <MarkdownView
+            text={(result?.summary && words(result, result.summary)) || data.title || card.body}
+          />
           {showImage || practicePreview ? (
             <div className="preview">
               <div className="browser">

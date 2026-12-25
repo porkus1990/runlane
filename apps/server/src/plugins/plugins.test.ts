@@ -152,6 +152,7 @@ describe('plugins of a run', () => {
       config: null,
       secretive: false,
       skipped: [],
+      skippedTexts: [],
     });
   });
 

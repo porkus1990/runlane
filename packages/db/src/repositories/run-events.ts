@@ -30,10 +30,10 @@ export function runEventRepository(db: Db) {
       base.list(and(eq(runEvents.run_id, runId), gt(runEvents.seq, after)), asc(runEvents.seq)),
     findBySeq: (runId: string, seq: number) =>
       base.findOne(and(eq(runEvents.run_id, runId), eq(runEvents.seq, seq))),
-    /** Message of the latest `log` event of level `error`. */
-    lastError(runId: string): string | undefined {
+    /** Payload of the latest `log` event of level `error`. */
+    lastError(runId: string): { message: string; code?: string; params?: unknown } | undefined {
       return db
-        .select({ message: sql<string>`json_extract(${runEvents.payload}, '$.message')` })
+        .select({ payload: runEvents.payload })
         .from(runEvents)
         .where(
           and(
@@ -44,7 +44,7 @@ export function runEventRepository(db: Db) {
         )
         .orderBy(desc(runEvents.seq))
         .limit(1)
-        .get()?.message;
+        .get()?.payload as { message: string; code?: string; params?: unknown } | undefined;
     },
     /** Whether the run has a `log` event with exactly this message. */
     hasLog(runId: string, message: string): boolean {

@@ -13,6 +13,9 @@ export const cardComments = sqliteTable(
     author: text().notNull(),
     body: text().notNull(),
     kind: text({ enum: COMMENT_KINDS }).notNull().default('comment'),
+    /** Code and parameters of a text Runlane wrote itself; `body` keeps the German words. */
+    code: text(),
+    params: text({ mode: 'json' }).$type<Record<string, unknown>>(),
   },
   (t) => [index('card_comments_card').on(t.card_id)],
 );

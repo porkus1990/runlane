@@ -1,4 +1,18 @@
 {
+  "createRepo": {
+    "title": "Create repository “{{name}}”",
+    "repository": "Repository",
+    "provider": "Provider",
+    "visibility": "Visibility",
+    "template": "Template",
+    "location": "Location",
+    "description": "Description",
+    "private": "private",
+    "public": "PUBLIC",
+    "tokenAccount": "(account of the token)",
+    "noTemplate": "none (empty repository)",
+    "defaultLocation": "<projects_root of the runner>/{{name}}"
+  },
   "nav": "Approvals",
   "title": "Approvals",
   "empty": "Nothing is waiting for your approval.",

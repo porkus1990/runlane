@@ -81,6 +81,8 @@ export type LinkUpdate = z.infer<typeof linkUpdateSchema>;
 export const newProjectSchema = z.strictObject({ name, slug: projectSlugSchema.optional() });
 
 export const boardsLinkSchema = z.strictObject({
+  /** Language of the column names of projects that are created. */
+  locale: z.enum(['de', 'en']).optional(),
   boards: z
     .array(
       z

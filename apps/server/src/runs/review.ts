@@ -1,7 +1,8 @@
 /** Automatic review (P4-5): what the review card is told, and where its findings go. */
 import type { Card, ReviewFinding, Run } from '@runlane/shared';
 import { REVIEW_FIELD } from '@runlane/runner-core/review';
-import { addComment } from '../board/cards.ts';
+import { renderSystemText, type SystemText } from '@runlane/shared';
+import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { followRun } from './movement.ts';
@@ -30,8 +31,15 @@ export function reviewRequest(run: Run, executor: string) {
   };
 }
 
-const line = (f: ReviewFinding) =>
-  `- ${f.severity}: ${f.title} (${f.file}${f.line ? `:${f.line}` : ''})\n  ${f.detail.replace(/\n/g, '\n  ')}`;
+const item = (f: ReviewFinding): SystemText => ({
+  code: 'review.finding',
+  params: {
+    severity: f.severity,
+    title: f.title,
+    place: `${f.file}${f.line ? `:${f.line}` : ''}`,
+    detail: f.detail.replace(/\n/g, '\n  '),
+  },
+});
 
 /** A finished review reports into the card it reviewed. */
 export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run: Run): void {
@@ -41,12 +49,16 @@ export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run
   const reviewed = ctx.repos.runs.get(String(origin.payload.run_id));
   if (!target || !reviewed || target.archived) return;
   const findings = run.result?.findings;
-  const body = !findings
-    ? `Prüfung ohne strukturierte Befunde: ${run.result?.summary ?? 'kein Bericht'}`
-    : findings.length
-      ? `Prüfung mit ${findings.length} Befund(en):\n\n${findings.map(line).join('\n')}`
-      : 'Prüfung ohne Befunde.';
-  addComment(ctx, target.id, { kind: 'comment', body: body.slice(0, 20_000) }, 'system');
+  if (findings?.length) {
+    addSystemComment(ctx, target.id, 'review.findings', {
+      count: findings.length,
+      findings: findings.map(item),
+    });
+  } else if (findings) addSystemComment(ctx, target.id, 'review.clean');
+  else if (run.result?.summary) {
+    const rest = run.result.summary;
+    addSystemComment(ctx, target.id, 'review.unstructured', undefined, { rest });
+  } else addSystemComment(ctx, target.id, 'review.no_report');
   ctx.repos.cardEvents.create({
     card_id: target.id,
     actor: 'system',
@@ -66,7 +78,7 @@ export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run
       actor: 'system',
       parent: reviewed,
       repair: 'review',
-      feedback: `Eine Prüfung hat Befunde ergeben. Behebe sie oder begründe im Bericht, warum nicht.\n\n${serious.map(line).join('\n')}`,
+      feedback: `Eine Prüfung hat Befunde ergeben. Behebe sie oder begründe im Bericht, warum nicht.\n\n${serious.map((f) => renderSystemText('de', item(f))).join('\n')}`,
     });
     followRun(ctx, target.id, reviewed.id, 'started');
   } catch (error) {

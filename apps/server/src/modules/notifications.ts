@@ -40,6 +40,8 @@ export const notifierOf = (ctx: AppContext) => notifiers.get(ctx)!;
 const secret = z.string().max(500).optional();
 const updateSchema = z.object({
   ...settingsSchema.shape,
+  /** Without the field the chosen language stays. */
+  language: z.enum(['de', 'en']).optional(),
   /** New access token for ntfy; `""` removes it, without the field it stays. */
   ntfy_token: secret,
   email_password: secret,
@@ -115,7 +117,7 @@ const notifications: FastifyPluginAsync = async (app) => {
   app.put('/api/notifications', { config }, async (request) => {
     const { ntfy_token, email_password, ...settings } = parse(updateSchema, request.body);
     const current = readSettings(ctx);
-    const next: NotifySettings = settings;
+    const next: NotifySettings = { ...settings, language: settings.language ?? current.language };
 
     let target: string | null = null;
     if (next.ntfy.enabled || ntfy_token) {

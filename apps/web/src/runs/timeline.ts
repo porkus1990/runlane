@@ -1,5 +1,11 @@
 /** Turns the stored events of a run into what the run view shows. */
-import { isFinalStatus, type RunEventRecord, type RunStatus } from '@runlane/shared';
+import {
+  isFinalStatus,
+  parseSystemText,
+  type RunEventRecord,
+  type RunStatus,
+  type SystemText,
+} from '@runlane/shared';
 
 export type TimelineItem =
   | { seq: number; kind: 'message'; role: string; text: string; at: string }
@@ -10,15 +16,33 @@ export type TimelineItem =
       input: unknown;
       result: { output: unknown; isError: boolean } | null;
     }
-  | { seq: number; kind: 'status'; status: RunStatus; reason: string | null; at: string }
-  | { seq: number; kind: 'log'; level: string; message: string }
+  | {
+      seq: number;
+      kind: 'status';
+      status: RunStatus;
+      reason: string | null;
+      at: string;
+      /** Code of `reason`, if Runlane wrote it. */
+      system?: SystemText;
+    }
+  | { seq: number; kind: 'log'; level: string; message: string; system?: SystemText }
   | { seq: number; kind: 'note'; type: 'approval' | 'artifact'; name: string };
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
+const systemOf = (payload: Record<string, unknown>): SystemText | undefined =>
+  parseSystemText({ code: payload.code, params: payload.params }) ?? undefined;
+const withSystem = (system: SystemText | undefined) => (system ? { system } : {});
+
 export function buildTimeline(events: RunEventRecord[]): TimelineItem[] {
   const items: TimelineItem[] = [];
   const calls = new Map<string, Extract<TimelineItem, { kind: 'tool' }>>();
+  /** A reason in words is often also a log line, which then carries its code. */
+  const coded = new Map<string, SystemText>();
+  for (const { type, payload } of events) {
+    const system = type === 'log' ? systemOf(payload) : undefined;
+    if (system) coded.set(text(payload.message), system);
+  }
   for (const { seq, type, payload, created_at: at } of events) {
     switch (type) {
       case 'message':
@@ -56,6 +80,7 @@ export function buildTimeline(events: RunEventRecord[]): TimelineItem[] {
           status: payload.status as RunStatus,
           reason: text(payload.reason) || null,
           at,
+          ...withSystem(systemOf(payload) ?? coded.get(text(payload.reason))),
         });
         break;
       case 'log':
@@ -65,6 +90,7 @@ export function buildTimeline(events: RunEventRecord[]): TimelineItem[] {
             kind: 'log',
             level: text(payload.level),
             message: text(payload.message),
+            ...withSystem(systemOf(payload)),
           });
         }
         break;

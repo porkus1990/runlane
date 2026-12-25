@@ -1,4 +1,5 @@
 /** Approvals: what waits for the owner, and the decisions. Live via `approval.*` events. */
+import { activeLanguage } from '../i18n/index.ts';
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Approval } from '@runlane/shared';
 import { api } from '../lib/api.ts';
@@ -56,7 +57,11 @@ export interface Decision {
 export function useDecide(id: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: Decision) => api(`/approvals/${id}/decision`, { method: 'POST', body }),
+    mutationFn: (body: Decision) =>
+      api(`/approvals/${id}/decision`, {
+        method: 'POST',
+        body: { ...body, locale: activeLanguage() },
+      }),
     onSettled: () => client.invalidateQueries({ queryKey: ['approvals'] }),
   });
 }

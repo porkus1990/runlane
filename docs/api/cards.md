@@ -13,7 +13,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `PATCH /api/cards/:id` | Entwicklung, Leitung | Karte ändern (nur genannte Felder); optional `expected`, siehe unten |
 | `PATCH /api/cards/:id/agent-config` | Entwicklung, Leitung | Agent-Einstellungen der Karte zusammenführen; `null` entfernt eine Einstellung |
 | `POST /api/cards/:id/move` | Entwicklung, Leitung | Karte in eine Spalte verschieben (`column_id`, `after_id`, `before_id`) |
-| `GET /api/cards/:id/comments` | Projektmitglied | Kommentare |
+| `GET /api/cards/:id/comments` | Projektmitglied | Kommentare; Meldungen von Runlane tragen zusätzlich `code` und `params` |
 | `POST /api/cards/:id/comments` | Entwicklung, Prüfung, Leitung | Kommentar anlegen (201, `body`) |
 | `GET /api/cards/:id/events` | Projektmitglied | Verlauf der Karte |
 | `GET /api/cards/:id/attachments` | Projektmitglied | Anhänge der Karte (`id`, `filename`, `mime_type`, `size`, `created_at`) |

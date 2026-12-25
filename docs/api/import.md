@@ -18,7 +18,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `POST /api/imports/:id/analyze` | Besitzer, globales Token | Repositories analysieren |
 | `POST /api/imports/:id/apply` | angemeldeter Browser | Vorschlag anwenden (nur Sitzung); `groups[].titles` setzt je Karte einen kürzeren Titel, das Original steht dann in der Beschreibung |
 | `POST /api/cockpit-import/preview` | angemeldeter Browser | Cockpit-Dateien prüfen (nur Sitzung, veraltet) |
-| `POST /api/cockpit-import` | angemeldeter Browser | Ausgewählte Karten importieren (nur Sitzung, veraltet) |
+| `POST /api/cockpit-import` | angemeldeter Browser | Ausgewählte Karten importieren (nur Sitzung, veraltet); `locale` für neue Spalten |
 
 **Veraltet:** Die beiden Cockpit-Routen sind ein Alias (SY-8): Antwort und Verhalten bleiben, jede Antwort trägt `Deprecation: true` und `Link: </api/sync/connectors>; rel="successor-version"`. Sie lesen die Dateien mit der Voreinstellung und Zuordnung `personal-cockpit` des Konnektors `git-files`. Neu verbinden Sie das Cockpit als Quelle: [Personal Cockpit als Sync-Quelle](../sync/cockpit.md) und [Sync-API](sync.md).
 

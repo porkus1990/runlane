@@ -1,3 +1,5 @@
+import { systemLog } from '@runlane/shared';
+import { missingText } from './ready.ts';
 import { runAttachments } from '../attachments/service.ts';
 import type { AppContext } from '../context.ts';
 import { levelOf, isParked } from './state.ts';
@@ -277,7 +279,9 @@ export class RunClaims {
       const repo = runRepository(this.#ctx, card);
       const queuedRepo = ctx.repos.jobs.findByRun(run.id)?.payload.repo_id;
       if (queuedRepo && repo?.id !== queuedRepo) {
-        this.#ending.fail(run, 'Repository hat sich geändert. Bitte neu starten.');
+        const changed = systemLog('error', 'log.repository_changed');
+        this.#journal.store(run, changed);
+        this.#ending.fail(run, changed.payload.message);
         continue;
       }
       if (phase === 'code' && !repo) {
@@ -286,7 +290,11 @@ export class RunClaims {
       }
       const unclear = phase === 'plan' ? missingForNewProject(ctx, card) : [];
       if (unclear.length > 0) {
-        this.#ending.fail(run, `Es fehlt ${unclear.join(', ')}.`);
+        const incomplete = systemLog('error', 'log.not_ready', {
+          missing: unclear.map(missingText),
+        });
+        this.#journal.store(run, incomplete);
+        this.#ending.fail(run, incomplete.payload.message);
         continue;
       }
       let plugins: RunPlugins;
@@ -379,8 +387,8 @@ export class RunClaims {
       this.#journal.publish(run);
       followRun(ctx, card.id, run.id, 'started');
       const token = issueRunToken(ctx, run.id, maxRuntime);
-      for (const message of plugins.skipped) {
-        this.#journal.store(run, { type: 'log', payload: { level: 'warn', message } });
+      for (const message of plugins.skippedTexts) {
+        this.#journal.store(run, systemLog('warn', message.code, message.params));
       }
       if (plugins.config) preparePlugins(this.#ctx, run.id, plugins.config);
       return {

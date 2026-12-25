@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { TimelineItem } from '../../runs/timeline.ts';
+import { useSystemText } from '../system-text.tsx';
 import { formatTime } from '../card/actor.ts';
 import { Glyph } from '../Glyph.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
@@ -32,6 +33,7 @@ function Block({ title, text }: { title: string; text: string }) {
 
 function Item({ item }: { item: TimelineItem }) {
   const { t } = useTranslation('runs');
+  const translate = useSystemText();
   switch (item.kind) {
     case 'message':
       return (
@@ -73,7 +75,8 @@ function Item({ item }: { item: TimelineItem }) {
           {/* A cancel stores who did it; that is no reason to read. */}
           {item.reason && item.status !== 'cancelled' && (
             <span className="break-all text-muted">
-              {t(`reason.${item.reason}`, { defaultValue: item.reason })}
+              {translate(item.system)?.text ??
+                t(`reason.${item.reason}`, { defaultValue: item.reason })}
             </span>
           )}
         </p>
@@ -89,7 +92,7 @@ function Item({ item }: { item: TimelineItem }) {
                 : 'text-muted'
           }`}
         >
-          {item.message}
+          {translate(item.system)?.text ?? item.message}
         </p>
       );
     case 'note':

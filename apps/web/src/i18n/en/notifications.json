@@ -1,6 +1,10 @@
 {
   "title": "Notifications",
   "intro": "Get notified when something needs your attention, completes, or fails. Messages include only the card and title. Links point to {{url}} (configured through RUNLANE_PUBLIC_URL).",
+  "language": {
+    "label": "Language of notifications",
+    "hint": "Applies to all messages over push, ntfy and email."
+  },
   "events": {
     "title": "When to notify",
     "waiting": "Waiting for approval or an answer",

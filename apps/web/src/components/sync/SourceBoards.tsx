@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { activeLanguage } from '../../i18n/index.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from '@tanstack/react-router';
@@ -81,7 +82,7 @@ export function SourceBoards({
     mutationFn: (entries: LinkRequest[]) =>
       api<{ links: LinkResult[] }>(`/sync/sources/${source.id}/boards/link`, {
         method: 'POST',
-        body: { boards: entries },
+        body: { boards: entries, locale: activeLanguage() },
       }),
     onSuccess: async (data) => {
       const byId = new Map(list.map((b) => [b.id, b]));

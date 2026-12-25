@@ -1,4 +1,5 @@
 import { useReviewReturn } from './Review.tsx';
+import { CommentText } from './Comments.tsx';
 import { Split } from './Split.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -134,7 +135,7 @@ export function TaskEditor({
                   className="flex flex-col gap-3 rounded-panel border border-warning/40 bg-[var(--attention)] p-4"
                 >
                   <h3 className="font-semibold">{t('comment.question')}</h3>
-                  {question && <MarkdownView text={question.body} />}
+                  {question && <CommentText comment={question} />}
                   <div className="flex flex-wrap items-center gap-3">
                     <Button
                       className="brand"

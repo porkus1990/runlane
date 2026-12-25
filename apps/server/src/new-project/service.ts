@@ -12,7 +12,7 @@ import {
   type NewProjectMarker,
 } from '@runlane/runner-core';
 import {
-  DEFAULT_COLUMNS,
+  defaultColumns,
   type Actor,
   type Approval,
   type Card,
@@ -20,7 +20,8 @@ import {
   type Project,
 } from '@runlane/shared';
 import type { PromptInput } from '@runlane/prompts';
-import { addComment, createCard } from '../board/cards.ts';
+import { createCard } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
 import { gitService } from '../git/service.ts';
 import type { ApprovalInput } from '../runs/service.ts';
@@ -121,7 +122,7 @@ export async function createProject(
       sort: sortKeyBetween(last?.sort ?? null, null),
     });
     let sort: string | null = null;
-    for (const column of DEFAULT_COLUMNS) {
+    for (const column of defaultColumns(approval.request.locale === 'en' ? 'en' : 'de')) {
       sort = sortKeyBetween(sort, null);
       repos.columns.create({ ...column, project_id: created.id, sort });
     }
@@ -156,12 +157,10 @@ export async function createProject(
     details: { repo: info.full_name, private: info.private, approval_id: approval.id },
   });
   ctx.events.publish({ type: 'project.created', project_id: project.id, data: { project } });
-  addComment(
-    ctx,
-    approval.card_id,
-    { body: `Repository ${info.full_name} angelegt: ${info.html_url}`, kind: 'comment' },
-    'system',
-  );
+  addSystemComment(ctx, approval.card_id, 'project.repo_created', {
+    repo: info.full_name,
+    url: info.html_url,
+  });
 }
 
 function splitRepo(full: string): [string, string] {
@@ -183,12 +182,7 @@ export function finishProject(ctx: AppContext, card: Card): void {
       createCard(ctx, project, { column_id: backlog.id, title, body }, 'system');
     }
   }
-  addComment(
-    ctx,
-    card.id,
-    { body: `Board angelegt: /projects/${project.slug}`, kind: 'comment' },
-    'system',
-  );
+  addSystemComment(ctx, card.id, 'project.board_created', { path: `/projects/${project.slug}` });
 }
 
 export function newProjectMarker(ctx: AppContext, card: Card): JsonRecord {

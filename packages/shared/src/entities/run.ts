@@ -57,6 +57,21 @@ export const runResultSchema = z.object({
     .object({ command: z.string(), passed: z.boolean(), output: z.string().optional() })
     .optional(),
   open_points: z.array(z.string()).optional(),
+  /**
+   * Set by the runner and the server only: which of `summary` and `open_points` Runlane wrote
+   * itself, so that a view can translate them.
+   */
+  system_texts: z
+    .array(
+      z.object({
+        message: z.string(),
+        code: z.string().max(80),
+        params: z.record(z.string(), z.unknown()).optional(),
+      }),
+    )
+    .max(60)
+    .optional()
+    .catch(undefined),
   /** Result of a review run (P4-5). */
   findings: z.array(reviewFindingSchema).max(100).optional(),
   /** Answers to the card's acceptance criteria (P4-6). */

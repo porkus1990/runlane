@@ -1,4 +1,4 @@
-import { DEFAULT_COLUMNS, type Project, type ProjectCreate } from '@runlane/shared';
+import { defaultColumns, type Project, type ProjectCreate } from '@runlane/shared';
 import { generateKeyBetween } from 'fractional-indexing';
 import type { DatabaseHandle } from './database.ts';
 import { auditLogRepository } from './repositories/audit-log.ts';
@@ -23,13 +23,14 @@ export function sqliteProjectData(db: DatabaseHandle): ProjectData {
           const projectsInTx = projectRepository(tx);
           if (projectsInTx.findBySlug(input.slug)) return undefined;
           const last = projectsInTx.listSorted().at(-1);
+          const { locale, ...values } = input;
           const project = projectsInTx.create({
-            ...input,
+            ...values,
             sort: generateKeyBetween(last?.sort ?? null, null),
           });
           const columns = columnRepository(tx);
           let sort: string | null = null;
-          for (const column of DEFAULT_COLUMNS) {
+          for (const column of defaultColumns(locale)) {
             sort = generateKeyBetween(sort, null);
             columns.create({ ...column, project_id: project.id, sort });
           }

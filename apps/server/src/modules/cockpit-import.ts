@@ -8,7 +8,7 @@
 import type { FastifyPluginAsync, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { createRepositories, sortKeyBetween } from '@runlane/db';
-import { DEFAULT_COLUMNS, type Column, type Project } from '@runlane/shared';
+import { defaultColumns, type Column, type Project } from '@runlane/shared';
 import { actorOf } from '../auth/guard.ts';
 import { createCard } from '../board/cards.ts';
 import { AppError, parse } from '../errors.ts';
@@ -24,7 +24,11 @@ const filesSchema = z.object({
     .min(1)
     .max(200),
 });
-const applySchema = filesSchema.extend({ cards: z.array(z.string()).min(1) });
+const applySchema = filesSchema.extend({
+  cards: z.array(z.string()).min(1),
+  /** Language of the column names of projects and columns that are created. */
+  locale: z.enum(['de', 'en']).optional(),
+});
 
 const config = { sessionOnly: true };
 
@@ -62,7 +66,7 @@ const cockpitImport: FastifyPluginAsync = async (app) => {
     return earlier ? repos.projects.get(earlier[1]) : repos.projects.findBySlug(board.slug);
   };
 
-  const createProject = (board: ImportBoard, actor: string): Project => {
+  const createProject = (board: ImportBoard, actor: string, locale?: 'de' | 'en'): Project => {
     const project = ctx.db.transaction((tx) => {
       const inTx = createRepositories(tx);
       const last = inTx.projects.listSorted().at(-1);
@@ -73,7 +77,7 @@ const cockpitImport: FastifyPluginAsync = async (app) => {
         sort: sortKeyBetween(last?.sort ?? null, null),
       });
       let sort: string | null = null;
-      for (const column of DEFAULT_COLUMNS) {
+      for (const column of defaultColumns(locale)) {
         sort = sortKeyBetween(sort, null);
         inTx.columns.create({ ...column, project_id: created.id, sort });
       }
@@ -85,11 +89,11 @@ const cockpitImport: FastifyPluginAsync = async (app) => {
   };
 
   /** A column of this role without a trigger; adds one if the project has none. */
-  const columnFor = (project: Project, role: ImportRole): Column => {
+  const columnFor = (project: Project, role: ImportRole, locale?: 'de' | 'en'): Column => {
     const columns = repos.columns.listByProject(project.id);
     const found = columns.find((c) => c.role === role && c.trigger?.on_enter !== 'start_run');
     if (found) return found;
-    const standard = DEFAULT_COLUMNS.find((c) => c.role === role)!.name;
+    const standard = defaultColumns(locale).find((c) => c.role === role)!.name;
     const column = repos.columns.create({
       project_id: project.id,
       name: columns.some((c) => c.name === standard) ? `${standard} (Import)` : standard,
@@ -149,7 +153,7 @@ const cockpitImport: FastifyPluginAsync = async (app) => {
         continue;
       }
       if (!project) {
-        project = createProject(board, actor);
+        project = createProject(board, actor, input.locale);
         result.projects += 1;
       }
       const columns = new Map<ImportRole, Column>();

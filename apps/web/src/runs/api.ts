@@ -42,7 +42,13 @@ export interface CardRunsData {
   };
   /** Both missing with an older server. */
   runs_today?: { used: number; limit: number };
-  last_failure?: { attempt: number; exit_reason: string; message?: string } | null;
+  last_failure?: {
+    attempt: number;
+    exit_reason: string;
+    message?: string;
+    code?: string;
+    params?: unknown;
+  } | null;
 }
 
 export const cardRunsQuery = (cardRef: string) =>

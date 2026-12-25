@@ -1,3 +1,4 @@
+import { systemLog } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { ownRun, isParked } from './state.ts';
 import { ACTIVE_STATUSES, INTERRUPTED_BY_SHUTDOWN, LEASE_MS, type RunCommands } from './common.ts';
@@ -105,10 +106,7 @@ export class RunRecovery {
       type: CONNECTION_LOST,
       payload: { run_id: run.id, runner_id: run.runner_id, grace_until },
     });
-    this.#journal.store(run, {
-      type: 'log',
-      payload: { level: 'warn', message: `Verbindung verloren. Warten bis ${grace_until}.` },
-    });
+    this.#journal.store(run, systemLog('warn', 'log.connection_lost', { until: grace_until }));
     this.#journal.publish(run);
   }
 
@@ -120,10 +118,7 @@ export class RunRecovery {
       type: CONNECTION_RESTORED,
       payload: { run_id: run.id },
     });
-    this.#journal.store(run, {
-      type: 'log',
-      payload: { level: 'info', message: 'Verbindung wieder da.' },
-    });
+    this.#journal.store(run, systemLog('info', 'log.connection_back'));
     this.#journal.publish(run);
   }
 

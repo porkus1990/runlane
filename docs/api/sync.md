@@ -25,7 +25,7 @@ Die Konfiguration wird gegen das Schema des Konnektors geprüft (unbekannte Feld
 |---|---|---|
 | `GET /api/sync/sources/:id/boards` | Besitzer (Sitzung) | Erkannte Boards mit Zustand (`linked`, `proposed`, `ignored`) und ihren Links; Query `state`, `limit` (1 bis 200, Standard 50), `cursor`; Antwort mit `next_cursor` |
 | `POST /api/sync/sources/:id/discover` | Besitzer (Sitzung) | Board-Erkennung jetzt starten, Antwort 202 mit `run_id` |
-| `POST /api/sync/sources/:id/boards/link` | Besitzer (Sitzung) | Mehrere Boards auf einmal verknüpfen (siehe unten) |
+| `POST /api/sync/sources/:id/boards/link` | Besitzer (Sitzung) | Mehrere Boards auf einmal verknüpfen (siehe unten); `locale` für die Spalten neuer Projekte |
 | `POST /api/sync/sources/:id/boards/:board/ignore` | Besitzer (Sitzung) | Vorgeschlagenes Board ignorieren (nicht möglich, solange es verknüpft ist, 409) |
 
 `:board` und `board_id` sind die ID der Board-Zeile aus der Liste, nicht die externe Board-ID.

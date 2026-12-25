@@ -13,7 +13,9 @@ import {
   type Job,
   type Schedule,
 } from '@runlane/shared';
-import { addComment, createCard, moveCard, updateCard } from '../board/cards.ts';
+import { createCard, moveCard, updateCard } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
+import type { SystemCode, SystemParam } from '@runlane/shared';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { runService } from '../runs/service.ts';
@@ -159,7 +161,7 @@ export class Scheduler {
 
   #skip(card: Card, occurrence: Date, now: Date, tz: string): boolean {
     if (now.getTime() - occurrence.getTime() <= LATE_MS || catchUp(this.#ctx)) return false;
-    this.#note(card, `Termin ${this.#format(occurrence, tz)} verpasst und nicht nachgeholt.`);
+    this.#note(card, 'schedule.missed', { time: this.#format(occurrence, tz) });
     this.#event(card, 'schedule_missed', { occurrence: occurrence.toISOString() });
     return true;
   }
@@ -175,7 +177,7 @@ export class Scheduler {
     const column = this.#column(card);
     if (!column) return;
     if (runService(ctx).openRun(card.id)) {
-      this.#note(card, 'Termin übersprungen: Für diese Karte läuft schon ein Lauf.');
+      this.#note(card, 'schedule.busy');
     } else if (card.column_id === column.id) {
       requestTrigger(ctx, card.id, column.id, 'system');
     } else {
@@ -239,7 +241,7 @@ export class Scheduler {
       starting.find((c) => c.role === 'running') ??
       starting[0];
     if (!column) {
-      this.#note(card, 'Termin erreicht, aber keine Spalte startet Läufe für diesen Kartentyp.');
+      this.#note(card, 'schedule.no_column');
     }
     return column ?? null;
   }
@@ -251,8 +253,8 @@ export class Scheduler {
     return `${pad(w.day)}.${pad(w.month)}.${w.year} ${pad(w.hour)}:${pad(w.minute)}`;
   }
 
-  #note(card: Card, body: string): void {
-    addComment(this.#ctx, card.id, { body, kind: 'comment' }, 'system');
+  #note(card: Card, code: SystemCode, params?: Record<string, SystemParam>): void {
+    addSystemComment(this.#ctx, card.id, code, params);
   }
 
   #event(card: Card, type: string, payload: Record<string, unknown>): void {

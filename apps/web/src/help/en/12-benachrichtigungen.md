@@ -26,3 +26,9 @@ The owner sets up ntfy and email under [Settings](/settings) → "Notifications"
 "Send test message" checks all configured ways. The links in the messages come from `RUNLANE_PUBLIC_URL`; if the phone should open them, it must be an address the phone reaches (for example through Tailscale).
 
 The test message triggers real deliveries. To switch off, remove your push devices under "Account" and disable the configured channels. Open decisions remain in [Approvals](/approvals).
+
+## Language
+
+Under [Settings](/settings) → "Notifications" the owner chooses the "Language of notifications" (German or English). It applies to all messages of the instance.
+
+The interface follows your own language, including what Runlane says on cards and in the log of a run. Texts of people and agents stay as written; older messages and those of an older runner stay German. A new project gets its column names in the language of the person creating it; existing columns are not renamed.

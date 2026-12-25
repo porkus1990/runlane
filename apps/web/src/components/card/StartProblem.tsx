@@ -2,14 +2,18 @@
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '../../i18n/format.ts';
 import type { CardRunsData } from '../../runs/api.ts';
+import { useSystemText } from '../system-text.tsx';
 
 export function StartProblem({ data }: { data: CardRunsData }) {
   const { t } = useTranslation('runs');
+  const translate = useSystemText();
   const failure = data.last_failure;
   const latest = data.runs.at(-1);
   if (!failure || !latest) return null;
   const reason =
-    failure.message ?? t('reason.' + failure.exit_reason, { defaultValue: failure.exit_reason });
+    translate(failure)?.text ??
+    failure.message ??
+    t('reason.' + failure.exit_reason, { defaultValue: failure.exit_reason });
   const next = latest.status === 'queued' && latest.not_before;
   let text: string;
   if (next && Date.parse(next) > Date.now()) {

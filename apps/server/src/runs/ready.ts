@@ -1,6 +1,6 @@
 /** Whether a card may start (PLAN 7.1). */
 import { runRepo } from '../new-project/state.ts';
-import type { Card } from '@runlane/shared';
+import type { Card, SystemCode, SystemText } from '@runlane/shared';
 import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { missingForNewProject } from '../new-project/fields.ts';
@@ -49,4 +49,21 @@ export function openDependencies(ctx: AppContext, card: Card): string[] {
     if (!other || ctx.repos.columns.get(other.column_id)?.role === 'done') return [];
     return [cardRef(project, other)];
   });
+}
+
+const MISSING: Record<string, SystemCode> = {
+  Titel: 'missing.title',
+  Text: 'missing.body',
+  Repository: 'missing.repository',
+  'Projektname (Buchstaben, Ziffern, . _ -)': 'missing.project_name',
+  'Git-Verbindung': 'missing.git_connection',
+  'gültiger Besitzer': 'missing.owner',
+  'Vorlagen-Repository (besitzer/name)': 'missing.template',
+  'andere Vorlage (GitLab kann keine)': 'missing.gitlab_template',
+};
+
+/** An entry of `missing` as a system text; the fields of a new project stay as they are. */
+export function missingText(name: string): SystemText {
+  const code = MISSING[name];
+  return code ? { code } : { code: 'missing.other', params: { name } };
 }

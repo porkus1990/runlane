@@ -4,13 +4,14 @@
  */
 import type { ErrLog } from '../log.ts';
 import type { Actor, Job } from '@runlane/shared';
-import { addComment } from '../board/cards.ts';
+import type { SystemCode, SystemParam } from '@runlane/shared';
+import { addSystemComment } from '../board/system-comments.ts';
 import type { CardEntered } from '../board/hooks.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { ISSUE_SYNC_ACTOR } from '../issues/actor.ts';
 import { isSyncActor } from '../sync/actor.ts';
-import { prerequisites, recordBlockedStart } from './ready.ts';
+import { missingText, prerequisites, recordBlockedStart } from './ready.ts';
 import type { RunService } from './service.ts';
 
 export const TRIGGER_JOB = 'card.entered';
@@ -113,16 +114,16 @@ export class Triggers {
     if (card.schedule) return done();
     if (trigger?.on_enter !== 'start_run' || this.#runs.openRun(card.id)) return done();
 
-    const note = (body: string) =>
-      void addComment(ctx, card.id, { body, kind: 'comment' }, 'system');
+    const note = (code: SystemCode, params?: Record<string, SystemParam>) =>
+      void addSystemComment(ctx, card.id, code, params);
     const { missing, waiting } = prerequisites(ctx, card, !!trigger.require_ready);
     if (missing.length > 0) {
       recordBlockedStart(ctx, card);
-      note(`Unvollständig: Es fehlt ${missing.join(', ')}.`);
+      note('start.incomplete', { missing: missing.map(missingText) });
       return done();
     }
     if (waiting.length > 0) {
-      if (!notified) note(`Wartet auf ${waiting.join(', ')}.`);
+      if (!notified) note('start.waiting', { refs: waiting.join(', ') });
       ctx.repos.jobs.update(job.id, {
         run_at: new Date(Date.now() + RECHECK_MS).toISOString(),
         payload: { card_id, column_id, actor, notified: true },
@@ -134,7 +135,7 @@ export class Triggers {
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
       recordBlockedStart(ctx, card);
-      note(`Kein Lauf gestartet: ${error.message}`);
+      note('start.refused', { error: { error: error.code, text: error.message } });
     }
     done();
   }

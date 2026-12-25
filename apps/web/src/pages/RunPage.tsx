@@ -1,4 +1,5 @@
 /** Live view of one run (PLAN 11.4). */
+import { useRunnerName, useSystemText } from '../components/system-text.tsx';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { NoChanges } from '../components/card/RunNotes.tsx';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
@@ -26,6 +27,8 @@ const WebTerminal = lazy(() => import('../components/run/WebTerminal.tsx'));
 
 function RunView({ id }: { id: string }) {
   const { t } = useTranslation('runs');
+  const translate = useSystemText();
+  const runnerName = useRunnerName();
   const navigate = useNavigate();
   const client = useQueryClient();
   const detail = useQuery(runQuery(id));
@@ -77,7 +80,11 @@ function RunView({ id }: { id: string }) {
           <StatusBadge status={run.status} />
           {reason && (
             <span className="text-sm break-all text-muted">
-              {t(`reason.${reason}`, { defaultValue: reason })}
+              {translate(
+                items
+                  .flatMap((i) => (i.kind === 'status' && i.reason === reason ? i.system : []))
+                  .at(-1),
+              )?.text ?? t(`reason.${reason}`, { defaultValue: reason })}
             </span>
           )}
         </p>
@@ -150,7 +157,10 @@ function RunView({ id }: { id: string }) {
       )}
 
       <Panel className="flex flex-col gap-5">
-        <RunFacts run={run} runner={runners.data?.find((r) => r.id === run.runner_id)?.name} />
+        <RunFacts
+          run={run}
+          runner={runnerName(runners.data?.find((r) => r.id === run.runner_id))}
+        />
         <RunResult run={run} />
         {!!knowledge?.length && (
           <section>

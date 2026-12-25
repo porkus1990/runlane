@@ -10,7 +10,9 @@ import type { RunDialogs } from './dialogs.ts';
 import { settlePreconfirmed, unresolved } from './external.ts';
 import { isFinalStatus, type Run } from '@runlane/shared';
 import { approvalsOfRun } from '../approvals/store.ts';
-import { addComment } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
+import { systemLog } from '@runlane/shared';
+import { checkedResult } from './system-texts.ts';
 import { apiCard } from '../board/common.ts';
 import type {
   RunArtifactMessage,
@@ -154,7 +156,7 @@ export class RunReports {
       usage?.cost_estimated ? { ...message, usage } : message,
     );
     const reported = run.result;
-    let result = this.#ctx.redactor.redactDeep(message.result);
+    let result = checkedResult(this.#ctx.redactor.redactDeep(message.result));
     // The agent's report wins over its last message; tests and pull request come from the runner.
     if (reported) {
       const { tests, pr_url } = result ?? {};
@@ -322,16 +324,10 @@ export class RunReports {
       type: 'usage_limit',
       payload: { run_id: run.id, reset_at: resetAt, automatic },
     });
-    const when = resetAt ? ` Zurückgesetzt wird sie am ${resetAt}.` : '';
-    const next = automatic
-      ? ' Der nächste Lauf startet danach von selbst.'
-      : ' Bitte prüfen, ob schon etwas veröffentlicht wurde, und dann erneut starten.';
-    addComment(
-      this.#ctx,
-      run.card_id,
-      { body: `Nutzungsgrenze des Anbieters erreicht.${when}${next}`, kind: 'comment' },
-      'system',
-    );
+    addSystemComment(this.#ctx, run.card_id, 'usage.limit', {
+      ...(resetAt && { when: { code: 'usage.reset', params: { time: resetAt } } }),
+      next: { code: automatic ? 'usage.next_automatic' : 'usage.next_manual' },
+    });
   }
 
   /**
@@ -353,7 +349,7 @@ export class RunReports {
     );
     if (!hit) return;
     trackRunnerStop(this.#ctx, run);
-    this.#journal.store(run, { type: 'log', payload: { level: 'error', message: hit.message } });
+    this.#journal.store(run, systemLog('error', hit.text.code, hit.text.params));
     this.#journal.store(run, { type: 'status', payload: { status: 'failed', reason: hit.reason } });
     this.#ending.end(run, 'failed', hit.reason);
     runnerHub(this.#ctx).cancel(run.id);

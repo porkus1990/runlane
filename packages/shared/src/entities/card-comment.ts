@@ -11,6 +11,9 @@ export const cardCommentSchema = z.object({
   author: actorSchema,
   body: z.string(),
   kind: commentKindSchema,
+  /** Set only on texts Runlane wrote itself (`system-text.ts`); `body` stays the German fallback. */
+  code: z.string().nullish(),
+  params: z.record(z.string(), z.unknown()).nullish(),
 });
 export type CardComment = z.infer<typeof cardCommentSchema>;
 

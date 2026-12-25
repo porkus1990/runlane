@@ -17,6 +17,7 @@ import { withPlanHandoffs } from '@runlane/prompts';
 import { executionProfileOf, type Run } from '@runlane/shared';
 import { approvalLevel } from '../approvals/store.ts';
 import { addComment } from '../board/cards.ts';
+import { addSystemComment } from '../board/system-comments.ts';
 import { AppError, notFound } from '../errors.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { costBlocked, rejectCost, reserveCost } from './costs.ts';
@@ -278,15 +279,9 @@ export class RunQueue {
           );
           if (!strictCostRequired) {
             const usd = dispatch.costCard.agent_config.max_cost_usd!;
-            addComment(
-              { ...ctx, repos },
-              created.card_id,
-              {
-                kind: 'comment',
-                body: `Weiche Kostengrenze ${usd.toFixed(2)} USD aus der Planschätzung. Sie ist nicht garantiert: Der Lauf wird beendet, sobald die gemeldeten Kosten darüber liegen.`,
-              },
-              'system',
-            );
+            addSystemComment({ ...ctx, repos }, created.card_id, 'budget.soft_limit', {
+              usd: usd.toFixed(2),
+            });
           }
           repos.plans.attempts.create({
             plan_step_id: dispatch.step.id,

@@ -58,7 +58,7 @@ export type ColumnCreate = z.input<typeof columnCreateSchema>;
 export const columnUpdateSchema = z.object(editable).partial();
 export type ColumnUpdate = z.infer<typeof columnUpdateSchema>;
 
-/** Standard board proposed for new and imported projects (PLAN 10.1). Names are user data, hence German. */
+/** Standard board proposed for new and imported projects (PLAN 10.1); German names by default. */
 export const DEFAULT_COLUMNS: ReadonlyArray<{
   name: string;
   role: ColumnRole;
@@ -71,3 +71,21 @@ export const DEFAULT_COLUMNS: ReadonlyArray<{
   { name: 'Review', role: 'review', trigger: null },
   { name: 'Erledigt', role: 'done', trigger: null },
 ];
+
+const ENGLISH_COLUMN_NAMES: Record<string, string> = {
+  Ideen: 'Ideas',
+  Bereit: 'Ready',
+  Umsetzung: 'In progress',
+  'Wartet auf dich': 'Waiting for you',
+  Review: 'Review',
+  Erledigt: 'Done',
+};
+
+/**
+ * The standard board in the language of the person who creates the project. Names are data
+ * afterwards: existing columns are never renamed.
+ */
+export const defaultColumns = (locale: 'de' | 'en' = 'de'): typeof DEFAULT_COLUMNS =>
+  locale === 'de'
+    ? DEFAULT_COLUMNS
+    : DEFAULT_COLUMNS.map((column) => ({ ...column, name: ENGLISH_COLUMN_NAMES[column.name]! }));

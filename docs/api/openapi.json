@@ -4059,6 +4059,26 @@
                               "plan",
                               "summary"
                             ]
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "params": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -4208,6 +4228,26 @@
                             "answer",
                             "plan",
                             "summary"
+                          ]
+                        },
+                        "code": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "params": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "propertyNames": {
+                                "type": "string"
+                              },
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "null"
+                            }
                           ]
                         }
                       },
@@ -13791,6 +13831,13 @@
                   "rules": {
                     "default": "",
                     "type": "string"
+                  },
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "de",
+                      "en"
+                    ]
                   }
                 },
                 "required": [
@@ -23880,6 +23927,34 @@
                                     "type": "string"
                                   }
                                 },
+                                "system_texts": {
+                                  "maxItems": 60,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "message": {
+                                        "type": "string"
+                                      },
+                                      "code": {
+                                        "type": "string",
+                                        "maxLength": 80
+                                      },
+                                      "params": {
+                                        "type": "object",
+                                        "propertyNames": {
+                                          "type": "string"
+                                        },
+                                        "additionalProperties": {}
+                                      }
+                                    },
+                                    "required": [
+                                      "message",
+                                      "code"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
                                 "findings": {
                                   "maxItems": 100,
                                   "type": "array",
@@ -27406,6 +27481,13 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "locale": {
+                    "type": "string",
+                    "enum": [
+                      "de",
+                      "en"
+                    ]
+                  },
                   "boards": {
                     "minItems": 1,
                     "maxItems": 50,

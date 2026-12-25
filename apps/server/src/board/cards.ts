@@ -25,6 +25,7 @@ import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
 import { checkSchedule } from '../schedule/cron.ts';
 import { apiCard, findCard, sortFor, type ApiCard } from './common.ts';
+import { addSystemComment } from './system-comments.ts';
 import type { ExpectedCard, Position } from './schemas.ts';
 
 /**
@@ -231,15 +232,7 @@ const timePassed = ({ schedule }: Card) =>
   !!schedule && 'at' in schedule && Date.parse(schedule.at) <= Date.now();
 
 const noteMissedTime = (ctx: AppContext, cardId: string) =>
-  addComment(
-    ctx,
-    cardId,
-    {
-      body: 'Der Termin ist verstrichen. Der Zeitplan wurde beim Wiederherstellen entfernt, damit kein Lauf startet.',
-      kind: 'comment',
-    },
-    'system',
-  );
+  addSystemComment(ctx, cardId, 'card.missed_time');
 
 /** The same for the cards of a project that comes back from the archive. */
 export function dropMissedTimes(ctx: AppContext, projectId: string, actor: Actor): void {
