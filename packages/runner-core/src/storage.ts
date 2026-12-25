@@ -3,6 +3,7 @@
  * after which unused mirrors are removed. The decisions live here as small functions with injected
  * dependencies; `runner.ts` plugs in the real file system and `Worktrees`.
  */
+import { SystemError } from '@runlane/shared';
 import { lstat, readdir, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readEnv } from './env-alias.ts';
@@ -37,10 +38,10 @@ export function storageLimits(env: Record<string, string | undefined>): StorageL
 }
 
 /** Raised before a run starts when there is not enough room; the run ends with `runner_disk_low`. */
-export class DiskLowError extends Error {
+export class DiskLowError extends SystemError {
   readonly exitReason = 'runner_disk_low';
-  constructor(message: string) {
-    super(message);
+  constructor(shortage: Shortage) {
+    super(shortage.code, shortage.params);
     this.name = 'DiskLowError';
   }
 }
@@ -83,18 +84,29 @@ export interface RoomDeps {
   log?(message: string): void;
 }
 
+interface Shortage {
+  code: 'log.disk_quota' | 'log.disk_free';
+  params: Record<string, number>;
+}
+
 /** Why the limits are not met, or `null` if they are. */
-async function shortage(limits: StorageLimits, deps: RoomDeps): Promise<string | null> {
+async function shortage(limits: StorageLimits, deps: RoomDeps): Promise<Shortage | null> {
   if (limits.maxBytes > 0) {
     const used = await deps.used();
     if (used > limits.maxBytes) {
-      return `Der Datenordner des Runners belegt ${Math.ceil(used / MB)} MB, erlaubt sind ${Math.floor(limits.maxBytes / MB)} MB (RUNLANE_RUNNER_MAX_GB).`;
+      return {
+        code: 'log.disk_quota',
+        params: { used: Math.ceil(used / MB), max: Math.floor(limits.maxBytes / MB) },
+      };
     }
   }
   if (limits.minFreeBytes > 0) {
     const free = await deps.free();
     if (free !== null && free < limits.minFreeBytes) {
-      return `Auf dem Datenträger des Runners sind nur ${Math.floor(free / MB)} MB frei, verlangt sind ${Math.ceil(limits.minFreeBytes / MB)} MB (RUNLANE_RUNNER_MIN_FREE_MB).`;
+      return {
+        code: 'log.disk_free',
+        params: { free: Math.floor(free / MB), min: Math.ceil(limits.minFreeBytes / MB) },
+      };
     }
   }
   return null;
@@ -117,5 +129,5 @@ export async function ensureRoom(limits: StorageLimits, deps: RoomDeps): Promise
       if (reason === null) return;
     }
   }
-  throw new DiskLowError(`${reason} Es gibt nichts mehr, was der Runner entfernen darf.`);
+  throw new DiskLowError(reason);
 }

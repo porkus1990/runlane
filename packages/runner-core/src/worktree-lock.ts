@@ -4,6 +4,7 @@
  * data folder. Created exclusively (`wx`); it names run, process and start time of its owner, so a
  * lock of a dead process is recognised as stale and taken over.
  */
+import { SystemError } from '@runlane/shared';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { exists, processStartTime } from './orphans.ts';
@@ -15,11 +16,9 @@ export interface LockRecord {
   at: string;
 }
 
-export class WorktreeBusyError extends Error {
+export class WorktreeBusyError extends SystemError {
   constructor(name: string, holder: LockRecord) {
-    super(
-      `Der Arbeitsordner ${name} wird schon von Lauf ${holder.runId ?? '?'} (Prozess ${holder.pid}) benutzt.`,
-    );
+    super('log.worktree_busy', { name, run: holder.runId ?? '?', pid: holder.pid });
     this.name = 'WorktreeBusyError';
   }
 }

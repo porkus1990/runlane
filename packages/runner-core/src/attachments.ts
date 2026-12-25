@@ -10,6 +10,7 @@
  * outside the work folder remembers this, so it also happens after a crash, before the next run on
  * the branch.
  */
+import { renderSystemText, SystemError, type SystemText } from '@runlane/shared';
 import { createHash, randomBytes } from 'node:crypto';
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
@@ -60,7 +61,7 @@ async function ask(cwd: string, args: string[], extra: Record<string, string> = 
 
 async function git(cwd: string, args: string[], extra: Record<string, string> = {}) {
   const result = await ask(cwd, args, extra);
-  if (result === null) throw new Error(`git ${args[0]} fehlgeschlagen.`);
+  if (result === null) throw new SystemError('log.git_failed', { command: args[0]!, output: '' });
   return result;
 }
 
@@ -85,7 +86,7 @@ export interface StageInput {
   branch: string;
   files: readonly RunAttachment[];
   download: (file: RunAttachment) => Promise<Buffer>;
-  warn: (message: string) => void;
+  warn: (message: string, text?: SystemText) => void;
 }
 
 /** A name that is free in this folder; the server's name is only a suggestion. */
@@ -108,11 +109,15 @@ export async function stageAttachments(input: StageInput): Promise<string[]> {
       const data = await input.download(file);
       const sha256 = createHash('sha256').update(data).digest('hex');
       if (data.length !== file.size || sha256 !== file.sha256) {
-        throw new Error('Die Prüfsumme stimmt nicht.');
+        throw new SystemError('log.checksum');
       }
       loaded.push({ name: localName(file.name, used), data });
     } catch (error) {
-      input.warn(`Anhang „${cleanFileName(file.name)}“ fehlt: ${(error as Error).message}`);
+      const text: SystemText = {
+        code: 'log.attachment_missing',
+        params: { name: cleanFileName(file.name), message: (error as Error).message },
+      };
+      input.warn(renderSystemText('de', text), text);
     }
   }
   if (!loaded.length) return [];

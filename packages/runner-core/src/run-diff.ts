@@ -6,6 +6,7 @@
  * in a fresh repository that only borrows the objects of the mirror, without system, global or
  * attribute configuration, and with external diff and text conversion switched off.
  */
+import { renderSystemText, type SystemText } from '@runlane/shared';
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -346,7 +347,7 @@ export interface ShareDiffInput extends Omit<DiffInput, 'redact'> {
   redact?: ((text: string) => string) | undefined;
   mergeable: boolean;
   upload: ((diff: RunDiff) => Promise<void>) | undefined;
-  log: (message: string, level: 'warn') => void;
+  log: (message: string, level: 'warn', text?: SystemText) => void;
 }
 
 /** Reads and uploads the changes. A failure is a warning, never a failed run. */
@@ -357,6 +358,10 @@ export async function shareRunDiff(input: ShareDiffInput): Promise<void> {
     await input.upload({ ...diff, mergeable: input.mergeable });
   } catch (error) {
     input.signal.throwIfAborted();
-    input.log(`Änderungen nicht übertragen: ${(error as Error).message}`, 'warn');
+    const text: SystemText = {
+      code: 'log.diff_upload_failed',
+      params: { message: (error as Error).message },
+    };
+    input.log(renderSystemText('de', text), 'warn', text);
   }
 }

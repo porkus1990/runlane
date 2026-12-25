@@ -14,6 +14,14 @@
  * - A crash can lose the last fraction of a second of output (writes are grouped), and an agent
  *   that was running is not resumed: its run is reported as failed (`runner_restarted`).
  */
+import {
+  errorLog,
+  renderSystemText,
+  SystemError,
+  systemLog,
+  type SystemCode,
+  type SystemParam,
+} from '@runlane/shared';
 import { mkdir, readdir, rm, stat, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
@@ -765,17 +773,7 @@ export class RunnerAgent {
   #outboxFailed(run: ActiveRun, error: Error): void {
     this.#log('error', `Ausgangspuffer von Lauf ${run.id} nicht beschreibbar: ${error.message}`);
     if (run.done) return;
-    this.#emit(
-      run,
-      {
-        type: 'log',
-        payload: {
-          level: 'error',
-          message: `Der Ausgangspuffer des Runners ist nicht beschreibbar (${error.message}). Der Lauf wird beendet.`,
-        },
-      },
-      true,
-    );
+    this.#emit(run, systemLog('error', 'log.outbox_failed', { message: error.message }), true);
     this.#stopRun(run, 'outbox_failed');
   }
 
@@ -796,13 +794,10 @@ export class RunnerAgent {
         run.capNoted = true;
         this.#emit(
           run,
-          {
-            type: 'log',
-            payload: {
-              level: 'warn',
-              message: `Obergrenze erreicht (${limits.maxEvents} Ereignisse bzw. ${Math.round(limits.maxBytes / 1024 / 1024)} MiB je Lauf): weitere Ausgabe wird zusammengefasst.`,
-            },
-          },
+          systemLog('warn', 'log.event_cap', {
+            events: limits.maxEvents,
+            mib: Math.round(limits.maxBytes / 1024 / 1024),
+          }),
           true,
         );
       }
@@ -864,15 +859,15 @@ export class RunnerAgent {
       await this.#ensureRoom();
       const executor = this.#options.executors.find((e) => e.id === record.executor);
       if (!executor)
-        throw new ConfigError(
-          'runner_configuration',
-          `Executor „${record.executor}“ gibt es hier nicht.`,
-        );
+        throw new ConfigError('runner_configuration', {
+          code: 'log.executor_unknown',
+          params: { executor: record.executor },
+        });
       if (this.#capabilities?.agent_auth?.[record.executor] === 'missing')
-        throw new ConfigError(
-          'agent_login_missing',
-          'Anmeldung im Runner fehlt: ' + record.executor,
-        );
+        throw new ConfigError('agent_login_missing', {
+          code: 'log.login_missing',
+          params: { executor: record.executor },
+        });
       const configured = executionProfileOf(assignment.project.defaults);
       if (!configured || configured === 'isolated' || assignment.execution_profile === 'isolated') {
         throw new ConfigError('runner_configuration', 'execution.vm_unavailable');
@@ -894,13 +889,13 @@ export class RunnerAgent {
       const restriction =
         restrictionOf(assignment.mcp_config) ?? (noShell ? 'no_shell' : undefined);
       if (['research', 'action'].includes(assignment.card.kind) && !restriction) {
-        throw new ConfigError('runner_configuration', 'Shell-Sperre im Auftrag fehlt.');
+        throw new ConfigError('runner_configuration', { code: 'log.shell_lock_missing' });
       }
       if ((restricted || restriction) && !executor.restrictsTools) {
-        throw new ConfigError(
-          'runner_configuration',
-          `Executor „${record.executor}“ kann die Werkzeuge nicht beschränken und darf diesen Lauf nicht starten.`,
-        );
+        throw new ConfigError('runner_configuration', {
+          code: 'log.cannot_restrict',
+          params: { executor: record.executor },
+        });
       }
       let workdir = restricted
         ? join(this.#dataDir, 'runs', `card-${assignment.card.id}`)
@@ -927,10 +922,7 @@ export class RunnerAgent {
         workspace = empty ?? (await this.worktrees.prepare(input));
         workdir = workspace.workdir;
       } else if (assignment.card.kind === 'code') {
-        throw new ConfigError(
-          'runner_configuration',
-          'Für diese Karte ist kein Repository hinterlegt.',
-        );
+        throw new ConfigError('runner_configuration', { code: 'log.no_repository' });
       }
       const restrictedEdit = noShell || restriction === 'plan' || restriction === 'no_shell';
       const merge =
@@ -956,20 +948,17 @@ export class RunnerAgent {
           assignment.card.agent_config.repo_id &&
           assignment.card.agent_config.repo_id !== assignment.repo.id
         )
-          throw new ConfigError('runner_configuration', 'Das Repository passt nicht zur Karte.');
+          throw new ConfigError('runner_configuration', { code: 'log.repository_mismatch' });
         const { tools, missing } = checkWorkspace(workdir);
-        this.#emit(run, {
-          type: 'log',
-          payload: {
-            level: 'info',
-            message: 'Repository ' + assignment.repo.name + ' · ' + tools.join(', '),
-          },
-        });
+        this.#emit(
+          run,
+          systemLog('info', 'log.repository_tools', {
+            name: assignment.repo.name,
+            tools: tools.join(', '),
+          }),
+        );
         if (missing.length) {
-          this.#emit(run, {
-            type: 'log',
-            payload: { level: 'warn', message: 'Nicht im Runner gefunden: ' + missing.join(', ') },
-          });
+          this.#emit(run, systemLog('warn', 'log.tools_missing', { tools: missing.join(', ') }));
         }
       }
       const setup = assignment.project.defaults.setup_command;
@@ -1043,6 +1032,8 @@ export class RunnerAgent {
       for (const text of run.inputs.splice(0)) await run.handle.sendInput(text);
 
       outcome = await this.#follow(run, run.handle, limits);
+      // Only Runlane says which words of a result it wrote itself.
+      delete outcome.result?.system_texts;
       // Before anything commits or looks at the folder.
       if (workspace) await removeStagedFiles(this.#dataDir, workdir);
       // A run that waits for the human (question, approval) or may only plan or read is not
@@ -1058,22 +1049,14 @@ export class RunnerAgent {
         delete result.tests;
         delete result.pr_url;
         delete result.revision;
-        result.open_points = [
-          'Tests und Veröffentlichung übersprungen: Der Lauf hatte keine Shell.',
-          ...(result.open_points ?? []),
-        ];
+        const skipped = renderSystemText('de', { code: 'point.publish_no_shell' });
+        result.open_points = [skipped, ...(result.open_points ?? [])];
+        result.system_texts = [{ message: skipped, code: 'point.publish_no_shell' }];
         outcome = { ...outcome, result };
       }
       if (merge && workspace && outcome.status === 'succeeded' && !run.asked.pending) {
         if ((await this.worktrees.concludeMerge(workdir)) === 'unresolved') {
-          this.#emit(run, {
-            type: 'log',
-            payload: {
-              level: 'error',
-              message:
-                'Die Konflikte mit dem Zielbranch sind nicht gelöst: nichts veröffentlicht. Der Stand liegt auf einem Branch „runlane-rescue/…“.',
-            },
-          });
+          this.#emit(run, systemLog('error', 'log.merge_unresolved'));
           outcome = { ...outcome, status: 'failed', exit_reason: 'merge_conflict' };
         }
       }
@@ -1108,7 +1091,7 @@ export class RunnerAgent {
                     ...(run.epoch === undefined ? {} : { epoch: run.epoch }),
                     diff,
                   });
-                  if (!this.#connection?.uploadDiff) throw new Error('Keine Verbindung.');
+                  if (!this.#connection?.uploadDiff) throw new SystemError('log.no_connection');
                   await this.#connection.uploadDiff(run.id, body, run.abort.signal);
                 },
               }
@@ -1119,7 +1102,7 @@ export class RunnerAgent {
                   const server = this.#connection?.serverUrl;
                   const path = assignment.secrets.RUNLANE_GIT_GRANT_PATH;
                   if (!server || path !== '/api/runner-git/credential')
-                    throw new Error('Der GitHub-App-Zugang für den Lauf ist nicht erreichbar.');
+                    throw new SystemError('log.github_app_unreachable');
                   const response = await fetch(server.replace(/\/+$/, '') + path, {
                     method: 'POST',
                     headers: {
@@ -1132,15 +1115,15 @@ export class RunnerAgent {
                   });
                   if (!response.ok) {
                     await response.body?.cancel().catch(() => {});
-                    throw new Error(
+                    throw new SystemError(
                       response.status === 403
-                        ? 'GitHub-App-Zugriff verweigert. Prüfe die Repository-Freigabe und App-Rechte.'
-                        : 'Der GitHub-App-Zugang für den Lauf ist nicht erreichbar.',
+                        ? 'log.github_app_denied'
+                        : 'log.github_app_unreachable',
                     );
                   }
                   const { token } = (await response.json()) as { token?: string };
                   if (!token || typeof token !== 'string')
-                    throw new Error('GitHub-App-Zugang fehlt.');
+                    throw new SystemError('log.github_app_missing');
                   run.redactor.addSecret(token);
                   return token;
                 },
@@ -1150,8 +1133,7 @@ export class RunnerAgent {
       }
     } catch (error) {
       void run.handle?.cancel().catch(() => {});
-      const message = (error as Error).message;
-      if (!run.stopReason) this.#emit(run, { type: 'log', payload: { level: 'error', message } });
+      if (!run.stopReason) this.#emit(run, errorLog('error', error));
       outcome = {
         status: 'failed',
         exit_reason:
@@ -1206,14 +1188,7 @@ export class RunnerAgent {
     }
     run.terminal?.stream.flush();
     if (run.omitted > 0) {
-      this.#emit(
-        run,
-        {
-          type: 'log',
-          payload: { level: 'warn', message: `${run.omitted} Ereignisse ausgelassen.` },
-        },
-        true,
-      );
+      this.#emit(run, systemLog('warn', 'log.events_omitted', { count: run.omitted }), true);
     }
     run.done = true;
     this.#report(run, 'finished', {
@@ -1306,13 +1281,7 @@ export class RunnerAgent {
       this.#options.cancelTimeoutMs ??
       Number(readEnv(process.env, 'CANCEL_TIMEOUT_SECONDS') || 60) * 1000;
     const deadline = Date.now() + (Number.isFinite(total) && total > 0 ? total : 60_000);
-    this.#emit(run, {
-      type: 'log',
-      payload: {
-        level: 'warn',
-        message: `cancel_pending: Der Agent-Prozess (Gruppe ${pgid}) läuft noch; der Runner beendet ihn mit SIGKILL und meldet den Abbruch erst, wenn er weg ist.`,
-      },
-    });
+    this.#emit(run, systemLog('warn', 'log.cancel_pending', { group: pgid }));
     let pause = this.#options.cancelRetryMs ?? 500;
     while (Date.now() < deadline) {
       try {
@@ -1327,13 +1296,7 @@ export class RunnerAgent {
       pause = Math.min(pause * 2, 5_000);
     }
     run.cancelFailed = true;
-    this.#emit(run, {
-      type: 'log',
-      payload: {
-        level: 'error',
-        message: `cancel_failed: Der Agent-Prozess (Gruppe ${pgid}) ist nach dem Abbruch nicht verschwunden. Der Arbeitsordner bleibt gesperrt; Prozess von Hand beenden.`,
-      },
-    });
+    this.#emit(run, systemLog('error', 'log.cancel_failed', { group: pgid }));
     this.#log(
       'error',
       `Lauf ${run.id}: Prozessgruppe ${pgid} lässt sich nicht beenden (cancel_failed).`,
@@ -1355,10 +1318,10 @@ export class RunnerAgent {
   ): Promise<string[]> {
     const files = assignment.attachments ?? [];
     if (!files.length) return [];
-    const log = (level: 'info' | 'warn', message: string) =>
-      this.#emit(run, { type: 'log', payload: { level, message } });
+    const log = (level: 'info' | 'warn', code: SystemCode, params?: Record<string, SystemParam>) =>
+      this.#emit(run, systemLog(level, code, params));
     if (!workspace) {
-      log('info', 'Anhänge werden nur Läufen mit Repository mitgegeben.');
+      log('info', 'log.attachments_need_repo');
       return [];
     }
     const paths = await stageAttachments({
@@ -1368,22 +1331,25 @@ export class RunnerAgent {
       files,
       download: async (file) => {
         const fetchAttachment = this.#connection?.fetchAttachment;
-        if (!fetchAttachment) throw new Error('Keine Verbindung.');
+        if (!fetchAttachment) throw new SystemError('log.no_connection');
         return fetchAttachment(run.id, file.id, run.epoch, run.abort.signal);
       },
-      warn: (message) => log('warn', message),
+      warn: (message, text) =>
+        this.#emit(
+          run,
+          text
+            ? systemLog('warn', text.code, text.params)
+            : { type: 'log', payload: { level: 'warn', message } },
+        ),
     });
     run.abort.signal.throwIfAborted();
-    if (paths.length) log('info', `${paths.length} Anhänge im Arbeitsordner.`);
+    if (paths.length) log('info', 'log.attachments_staged', { count: paths.length });
     return paths;
   }
 
   /** `setup_command` of the project (PLAN 6.5 step 2), without the run's secrets. */
   async #setup(run: ActiveRun, command: string, cwd: string): Promise<void> {
-    this.#emit(run, {
-      type: 'log',
-      payload: { level: 'info', message: `Einrichtung: ${command}` },
-    });
+    this.#emit(run, systemLog('info', 'log.setup', { command }));
     const result = await exec(command, [], {
       cwd,
       env: agentEnv(process.env),
@@ -1393,7 +1359,7 @@ export class RunnerAgent {
     });
     if (result.code !== 0) {
       const output = `${result.stdout}\n${result.stderr}`.trim().slice(-4000);
-      throw new Error(`Einrichtung fehlgeschlagen (Code ${result.code}):\n${output}`);
+      throw new SystemError('log.setup_failed', { code: String(result.code), output });
     }
   }
 }

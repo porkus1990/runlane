@@ -1,4 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
+import { renderSystemText, type SystemText } from '@runlane/shared';
 import { join } from 'node:path';
 import { onPath } from './capabilities.ts';
 
@@ -58,9 +59,13 @@ export class ConfigError extends Error {
   readonly exitReason:
     'missing_tools' | 'agent_login_missing' | 'runner_configuration' | 'repo_path_missing';
 
-  constructor(exitReason: ConfigError['exitReason'], message: string) {
-    super(message);
+  /** Code of the message, if it is one of Runlane's own texts. */
+  readonly text: SystemText | undefined;
+
+  constructor(exitReason: ConfigError['exitReason'], message: string | SystemText) {
+    super(typeof message === 'string' ? message : renderSystemText('de', message));
     this.exitReason = exitReason;
+    this.text = typeof message === 'string' ? undefined : message;
   }
 }
 
@@ -68,5 +73,8 @@ export class ConfigError extends Error {
 export function assertRequiredTools(required: readonly string[] = [], available = onPath): void {
   const missing = required.filter((tool) => !available(tool));
   if (missing.length)
-    throw new ConfigError('missing_tools', 'Fehlende Werkzeuge im Runner: ' + missing.join(', '));
+    throw new ConfigError('missing_tools', {
+      code: 'log.tools_required',
+      params: { tools: missing.join(', ') },
+    });
 }

@@ -9,6 +9,7 @@
  * https://code.claude.com/docs/en/agent-sdk/typescript. MCP servers go over stdin by default, so
  * their tokens do not appear in the process list.
  */
+import { systemLog } from '@runlane/shared';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -153,7 +154,7 @@ async function run(
       if (file) {
         await mkdir(join(file, '..'), { recursive: true, mode: 0o700 })
           .then(() => writeFile(file, String(total)))
-          .catch(() => events.push(log('warn', 'Kostenstand konnte nicht gespeichert werden.')));
+          .catch(() => events.push(systemLog('warn', 'log.sdk_cost_unsaved')));
       }
     }
     if (usage) events.push({ type: 'usage', payload: usage });
@@ -168,10 +169,17 @@ async function run(
         result: { summary: result.text ?? '' },
       };
     }
-    const message = result
-      ? result.text || result.errors.join('; ') || result.subtype
-      : `Das Agent SDK endete ohne Ergebnis. ${error ?? ''} ${stderr}`.trim();
-    events.push(log('error', message));
+    events.push(
+      result
+        ? {
+            type: 'log',
+            payload: {
+              level: 'error',
+              message: result.text || result.errors.join('; ') || result.subtype,
+            },
+          }
+        : systemLog('error', 'log.sdk_no_result', { detail: `${error ?? ''} ${stderr}`.trim() }),
+    );
     return { ...base, status: 'failed', exit_reason: result ? failureReason(result) : 'no_result' };
   }
 
@@ -182,15 +190,11 @@ async function run(
     events,
     // Answers arrive as a new run that resumes the session (D-95).
     async sendInput() {
-      events.push(log('warn', 'Eingaben während eines Laufs nimmt „agent-sdk“ nicht an.'));
+      events.push(systemLog('warn', 'log.sdk_no_input'));
     },
     async cancel() {
       abort.abort();
     },
     wait: () => done,
   };
-}
-
-function log(level: 'warn' | 'error', message: string): RunEventData {
-  return { type: 'log', payload: { level, message } };
 }

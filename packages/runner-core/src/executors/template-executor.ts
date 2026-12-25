@@ -1,4 +1,11 @@
 /** The generic executor for CLI templates (PLAN 6.4). Headless only: one prompt, one process. */
+import {
+  renderSystemText,
+  SystemError,
+  systemLog,
+  type SystemCode,
+  type SystemParam,
+} from '@runlane/shared';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -107,20 +114,20 @@ export function createTemplateExecutor(
     // The template may name either spelling; both are read through the alias rule (E-01).
     const optInName = optIn?.replace(/^(RUNLANE|WERKBANK)_/, '');
     if (optIn && readEnv(options.optIns ?? process.env, optInName!) !== '1') {
-      throw new Error(
-        `${template.label} arbeitet ohne Sandbox und ohne Rückfragen. Das ist auf diesem Runner ` +
-          `nicht freigegeben. Wer das Risiko annimmt, startet Server bzw. Runner mit RUNLANE_${optInName}=1.`,
-      );
+      throw new SystemError('log.template_not_released', {
+        label: template.label,
+        variable: `RUNLANE_${optInName}`,
+      });
     }
     const model = ctx.model && ctx.model !== 'auto' ? ctx.model : '';
     const session = template.resume_args.length ? (ctx.resumeSessionRef ?? '') : '';
     // Both are inserted as arguments and must not be read as an option.
     for (const value of [model, session]) {
-      if (value.startsWith('-')) throw new Error(`Ungültiger Wert: ${value}`);
+      if (value.startsWith('-')) throw new SystemError('log.template_value', { value });
     }
     const events = new AsyncQueue<RunEventData>();
-    const log = (level: 'info' | 'warn' | 'error', message: string) =>
-      events.push({ type: 'log', payload: { level, message } });
+    const log = (level: 'info' | 'warn', code: SystemCode, params?: Record<string, SystemParam>) =>
+      events.push(systemLog(level, code, params));
     let env: Record<string, string> = { ...ctx.env, ...template.env };
 
     const git =
@@ -136,22 +143,19 @@ export function createTemplateExecutor(
         mcp = await setupMcp(template.mcp, ctx.mcpConfigPath, ctx.workdir, env);
         env = { ...env, ...mcp.env };
       } else {
-        log(
-          'warn',
-          `${template.label} unterstützt keine MCP-Werkzeuge; sie fehlen in diesem Lauf.`,
-        );
+        log('warn', 'log.template_no_mcp', { label: template.label });
       }
     }
     // HL-4: without a reported cost only the time limit stops this CLI; say so in the run.
     const measuresCost = template.rules.some((rule) => rule.emit === 'usage' && rule.cost_usd);
     if (ctx.maxCostUsd !== null && !measuresCost) {
-      log(
-        'warn',
-        `${template.label} meldet keine Kosten; das Kostenlimit greift nicht, nur das Zeitlimit von ${ctx.maxRuntimeMin} min.`,
-      );
+      log('warn', 'log.template_no_cost', {
+        label: template.label,
+        minutes: ctx.maxRuntimeMin,
+      });
     }
     if (ctx.resumeSessionRef && !session) {
-      log('warn', `${template.label} kann Sitzungen nicht fortsetzen; neuer Anfang.`);
+      log('warn', 'log.template_no_resume', { label: template.label });
     }
 
     const args = buildArgs(
@@ -166,7 +170,9 @@ export function createTemplateExecutor(
     const parser = new OutputParser(template, session !== '', (event) => events.push(event));
     const posix = process.platform !== 'win32';
     // HL-10: optional resource limits; warnings become run events.
-    const launch = applyAgentLimits(template.command, args, (message) => log('warn', message));
+    const launch = applyAgentLimits(template.command, args, (message) =>
+      events.push({ type: 'log', payload: { level: 'warn', message } }),
+    );
     const child = spawn(launch.command, launch.args, {
       cwd: ctx.workdir,
       env,
@@ -198,7 +204,7 @@ export function createTemplateExecutor(
       buffer = lines.pop()!;
       if (buffer.length > MAX_LINE) {
         buffer = '';
-        log('warn', 'Überlange Ausgabezeile verworfen.');
+        log('warn', 'log.template_line_dropped');
       }
       for (const line of lines) parser.line(line);
     });
@@ -227,9 +233,10 @@ export function createTemplateExecutor(
         const status = cancelled ? 'cancelled' : reason ? 'failed' : 'succeeded';
         if (status === 'failed') {
           const detail = spawnError?.message ?? stripAnsi(stderr).trim();
-          if (detail) log('error', detail);
+          if (detail) events.push({ type: 'log', payload: { level: 'error', message: detail } });
         }
-        const summary = parser.lastMessage || (status === 'succeeded' ? 'Fertig.' : '');
+        const finished = renderSystemText('de', { code: 'result.finished' });
+        const summary = parser.lastMessage || (status === 'succeeded' ? finished : '');
         const outcome: RunOutcome = {
           status,
           exit_reason: cancelled ? 'cancelled' : reason,
@@ -238,7 +245,9 @@ export function createTemplateExecutor(
           session_ref: parser.sessionRef ?? (session || null),
         };
         void (mcp?.cleanup() ?? Promise.resolve())
-          .catch((error: Error) => log('warn', `Aufräumen fehlgeschlagen: ${error.message}`))
+          .catch((error: Error) =>
+            log('warn', 'log.template_cleanup_failed', { message: error.message }),
+          )
           .finally(() => {
             events.end();
             resolve(outcome);
@@ -249,10 +258,7 @@ export function createTemplateExecutor(
     return {
       events,
       async sendInput() {
-        log(
-          'warn',
-          `${template.label} nimmt während des Laufs keine Eingabe an; bitte „Nachbessern“ nutzen.`,
-        );
+        log('warn', 'log.template_no_input', { label: template.label });
       },
       async cancel() {
         if (cancelled || child.exitCode !== null) return;

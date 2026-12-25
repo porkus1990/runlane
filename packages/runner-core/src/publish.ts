@@ -7,6 +7,14 @@
  * the runner; the push happens from a fresh repository, so that neither hooks nor configuration the
  * agent may have written into the mirror run with the token in their environment.
  */
+import {
+  errorLog,
+  renderSystemText,
+  SystemError,
+  systemLog,
+  type SystemCode,
+  type SystemParam,
+} from '@runlane/shared';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { createHostedProvider, type GitProvider, type PrInfo } from '@runlane/providers';
@@ -66,8 +74,13 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     if (!workspace || !repo || outcome.status !== 'succeeded') return outcome;
 
     const ref = `${project.slug.toUpperCase()}-${card.number}`;
-    const log = (message: string, level: 'info' | 'warn' | 'error' = 'info') =>
-      emit({ type: 'log', payload: { level, message } } satisfies RunEventData);
+    const log = (
+      code: SystemCode,
+      params?: Record<string, SystemParam>,
+      level: 'info' | 'warn' = 'info',
+    ) => emit(systemLog(level, code, params) satisfies RunEventData);
+    /** Which of the runner's words in the result Runlane can translate. */
+    const own: NonNullable<RunResult['system_texts']> = [];
     const result: RunResult = { ...(outcome.result ?? { summary: card.title }) };
     // Only the runner may name a pull request.
     delete result.pr_url;
@@ -86,7 +99,10 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
         mergeable,
         upload: uploadDiff,
         redact,
-        log,
+        log: (message, level, text) =>
+          text
+            ? log(text.code, text.params, level)
+            : emit({ type: 'log', payload: { level, message } }),
         signal,
       });
 
@@ -94,10 +110,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       await commitLeftovers(workspace, ref, signal);
       // Unfinished work stays on the local branch, where the next run goes on: no push, no PR.
       if (result.completed === false) {
-        log(
-          `Aufgabe nicht erledigt: nichts gepusht, kein Pull Request. Der Stand liegt auf „${workspace.branch}“.`,
-          'warn',
-        );
+        log('log.not_completed_kept', { branch: workspace.branch }, 'warn');
         if (!workspace.initial)
           await share(
             `refs/remotes/origin/${workspace.defaultBranch}`,
@@ -113,11 +126,11 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
           ['rev-parse', '--verify', '--quiet', `refs/heads/${workspace.branch}`],
           { cwd: workspace.mirror, env: gitEnv(), signal },
         );
-        if (found.code !== 0) throw new Error('Der Agent hat nichts angelegt.');
+        if (found.code !== 0) throw new SystemError('log.nothing_created');
         const revision = found.stdout.trim();
         const names = await mirror(['ls-tree', '-r', '--name-only', revision]);
         result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
-        await test(assignment, workspace, result, openPoints, log, signal);
+        await test(assignment, workspace, result, openPoints, log, signal, own);
         await share(null, revision, false);
         const token = repositoryToken ? await repositoryToken('push') : gitSecret(secrets, 'TOKEN');
         const base = gitSecret(secrets, 'BASE_URL');
@@ -127,14 +140,14 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
           tokenFor(repo, workspace.remoteUrl, token, base),
           signal,
         );
-        log(`Erster Commit auf „${workspace.branch}“ gepusht.`);
+        log('log.first_commit_pushed', { branch: workspace.branch });
         return { ...outcome, result };
       }
       const base = `refs/remotes/origin/${workspace.defaultBranch}`;
       const head = `refs/heads/${workspace.branch}`;
       const mirror = (args: string[]) => git(workspace.mirror, args, { signal });
       if ((await mirror(['rev-list', '--count', `${base}..${head}`])) === '0') {
-        log('Keine Änderungen, es wird nichts gepusht.');
+        log('log.no_changes');
         result.no_changes = true;
         return { ...outcome, result };
       }
@@ -142,9 +155,9 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       result.files_changed = names.split('\n').filter(Boolean).slice(0, MAX_FILES);
 
       result.revision = await mirror(['rev-parse', head]);
-      await test(assignment, workspace, result, openPoints, log, signal);
+      await test(assignment, workspace, result, openPoints, log, signal, own);
       if ((await mirror(['rev-parse', head])) !== result.revision)
-        throw new Error('Der Branch wurde während des Tests geändert.');
+        throw new SystemError('log.branch_changed_in_tests');
       await share(
         base,
         result.revision,
@@ -153,13 +166,13 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
 
       // Without a host there is nothing to send to, unless the remote is a folder on this machine.
       if (repo.provider === 'local' && !isAbsolute(workspace.remoteUrl)) {
-        log(`Ergebnis liegt auf dem Branch „${workspace.branch}“ (nicht gepusht).`);
+        log('log.result_on_branch', { branch: workspace.branch });
         return { ...outcome, result };
       }
       const token = repositoryToken ? await repositoryToken('fetch') : gitSecret(secrets, 'TOKEN');
       const baseUrl = gitSecret(secrets, 'BASE_URL');
       if (repo.provider !== 'local' && !token) {
-        throw new Error('Für dieses Repository fehlt ein Token (Verbindung).');
+        throw new SystemError('log.token_missing');
       }
       await push(
         workspace,
@@ -170,10 +183,10 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
           ? async () => tokenFor(repo, workspace.remoteUrl, await repositoryToken('push'), baseUrl)
           : undefined,
       );
-      log(`Branch „${workspace.branch}“ gepusht.`);
+      log('log.branch_pushed', { branch: workspace.branch });
 
       if (repo.provider === 'local') {
-        log(`Lokales Ergebnis:\n${await mirror(['diff', '--stat', `${base}...${head}`])}`);
+        log('log.local_result', { stat: await mirror(['diff', '--stat', `${base}...${head}`]) });
         return { ...outcome, result };
       }
       const address = assignment.public_url ?? options.serverUrl;
@@ -209,12 +222,12 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       );
       signal.throwIfAborted();
       result.pr_url = pr.url;
-      log(`Pull Request #${pr.number}: ${pr.url}`);
+      log('log.pull_request', { number: pr.number, url: pr.url });
       return { ...outcome, result };
     } catch (error) {
       // Cancelled or timed out: the runner reports the reason.
       if (signal.aborted) return { ...outcome, result };
-      log((error as Error).message, 'error');
+      emit(errorLog('error', error));
       return { ...outcome, status: 'failed', exit_reason: 'publish_failed', result };
     }
   };
@@ -224,24 +237,29 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     workspace: Workspace,
     result: RunResult,
     openPoints: string[],
-    log: (message: string, level?: 'info' | 'warn' | 'error') => void,
+    log: (code: SystemCode, params?: Record<string, SystemParam>, level?: 'info' | 'warn') => void,
     signal: AbortSignal,
+    own: NonNullable<RunResult['system_texts']>,
   ): Promise<void> {
+    const point = (code: SystemCode) => {
+      const message = renderSystemText('de', { code });
+      openPoints.push(message);
+      own.push({ message, code });
+    };
     const command = assignment.project.defaults.test_command;
     // The tests are code the agent may have written: where it got no shell, none of it runs here.
     if (command && restrictionOf(assignment.mcp_config)) {
-      openPoints.push(
-        'Tests nicht ausgeführt: Der Lauf hatte keine Shell (Schutz von Zugangsdaten).',
-      );
+      point('point.tests_no_shell');
     } else if (command) {
-      log(`Tests: ${command}`);
+      log('log.tests', { command });
       result.tests = await runTests(command, workspace.workdir, signal, options.testTimeoutMs);
       if (!result.tests.passed) {
-        openPoints.push('Die Tests sind fehlgeschlagen.');
-        log('Die Tests sind fehlgeschlagen.', 'warn');
+        point('point.tests_failed');
+        log('log.tests_failed', undefined, 'warn');
       }
     }
     if (openPoints.length > 0) result.open_points = openPoints;
+    if (own.length > 0) result.system_texts = [...(result.system_texts ?? []), ...own];
   }
 
   // Follow-up of a new project (PLAN 10.2 step 5): only after the code is where it belongs.
@@ -252,6 +270,8 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     if (!marker || !workspace || done.status !== 'succeeded') return done;
     if (done.result?.completed === false) return done;
     const token = gitSecret(assignment.secrets, 'TOKEN');
+    /** Which of the problems Runlane can translate. */
+    const own: NonNullable<RunResult['system_texts']> = [];
     const problems = await followUp({
       marker,
       workspace,
@@ -264,14 +284,22 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
           )
         : undefined,
       config: hooks,
-      log: (message, level = 'info') => emit({ type: 'log', payload: { level, message } }),
+      log: (message, level = 'info', text) => {
+        if (!text) return emit({ type: 'log', payload: { level, message } });
+        emit(systemLog(level, text.code, text.params));
+        if (level === 'warn') own.push({ message, ...text });
+      },
       signal,
     }).catch((error: Error) => [error.message]);
     if (problems.length === 0) return done;
     const result = done.result ?? { summary: assignment.card.title };
     return {
       ...done,
-      result: { ...result, open_points: [...(result.open_points ?? []), ...problems] },
+      result: {
+        ...result,
+        open_points: [...(result.open_points ?? []), ...problems],
+        system_texts: [...(result.system_texts ?? []), ...own],
+      },
     };
   };
 }
@@ -316,7 +344,10 @@ async function git(
   });
   if (result.code !== 0) {
     const command = args.find((a, i) => !a.startsWith('-') && args[i - 1] !== '-c');
-    throw new Error(`git ${command} fehlgeschlagen: ${result.stderr.trim().slice(-2000)}`);
+    throw new SystemError('log.git_failed', {
+      command: command ?? '',
+      output: result.stderr.trim().slice(-2000),
+    });
   }
   return result.stdout.trim();
 }
@@ -334,7 +365,7 @@ async function pushFirst(
   const ref = `refs/heads/${branch}`;
   const auth = authEnv(remoteUrl, token);
   if (!(await isEmptyRemote(remoteUrl, auth, signal))) {
-    throw new Error('Das Repository ist nicht mehr leer, der erste Commit wird nicht gepusht.');
+    throw new SystemError('log.remote_not_empty');
   }
   await withCleanRepo(async (clean) => {
     await mkdir(join(clean, 'objects', 'info'), { recursive: true });
@@ -358,7 +389,7 @@ async function commitLeftovers(
     initial ? ['symbolic-ref', '--short', 'HEAD'] : ['rev-parse', '--abbrev-ref', 'HEAD'],
   );
   if (current !== branch) {
-    throw new Error(`Der Agent hat den Branch gewechselt (${current} statt ${branch}).`);
+    throw new SystemError('log.branch_switched', { current, branch });
   }
   if ((await run(['status', '--porcelain'])) === '') return;
   await run(['add', '--all']);
@@ -409,7 +440,7 @@ async function push(
   writeToken?: () => Promise<string | undefined>,
 ): Promise<void> {
   const { mirror, branch, remoteUrl, defaultBranch } = workspace;
-  if (branch === defaultBranch) throw new Error('Auf den Standard-Branch wird nie gepusht.');
+  if (branch === defaultBranch) throw new SystemError('log.never_push_default');
   const ref = `refs/heads/${branch}`;
 
   await withCleanRepo(async (clean) => {
@@ -425,7 +456,7 @@ async function push(
       })
     ).split('\n');
     if (refs.some((line) => line.startsWith(`ref: ${ref}\t`))) {
-      throw new Error('Auf den Standard-Branch wird nie gepusht.');
+      throw new SystemError('log.never_push_default');
     }
     if (refs.includes(`${revision}\t${ref}`)) return;
     const writeEnv = writeToken ? gitEnv(authEnv(remoteUrl, await writeToken())) : env;

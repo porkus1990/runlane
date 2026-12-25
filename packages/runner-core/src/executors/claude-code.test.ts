@@ -90,7 +90,12 @@ describe('stream-json parser', () => {
     const denied = await parse('08-abgelehnt');
     expect(denied.events).toContainEqual({
       type: 'log',
-      payload: { level: 'warn', message: 'Werkzeug Write wurde abgelehnt.' },
+      payload: {
+        level: 'warn',
+        message: 'Werkzeug Write wurde abgelehnt.',
+        code: 'log.tool_denied',
+        params: { tool: 'Write' },
+      },
     });
     expect((await parse('12-abbruch-sigterm')).result).toBeNull();
     expect((await parse('06-fehler-resume')).parser.sessionId).toBeNull();

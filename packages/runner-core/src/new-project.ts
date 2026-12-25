@@ -4,6 +4,12 @@
  * read once at start; nothing the server or an agent sends can name a command. They are started
  * without a shell, with each placeholder filled into a single argument.
  */
+import {
+  renderSystemText,
+  type SystemCode,
+  type SystemParam,
+  type SystemText,
+} from '@runlane/shared';
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -60,7 +66,7 @@ export const hooksConfigSchema = z.strictObject({
     .default([]),
 });
 export type HooksConfig = z.infer<typeof hooksConfigSchema>;
-export type LoadedHooks = HooksConfig & { error?: string };
+export type LoadedHooks = HooksConfig & { error?: string; errorText?: SystemText };
 
 const HOOK_TIMEOUT_MS = 5 * 60_000;
 
@@ -82,7 +88,11 @@ export function loadHooks(file = defaultHooksFile()): LoadedHooks {
   try {
     return hooksConfigSchema.parse(JSON.parse(readFileSync(file, 'utf8')));
   } catch (error) {
-    return { hooks: [], error: `${file} ist ungültig: ${(error as Error).message}` };
+    const errorText: SystemText = {
+      code: 'log.hooks_invalid',
+      params: { file, message: (error as Error).message },
+    };
+    return { hooks: [], error: renderSystemText('de', errorText), errorText };
   }
 }
 
@@ -110,6 +120,7 @@ interface FollowUpInput {
   log: (
     message: string,
     level?: Extract<RunEventData, { type: 'log' }>['payload']['level'],
+    text?: SystemText,
   ) => void;
   signal: AbortSignal;
 }
@@ -118,26 +129,35 @@ interface FollowUpInput {
 export async function followUp(input: FollowUpInput): Promise<string[]> {
   const { marker, config, log, signal } = input;
   const problems: string[] = [];
-  const problem = (message: string) => {
+  const problem = (code: SystemCode, params?: Record<string, SystemParam>) => {
+    const text: SystemText = { code, ...(params && { params }) };
+    const message = renderSystemText('de', text);
     problems.push(message);
-    log(message, 'warn');
+    log(message, 'warn', text);
   };
-  if (config.error) problem(config.error);
+  const note = (code: SystemCode, params: Record<string, SystemParam>) => {
+    const text: SystemText = { code, params };
+    log(renderSystemText('de', text), 'info', text);
+  };
+  if (config.errorText) {
+    problems.push(config.error!);
+    log(config.error!, 'warn', config.errorText);
+  }
 
   let path: string | null = null;
   if (config.projects_root) {
     const target = projectPath(config.projects_root, marker);
-    if (!target) problem('Der gewünschte Ort liegt nicht unter projects_root des Runners.');
+    if (!target) problem('log.place_outside');
     else if (existsSync(target) && readdirSync(target).length > 0) {
-      problem(`Der Ordner ${target} ist nicht leer, es wird nichts geklont.`);
+      problem('log.folder_not_empty', { path: target });
     } else {
       try {
         await clone(input, target);
         path = target;
-        log(`Projekt liegt in ${target}.`);
+        note('log.project_placed', { path: target });
       } catch (error) {
         signal.throwIfAborted();
-        problem(`Klonen nach ${target} fehlgeschlagen: ${(error as Error).message}`);
+        problem('log.clone_failed', { path: target, message: (error as Error).message });
       }
     }
   }
@@ -150,7 +170,7 @@ export async function followUp(input: FollowUpInput): Promise<string[]> {
   for (const hook of config.hooks) {
     const missing = hook.command.some((part) => part.includes('{path}')) && !path;
     if (missing) {
-      problem(`Hook „${hook.name}“ übersprungen: Es gibt keinen Projektordner.`);
+      problem('log.hook_no_folder', { name: hook.name });
       continue;
     }
     const [program, ...args] = hook.command.map((part) =>
@@ -173,14 +193,14 @@ export async function followUp(input: FollowUpInput): Promise<string[]> {
         signal,
         timeoutMs: HOOK_TIMEOUT_MS,
       });
-      if (done.code === 0) log(`Hook „${hook.name}“ ausgeführt.`);
+      if (done.code === 0) note('log.hook_done', { name: hook.name });
       else {
         const output = `${done.stdout}\n${done.stderr}`.trim().slice(-500);
-        problem(`Hook „${hook.name}“ fehlgeschlagen (Code ${done.code}): ${output}`);
+        problem('log.hook_failed_code', { name: hook.name, code: String(done.code), output });
       }
     } catch (error) {
       signal.throwIfAborted();
-      problem(`Hook „${hook.name}“ fehlgeschlagen: ${(error as Error).message}`);
+      problem('log.hook_failed', { name: hook.name, message: (error as Error).message });
     }
   }
   return problems;

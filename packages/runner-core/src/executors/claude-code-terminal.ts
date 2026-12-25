@@ -11,6 +11,7 @@
  * - `claude` asks for trust in folders it does not know (keyed on the repository, see the docs on
  *   permissions). The run then waits; nothing is typed and `~/.claude.json` is not written.
  */
+import { renderSystemText, systemLog, type SystemCode } from '@runlane/shared';
 import { mkdtemp, open, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -92,10 +93,6 @@ interface HookEvent {
 }
 
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
-const log = (level: 'info' | 'warn' | 'error', message: string): RunEventData => ({
-  type: 'log',
-  payload: { level, message },
-});
 
 /** Tokens of the assistant messages written since `since`, one entry per message id. */
 export async function transcriptUsage(path: string, since: number): Promise<RunUsage> {
@@ -219,16 +216,15 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
 
   const events = new AsyncQueue<RunEventData>();
   events.push(
-    log(
-      'info',
-      `${TERMINAL_LOG_PREFIX}${window.location}.` +
-        (window.openCommand ? ` Öffnen: ${window.openCommand}` : ''),
-    ),
+    window.openCommand
+      ? systemLog('info', 'log.terminal_visible_open', {
+          place: window.location,
+          command: window.openCommand,
+        })
+      : systemLog('info', 'log.terminal_visible', { place: window.location }),
   );
   if (ctx.maxCostUsd !== null) {
-    events.push(
-      log('warn', 'Sichtbare Ausführung misst keine Kosten; das Kostenlimit greift nicht.'),
-    );
+    events.push(systemLog('warn', 'log.terminal_no_cost'));
   }
 
   const read = follow(eventsFile);
@@ -249,15 +245,21 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
   let parked = false;
   ctx.terminal?.state(false);
 
-  const status = (next: 'needs_input' | 'running', reason?: string) =>
-    events.push({ type: 'status', payload: { status: next, ...(reason ? { reason } : {}) } });
+  const status = (next: 'needs_input' | 'running', code?: SystemCode) =>
+    events.push({
+      type: 'status',
+      payload: {
+        status: next,
+        ...(code ? { code, reason: renderSystemText('de', { code }) } : {}),
+      },
+    });
   const resume = () => {
     if (waiting) status('running');
     waiting = null;
   };
-  const fail = (reason: string, message: string) => {
+  const fail = (reason: string, message: RunEventData) => {
     if (end) return;
-    events.push(log('error', message));
+    events.push(message);
     end = { status: 'failed', reason };
   };
   const succeed = () => (end ??= { status: 'succeeded', reason: null });
@@ -270,7 +272,9 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
       case 'SessionStart':
         session = str(event.session_id);
         transcript = str(event.transcript_path);
-        events.push(log('info', `Claude Code interaktiv, Modell ${str(event.model) ?? '?'}`));
+        events.push(
+          systemLog('info', 'log.claude_interactive', { model: str(event.model) ?? '?' }),
+        );
         resume();
         return;
       case 'UserPromptSubmit':
@@ -317,7 +321,7 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
         return;
       }
       case 'PermissionRequest':
-        events.push(log('warn', `Werkzeug ${str(event.tool_name) ?? '?'} wurde abgelehnt.`));
+        events.push(systemLog('warn', 'log.tool_denied', { tool: str(event.tool_name) ?? '?' }));
         return;
       case 'Stop': {
         lastText = str(event.last_assistant_message) ?? lastText;
@@ -327,11 +331,11 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
         if (asked) {
           asked = false;
           waiting = 'input';
-          status('needs_input', 'Rückfrage des Agents');
+          status('needs_input', 'log.wait_agent_question');
         } else if (held) {
           parked = true;
           waiting = 'input';
-          status('needs_input', 'Übernommen: wartet auf deine Eingabe');
+          status('needs_input', 'log.wait_taken_over');
         } else if (Array.isArray(event.background_tasks) && event.background_tasks.length > 0) {
           backgroundUntil = Date.now() + timings.backgroundMs;
         } else succeed();
@@ -341,7 +345,12 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
         const error = str(event.error) ?? 'unknown';
         fail(
           error === 'authentication_failed' ? 'auth_failed' : 'api_error',
-          str(event.last_assistant_message) ?? `API-Fehler: ${error}`,
+          str(event.last_assistant_message)
+            ? {
+                type: 'log',
+                payload: { level: 'error', message: str(event.last_assistant_message)! },
+              }
+            : systemLog('error', 'log.api_error', { error }),
         );
         return;
       }
@@ -349,20 +358,23 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
         if (held) parked = true;
         if (waiting) return;
         waiting = 'input';
-        status('needs_input', 'Im Terminal unterbrochen');
+        status('needs_input', 'log.wait_interrupted');
         return;
       case 'Exit':
         exited = true;
         if (event.hangup === true) {
-          fail('terminal_closed', 'Das Terminal-Fenster wurde geschlossen.');
+          fail('terminal_closed', systemLog('error', 'log.terminal_closed'));
         } else if (session) {
-          fail('no_result', `Claude Code wurde beendet (Code ${String(event.code ?? 'Signal')}).`);
+          const code = String(event.code ?? 'Signal');
+          fail('no_result', systemLog('error', 'log.claude_exited', { code }));
         } else if (waiting === 'trust') {
-          fail('not_trusted', 'Dem Ordner wurde im Terminal nicht vertraut.');
+          fail('not_trusted', systemLog('error', 'log.not_trusted'));
         } else {
           fail(
             'terminal_start_failed',
-            `Claude Code startet im Terminal nicht${event.error ? `: ${String(event.error)}` : '.'}`,
+            event.error
+              ? systemLog('error', 'log.terminal_start_error', { message: String(event.error) })
+              : systemLog('error', 'log.terminal_start_failed'),
           );
         }
     }
@@ -382,23 +394,18 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
         const screen = await window.screen();
         if (TRUST_DIALOG.test(screen)) {
           waiting = 'trust';
-          events.push(
-            log(
-              'warn',
-              'Claude Code fragt, ob diesem Ordner vertraut wird. Bitte im Terminal „Yes“ wählen ' +
-                '(vorausgewählt ist „No“).',
-            ),
-          );
-          status('needs_input', 'Vertrauens-Dialog im Terminal');
+          events.push(systemLog('warn', 'log.trust_dialog'));
+          status('needs_input', 'log.wait_trust');
         } else if (now - started > timings.startTimeoutMs) {
-          fail('terminal_start_failed', `Keine Sitzung gestartet.\n${screen.trim().slice(-2000)}`);
+          const shown = screen.trim().slice(-2000);
+          fail('terminal_start_failed', systemLog('error', 'log.no_session', { screen: shown }));
         }
       }
       if (now - checked > 2_000) {
         checked = now;
         if (!(await window.alive())) {
           await drain();
-          fail('terminal_closed', 'Das Terminal-Fenster wurde geschlossen.');
+          fail('terminal_closed', systemLog('error', 'log.terminal_closed'));
         }
       }
       await sleep();
@@ -459,7 +466,7 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
   async function sendInput(text: string): Promise<void> {
     // Enter in the trust dialog would choose "No".
     if (!session) {
-      events.push(log('warn', 'Eingabe nicht gesendet: bitte zuerst im Terminal bestätigen.'));
+      events.push(systemLog('warn', 'log.input_needs_trust'));
       return;
     }
     const safe = safeInput(text);
@@ -467,7 +474,7 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
     try {
       await window.send(safe);
     } catch (error) {
-      events.push(log('warn', `Eingabe nicht gesendet: ${(error as Error).message}`));
+      events.push(systemLog('warn', 'log.input_failed', { message: (error as Error).message }));
     }
   }
 
@@ -479,7 +486,7 @@ export async function startInTerminal(ctx: RunContext, run: TerminalRun): Promis
       if (next === held) return;
       held = next;
       ctx.terminal?.state(held);
-      events.push(log('info', held ? 'Lauf übernommen.' : 'Lauf zurückgegeben.'));
+      events.push(systemLog('info', held ? 'log.taken_over' : 'log.released'));
       if (!held && parked) {
         resume();
         succeed();

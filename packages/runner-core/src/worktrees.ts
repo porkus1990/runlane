@@ -9,6 +9,7 @@
  * Its push URL is disabled so that an agent cannot push from a worktree; whoever pushes later
  * passes `Workspace.remoteUrl` explicitly.
  */
+import { SystemError } from '@runlane/shared';
 import { existsSync, rmdirSync, utimesSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -149,9 +150,7 @@ export class Worktrees {
       offset.startsWith('..' + sep) ||
       isAbsolute(offset)
     ) {
-      throw new Error(
-        'Das lokale Repository muss im freigegebenen Projektordner des Runners liegen.',
-      );
+      throw new SystemError('log.local_outside');
     }
     return target;
   }
@@ -183,7 +182,7 @@ export class Worktrees {
     const workdir = join(this.#dataDir, 'worktrees', name);
     this.#lock(workdir, input.runId);
     try {
-      if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+      if (existsSync(workdir)) throw new SystemError('log.workdir_exists', { path: workdir });
       await this.#git(this.#dataDir, [
         'init',
         '--quiet',
@@ -244,7 +243,10 @@ export class Worktrees {
       const unmerged = await this.#git(workdir, ['diff', '--name-only', '--diff-filter=U']);
       const conflicts = unmerged.split('\n').filter(Boolean);
       if (!conflicts.length) {
-        throw new Error(`git merge fehlgeschlagen: ${merge.stderr.trim().slice(-2000)}`);
+        throw new SystemError('log.git_failed', {
+          command: 'merge',
+          output: merge.stderr.trim().slice(-2000),
+        });
       }
       this.#conflicts.set(workdir, conflicts);
       return { conflicts };
@@ -522,12 +524,12 @@ export class Worktrees {
 
     const base = `refs/remotes/origin/${repo.default_branch}`;
     if (!(await this.#exists(mirror, base))) {
-      throw new Error(`Branch „${repo.default_branch}“ fehlt im Repository.`);
+      throw new SystemError('log.default_branch_missing', { branch: repo.default_branch });
     }
     // A review looks at one commit and never at a branch.
     const branch = input.at ? '' : (card.branch ?? branchName(project, card));
     if (branch === repo.default_branch) {
-      throw new Error('Läufe arbeiten nie direkt auf dem Standard-Branch.');
+      throw new SystemError('log.never_on_default');
     }
     if (branch) await this.#git(mirror, ['check-ref-format', '--branch', branch]);
 
@@ -559,9 +561,9 @@ export class Worktrees {
 
     if (at) {
       if (!(await this.#exists(mirror, `${at}^{commit}`))) {
-        throw new Error(`Der zu prüfende Commit ${at.slice(0, 12)} fehlt im Repository.`);
+        throw new SystemError('log.commit_missing', { commit: at.slice(0, 12) });
       }
-      if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+      if (existsSync(workdir)) throw new SystemError('log.workdir_exists', { path: workdir });
       await this.#git(mirror, ['worktree', 'add', '--quiet', '--detach', workdir, at]);
       this.#inUse.add(workdir);
       return { workdir, branch, mirror, remoteUrl, defaultBranch: repo.default_branch };
@@ -573,13 +575,13 @@ export class Worktrees {
       // The lock of `workdir` itself was taken by this very call.
       const locked = holder !== workdir && worktreeLocked(this.#dataDir, basename(holder));
       if (this.#inUse.has(holder) || locked) {
-        throw new Error(`Branch „${branch}“ wird gerade benutzt.`);
+        throw new SystemError('log.branch_busy', { branch });
       }
       this.#assertOwn(holder);
       await this.#keepChanges(holder, `vor Versuch ${attempt}`);
       await this.#git(mirror, ['worktree', 'remove', '--force', holder]);
     }
-    if (existsSync(workdir)) throw new Error(`Der Arbeitsordner ${workdir} existiert bereits.`);
+    if (existsSync(workdir)) throw new SystemError('log.workdir_exists', { path: workdir });
 
     const local = `refs/heads/${branch}`;
     const remote = `refs/remotes/origin/${branch}`;
@@ -634,13 +636,16 @@ export class Worktrees {
     if (localPath) {
       if (!existsSync(localPath)) {
         // Named on its own: repeating the run would not bring the folder back.
-        throw new ConfigError('repo_path_missing', `Lokaler Pfad ${localPath} fehlt.`);
+        throw new ConfigError('repo_path_missing', {
+          code: 'log.local_path_missing',
+          params: { path: localPath },
+        });
       }
       const directory = await this.#allowedLocal(localPath);
       if (this.#localRoot && existsSync(join(directory, '.git'))) {
         const git = join(directory, '.git');
         if (!(await stat(git)).isDirectory() || (await realpath(git)) !== git) {
-          throw new Error('Verknüpfte Git-Verzeichnisse sind für diesen Runner nicht freigegeben.');
+          throw new SystemError('log.linked_git_dirs');
         }
       }
       const found = await exec('git', ['-C', directory, 'remote', 'get-url', 'origin'], {
@@ -658,11 +663,9 @@ export class Worktrees {
     } else if ((repo.provider === 'gitea' || repo.provider === 'gitlab') && baseUrl) {
       url = createHostedProvider(repo.provider, { token: '', baseUrl }).cloneUrl(repo);
     } else {
-      throw new Error(
-        `Für dieses ${repo.provider}-Repository wird ein lokaler Pfad oder eine Verbindung benötigt.`,
-      );
+      throw new SystemError('log.repository_access', { provider: repo.provider });
     }
-    if (url.startsWith('-')) throw new Error('Ungültige Repository-Adresse.');
+    if (url.startsWith('-')) throw new SystemError('log.repository_url');
     return url;
   }
 
@@ -707,7 +710,7 @@ export class Worktrees {
   #assertOwn(path: string): void {
     const root = join(this.#dataDir, 'worktrees') + sep;
     if (resolve(path).startsWith(root)) return;
-    throw new Error(`Der Ordner ${path} gehört nicht zum Runner und bleibt unangetastet.`);
+    throw new SystemError('log.foreign_folder', { path });
   }
 
   async #exists(mirror: string, ref: string): Promise<boolean> {
@@ -738,7 +741,10 @@ export class Worktrees {
       ...(options.signal ? { signal: options.signal } : {}),
     });
     if (result.code !== 0) {
-      throw new Error(`git ${args[0]} fehlgeschlagen: ${result.stderr.trim().slice(-2000)}`);
+      throw new SystemError('log.git_failed', {
+        command: args[0]!,
+        output: result.stderr.trim().slice(-2000),
+      });
     }
     return result.stdout.trim();
   }
@@ -779,7 +785,10 @@ export async function isEmptyRemote(
       ...(signal ? { signal } : {}),
     });
     if (found.code !== 0) {
-      throw new Error(`git ls-remote fehlgeschlagen: ${found.stderr.trim().slice(-2000)}`);
+      throw new SystemError('log.git_failed', {
+        command: 'ls-remote',
+        output: found.stderr.trim().slice(-2000),
+      });
     }
     return found.stdout.trim() === '';
   });
@@ -876,7 +885,8 @@ export async function withCleanRepo<T>(task: (dir: string) => Promise<T>): Promi
   const dir = await mkdtemp(join(tmpdir(), 'rl-git-'));
   try {
     const made = await exec('git', ['init', '--bare', '--quiet'], { cwd: dir, env: gitEnv() });
-    if (made.code !== 0) throw new Error(`git init fehlgeschlagen: ${made.stderr.trim()}`);
+    if (made.code !== 0)
+      throw new SystemError('log.git_failed', { command: 'init', output: made.stderr.trim() });
     return await task(dir);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -903,7 +913,10 @@ async function fetchIntoMirror(
         ...(signal ? { signal } : {}),
       });
       if (result.code !== 0) {
-        throw new Error(`git ${args[0]} fehlgeschlagen: ${result.stderr.trim().slice(-2000)}`);
+        throw new SystemError('log.git_failed', {
+          command: args[0]!,
+          output: result.stderr.trim().slice(-2000),
+        });
       }
     };
     const objects = { GIT_OBJECT_DIRECTORY: join(mirror, 'objects') };
@@ -940,7 +953,8 @@ async function listRefs(
 ): Promise<Map<string, string>> {
   const env = gitEnv(extra);
   const packed = await exec('git', ['pack-refs', '--all', '--no-prune'], { cwd: repo, env });
-  if (packed.code !== 0) throw new Error(`git pack-refs fehlgeschlagen: ${packed.stderr.trim()}`);
+  if (packed.code !== 0)
+    throw new SystemError('log.git_failed', { command: 'pack-refs', output: packed.stderr.trim() });
   const refs = new Map<string, string>();
   const file = await readFile(join(repo, 'packed-refs'), 'utf8').catch(() => '');
   for (const line of file.split('\n')) {

@@ -17,6 +17,7 @@
  * Login: the CLI's own login on the runner or `ANTHROPIC_API_KEY`. No claude.ai token ever comes
  * from the server (D-08). `--bare` is not used because it cannot read that login.
  */
+import { systemLog } from '@runlane/shared';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -308,19 +309,19 @@ export function createClaudeCodeExecutor(options: ClaudeCodeOptions = {}): Execu
     async start(ctx) {
       // Read-only runs are always headless: there is nothing to watch or type.
       if (ctx.display === 'headless' || ctx.readOnly) return start(ctx, command, grace);
-      let reason = `Darstellung „${ctx.display}“ kennt Claude Code hier nicht.`;
+      let reason = systemLog('warn', 'log.no_terminal_display', { display: ctx.display });
       if (ctx.display === 'herdr' || ctx.display === 'tmux') {
         const host = (options.host ?? terminalHost)(ctx.display);
         if (await host.available()) return visible(ctx, command, host, options.timings);
-        reason = `${ctx.display} ist auf diesem Runner nicht erreichbar.`;
+        reason = systemLog('warn', 'log.no_terminal_host', { display: ctx.display });
       }
       if (ctx.display === 'web-terminal' && ctx.terminal) {
         const pty = await (options.pty ?? loadPty)();
         const host = pty && ptyHost(pty, ctx.terminal.output);
         if (host) return visible(ctx, command, host, options.timings);
-        reason = 'Für das Web-Terminal fehlt auf diesem Runner das Paket @lydell/node-pty.';
+        reason = systemLog('warn', 'log.no_terminal_pty');
       }
-      return start(ctx, command, grace, `${reason} Der Lauf läuft ohne Terminal.`);
+      return start(ctx, command, grace, reason);
     },
   };
 }
@@ -360,7 +361,7 @@ async function start(
   ctx: RunContext,
   command: string,
   grace: number,
-  notice?: string,
+  notice?: RunEventData,
 ): Promise<RunHandle> {
   const env = claudeEnv(ctx.env);
   const resume = ctx.resumeSessionRef;
@@ -407,7 +408,7 @@ async function start(
   child.stdin.end(tooLong ? ctx.prompt : undefined);
 
   const events = new AsyncQueue<RunEventData>();
-  if (notice) events.push(warn(notice));
+  if (notice) events.push(notice);
   for (const message of limitWarnings) events.push(warn(message));
   const parser = new ClaudeStreamParser();
   let stderr = '';
@@ -446,19 +447,16 @@ async function start(
           await mkdir(join(file, '..'), { recursive: true, mode: 0o700 });
           await writeFile(file, String(total));
         } catch {
-          events.push(warn('Kostenstand der Sitzung konnte nicht gespeichert werden.'));
+          events.push(systemLog('warn', 'log.session_cost_unsaved'));
         }
       }
       if (resume && previousCost === null && total > 0) {
-        events.push(warn('Früherer Kostenstand unbekannt: Kosten gelten für die ganze Sitzung.'));
+        events.push(systemLog('warn', 'log.session_cost_unknown'));
       }
       events.push({ type: 'usage', payload: usage });
     }
     if (parser.apiKeySource && parser.apiKeySource !== 'none') {
-      events.push({
-        type: 'log',
-        payload: { level: 'info', message: `Abrechnung über API-Key (${parser.apiKeySource}).` },
-      });
+      events.push(systemLog('info', 'log.api_key_billing', { source: parser.apiKeySource }));
     }
 
     const base = { usage, session_ref: parser.sessionId ?? resume, result: null };
@@ -471,10 +469,20 @@ async function start(
         result: { summary: result.text ?? '' },
       };
     }
-    const message = result
-      ? result.text || result.errors.join('; ') || result.subtype
-      : `Claude Code endete ohne Ergebnis (Code ${code ?? 'Signal'}). ${stderr.trim()}`;
-    events.push({ type: 'log', payload: { level: 'error', message } });
+    events.push(
+      result
+        ? {
+            type: 'log',
+            payload: {
+              level: 'error',
+              message: result.text || result.errors.join('; ') || result.subtype,
+            },
+          }
+        : systemLog('error', 'log.claude_no_result', {
+            code: String(code ?? 'Signal'),
+            stderr: stderr.trim(),
+          }),
+    );
     if (parser.limit) {
       const { resetsAt } = parser.limit;
       return {
@@ -494,7 +502,7 @@ async function start(
     events,
     // `claude -p` takes no input while it runs; answers arrive as a new run with `--resume`.
     async sendInput() {
-      events.push(warn('Eingaben während eines Laufs nimmt Claude Code (kopflos) nicht an.'));
+      events.push(systemLog('warn', 'log.headless_no_input'));
     },
     async cancel() {
       if (cancelled || child.exitCode !== null || child.signalCode !== null) return;

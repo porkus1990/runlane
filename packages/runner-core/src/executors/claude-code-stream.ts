@@ -2,6 +2,7 @@
  * Parser for `claude -p --output-format stream-json --verbose` (spike S-4, recorded with Claude
  * Code 2.1.346, `docs/spikes/fixtures/`). Unknown types, subtypes and fields are ignored.
  */
+import { systemLog } from '@runlane/shared';
 import type { RunEventData, RunUsage } from '@runlane/shared';
 
 export interface StreamResult {
@@ -79,21 +80,21 @@ export class ClaudeStreamParser {
       this.sessionId = str(data.session_id);
       this.apiKeySource = str(data.apiKeySource);
       const events: RunEventData[] = [
-        log(
-          'info',
-          `Claude Code ${str(data.claude_code_version) ?? '?'}, Modell ${str(data.model) ?? '?'}`,
-        ),
+        systemLog('info', 'log.claude_version', {
+          version: str(data.claude_code_version) ?? '?',
+          model: str(data.model) ?? '?',
+        }),
       ];
       const servers = Array.isArray(data.mcp_servers) ? data.mcp_servers : [];
       for (const server of servers) {
         if (isObject(server) && server.status === 'failed') {
-          events.push(log('warn', `MCP-Server „${str(server.name) ?? '?'}“ startet nicht.`));
+          events.push(systemLog('warn', 'log.mcp_failed', { name: str(server.name) ?? '?' }));
         }
       }
       return events;
     }
     if (data.subtype === 'permission_denied') {
-      return [log('warn', `Werkzeug ${str(data.tool_name) ?? '?'} wurde abgelehnt.`)];
+      return [systemLog('warn', 'log.tool_denied', { tool: str(data.tool_name) ?? '?' })];
     }
     return [];
   }
@@ -148,7 +149,12 @@ export class ClaudeStreamParser {
     const changed = limited && !this.#limited;
     this.#limited = limited;
     return changed
-      ? [log('warn', `Nutzungsgrenze: ${str(info.status)} (${str(info.rateLimitType) ?? '?'})`)]
+      ? [
+          systemLog('warn', 'log.rate_limit', {
+            status: str(info.status)!,
+            type: str(info.rateLimitType) ?? '?',
+          }),
+        ]
       : [];
   }
 
@@ -186,10 +192,6 @@ function resetTime(value: number | null): string | null {
   if (value === null || value === 0) return null;
   const date = new Date(value < 1e12 ? value * 1000 : value);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-function log(level: 'info' | 'warn', message: string): RunEventData {
-  return { type: 'log', payload: { level, message } };
 }
 
 /** `run.exit_reason` of a failed result. */
