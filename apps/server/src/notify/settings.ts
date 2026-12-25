@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { AppContext } from '../context.ts';
 
 export const SETTINGS_KEY = 'notifications';
+/** Where devices were kept before they belonged to accounts; read once at start. */
 export const DEVICES_KEY = 'push_subscriptions';
 export const MAX_DEVICES = 20;
 
@@ -66,12 +67,3 @@ export function readSettings(ctx: AppContext): NotifySettings {
   const parsed = settingsSchema.safeParse(stored);
   return parsed.success ? parsed.data : DEFAULTS;
 }
-
-export function readDevices(ctx: AppContext): Device[] {
-  const parsed = z.array(deviceSchema).safeParse(ctx.repos.settings.findByKey(DEVICES_KEY)?.value);
-  return parsed.success ? parsed.data : [];
-}
-
-export const writeDevices = (ctx: AppContext, devices: Device[]): void => {
-  ctx.repos.settings.setValue(DEVICES_KEY, devices.slice(-MAX_DEVICES));
-};

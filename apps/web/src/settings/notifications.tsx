@@ -2,17 +2,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from '@tanstack/react-router';
 import { defineSection } from '../app/section.ts';
 import { Button } from '../components/Button.tsx';
+import { Check } from '../components/Check.tsx';
 import { Field } from '../components/Field.tsx';
 import { api, errorText } from '../lib/api.ts';
-import {
-  currentSubscription,
-  deviceId,
-  deviceLabel,
-  pushSupported,
-  subscribe,
-} from '../lib/push.ts';
 
 const queryKey = ['notifications'];
 const EVENTS = ['waiting', 'done', 'failed'] as const;
@@ -33,112 +28,12 @@ interface State {
   has_ntfy_token: boolean;
   has_email_password: boolean;
   public_url: string;
-  push: { devices: { id: string; label: string; created_at: string }[] };
 }
 
 interface TestResult {
   channel: 'push' | 'ntfy' | 'email';
   ok: boolean;
   error?: string;
-}
-
-function Check({
-  label,
-  checked,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3">
-      <input
-        type="checkbox"
-        className="size-5 accent-(--accent)"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-      />
-      <span>{label}</span>
-    </label>
-  );
-}
-
-function Devices({ push }: { push: State['push'] }) {
-  const { t } = useTranslation('notifications');
-  const client = useQueryClient();
-  const supported = pushSupported();
-  const mine = useQuery({
-    queryKey: ['push-device'],
-    enabled: supported,
-    queryFn: async () => {
-      const subscription = await currentSubscription();
-      return subscription ? deviceId(subscription.endpoint) : null;
-    },
-  });
-  const refresh = () =>
-    Promise.all([
-      client.invalidateQueries({ queryKey }),
-      client.invalidateQueries({ queryKey: ['push-device'] }),
-    ]);
-  const [denied, setDenied] = useState(false);
-  const add = useMutation({
-    mutationFn: async () => {
-      const subscription = await subscribe(
-        async () =>
-          (await api<{ public_key: string }>('/notifications/push/key', { method: 'POST' }))
-            .public_key,
-      );
-      setDenied(!subscription);
-      if (!subscription) return;
-      const { endpoint, keys } = subscription.toJSON();
-      await api('/notifications/push', {
-        method: 'POST',
-        body: { subscription: { endpoint, keys }, label: deviceLabel(navigator.userAgent) },
-      });
-    },
-    onSettled: refresh,
-  });
-  const remove = useMutation({
-    mutationFn: async (id: string) => {
-      await api(`/notifications/push/${id}`, { method: 'DELETE' });
-      if (id === mine.data) await (await currentSubscription())?.unsubscribe();
-    },
-    onSettled: refresh,
-  });
-  const active = push.devices.some((d) => d.id === mine.data);
-  const error = add.error ?? remove.error;
-
-  return (
-    <div className="flex flex-col gap-2 border-t border-border pt-3">
-      <h3 className="font-medium">{t('push.title')}</h3>
-      <p className="text-sm text-muted">{t(supported ? 'push.hint' : 'push.unsupported')}</p>
-      {supported && !active && (
-        <Button className="self-start" disabled={add.isPending} onClick={() => add.mutate()}>
-          {t('push.add')}
-        </Button>
-      )}
-      {denied && <p role="alert">{t('push.denied')}</p>}
-      {error && <p role="alert">{errorText(t, error)}</p>}
-      <ul className="flex flex-col gap-2">
-        {push.devices.map((device) => (
-          <li
-            key={device.id}
-            aria-label={device.label}
-            className="flex flex-wrap items-center gap-3 rounded-control border border-border p-3"
-          >
-            <span className="min-w-0 flex-1">
-              {device.label}
-              {device.id === mine.data && ` · ${t('push.this')}`}
-            </span>
-            <Button variant="secondary" onClick={() => remove.mutate(device.id)}>
-              {t('push.remove')}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
 }
 
 function Form({ state }: { state: State }) {
@@ -414,7 +309,11 @@ function Notifications() {
   return (
     <>
       <p className="text-sm text-muted">{t('intro', { url: state.data.public_url })}</p>
-      <Devices push={state.data.push} />
+      <p className="text-sm">
+        <Link to="/settings" hash="settings-account" className="text-accent underline">
+          {t('ownDevices')}
+        </Link>
+      </p>
       <Form state={state.data} />
       <DeliveryOverview />
     </>

@@ -8,13 +8,14 @@
     "failed": "Lauf fehlgeschlagen"
   },
   "push": {
-    "title": "Push auf diese Geräte",
+    "title": "Push auf meine Geräte",
     "hint": "Antippen öffnet die Freigabe oder den Lauf. Auf iPhone und iPad zuerst die Seite zum Home-Bildschirm hinzufügen.",
     "unsupported": "Dieser Browser kann hier keine Push-Nachrichten empfangen. Nötig ist https (oder localhost).",
     "add": "Auf diesem Gerät aktivieren",
     "denied": "Der Browser hat Benachrichtigungen nicht erlaubt.",
     "this": "dieses Gerät",
-    "remove": "Entfernen"
+    "remove": "Entfernen",
+    "none": "Noch kein Gerät verbunden."
   },
   "ntfy": {
     "title": "ntfy",
@@ -100,5 +101,16 @@
       "internal": "Interner Fehler"
     },
     "attempts": "Versuche: {{count}}"
-  }
+  },
+  "mine": {
+    "scope": "Worüber benachrichtigen?",
+    "scopes": {
+      "mine": "Nur meine Karten",
+      "all": "Alle meine Projekte",
+      "off": "Aus"
+    },
+    "scopeHint": "Meine Karten: Ich bin zuständig oder habe, wenn niemand zuständig ist, den Lauf gestartet.",
+    "save": "Auswahl speichern"
+  },
+  "ownDevices": "Push auf deine eigenen Geräte stellst du unter „Konto“ ein."
 }

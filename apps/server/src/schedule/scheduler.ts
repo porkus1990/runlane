@@ -209,7 +209,8 @@ export class Scheduler {
         fields: template.fields,
         priority: template.priority,
         labels: template.labels,
-        assignee: template.assignee,
+        // Someone who lost their access must not keep the occurrences from being created.
+        assignee: assigneeWithAccess(ctx, template),
         agent_config: template.agent_config,
         acceptance: template.acceptance,
         depends_on: template.depends_on,
@@ -264,4 +265,10 @@ export function scheduler(ctx: AppContext): Scheduler {
   let found = schedulers.get(ctx);
   if (!found) schedulers.set(ctx, (found = new Scheduler(ctx)));
   return found;
+}
+
+function assigneeWithAccess(ctx: AppContext, card: Card): string | null {
+  const user = card.assignee?.startsWith('user:') ? card.assignee.slice('user:'.length) : null;
+  if (user && !ctx.repos.access.hasProjectAccess(user, card.project_id)) return null;
+  return card.assignee;
 }

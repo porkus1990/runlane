@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { useMoveCard, useUpdateAgentConfig } from '../../board/api.ts';
 import { cardRunsQuery } from '../../runs/api.ts';
 import { meQuery } from '../../lib/auth.ts';
+import { assignedUser, peopleQuery } from '../../board/people.ts';
 import { api } from '../../lib/api.ts';
 import type { ApiCard, BoardData } from '../../board/types.ts';
 import { Glyph, initials, Mark } from '../Glyph.tsx';
@@ -103,13 +104,17 @@ export function TaskProperties({
       ? t('kindUnavailable', { id: card.custom_kind })
       : t('board:kind.' + card.kind));
   const user = me ? 'user:' + me.id : null;
+  const people = useQuery(peopleQuery(board.project.id)).data?.people;
+  const assigned = assignedUser(card.assignee);
+  const person = people?.find((p) => p.id === assigned);
   const owner = !card.assignee
     ? t('nobody')
     : card.assignee === user && me
       ? me.name
       : card.assignee === 'agent:default'
         ? t('actor.agent')
-        : displayUser(t, card.assignee);
+        : (person?.name ??
+          (assigned && people ? t('assigneeWithoutAccess') : displayUser(t, card.assignee)));
   return (
     <aside className="tk-details" aria-label={t('workspace:order')}>
       <h2>{t('workspace:order')}</h2>
@@ -317,9 +322,17 @@ export function TaskProperties({
               <option value="">{t('nobody')}</option>
               <option value="agent:default">{t('actor.agent')}</option>
               {user && <option value={user}>{t('me')}</option>}
-              {card.assignee && card.assignee !== 'agent:default' && card.assignee !== user && (
-                <option value={card.assignee}>{displayUser(t, card.assignee)}</option>
-              )}
+              {people
+                ?.filter((p) => p.id !== me?.id)
+                .map((p) => (
+                  <option key={p.id} value={'user:' + p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              {card.assignee &&
+                card.assignee !== 'agent:default' &&
+                card.assignee !== user &&
+                !person && <option value={card.assignee}>{owner}</option>}
             </Select>
           )}
         </Property>

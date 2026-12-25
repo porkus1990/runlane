@@ -29,3 +29,5 @@ export * from './sync.ts';
 export * from './users.ts';
 export * from './costs.ts';
 export * from './planning.ts';
+export * from './notification-prefs.ts';
+export * from './push-devices.ts';

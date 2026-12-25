@@ -13,6 +13,7 @@ import type { BoardCard } from '../../board/types.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
 import { CardOriginTile } from '../sync/CardOrigin.tsx';
+import { Assignee } from './Assignee.tsx';
 
 const CHECK_STYLES = {
   none: 'text-muted',
@@ -57,6 +58,7 @@ export function CardFace({
           </span>
         )}
         {card.assignee?.startsWith('agent:') && <span>{t('card.agent')}</span>}
+        <Assignee card={card} />
         {card.schedule && (
           <span role="img" aria-label={t('card.scheduled')} title={t('card.scheduled')}>
             <Glyph name="Clock3" size={14} />

@@ -24,6 +24,7 @@ import { resolvePermissions } from '../lib/permissions.ts';
 import { LimitsButton } from '../components/project/ProjectLimits.tsx';
 import { ProjectSync } from '../components/sync/ProjectSync.tsx';
 import { useAutomation, useLiveRuns } from '../runs/api.ts';
+import { meQuery } from '../lib/auth.ts';
 
 const TaskDrawer = lazy(() => import('../components/card/TaskDrawer.tsx'));
 
@@ -69,15 +70,17 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
     },
   });
   const today = useToday();
+  const userId = useQuery(meQuery).data?.id;
   const columns = board.data?.columns;
   const activeFilters = useMemo(
     () => ({
       ...filters,
       matchedIds: search.data,
       today,
+      userId,
       doneColumns: new Set(columns?.filter((c) => c.role === 'done').map((c) => c.id)),
     }),
-    [filters, search.data, today, columns],
+    [filters, search.data, today, userId, columns],
   );
   useLiveRuns();
   const rights = resolvePermissions(board.data?.permissions);

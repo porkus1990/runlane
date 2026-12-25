@@ -11,7 +11,8 @@ import { BlockedTargetError, parseBaseUrl } from '@runlane/providers';
 import type { AppContext } from '../context.ts';
 import { isPushEndpoint, type Lookup } from './safe-url.ts';
 import { readSecret, vapidKeys } from './secrets.ts';
-import { readDevices, writeDevices, type Device, type NotifySettings } from './settings.ts';
+import type { PushDeviceRow } from '@runlane/db';
+import type { NotifySettings } from './settings.ts';
 
 export interface Message {
   title: string;
@@ -126,15 +127,16 @@ export async function sendPush(
   fetcher: typeof fetch,
   lookup: Lookup,
   message: Message,
+  userId: string,
 ): Promise<void> {
-  const devices = readDevices(ctx);
+  const devices = ctx.repos.pushDevices.listByUser(userId);
   if (devices.length === 0) return;
   const { id, publicKey } = vapidKeys(ctx);
   const privateKey = ctx.connections.getSecret(id, { actor: 'system', purpose: 'notify.send' });
   const vapidDetails = { subject: vapidSubject(ctx), publicKey, privateKey };
   const gone = new Set<string>();
 
-  const send = async (device: Device) => {
+  const send = async (device: PushDeviceRow) => {
     if (!(await isPushEndpoint(device.endpoint, lookup))) {
       throw new SendError('Die Adresse des Push-Dienstes ist nicht zulässig.', 'blocked_target');
     }
@@ -154,19 +156,14 @@ export async function sendPush(
       body: new Uint8Array(request.body!),
     });
     // The browser dropped this subscription (RFC 8030 section 7.3).
-    if (status === 404 || status === 410) gone.add(device.endpoint);
+    if (status === 404 || status === 410) gone.add(device.id);
     else if (status >= 300) {
       throw new SendError(`Der Push-Dienst meldet HTTP ${status}.`, statusCode(status));
     }
   };
 
   const results = await Promise.allSettled(devices.map(send));
-  if (gone.size > 0) {
-    writeDevices(
-      ctx,
-      readDevices(ctx).filter((d) => !gone.has(d.endpoint)),
-    );
-  }
+  ctx.repos.pushDevices.deleteOfUser(userId, [...gone]);
   const rejected = results.filter((r) => r.status === 'rejected');
   // A transient failure wins: the retry then also reaches devices that were out of reach.
   const failed =

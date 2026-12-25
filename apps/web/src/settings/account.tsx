@@ -6,6 +6,7 @@ import { defineSection } from '../app/section.ts';
 import { meQuery } from '../lib/auth.ts';
 import { api, errorText } from '../lib/api.ts';
 import { PasswordChangeForm } from '../components/account/PasswordChangeForm.tsx';
+import { MyNotifications } from '../components/account/MyNotifications.tsx';
 import { Button } from '../components/Button.tsx';
 import { formatDateTime } from '../i18n/format.ts';
 
@@ -95,6 +96,7 @@ function Account() {
         )}
         {revokeOthers.isSuccess && <p role="status">{t('account.revokedOthers')}</p>}
       </div>
+      <MyNotifications />
       <div className="flex flex-col gap-3">
         <h3 className="font-medium">{t('account.passwordTitle')}</h3>
         <PasswordChangeForm onDone={() => void sessions.refetch()} />

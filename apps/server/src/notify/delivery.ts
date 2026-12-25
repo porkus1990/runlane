@@ -23,8 +23,10 @@ export function backoffSeconds(retry: number, baseSeconds: number): number {
 export interface DeliveryHooks {
   /** The message of a row, rebuilt from its references; `null` when the target is gone. */
   render(row: DeliveryRow): Message | null;
+  /** `false` when the receiver may no longer get the message: the row is dropped, not sent. */
+  allowed?(row: DeliveryRow): boolean;
   /** Sends over one channel; throws `SendError` with a fixed code. */
-  send(channel: DeliveryChannel, message: Message): Promise<void>;
+  send(channel: DeliveryChannel, message: Message, row: DeliveryRow): Promise<void>;
 }
 
 export interface DeliveryOptions {
@@ -38,6 +40,7 @@ export interface Refs {
   run_id?: string | null;
   approval_id?: string | null;
   alert_code?: string | null;
+  user_id?: string | null;
 }
 
 export function createDeliveryQueue(
@@ -105,10 +108,11 @@ export function createDeliveryQueue(
   }
 
   async function attempt(row: DeliveryRow): Promise<void> {
+    if (hooks.allowed?.(row) === false) return repo.delete(row.id);
     const message = hooks.render(row);
     if (!message) return fail(row, 'target_gone');
     try {
-      await hooks.send(row.channel, message);
+      await hooks.send(row.channel, message, row);
     } catch (error) {
       const code = error instanceof SendError ? error.code : 'internal';
       options.log(`Benachrichtigung über ${row.channel} nicht zugestellt (${code}).`);

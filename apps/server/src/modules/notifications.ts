@@ -1,9 +1,10 @@
 /**
  * Notification settings and the sending service (AP 3.5). Everything needs a browser session: a
- * token, least of all one an agent can reach, must not redirect notifications.
+ * token, least of all one an agent can reach, must not redirect notifications. The instance
+ * settings belong to the owner; devices and choices under `/api/me/` to each account.
  */
 import { warnLog } from '../log.ts';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { actorOf } from '../auth/guard.ts';
 import type { AppContext } from '../context.ts';
@@ -12,15 +13,14 @@ import { ntfyUrl, SendError, smtpTarget } from '../notify/channels.ts';
 import { isPushEndpoint } from '../notify/safe-url.ts';
 import { hasSecret, vapidKeys, writeSecret } from '../notify/secrets.ts';
 import { createNotifier } from '../notify/service.ts';
+import { adoptLegacyDevices, prefsSchema, readPrefs } from '../notify/prefs.ts';
 import {
   deviceId,
   deviceSchema,
   MAX_DEVICES,
-  readDevices,
   readSettings,
   SETTINGS_KEY,
   settingsSchema,
-  writeDevices,
   type NotifySettings,
 } from '../notify/settings.ts';
 
@@ -66,7 +66,10 @@ const notifications: FastifyPluginAsync = async (app) => {
   const timer = setInterval(pass, DELIVERY_TICK_MS);
   timer.unref();
   // After a restart the rows left in the log are continued right away.
-  app.addHook('onReady', async () => pass());
+  app.addHook('onReady', async () => {
+    adoptLegacyDevices(ctx);
+    pass();
+  });
   app.addHook('preClose', async () => {
     clearInterval(timer);
     notifier.stop();
@@ -83,7 +86,19 @@ const notifications: FastifyPluginAsync = async (app) => {
     }
   };
 
-  const view = () => {
+  const userOf = (request: FastifyRequest): string => {
+    if (request.auth?.kind !== 'session') throw notFound();
+    return request.auth.user.id;
+  };
+
+  const devicesOf = (userId: string) =>
+    ctx.repos.pushDevices.listByUser(userId).map((device) => ({
+      id: deviceId(device.endpoint),
+      label: device.label,
+      created_at: device.created_at,
+    }));
+
+  const view = (userId: string) => {
     const settings = readSettings(ctx);
     const target = ntfyTarget(settings.ntfy.url);
     return {
@@ -91,17 +106,11 @@ const notifications: FastifyPluginAsync = async (app) => {
       has_ntfy_token: target !== null && hasSecret(ctx, 'ntfy', target),
       has_email_password: hasSecret(ctx, 'smtp', smtpTarget(settings.email)),
       public_url: ctx.config.publicUrl,
-      push: {
-        devices: readDevices(ctx).map((device) => ({
-          id: deviceId(device.endpoint),
-          label: device.label,
-          created_at: device.created_at,
-        })),
-      },
+      push: { devices: devicesOf(userId) },
     };
   };
 
-  app.get('/api/notifications', { config }, async () => view());
+  app.get('/api/notifications', { config }, async (request) => view(userOf(request)));
 
   app.put('/api/notifications', { config }, async (request) => {
     const { ntfy_token, email_password, ...settings } = parse(updateSchema, request.body);
@@ -160,54 +169,57 @@ const notifications: FastifyPluginAsync = async (app) => {
       target: null,
       details: { events: next.events, ntfy: next.ntfy.enabled, email: mail.enabled },
     });
-    return view();
+    return view(userOf(request));
   });
 
-  // Its own call: viewing the settings must not create keys.
-  app.post('/api/notifications/push/key', { config }, async () => ({
-    public_key: vapidKeys(ctx).publicKey,
-  }));
+  // `/api/notifications/push…` is the former address of the own devices and stays for old clients.
+  for (const base of ['/api/notifications/push', '/api/me/notifications/push']) {
+    const limited = { ...config, rateLimit: { max: 20, timeWindow: '1 minute' } };
 
-  app.post('/api/notifications/push', { config }, async (request) => {
-    const { subscription, label } = parse(subscribeSchema, request.body);
-    if (!(await isPushEndpoint(subscription.endpoint, ctx.lookup))) {
-      throw new AppError(
-        400,
-        'notifications.invalid_endpoint',
-        'Die Adresse des Push-Dienstes ist nicht zulässig.',
-      );
-    }
-    const others = readDevices(ctx).filter((d) => d.endpoint !== subscription.endpoint);
-    if (others.length >= MAX_DEVICES) {
-      throw new AppError(409, 'notifications.too_many_devices', 'Zu viele Geräte angemeldet.');
-    }
-    writeDevices(ctx, [
-      ...others,
-      {
-        endpoint: subscription.endpoint,
-        ...subscription.keys,
-        label,
-        created_at: new Date().toISOString(),
-      },
-    ]);
-    const id = deviceId(subscription.endpoint);
-    ctx.repos.auditLog.create({
-      actor: actorOf(request),
-      action: 'notifications.device_added',
-      target: id,
-      details: { label },
+    // Its own call: viewing the settings must not create keys.
+    app.post(`${base}/key`, { config }, async () => ({ public_key: vapidKeys(ctx).publicKey }));
+
+    app.post(base, { config: limited }, async (request) => {
+      const user_id = userOf(request);
+      const { subscription, label } = parse(subscribeSchema, request.body);
+      const { endpoint, keys } = subscription;
+      if (!(await isPushEndpoint(endpoint, ctx.lookup))) {
+        throw new AppError(
+          400,
+          'notifications.invalid_endpoint',
+          'Die Adresse des Push-Dienstes ist nicht zulässig.',
+        );
+      }
+      ctx.db.$client.transaction(() => {
+        const known = ctx.repos.pushDevices.byEndpoint(endpoint);
+        if (
+          known?.user_id !== user_id &&
+          ctx.repos.pushDevices.listByUser(user_id).length >= MAX_DEVICES
+        ) {
+          throw new AppError(409, 'notifications.too_many_devices', 'Zu viele Geräte angemeldet.');
+        }
+        const values = { user_id, endpoint, ...keys, label };
+        if (known) ctx.repos.pushDevices.update(known.id, values);
+        else ctx.repos.pushDevices.create(values);
+      })();
+      const id = deviceId(endpoint);
+      ctx.repos.auditLog.create({
+        actor: actorOf(request),
+        action: 'notifications.device_added',
+        target: id,
+        details: { label },
+      });
+      return { id };
     });
-    return { id };
-  });
 
-  app.delete<{ Params: { id: string } }>(
-    '/api/notifications/push/:id',
-    { config },
-    async (request) => {
-      const devices = readDevices(ctx);
-      const rest = devices.filter((d) => deviceId(d.endpoint) !== request.params.id);
-      if (rest.length === devices.length) throw notFound();
-      writeDevices(ctx, rest);
+    app.delete<{ Params: { id: string } }>(`${base}/:id`, { config }, async (request) => {
+      const userId = userOf(request);
+      // Only own devices: a foreign id is as unknown as a wrong one.
+      const device = ctx.repos.pushDevices
+        .listByUser(userId)
+        .find((d) => deviceId(d.endpoint) === request.params.id);
+      if (!device) throw notFound();
+      ctx.repos.pushDevices.delete(device.id);
       ctx.repos.auditLog.create({
         actor: actorOf(request),
         action: 'notifications.device_removed',
@@ -215,8 +227,28 @@ const notifications: FastifyPluginAsync = async (app) => {
         details: {},
       });
       return { ok: true };
-    },
-  );
+    });
+  }
+
+  const mine = (userId: string) => ({
+    ...readPrefs(ctx, userId),
+    push: { devices: devicesOf(userId) },
+  });
+
+  app.get('/api/me/notifications', { config }, async (request) => mine(userOf(request)));
+
+  app.put('/api/me/notifications', { config }, async (request) => {
+    const userId = userOf(request);
+    const prefs = parse(prefsSchema, request.body);
+    ctx.repos.notificationPrefs.set(userId, prefs);
+    ctx.repos.auditLog.create({
+      actor: actorOf(request),
+      action: 'notifications.preferences_updated',
+      target: userId,
+      details: { scope: prefs.scope, events: prefs.events },
+    });
+    return mine(userId);
+  });
 
   /** Counts of the last 24 hours and the newest problems: fixed codes only, no content. */
   app.get('/api/notifications/deliveries', { config: ownerConfig }, async () => {
@@ -263,7 +295,7 @@ const notifications: FastifyPluginAsync = async (app) => {
   app.post(
     '/api/notifications/test',
     { config: { sessionOnly: true, rateLimit: { max: 10, timeWindow: '1 minute' } } },
-    async () => ({ results: await notifier.test() }),
+    async (request) => ({ results: await notifier.test(userOf(request)) }),
   );
 };
 

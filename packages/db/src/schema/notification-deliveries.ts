@@ -33,10 +33,13 @@ export const notificationDeliveries = sqliteTable(
     card_id: text(),
     run_id: text(),
     approval_id: text(),
+    /** Receiver of a push message; `null` for the channels of the instance. */
+    user_id: text(),
     /** Fixed code of an operator alert (`backup_failed`, ...). */
     alert_code: text(),
   },
   (t) => [
+    index('notification_deliveries_user').on(t.user_id),
     index('notification_deliveries_due').on(t.status, t.next_attempt_at),
     index('notification_deliveries_created').on(t.created_at),
     index('notification_deliveries_status_updated').on(t.status, t.updated_at),

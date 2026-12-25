@@ -19,6 +19,7 @@ export interface NewDelivery {
   card_id?: string | null;
   run_id?: string | null;
   approval_id?: string | null;
+  user_id?: string | null;
   alert_code?: string | null;
 }
 
@@ -35,6 +36,12 @@ export function notificationDeliveryRepository(db: Db) {
       db.insert(notificationDeliveries).values(values).returning().get(),
     get: (id: string) =>
       db.select().from(notificationDeliveries).where(eq(notificationDeliveries.id, id)).get(),
+    delete(id: string): void {
+      db.delete(notificationDeliveries).where(eq(notificationDeliveries.id, id)).run();
+    },
+    deleteForUser(userId: string): void {
+      db.delete(notificationDeliveries).where(eq(notificationDeliveries.user_id, userId)).run();
+    },
     /** Pending rows whose time has come, oldest first. */
     due: (now: string, limit: number): DeliveryRow[] =>
       db

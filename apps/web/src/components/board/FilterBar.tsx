@@ -141,6 +141,15 @@ export function FilterBar({
             <input
               type="checkbox"
               className="size-5"
+              checked={filters.mine}
+              onChange={(e) => set({ mine: e.target.checked })}
+            />
+            {t('filter.mine')}
+          </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              className="size-5"
               checked={filters.archived}
               onChange={(e) => set({ archived: e.target.checked })}
             />

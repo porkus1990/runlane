@@ -21,6 +21,7 @@ function archiveQuery(filters: Filters): string {
   if (filters.priority) params.set('priority', filters.priority);
   if (filters.role) params.set('role', filters.role);
   if (filters.agentOnly) params.set('assignee', 'agent');
+  if (filters.mine && filters.userId) params.set('assignee', `user:${filters.userId}`);
   return params.toString();
 }
 

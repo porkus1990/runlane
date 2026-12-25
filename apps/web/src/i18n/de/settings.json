@@ -103,7 +103,7 @@
     "operations": "Betrieb und Sicherheit"
   },
   "keywords": {
-    "account": "Passwort Password Login",
+    "account": "Passwort Password Login Benachrichtigungen Push notifications",
     "team": "Rollen Rechte Rollenwechsel Zugriff Login SSO OIDC access permissions roles",
     "runners": "Installation Geräte Agent CLI pairing koppeln verbinden",
     "google": "OAuth Drive Docs Gmail Kalender Calendar",

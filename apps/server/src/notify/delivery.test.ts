@@ -377,6 +377,7 @@ describe('log content', () => {
       'run_id',
       'approval_id',
       'alert_code',
+      'user_id',
     ]);
   });
 

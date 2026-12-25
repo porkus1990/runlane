@@ -22,6 +22,7 @@ vor den es kommt; beide leer = ans Ende. `after_id` hat Vorrang. Passt ein Nachb
 | `GET /api/projects` | `archived=false` (Standard), `true`, `all` | `{ projects: (Project & { card_counts })[] }` |
 | `POST /api/projects` | `slug`, `name`, `description?`, `icon?`, `color?`, `defaults?`, `rules?` | 201 `{ project, columns, repos }` |
 | `GET /api/projects/:id` | | `{ project, columns, repos }` |
+| `GET /api/projects/:id/people` | Leserecht auf das Projekt | `{ people: { id, name }[] }`: aktive Personen mit Zugriff, ohne E-Mail-Adressen |
 | `GET /api/projects/:id/board` | | `{ project, columns, repos, cards }` (nicht archivierte Karten) |
 | `PATCH /api/projects/:id` | Felder wie beim Anlegen, `archived` | `{ project }` |
 | `PUT /api/projects/:id/limits` | Obergrenzen (ersetzt `defaults.limits`), nur Leitung und Besitzer | `{ project }` |
@@ -112,6 +113,9 @@ nötig), `assignee` (`agent`, `user` oder genau `agent:<profil>`), `q` (Kennung,
 (ungültig: 400 `board.invalid_cursor`). Der Antwortaufbau bleibt `{ cards }` plus `next_cursor`. `q` hat höchstens 200
 Zeichen und ignoriert die Groß-/Kleinschreibung nur bei ASCII; `%` und `_` gelten wörtlich. `GET
 /api/projects/:id/cards` liefert weiter alle Karten des Projekts ohne Seiten (das Board braucht sie vollständig).
+
+`assignee` ist `null`, `agent:<profil>` oder `user:<id>`. Eine Person muss Zugriff auf das Projekt haben, sonst 400
+`board.assignee_no_access`. Zuständigkeit startet keinen Lauf; das bestimmt allein `agent_config`.
 
 ```http
 POST /api/projects/demo/cards

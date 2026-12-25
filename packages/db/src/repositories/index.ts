@@ -15,6 +15,8 @@ import { connectionRepository } from './connections.ts';
 import { jobRepository } from './jobs.ts';
 import { loginAttemptRepository } from './login-attempts.ts';
 import { notificationDeliveryRepository } from './notification-deliveries.ts';
+import { notificationPrefRepository } from './notification-prefs.ts';
+import { pushDeviceRepository } from './push-devices.ts';
 import { passwordResetRepository } from './password-resets.ts';
 import { pluginRepository } from './plugins.ts';
 import { projectRepoRepository } from './project-repos.ts';
@@ -62,6 +64,8 @@ export function createRepositories(db: Db) {
     jobs: jobRepository(db),
     loginAttempts: loginAttemptRepository(db),
     notificationDeliveries: notificationDeliveryRepository(db),
+    notificationPrefs: notificationPrefRepository(db),
+    pushDevices: pushDeviceRepository(db),
     passwordResets: passwordResetRepository(db),
     plugins: pluginRepository(db),
     projectRepos: projectRepoRepository(db),

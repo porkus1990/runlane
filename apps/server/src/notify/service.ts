@@ -12,7 +12,9 @@ import { cardRef } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { sendMail, sendNtfy, sendPush, SendError, type Message } from './channels.ts';
 import { createDeliveryQueue, type Refs } from './delivery.ts';
-import { readDevices, readSettings, type NotifyEvent } from './settings.ts';
+import { firstOwner } from './prefs.ts';
+import { mayReceive, pushRecipients } from './recipients.ts';
+import { readSettings, type NotifyEvent } from './settings.ts';
 
 export type Channel = DeliveryChannel;
 
@@ -59,32 +61,38 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
   const running = new Set<Promise<unknown>>();
   const seen = new Set<string>();
 
-  /** The channels that are switched on right now. */
-  function active(): Channel[] {
+  /** The channels of the instance that are switched on right now; push belongs to accounts. */
+  function active(): Exclude<Channel, 'push'>[] {
     const { ntfy, email } = readSettings(ctx);
     return [
-      ...(readDevices(ctx).length > 0 ? (['push'] as const) : []),
       ...(ntfy.enabled ? (['ntfy'] as const) : []),
       ...(email.enabled ? (['email'] as const) : []),
     ];
   }
 
-  async function transport(channel: Channel, message: Message): Promise<void> {
+  /** Rows from before devices belonged to accounts went to the owner's devices. */
+  const receiver = (row: { user_id: string | null }) => row.user_id ?? firstOwner(ctx);
+
+  async function transport(channel: Channel, message: Message, userId?: string): Promise<void> {
     const { ntfy, email } = readSettings(ctx);
     // Switched off since the message was queued: nothing is sent behind the owner's back.
-    if (!active().includes(channel))
-      throw new SendError('Der Kanal ist ausgeschaltet.', 'not_configured');
-    if (channel === 'push') return sendPush(ctx, pushFetcher, lookup, message);
+    const on =
+      channel === 'push'
+        ? userId !== undefined && ctx.repos.pushDevices.listByUser(userId).length > 0
+        : active().includes(channel);
+    if (!on) throw new SendError('Der Kanal ist ausgeschaltet.', 'not_configured');
+    if (channel === 'push') return sendPush(ctx, pushFetcher, lookup, message, userId!);
     if (channel === 'ntfy') return sendNtfy(ctx, fetcher, ntfy, message);
     return sendMail(ctx, email, message);
   }
 
-  /** Direct send without log (test message): the answer shows the reason to the owner. */
-  async function deliver(message: Message): Promise<Result[]> {
+  /** Direct send without log (test message): the answer shows the reason to the caller. */
+  async function deliver(message: Message, userId: string): Promise<Result[]> {
+    const own: Channel[] = ctx.repos.pushDevices.listByUser(userId).length > 0 ? ['push'] : [];
     return Promise.all(
-      active().map(async (channel): Promise<Result> => {
+      [...own, ...active()].map(async (channel): Promise<Result> => {
         try {
-          await transport(channel, message);
+          await transport(channel, message, userId);
           return { channel, ok: true };
         } catch (error) {
           const reason = error instanceof SendError ? error.message : 'Unbekannter Fehler.';
@@ -122,7 +130,23 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
     return { title: `Runlane: ${HEADLINES[kind]}`, body: `${ref}: ${short}`, path };
   }
 
-  const queue = createDeliveryQueue(ctx, { render, send: transport }, { ...options, log });
+  /** Asked before every attempt: access and choice may have changed since the message was queued. */
+  function allowed(row: DeliveryRow): boolean {
+    if (row.channel !== 'push') return true;
+    const userId = receiver(row);
+    return !!userId && mayReceive(ctx, userId, { ...row, kind: row.event_kind });
+  }
+
+  const queue = createDeliveryQueue(
+    ctx,
+    {
+      render,
+      allowed,
+      send: (channel, message, row) =>
+        transport(channel, message, channel === 'push' ? receiver(row) : undefined),
+    },
+    { ...options, log },
+  );
 
   function track(work: Promise<unknown>): void {
     const tracked = work
@@ -131,10 +155,15 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
     running.add(tracked);
   }
 
-  /** Logs one delivery per active channel and starts sending; the message is built per attempt. */
+  /**
+   * Logs one delivery per channel of the instance and one per push recipient, then starts sending;
+   * the message is built per attempt.
+   */
   function notify(event: NotifyEvent, kind: DeliveryEventKind, refs: Refs): void {
-    if (!readSettings(ctx).events[event]) return;
-    queue.enqueue(kind, active(), refs);
+    if (readSettings(ctx).events[event]) queue.enqueue(kind, active(), refs);
+    for (const user_id of pushRecipients(ctx, { ...refs, kind })) {
+      queue.enqueue(kind, ['push'], { ...refs, user_id });
+    }
     track(queue.processDue());
   }
 
@@ -188,13 +217,16 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
   });
 
   return {
-    /** Sends a test message over every active channel. */
-    test: () =>
-      deliver({
-        title: 'Runlane: Testnachricht',
-        body: 'Benachrichtigungen funktionieren.',
-        path: '/settings',
-      }),
+    /** Sends a test message over the instance channels and the caller's devices. */
+    test: (userId: string) =>
+      deliver(
+        {
+          title: 'Runlane: Testnachricht',
+          body: 'Benachrichtigungen funktionieren.',
+          path: '/settings',
+        },
+        userId,
+      ),
     /** Operator alert (e.g. a failed backup); fixed text by code, sent when "failed" events are on. */
     alert(code: AlertCode): void {
       notify('failed', 'alert', { alert_code: code });

@@ -84,10 +84,15 @@ const personal = new Set([
   '/api/auth/password',
   '/api/auth/sessions',
   '/api/auth/sessions/:id',
+  '/api/me/notifications',
+  '/api/me/notifications/push',
+  '/api/me/notifications/push/key',
+  '/api/me/notifications/push/:id',
 ]);
 const read = new Set([
   '/api/projects/:id',
   '/api/projects/:id/board',
+  '/api/projects/:id/people',
   '/api/projects/:id/cards',
   '/api/projects/:id/columns',
   '/api/projects/:id/repos',

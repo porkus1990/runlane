@@ -38,6 +38,7 @@
     "custom": "Eigener Typ: mit Repository Shell und Dateien ja, ohne beides nein."
   },
   "assignee": "Zuständig",
+  "assigneeWithoutAccess": "Ohne Zugriff",
   "nobody": "Niemand",
   "me": "Ich",
   "labels": "Labels",

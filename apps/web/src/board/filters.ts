@@ -23,6 +23,9 @@ export interface Filters {
   /** The local day and the `done` columns, which the due filter needs; not part of the address. */
   today?: string;
   doneColumns?: ReadonlySet<string>;
+  /** Only cards given to the signed-in person, whose id is `userId`. */
+  mine: boolean;
+  userId?: string | undefined;
   /** Shows the archive of the project instead of the columns. */
   archived: boolean;
 }
@@ -35,6 +38,7 @@ export const NO_FILTERS: Filters = {
   role: '',
   agentOnly: false,
   due: '',
+  mine: false,
   archived: false,
 };
 
@@ -48,7 +52,8 @@ export function matches(card: BoardCard, filters: Filters): boolean {
     (!filters.kind || card.kind === filters.kind) &&
     (!filters.priority || card.priority === filters.priority) &&
     (!filters.agentOnly || card.assignee?.startsWith('agent:') === true) &&
-    (!filters.due || isDue(card, filters, filters.due))
+    (!filters.due || isDue(card, filters, filters.due)) &&
+    (!filters.mine || card.assignee === `user:${filters.userId}`)
   );
 }
 
@@ -67,7 +72,8 @@ export const isFiltering = (filters: Filters): boolean =>
     filters.priority ||
     filters.role ||
     filters.agentOnly ||
-    filters.due
+    filters.due ||
+    filters.mine
   );
 
 /** The address parameters of the filters; unset ones are left out. */
@@ -80,6 +86,7 @@ export function filtersToSearch(filters: Filters): Record<string, string> {
     ...(filters.role && { status: filters.role }),
     ...(filters.agentOnly && { agent: '1' }),
     ...(filters.due && { due: filters.due }),
+    ...(filters.mine && { mine: '1' }),
     ...(filters.archived && { archived: '1' }),
   };
 }
@@ -97,6 +104,7 @@ export function filtersFromSearch(search: Record<string, unknown>): Filters {
     role: one(COLUMN_ROLES, 'status'),
     agentOnly: text('agent') === '1',
     due: one(DUE_FILTERS, 'due'),
+    mine: text('mine') === '1',
     archived: text('archived') === '1',
   };
 }

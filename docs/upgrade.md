@@ -16,6 +16,10 @@ Die Datenbankmigration fügt `users.deleted_at` hinzu (Anonymisierungsmarker, le
 
 Die Migration legt die neue, zunächst leere Tabelle `notification_deliveries` an; sie läuft beim Start automatisch und ändert keine bestehenden Daten. Neu ab dieser Version: Benachrichtigungen werden bei vorübergehenden Fehlern wiederholt, das Protokoll wird standardmäßig nach 30 Tagen (gesendet) bzw. 90 Tagen (fehlgeschlagen) bereinigt (`RUNLANE_RETENTION_NOTIFICATIONS_DAYS`, `0` = nie). Die Wiederholung lässt sich mit `RUNLANE_NOTIFY_MAX_ATTEMPTS=0` abschalten. Ein Rückweg auf die alte Version braucht die Sicherung von vor dem Update; die Tabelle bleibt in der Datenbank ungenutzt zurück.
 
+## Benachrichtigungen je Konto (Migration mit `push_devices`)
+
+Die Migration legt `push_devices` und `notification_prefs` an und ergänzt `notification_deliveries.user_id`; bestehende Daten ändert sie nicht. Beim ersten Start danach gehen die verbundenen Push-Geräte einmalig auf den ältesten aktiven Besitzer über; er bekommt wie bisher alle Karten. Schon wartende Push-Nachrichten gehen an seine Geräte. Neu: Als `assignee` wird eine Person (`user:<id>`) nur noch angenommen, wenn sie Zugriff auf das Projekt hat. Ein Rückweg auf die alte Version braucht die Sicherung von vor dem Update.
+
 ## Abgleich mit anderen Systemen (Teil der Migration `0007`)
 
 **Vorher sichern.** Die Migrationen laufen beim Start automatisch und ändern keine bestehenden Daten; trotzdem vor dem Update eine Datenbank-Sicherung anlegen und prüfen (`RUNLANE_BACKUP`, siehe [Sichern und Wiederherstellen](betrieb.md#sichern-und-wiederherstellen)). Ein Rückweg auf die alte Version braucht diese Sicherung (der Server startet eine ältere Version nicht auf der migrierten Datenbank, siehe [Rückweg](#rückweg-nach-einem-update)); die neuen Tabellen bleiben dann ungenutzt zurück.

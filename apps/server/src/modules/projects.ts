@@ -318,6 +318,11 @@ const projects: FastifyPluginAsync = async (app) => {
     }
   };
 
+  // Who a card can be given to: ids and names, never addresses.
+  app.get<Id>('/api/projects/:id/people', async (request) => ({
+    people: repos.access.people(findProject(ctx, request.params.id).id),
+  }));
+
   app.get<Id>('/api/projects/:id/repos', async (request) => ({
     repos: repos.projectRepos.listByProject(findProject(ctx, request.params.id).id),
   }));

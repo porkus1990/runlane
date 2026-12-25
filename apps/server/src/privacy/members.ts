@@ -85,6 +85,13 @@ export function exportMember(ctx: AppContext, id: string): Record<string, unknow
       'SELECT id, created_at, expires_at, used_at FROM password_resets WHERE user_id = ?',
       id,
     ),
+    notification_preferences: ctx.repos.notificationPrefs.findByUser(id)
+      ? (({ scope, events }) => ({ scope, events }))(ctx.repos.notificationPrefs.findByUser(id)!)
+      : null,
+    // The address and keys of a device are credentials of the push service and stay out.
+    push_devices: ctx.repos.pushDevices
+      .listByUser(id)
+      .map(({ label, created_at }) => ({ label, created_at })),
     assigned_cards: rows(
       'SELECT c.id, c.number, c.title, p.slug AS project_slug FROM cards c LEFT JOIN projects p ON p.id = c.project_id WHERE c.assignee = ? ORDER BY c.created_at',
       actor,
@@ -175,6 +182,8 @@ export async function removeMember(
       ).run(placeholder, needle);
     }
 
+    // Waiting push messages go in both modes; devices and choices cascade only on removal.
+    ctx.repos.notificationDeliveries.deleteForUser(id);
     if (mode === 'remove') {
       // Same placeholder everywhere, so the history still reads "someone removed".
       db.prepare('UPDATE audit_log SET actor = ? WHERE actor = ?').run(DELETED_USER, actor);
@@ -190,6 +199,8 @@ export async function removeMember(
       // Memberships, identity, sessions and reset links go with the row (foreign keys cascade).
       db.prepare('DELETE FROM users WHERE id = ?').run(id);
     } else {
+      db.prepare('DELETE FROM push_devices WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM notification_prefs WHERE user_id = ?').run(id);
       db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
       db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(id);
       db.prepare('DELETE FROM memberships WHERE user_id = ?').run(id);

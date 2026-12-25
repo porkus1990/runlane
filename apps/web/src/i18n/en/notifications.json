@@ -8,13 +8,14 @@
     "failed": "Run failed"
   },
   "push": {
-    "title": "Push to these devices",
+    "title": "Push to my devices",
     "hint": "Tap to open the approval or run. On iPhone and iPad, add the site to your Home Screen first.",
     "unsupported": "This browser cannot receive push notifications here. HTTPS or localhost is required.",
     "add": "Enable on this device",
     "denied": "The browser denied notification permission.",
     "this": "This device",
-    "remove": "Remove"
+    "remove": "Remove",
+    "none": "No device connected yet."
   },
   "ntfy": {
     "title": "ntfy",
@@ -100,5 +101,16 @@
       "internal": "Internal error"
     },
     "attempts": "Attempts: {{count}}"
-  }
+  },
+  "mine": {
+    "scope": "Which cards?",
+    "scopes": {
+      "mine": "Only my cards",
+      "all": "All my projects",
+      "off": "Off"
+    },
+    "scopeHint": "My cards: I am the assignee or, when nobody is assigned, I started the run.",
+    "save": "Save choice"
+  },
+  "ownDevices": "Set up push to your own devices under “Account”."
 }

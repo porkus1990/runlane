@@ -38,6 +38,7 @@
     "custom": "Custom type: shell and file access require a repository."
   },
   "assignee": "Assigned to",
+  "assigneeWithoutAccess": "No access",
   "nobody": "Nobody",
   "me": "Me",
   "labels": "Labels",

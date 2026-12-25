@@ -27,3 +27,4 @@ export type { SyncLinkRow } from './repositories/sync-links.ts';
 export type { SyncOutboxRow, OutboxEntry } from './repositories/sync-outbox.ts';
 export type { SyncRunRow, SyncRunKind } from './repositories/sync-runs.ts';
 export type { SyncSourceRow } from './repositories/sync-sources.ts';
+export type { PushDeviceRow } from './repositories/push-devices.ts';

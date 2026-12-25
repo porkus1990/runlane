@@ -49,6 +49,17 @@ function columnOfProject(repos: Repositories, columnId: string, projectId: strin
   return column;
 }
 
+/** A card can only be given to a person who can see its project. */
+function checkAssignee(repos: Repositories, projectId: string, assignee: string | null): void {
+  if (!assignee?.startsWith('user:')) return;
+  if (repos.access.hasProjectAccess(assignee.slice('user:'.length), projectId)) return;
+  throw new AppError(
+    400,
+    'board.assignee_no_access',
+    'Diese Person hat keinen Zugriff auf das Projekt.',
+  );
+}
+
 /** Dependencies must be other cards of the same project and must not form a cycle. */
 function checkDependencies(
   repos: Repositories,
@@ -107,6 +118,7 @@ export function storeCard(
     throw new AppError(400, 'board.unknown_repo', 'Repository gehört nicht zum Projekt.');
   if (values.schedule) checkSchedule(values.schedule);
   columnOfProject(repos, values.column_id, project.id);
+  checkAssignee(repos, project.id, values.assignee);
   const depends_on = checkDependencies(repos, project.id, null, values.depends_on);
   const positioned = after_id !== null || before_id !== null;
   const sort = positioned
@@ -286,6 +298,7 @@ export function updateCard(
   const updated = transaction(ctx, (repos) => {
     // Read and write in one transaction: nothing can slip in between check and change.
     if (expected) assertUnchanged(project, repos.cards.get(card.id)!, values, expected);
+    if (values.assignee !== undefined) checkAssignee(repos, project.id, values.assignee);
     if (values.depends_on) {
       values.depends_on = checkDependencies(repos, project.id, card.id, values.depends_on);
     }

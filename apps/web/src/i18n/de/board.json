@@ -7,6 +7,7 @@
   "choose": "Spalte auswählen",
   "options": "Projektoptionen",
   "errors": {
+    "assignee_no_access": "Diese Person hat keinen Zugriff auf das Projekt.",
     "unknown_repo": "Dieses Repository gehört nicht zum Projekt.",
     "repo_in_use": "Das Repository lässt sich nicht wechseln, solange ein Lauf daran arbeitet.",
     "no_done": "Eine Abschlussspalte ohne automatischen Start fehlt.",
@@ -75,7 +76,9 @@
     "agent": "Agent",
     "scheduled": "Hat einen Zeitplan",
     "blocked": "Wartet auf andere",
-    "pr": "PR #{{number}}, {{checks}}"
+    "pr": "PR #{{number}}, {{checks}}",
+    "assignee": "Zuständig: {{name}}",
+    "noAccess": "Ohne Zugriff"
   },
   "column": {
     "matched": "{{shown}} von {{total}}",
@@ -136,7 +139,8 @@
     "dueOption": {
       "overdue": "Überfällig",
       "week": "Diese Woche"
-    }
+    },
+    "mine": "Meine Karten"
   },
   "archive": {
     "title": "Archiv",
