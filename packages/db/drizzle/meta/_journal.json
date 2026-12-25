@@ -85,6 +85,13 @@
       "when": 1798165825038,
       "tag": "0011_people_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798166200808,
+      "tag": "0012_system_texts",
+      "breakpoints": true
     }
   ]
 }
