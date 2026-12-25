@@ -11,6 +11,7 @@ import {
 } from '@runlane/shared';
 import { actorOf, assertOwnerChange, type Auth } from '../auth/guard.ts';
 import { cardRef, apiCards, findProject, sortFor } from '../board/common.ts';
+import { dropMissedTimes } from '../board/cards.ts';
 import { localPathWarning } from '../board/repo-path.ts';
 import {
   positionSchema,
@@ -176,6 +177,9 @@ const projects: FastifyPluginAsync = async (app) => {
     }
     if (Object.keys(patch).length === 0) return { project: projectFor(ctx, request.auth, project) };
     const updated = repos.projects.update(project.id, patch as Partial<Project>)!;
+    if (project.archived && !updated.archived) {
+      dropMissedTimes(ctx, project.id, actorOf(request));
+    }
     if (
       (project.defaults.require_pr_checks !== false) !==
       (updated.defaults.require_pr_checks !== false)

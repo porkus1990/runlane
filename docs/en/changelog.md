@@ -19,6 +19,9 @@
 - Fixed: status of cancelled runs, a false “access revoked” message, “Reset demo” outside the demo, the login page while signed in, contrast on the import page in the dark theme.
 - You can give a working agent hints: “Use afterwards” starts a follow-up once the run is done, “Redirect now” interrupts and continues with the hint. With real executors, the owner's click confirms that a command already begun may have taken effect; when someone else redirects, the owner releases the continuation under “Needs you” (migration 0010).
 - Setup: a repository that had just been linked was sometimes still shown as missing for a moment.
+- Due dates are visible: date on the tile, “Overdue” in red with text, filters “Overdue” and “This week”, an “Overdue” section on the overview; the date field is now among the order details.
+- Several cards at once: select, move, set priority, add or remove a label, archive with undo. A bulk change never starts a run.
+- Restoring cards and projects from the archive no longer starts a run whose one-off time has passed meanwhile.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

@@ -19,6 +19,9 @@
 - Behoben: Status abgebrochener Läufe, falsche Meldung „Zugriff entzogen“, „Demo zurücksetzen“ außerhalb der Demo, Anmeldeseite trotz Anmeldung, Kontrast auf der Importseite im dunklen Design.
 - Einem arbeitenden Agenten lassen sich Hinweise geben: „Danach berücksichtigen“ startet nach dem Lauf einen Folgelauf, „Jetzt umsteuern“ unterbricht und setzt mit dem Hinweis fort. Bei echten Ausführern bestätigt der Besitzer mit dem Klick, dass ein begonnener Befehl schon gewirkt haben kann; steuert jemand anderes um, gibt der Besitzer die Fortsetzung unter „Braucht dich“ frei (Migration 0010).
 - Einrichtung: Ein gerade verknüpftes Repository wurde manchmal noch kurz als fehlend angezeigt.
+- Fälligkeit ist sichtbar: Datum auf der Kachel, „Überfällig“ in Rot mit Text, Filter „Überfällig“ und „Diese Woche“, Bereich „Überfällig“ auf der Übersicht; das Datumsfeld steht jetzt bei den Auftragsdetails.
+- Mehrere Karten auf einmal: auswählen, verschieben, Priorität setzen, Label hinzufügen oder entfernen, archivieren mit Rückgängig. Eine Sammelaktion startet nie einen Lauf.
+- Karten und Projekte aus dem Archiv holen startet keinen Lauf mehr, dessen einmaliger Termin inzwischen verstrichen ist.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

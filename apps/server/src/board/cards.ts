@@ -214,6 +214,30 @@ function assertUnchanged(
     });
 }
 
+/** The scheduler would make up for a one-off time that passed in the archive and start a run. */
+const timePassed = ({ schedule }: Card) =>
+  !!schedule && 'at' in schedule && Date.parse(schedule.at) <= Date.now();
+
+const noteMissedTime = (ctx: AppContext, cardId: string) =>
+  addComment(
+    ctx,
+    cardId,
+    {
+      body: 'Der Termin ist verstrichen. Der Zeitplan wurde beim Wiederherstellen entfernt, damit kein Lauf startet.',
+      kind: 'comment',
+    },
+    'system',
+  );
+
+/** The same for the cards of a project that comes back from the archive. */
+export function dropMissedTimes(ctx: AppContext, projectId: string, actor: Actor): void {
+  for (const card of ctx.repos.cards.listScheduled()) {
+    if (card.project_id !== projectId || !timePassed(card)) continue;
+    updateCard(ctx, card.id, { schedule: null }, actor);
+    noteMissedTime(ctx, card.id);
+  }
+}
+
 /** Changes fields of a card; `archived` archives or restores it. The column changes via `moveCard`. */
 export function updateCard(
   ctx: AppContext,
@@ -232,6 +256,11 @@ export function updateCard(
   if (changed.length === 0 && !relink) return apiCard(project, card);
 
   const values = Object.fromEntries(changed) as CardUpdate;
+  const missed = values.archived === false && patch.schedule === undefined && timePassed(card);
+  if (missed) {
+    values.schedule = null;
+    changed.push(['schedule', null]);
+  }
   const next = { ...card, ...values };
   if (
     values.agent_config?.repo_id &&
@@ -278,6 +307,7 @@ export function updateCard(
   });
   const result = apiCard(project, updated);
   publish(ctx, 'card.updated', project.id, { card: result, actor });
+  if (missed) noteMissedTime(ctx, card.id);
   return result;
 }
 

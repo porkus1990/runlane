@@ -39,6 +39,20 @@ test('an archived project starts nothing and can be restored', async () => {
   expect(h.service.enqueue(card.id, { actor: 'system' }).status).toBe('queued');
 });
 
+test('a restored project does not make up for a one-off time that passed meanwhile', async () => {
+  const card = await h.card({ schedule: { at: new Date(Date.now() + 3_600_000).toISOString() } });
+  await h.api('PATCH', '/api/projects/demo', { archived: true });
+  h.app.ctx.repos.cards.update(card.id, {
+    schedule: { at: new Date(Date.now() - 60_000).toISOString() },
+  });
+  await h.api('PATCH', '/api/projects/demo', { archived: false });
+  scheduler(h.app.ctx).tick(new Date(Date.now() + 3_600_000));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(h.runsOf(card.id)).toEqual([]);
+  expect(h.app.ctx.repos.cards.get(card.id)!.schedule).toBeNull();
+  expect(h.app.ctx.repos.cardComments.listByCard(card.id).at(-1)!.body).toContain('verstrichen');
+});
+
 test('a run queued before the archiving is not handed out', async () => {
   const host = h.host();
   const card = await h.card();

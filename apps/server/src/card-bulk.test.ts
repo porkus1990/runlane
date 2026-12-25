@@ -65,25 +65,30 @@ test('moving into a column that starts runs starts none, also not later', async 
   expect(runs()).toBe(before + 1);
 });
 
-test('restoring a card whose one-off time passed does not make up for it', async () => {
-  const card = await add('missed', {
-    schedule: { at: new Date(Date.now() + 3_600_000).toISOString() },
-  });
-  await bulk([card.id], { type: 'archive' });
-  app.ctx.db.$client
-    .prepare('UPDATE cards SET schedule = ? WHERE id = ?')
-    .run(JSON.stringify({ at: new Date(Date.now() - 60_000).toISOString() }), card.id);
-  const before = runs();
-  expect((await bulk([card.id], { type: 'restore' })).body.results[0].status).toBe('changed');
-  // Within the grace period and far beyond it, with catch-up on (the default).
-  scheduler(app.ctx).tick();
-  scheduler(app.ctx).tick(new Date(Date.now() + 86_400_000));
-  await settle();
-  expect(runs()).toBe(before);
-  const detail = await get(card.ref);
-  expect(detail.card.schedule).toBeNull();
-  expect(detail.comments.at(-1).body).toContain('Zeitplan wurde beim Wiederherstellen entfernt');
-});
+test.each(['bulk', 'single'])(
+  'a %s restore does not make up for a one-off time that passed',
+  async (how) => {
+    const card = await add(`missed ${how}`, {
+      schedule: { at: new Date(Date.now() + 3_600_000).toISOString() },
+    });
+    await bulk([card.id], { type: 'archive' });
+    app.ctx.db.$client
+      .prepare('UPDATE cards SET schedule = ? WHERE id = ?')
+      .run(JSON.stringify({ at: new Date(Date.now() - 60_000).toISOString() }), card.id);
+    const before = runs();
+    if (how === 'bulk')
+      expect((await bulk([card.id], { type: 'restore' })).body.results[0].status).toBe('changed');
+    else await call('PATCH', `/api/cards/${card.ref}`, { archived: false });
+    // Within the grace period and far beyond it, with catch-up on (the default).
+    scheduler(app.ctx).tick();
+    scheduler(app.ctx).tick(new Date(Date.now() + 86_400_000));
+    await settle();
+    expect(runs()).toBe(before);
+    const detail = await get(card.ref);
+    expect(detail.card.schedule).toBeNull();
+    expect(detail.comments.at(-1).body).toContain('Zeitplan wurde beim Wiederherstellen entfernt');
+  },
+);
 
 test('finishing what a card waits for in bulk does not start the waiting card', async () => {
   const first = await add('first');

@@ -2,7 +2,7 @@
  * One change for several cards of a project. Every card goes through `updateCard` / `moveCard`, so
  * history and live updates are the same as for a single change. A bulk change never starts a run:
  * moves carry the reason `bulk`, which column triggers do not act on, and the two ways a run could
- * follow later (a released dependency, a one-off schedule that passed) are closed here.
+ * follow later are closed: a released dependency here, a one-off schedule that passed in `updateCard`.
  */
 import { z } from 'zod';
 import { cardPrioritySchema, idSchema, type Actor, type Card, type Project } from '@runlane/shared';
@@ -79,7 +79,7 @@ export function bulkChange(
 function apply(ctx: AppContext, card: Card, action: Action, actor: Actor): BulkSkip | null {
   if (action.type === 'restore') {
     if (!card.archived) return 'unchanged';
-    restore(ctx, card, actor);
+    updateCard(ctx, card.id, { archived: false }, actor);
     return null;
   }
   if (card.archived) return action.type === 'archive' ? 'unchanged' : 'archived';
@@ -112,27 +112,6 @@ function apply(ctx: AppContext, card: Card, action: Action, actor: Actor): BulkS
 }
 
 const pendingStarts = (ctx: AppContext) => ctx.repos.jobs.listByType(TRIGGER_JOB);
-
-/**
- * A one-off schedule whose time passed while the card was archived would be made up for by the
- * scheduler and start a run, so it is removed with a note.
- */
-function restore(ctx: AppContext, card: Card, actor: Actor): void {
-  const missed =
-    !!card.schedule && 'at' in card.schedule && Date.parse(card.schedule.at) <= Date.now();
-  updateCard(ctx, card.id, { archived: false, ...(missed ? { schedule: null } : {}) }, actor);
-  if (missed) {
-    addComment(
-      ctx,
-      card.id,
-      {
-        body: 'Der Termin ist verstrichen. Der Zeitplan wurde beim Wiederherstellen entfernt, damit kein Lauf startet.',
-        kind: 'comment',
-      },
-      'system',
-    );
-  }
-}
 
 /** Cards that waited for the ones just finished keep waiting for a person. */
 function holdBack(ctx: AppContext, finished: ReadonlySet<string>): void {
