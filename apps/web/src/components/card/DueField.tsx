@@ -18,7 +18,7 @@ export function DueField({
 }) {
   const { t } = useTranslation('card');
   return (
-    <div className="tk-labels">
+    <div className="flex flex-col gap-1.5 py-1 text-[13px]">
       {readOnly ? (
         <>
           <span className="tk-key">
