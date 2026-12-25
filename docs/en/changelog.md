@@ -22,6 +22,7 @@
 - Due dates are visible: date on the tile, “Overdue” in red with text, filters “Overdue” and “This week”, an “Overdue” section on the overview; the date field is now among the order details.
 - Several cards at once: select, move, set priority, add or remove a label, archive with undo. A bulk change never starts a run.
 - Restoring cards and projects from the archive no longer starts a run whose one-off time has passed meanwhile.
+- Cards can be given to people of the project, with initials on the tile and a “My cards” filter. Every account connects its own devices under “Account” and chooses “only my cards”, “all my projects” or “off”. Devices already connected move to the owner during the update (migration 0011).
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

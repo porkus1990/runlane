@@ -7,11 +7,11 @@ import { openDatabase } from './database.ts';
 import { createRepositories } from './repositories/index.ts';
 import { createOldDatabase } from './upgrade-fixture.ts';
 
-test('a filled 0009 database keeps devices, waiting messages and assignees', () => {
+test('a filled 0010 database keeps devices, waiting messages and assignees', () => {
   const dir = mkdtempSync(join(tmpdir(), 'rl-upgrade-'));
   const file = join(dir, 'data.db');
   try {
-    createOldDatabase(file, 9, (client) => {
+    createOldDatabase(file, 10, (client) => {
       client.exec(`
         INSERT INTO users (id, created_at, updated_at, email, name, password_hash, role)
           VALUES ('u','t','t','owner@example.org','Owner','x','owner');

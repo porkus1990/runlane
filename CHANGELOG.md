@@ -22,6 +22,7 @@
 - Fälligkeit ist sichtbar: Datum auf der Kachel, „Überfällig“ in Rot mit Text, Filter „Überfällig“ und „Diese Woche“, Bereich „Überfällig“ auf der Übersicht; das Datumsfeld steht jetzt bei den Auftragsdetails.
 - Mehrere Karten auf einmal: auswählen, verschieben, Priorität setzen, Label hinzufügen oder entfernen, archivieren mit Rückgängig. Eine Sammelaktion startet nie einen Lauf.
 - Karten und Projekte aus dem Archiv holen startet keinen Lauf mehr, dessen einmaliger Termin inzwischen verstrichen ist.
+- Karten lassen sich an Personen des Projekts geben, mit Initialen auf der Kachel und dem Filter „Meine Karten“. Jedes Konto verbindet unter „Konto“ eigene Geräte und wählt „nur meine Karten“, „alle meine Projekte“ oder „aus“. Bereits verbundene Geräte gehen beim Update an den Besitzer (Migration 0011).
 
 ## 0.1.0-alpha.4 – 2026-12-24
 
