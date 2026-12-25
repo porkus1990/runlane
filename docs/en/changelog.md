@@ -18,6 +18,7 @@
 - Code runs that changed nothing say so on the card and on the run.
 - Fixed: status of cancelled runs, a false “access revoked” message, “Reset demo” outside the demo, the login page while signed in, contrast on the import page in the dark theme.
 - You can give a working agent hints: “Use afterwards” starts a follow-up once the run is done, “Redirect now” interrupts and continues with the hint. With real executors, the owner's click confirms that a command already begun may have taken effect; when someone else redirects, the owner releases the continuation under “Needs you” (migration 0010).
+- Setup: a repository that had just been linked was sometimes still shown as missing for a moment.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

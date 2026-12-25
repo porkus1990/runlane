@@ -199,9 +199,12 @@ function FirstProject({
       }
       return project;
     },
-    onSuccess: (project) => {
+    onSuccess: async (project) => {
       if (accountId) writeProgress(`project.${accountId}`, project.slug);
-      void client.invalidateQueries({ queryKey: projectReposQuery(project.id).queryKey });
+      const { queryKey } = projectReposQuery(project.id);
+      // A first request sent before the repository was linked would otherwise win with an empty list.
+      await client.cancelQueries({ queryKey });
+      void client.invalidateQueries({ queryKey });
       void navigate({ to: '/welcome/runner', search: { project: project.slug } });
     },
     onSettled: () => {

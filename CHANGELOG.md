@@ -18,6 +18,7 @@
 - Code-Läufe ohne Änderung sagen das auf der Karte und am Lauf.
 - Behoben: Status abgebrochener Läufe, falsche Meldung „Zugriff entzogen“, „Demo zurücksetzen“ außerhalb der Demo, Anmeldeseite trotz Anmeldung, Kontrast auf der Importseite im dunklen Design.
 - Einem arbeitenden Agenten lassen sich Hinweise geben: „Danach berücksichtigen“ startet nach dem Lauf einen Folgelauf, „Jetzt umsteuern“ unterbricht und setzt mit dem Hinweis fort. Bei echten Ausführern bestätigt der Besitzer mit dem Klick, dass ein begonnener Befehl schon gewirkt haben kann; steuert jemand anderes um, gibt der Besitzer die Fortsetzung unter „Braucht dich“ frei (Migration 0010).
+- Einrichtung: Ein gerade verknüpftes Repository wurde manchmal noch kurz als fehlend angezeigt.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

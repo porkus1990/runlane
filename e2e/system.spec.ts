@@ -77,3 +77,32 @@ test('local onboarding checks readiness and records an idempotent local example'
   await expect.poll(() => calls.length).toBe(2);
   expect(calls[0]).not.toBe(calls[1]);
 });
+
+test('onboarding shows the linked repository even if an older answer arrives late', async ({
+  page,
+}) => {
+  let linked = () => {};
+  const afterLink = new Promise<void>((resolve) => (linked = resolve));
+  let first = true;
+  await page.route('**/api/projects/*/repos', async (route) => {
+    if (route.request().method() === 'POST') {
+      const response = await route.fetch();
+      await route.fulfill({ response });
+      linked();
+      return;
+    }
+    if (!first) return route.continue();
+    first = false;
+    // Read before the repository is linked, delivered after it.
+    await afterLink;
+    await route.fulfill({ json: { repos: [] } });
+  });
+  await page.goto('/welcome/choice');
+  await page.getByRole('button', { name: 'Lokales Git-Repository' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Späte Antwort');
+  await page.getByLabel('Repository-Pfad auf dem Runner').fill('/example/late-repo');
+  await page.getByRole('button', { name: 'Projekt anlegen' }).click();
+  await expect(page).toHaveURL(/\/welcome\/runner\?project=/);
+  await page.getByRole('link', { name: 'Weiter', exact: true }).click();
+  await expect(page.getByText('Repository verknüpft')).toBeVisible();
+});
