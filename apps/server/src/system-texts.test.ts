@@ -176,6 +176,15 @@ test('parameters are redacted and follow the anonymisation of a member', async (
   expect(`${stored.body} ${JSON.stringify(stored.params)}`).not.toContain('erika@example.org');
 });
 
+test('a parameter that does not fit costs the translation, not the comment', async () => {
+  const card = await createCard();
+  const comment = addSystemComment(app.ctx, card.id, 'run.not_completed', {
+    attempt: 'not a number',
+  });
+  expect(comment).toMatchObject({ author: 'system', code: null, params: null });
+  expect(comment.body).toContain('not a number');
+});
+
 test('no new system comment is written without a code', () => {
   const root = import.meta.dirname;
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter(

@@ -23,6 +23,8 @@
 - Several cards at once: select, move, set priority, add or remove a label, archive with undo. A bulk change never starts a run.
 - Restoring cards and projects from the archive no longer starts a run whose one-off time has passed meanwhile.
 - Cards can be given to people of the project, with initials on the tile and a “My cards” filter. Every account connects its own devices under “Account” and chooses “only my cards”, “all my projects” or “off”. Devices already connected move to the owner during the update (migration 0011).
+- Runlane's messages on cards and in run logs appear in your own language. The language of notifications can be chosen (German by default). New projects get column names in the language of the person creating them (migration 0012).
+- Update all runners to 0.7.0 first, then the server ([note](upgrade.md#update-runners-before-the-server)). Older runners keep working, but show no changes of a run, get no attachments and report in German only.
 
 ## 0.1.0-alpha.4 – 2026-12-24
 

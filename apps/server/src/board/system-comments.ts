@@ -32,10 +32,12 @@ export function addSystemComment(
   { kind = 'comment', actor = 'system', rest }: SystemCommentOptions = {},
 ): CardComment {
   // Redacted before the check, which also cuts to the maximum lengths.
-  const text = parseSystemText(ctx.redactor.redactDeep({ code, ...(params && { params }) }));
-  if (!text) throw new Error(`Invalid system text: ${code}`);
-  const german = renderSystemText('de', text);
-  const headline = systemEntry(text.code).bold ? `**${german}**` : german;
+  const value = ctx.redactor.redactDeep({ code, ...(params && { params }) });
+  // Often written while a run ends: a parameter that does not fit costs the translation, not the
+  // comment or the end of the run.
+  const text = parseSystemText(value);
+  const german = renderSystemText('de', text ?? value);
+  const headline = systemEntry(code).bold ? `**${german}**` : german;
   const body = ctx.redactor.redact([headline, rest].filter(Boolean).join('\n\n'));
   const { card, project } = findCard(ctx, cardId);
   const comment = ctx.repos.cardComments.create({
@@ -43,8 +45,8 @@ export function addSystemComment(
     author: actor,
     kind,
     body: body.slice(0, MAX_BODY),
-    code: text.code,
-    params: text.params ?? null,
+    code: text?.code ?? null,
+    params: text?.params ?? null,
   });
   ctx.events.publish({
     type: 'card.commented',
