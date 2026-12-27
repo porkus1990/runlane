@@ -1,5 +1,5 @@
 /** Display logic of the sync status, conflicts and card origin (pure, tested in `view.test.ts`). */
-import type { SyncConflict, SyncRun, ProjectLink } from './api.ts';
+import type { ProjectLink, SyncConflict, SyncHint, SyncRun } from './api.ts';
 
 /** Only plain http(s) URLs become links; anything else (`javascript:`, `data:`, relative) is dropped. */
 export function safeHttpUrl(value: unknown): string | null {
@@ -80,9 +80,50 @@ export function errorKey(code: string): (typeof KNOWN_ERRORS)[number] | 'unknown
     : 'unknown';
 }
 
-/** Sum of the open conflicts of all links (the badge at the project). */
-export function openConflictTotal(links: ProjectLink[] | undefined): number {
-  return (links ?? []).reduce((sum, link) => sum + Math.max(0, link.open_conflicts), 0);
+/** Under this rule Runlane is the leading board: changes of the source are hints, not conflicts. */
+export function usesHints(link: Pick<ProjectLink, 'conflict_rule'> | undefined): boolean {
+  return link?.conflict_rule === 'runlane_leads';
+}
+
+/** Open entries of all links, split into hints and conflicts (the badges at the project). */
+export function openCounts(links: ProjectLink[] | undefined): {
+  hints: number;
+  conflicts: number;
+} {
+  const counts = { hints: 0, conflicts: 0 };
+  for (const link of links ?? []) {
+    counts[usesHints(link) ? 'hints' : 'conflicts'] += Math.max(0, link.open_conflicts);
+  }
+  return counts;
+}
+
+/** Splits the open entries by the rule of their link; an unknown link counts as a conflict. */
+export function splitByRule(
+  conflicts: SyncConflict[],
+  links: ProjectLink[],
+): { hints: SyncConflict[]; conflicts: SyncConflict[] } {
+  const leading = new Set(links.filter(usesHints).map((l) => l.id));
+  return {
+    hints: conflicts.filter((c) => leading.has(c.link_id)),
+    conflicts: conflicts.filter((c) => !leading.has(c.link_id)),
+  };
+}
+
+/** The deletion hint is decided on its own, all other fields together. */
+export function splitHints(hints: SyncHint[]): { deleted: SyncHint | null; fields: SyncHint[] } {
+  return {
+    deleted: hints.find((h) => h.field === 'deleted') ?? null,
+    fields: hints.filter((h) => h.field !== 'deleted'),
+  };
+}
+
+export function selectedHintIds(hints: SyncHint[], excluded: ReadonlySet<string>): string[] {
+  return hints.filter((h) => !excluded.has(h.id)).map((h) => h.id);
+}
+
+/** Taking over needs a selection whose source values could all be read. */
+export function canTake(hints: SyncHint[], selected: string[]): boolean {
+  return selected.length > 0 && hints.every((h) => !selected.includes(h.id) || !h.external_error);
 }
 
 export interface ConflictGroup {

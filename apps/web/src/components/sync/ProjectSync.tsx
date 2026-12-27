@@ -17,7 +17,7 @@ import { useProjectPermissions } from '../../lib/permissions.ts';
 import { linkPath, projectLinksQuery, type Preview, type ProjectLink } from '../../sync/api.ts';
 import { useSyncLive } from '../../sync/live.ts';
 import { normalizeMapping } from '../../sync/mapping.ts';
-import { errorKey, openConflictTotal } from '../../sync/view.ts';
+import { errorKey, openCounts, usesHints } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
 import { useConfirm } from '../Confirmation.tsx';
 import { Dialog } from '../Dialog.tsx';
@@ -98,11 +98,16 @@ function LinkItem({
         >
           {t('project.stateLabel', { state: t(`status.${link.status}`) })}
         </span>
-        {link.open_conflicts > 0 && (
-          <span className="rounded-full border border-warning px-2 text-xs font-medium text-warning">
-            {t('project.openConflicts', { count: link.open_conflicts })}
-          </span>
-        )}
+        {link.open_conflicts > 0 &&
+          (usesHints(link) ? (
+            <span className="rounded-full border border-border px-2 text-xs font-medium text-muted">
+              {t('project.openHints', { count: link.open_conflicts })}
+            </span>
+          ) : (
+            <span className="rounded-full border border-warning px-2 text-xs font-medium text-warning">
+              {t('project.openConflicts', { count: link.open_conflicts })}
+            </span>
+          ))}
       </div>
       <ul className="flex flex-col gap-0.5 text-sm text-muted">
         <li>{t('project.source', { source: link.source.name })}</li>
@@ -126,7 +131,7 @@ function LinkItem({
           </li>
         )}
       </ul>
-      <RunList project={project.id} link={link.id} />
+      <RunList project={project.id} link={link.id} hints={usesHints(link)} />
 
       {canManage && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -146,6 +151,7 @@ function LinkItem({
           </Select>
           <Select
             label={`${t('project.conflictRule')}: ${link.board.name}`}
+            aria-describedby={`${mappingId}-rule`}
             value={rule}
             onChange={(e) => {
               setRule(e.target.value as SyncConflictRule);
@@ -158,6 +164,9 @@ function LinkItem({
               </option>
             ))}
           </Select>
+          <p id={`${mappingId}-rule`} className="text-sm text-muted sm:col-span-2">
+            {t(`conflictRuleHint.${rule}`)}
+          </p>
           <div>
             <Button
               variant="secondary"
@@ -242,7 +251,7 @@ function LinkItem({
           {errorText(t, error)}
         </p>
       )}
-      {preview && <PreviewTable preview={preview} />}
+      {preview && <PreviewTable preview={preview} hints={usesHints(link)} />}
       <div id={mappingId} hidden={!showMapping}>
         {showMapping && (
           <MappingEditor
@@ -296,7 +305,7 @@ function SyncDialog({ project, onClose }: { project: Project; onClose: () => voi
         </ul>
       )}
       {canManage && links.data && links.data.length > 0 && (
-        <ConflictList project={project} cards={board.data?.cards ?? []} />
+        <ConflictList project={project} cards={board.data?.cards ?? []} links={links.data} />
       )}
     </Dialog>
   );
@@ -315,14 +324,19 @@ export function ProjectSync({ project }: { project: Project }) {
   useSyncLive(project.id);
   if (!rights.ready) return null;
   if (!canManage && !(links.data && links.data.length > 0)) return null;
-  const openConflicts = openConflictTotal(links.data);
+  const counts = openCounts(links.data);
   return (
     <>
       <Button variant="ghost" className="shrink-0" onClick={() => setOpen(true)}>
         {t('project.button')}
-        {openConflicts > 0 && (
+        {counts.hints > 0 && (
+          <span className="ml-2 rounded-full border border-border px-2 text-xs text-muted">
+            {t('project.openHints', { count: counts.hints })}
+          </span>
+        )}
+        {counts.conflicts > 0 && (
           <span className="ml-2 rounded-full border border-warning px-2 text-xs text-warning">
-            {t('project.openConflicts', { count: openConflicts })}
+            {t('project.openConflicts', { count: counts.conflicts })}
           </span>
         )}
       </Button>

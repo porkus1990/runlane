@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { Project } from '@runlane/shared';
 import type { ApiCard } from '../../board/types.ts';
@@ -9,28 +8,15 @@ import {
   conflictValuesPath,
   projectConflictsQuery,
   type ConflictValues,
+  type ProjectLink,
   type SyncConflict,
 } from '../../sync/api.ts';
-import { groupConflicts } from '../../sync/view.ts';
+import { groupConflicts, splitByRule, usesHints } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
 import { useConfirm } from '../Confirmation.tsx';
-
-/** Value text is shown as plain text only (never as markup), long lines wrap. */
-function ValueBox({ label, value, note }: { label: string; value: string | null; note?: string }) {
-  const { t } = useTranslation('sync');
-  return (
-    <div className="min-w-0 flex-1">
-      <h6 className="text-xs font-semibold text-muted">{label}</h6>
-      {value === null ? (
-        <p className="text-sm text-warning">{note}</p>
-      ) : (
-        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-control bg-surface-2 p-2 text-sm">
-          {value === '' ? t('conflicts.empty') : value}
-        </pre>
-      )}
-    </div>
-  );
-}
+import { fieldLabel } from './fieldLabel.ts';
+import { HintList } from './HintList.tsx';
+import { ValueBox } from './ValueBox.tsx';
 
 function ConflictItem({
   project,
@@ -125,28 +111,29 @@ function ConflictItem({
   );
 }
 
-/** Field names of the engine: `title`, `text`, `status`, ... or `custom:<key>`. */
-function fieldLabel(t: TFunction<'sync'>, field: string): string {
-  if (field.startsWith('custom:')) return t('conflicts.fields.custom', { key: field.slice(7) });
-  return t(`conflicts.fields.${field}`, { defaultValue: field });
-}
-
 /**
  * Open conflicts of a project grouped by card: each shows "ours" next to "external" (read afresh, plain text)
- * and can be settled for one side after a confirmation.
+ * and can be settled for one side after a confirmation. Entries of links where Runlane leads are hints and are
+ * listed on their own.
  */
 export function ConflictList({
   project,
   cards,
+  links,
 }: {
   project: Project;
   cards: Pick<ApiCard, 'id' | 'ref' | 'title'>[];
+  links: ProjectLink[];
 }) {
   const { t } = useTranslation('sync');
   const conflicts = useQuery(projectConflictsQuery(project.id));
-  const groups = groupConflicts(conflicts.data ?? []);
+  const split = splitByRule(conflicts.data ?? [], links);
+  const groups = groupConflicts(split.conflicts);
   const [notice, setNotice] = useState<string | null>(null);
-  return (
+  const leading = links.some(usesHints);
+  // The conflict list stays away while every link is led by Runlane and nothing else is open.
+  const classic = !links.every(usesHints) || split.conflicts.length > 0 || notice !== null;
+  const list = classic ? (
     <section aria-label={t('conflicts.title')} className="flex flex-col gap-2">
       <h4 className="font-semibold">{t('conflicts.title')}</h4>
       {conflicts.error && (
@@ -187,5 +174,18 @@ export function ConflictList({
         })}
       </ul>
     </section>
+  ) : null;
+  return (
+    <>
+      {leading && conflicts.data && (
+        <HintList project={project} cards={cards} hints={split.hints} />
+      )}
+      {!classic && conflicts.error && (
+        <p role="alert" className="text-danger">
+          {errorText(t, conflicts.error)}
+        </p>
+      )}
+      {list}
+    </>
   );
 }

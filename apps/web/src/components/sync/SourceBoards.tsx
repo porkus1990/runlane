@@ -38,7 +38,7 @@ const rowFor = (board: SourceBoard): Row => ({
   project: '',
   profile: '',
   direction: 'import',
-  conflict: 'manual',
+  conflict: 'runlane_leads',
 });
 
 /** Discovered boards of one source: multi-select, per board target, profile, direction and conflict rule. */
@@ -265,6 +265,7 @@ export function SourceBoards({
                     </Select>
                     <Select
                       label={`${t('boards.conflictRule')}: ${board.name}`}
+                      aria-describedby={`sync-rule-${board.id}`}
                       value={row.conflict}
                       onChange={(e) =>
                         patch(board, { conflict: e.target.value as SyncConflictRule })
@@ -276,6 +277,9 @@ export function SourceBoards({
                         </option>
                       ))}
                     </Select>
+                    <p id={`sync-rule-${board.id}`} className="text-sm text-muted sm:col-span-2">
+                      {t(`conflictRuleHint.${row.conflict}`)}
+                    </p>
                   </div>
                 )}
               </li>

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { Preview } from '../../sync/api.ts';
 
 /** Result of a dry run: what a sync would change. Nothing has been written. */
-export function PreviewTable({ preview }: { preview: Preview }) {
+export function PreviewTable({ preview, hints }: { preview: Preview; hints: boolean }) {
   const { t } = useTranslation('sync');
   return (
     <div className="flex flex-col gap-2" role="region" aria-label={t('preview.title')}>
@@ -33,7 +33,13 @@ export function PreviewTable({ preview }: { preview: Preview }) {
               <tbody>
                 {preview.changes.map((change, index) => (
                   <tr key={`${change.external_id}-${index}`} className="border-t border-border">
-                    <td className="p-2">{t(`preview.kinds.${change.kind}`)}</td>
+                    <td className="p-2">
+                      {t(
+                        hints && change.kind === 'conflict'
+                          ? 'preview.kinds.hint'
+                          : `preview.kinds.${change.kind}`,
+                      )}
+                    </td>
                     <td className="min-w-0 break-words p-2">
                       {change.title || t('preview.noTitle')}
                     </td>

@@ -58,7 +58,14 @@ test('conflict between local and external change: shown live, compared, resolved
   }>(
     await page.request.post(`/api/sync/sources/${source.id}/boards/link`, {
       data: {
-        boards: [{ board_id: boardId, create: { name: 'Konfliktprojekt' }, profile: 'standard' }],
+        boards: [
+          {
+            board_id: boardId,
+            create: { name: 'Konfliktprojekt' },
+            profile: 'standard',
+            conflict_rule: 'manual',
+          },
+        ],
       },
     }),
   );
@@ -136,6 +143,110 @@ test('conflict between local and external change: shown live, compared, resolved
   await clean(page, 'card with origin');
 
   // Cleanup: the source (cards stay).
+  expect((await page.request.delete(`/api/sync/sources/${source.id}`)).status()).toBe(204);
+  expect((await page.request.delete(`/api/connections/${connection.connection.id}`)).ok()).toBe(
+    true,
+  );
+});
+
+test('hints where Runlane leads: shown live, partly taken over, the rest left', async ({
+  page,
+}) => {
+  const connection = await json<{ connection: { id: string } }>(
+    await page.request.post('/api/connections', {
+      data: {
+        type: 'github',
+        name: 'Hinweis-Zugang',
+        config: {},
+        secret: 'fake-sync-token-1234509876',
+      },
+    }),
+  );
+  const { source } = await json<{ source: { id: string } }>(
+    await page.request.post('/api/sync/sources', {
+      data: {
+        connector: 'fake',
+        name: 'Hinweis-System',
+        config: { pageSize: 50 },
+        connection_id: connection.connection.id,
+      },
+    }),
+  );
+  await json(await page.request.post(`/api/sync/sources/${source.id}/discover`));
+  let boardId = '';
+  await expect
+    .poll(async () => {
+      const { boards } = await json<{ boards: { id: string; name: string }[] }>(
+        await page.request.get(`/api/sync/sources/${source.id}/boards`),
+      );
+      boardId = boards.find((b) => b.name === 'Fake Alpha')?.id ?? '';
+      return boardId;
+    })
+    .not.toBe('');
+  // No rule given: Runlane leads by default.
+  const linked = await json<{
+    links: { link: { id: string }; project: { id: string; slug: string } }[];
+  }>(
+    await page.request.post(`/api/sync/sources/${source.id}/boards/link`, {
+      data: {
+        boards: [{ board_id: boardId, create: { name: 'Hinweisprojekt' }, profile: 'standard' }],
+      },
+    }),
+  );
+  const { link, project } = linked.links[0]!;
+  const run = async () =>
+    json(await page.request.post(`/api/projects/${project.id}/sync-links/${link.id}/run`));
+  const change = async (title: string, next: string) =>
+    json(
+      await page.request.post('/api/test/sync-fake/change', {
+        data: { board: 'Fake Alpha', title, fields: { title: next } },
+      }),
+    );
+  await run();
+  await page.goto(`/projects/${project.slug}`);
+  await page.getByRole('button', { name: /Alpha eins/ }).click();
+  const panel = page.getByRole('dialog').last();
+  await expect(panel).toContainText('aus Hinweis-System');
+
+  // The hint appears on the open card without reloading; the card itself stays as it is.
+  await change('Alpha eins', 'Alpha eins <b>neu</b>');
+  await run();
+  const hints = panel.getByRole('region', { name: 'Neues aus Hinweis-System' });
+  await expect(hints).toBeVisible({ timeout: 30_000 });
+  await expect(panel).toContainText('Neues aus der Quelle');
+  await expect(hints.getByText('Alpha eins <b>neu</b>', { exact: true })).toBeVisible();
+  expect(await hints.locator('b').count()).toBe(0);
+  const title = hints.getByRole('checkbox', { name: 'Titel' });
+  await expect(title).toBeChecked();
+  await title.uncheck();
+  await expect(hints.getByRole('button', { name: 'Übernehmen' })).toBeDisabled();
+  await title.check();
+  await clean(page, 'card with hints');
+
+  // Taking over acts at once, without a confirmation.
+  await hints.getByRole('button', { name: 'Übernehmen' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Übernommen: Titel.' })).toBeFocused();
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: /Alpha eins <b>neu<\/b>/ })).toBeVisible();
+
+  // Leaving keeps the card value.
+  await change('Alpha zwei', 'Alpha zwei anders');
+  await run();
+  const tile = page.getByRole('button', { name: /Alpha zwei/ });
+  await expect(tile).toContainText('Neues aus der Quelle', { timeout: 30_000 });
+  await tile.click();
+  await hints.getByRole('button', { name: 'Lassen' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Gelassen: Titel.' })).toBeVisible();
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(tile).toBeVisible();
+  await expect(tile).not.toContainText('Neues aus der Quelle');
+
+  // The fake system is shared with the other specs: put the titles back.
+  await change('Alpha eins <b>neu</b>', 'Alpha eins');
+  await change('Alpha zwei anders', 'Alpha zwei');
+
   expect((await page.request.delete(`/api/sync/sources/${source.id}`)).status()).toBe(204);
   expect((await page.request.delete(`/api/connections/${connection.connection.id}`)).ok()).toBe(
     true,

@@ -37,6 +37,7 @@ import { StartCost, costBlocksStart } from '../run/CostPreview.tsx';
 import { Recovery } from '../Recovery.tsx';
 import { resolvePermissions } from '../../lib/permissions.ts';
 import { CardOriginNote } from '../sync/CardOrigin.tsx';
+import { CardSyncHints } from '../sync/SyncHints.tsx';
 import '../../styles/ticket.css';
 
 export function TaskEditor({
@@ -118,6 +119,7 @@ export function TaskEditor({
           <RunWarnings events={detail.events} />
           <NoChanges run={latest} />
           <CardOriginNote card={card} canManage={rights.manage} />
+          <CardSyncHints card={card} canManage={rights.manage || rights.admin} />
           {error && (
             <p role="alert" className="text-danger">
               {errorText(t, error)}

@@ -38,14 +38,22 @@
     "error": "Fehler"
   },
   "direction": {
-    "import": "Nur importieren",
-    "two_way": "In beide Richtungen"
+    "import": "Nur hereinholen",
+    "two_way": "Hereinholen und Erledigtes zurückmelden"
   },
   "conflictRule": {
+    "runlane_leads": "Runlane führt (empfohlen)",
     "manual": "Manuell auflösen",
     "external_wins": "Externes System gewinnt",
     "local_wins": "Runlane gewinnt",
     "latest_wins": "Neuere Änderung gewinnt"
+  },
+  "conflictRuleHint": {
+    "runlane_leads": "Deine Karten ändern sich nie von selbst; was die Quelle ändert, erscheint als Hinweis an der Karte.",
+    "manual": "Ändern beide Seiten dasselbe Feld, entscheidest du in der Konfliktliste; sonst folgt die Karte der Quelle.",
+    "external_wins": "Ändern beide Seiten dasselbe Feld, überschreibt die Quelle deine Karte.",
+    "local_wins": "Ändern beide Seiten dasselbe Feld, bleibt deine Karte; alle anderen Änderungen der Quelle werden übernommen.",
+    "latest_wins": "Ändern beide Seiten dasselbe Feld, gilt die neuere Änderung."
   },
   "newBoards": {
     "propose": "Vorschlagen",
@@ -151,7 +159,7 @@
   "project": {
     "button": "Synchronisierung",
     "title": "Synchronisierung",
-    "intro": "Boards anderer Systeme, die in dieses Projekt gespiegelt werden. Neue Verknüpfungen entstehen in den Einstellungen unter „Quellen für den Abgleich“.",
+    "intro": "Runlane ist das führende Board, die Quellen liefern zu. Neue Verknüpfungen entstehen in den Einstellungen unter „Quellen für den Abgleich“.",
     "readOnly": "Du kannst den Status sehen. Ändern dürfen nur Projektleitung und Besitzer.",
     "empty": "Dieses Projekt ist mit keinem Board verknüpft.",
     "listLabel": "Verknüpfte Boards",
@@ -181,7 +189,9 @@
     "confirmDeleteLabel": "Verknüpfung löschen",
     "saved": "Gespeichert.",
     "stateLabel": "Zustand: {{state}}",
-    "errorText": "Letzter Fehler: {{text}}"
+    "errorText": "Letzter Fehler: {{text}}",
+    "openHints_one": "1 Hinweis",
+    "openHints_other": "{{count}} Hinweise"
   },
   "preview": {
     "title": "Geplante Änderungen",
@@ -198,7 +208,8 @@
       "update": "Ändern",
       "archive": "Archivieren",
       "conflict": "Konflikt",
-      "push": "Zurückschreiben"
+      "push": "Zurückschreiben",
+      "hint": "Hinweis"
     },
     "noWrite": "Der Probelauf schreibt nichts."
   },
@@ -239,7 +250,7 @@
       "custom": "Eigene"
     },
     "writable": "Schreibbare Felder",
-    "writableHint": "Nur diese externen Felder darf Runlane zurückschreiben (bei Richtung in beide Richtungen). Ein Feld pro Zeile. Leer heißt: nichts wird zurückgeschrieben.",
+    "writableHint": "Nur diese externen Felder darf Runlane zurückschreiben (bei „Hereinholen und Erledigtes zurückmelden“). Ein Feld pro Zeile. Leer heißt: nichts wird zurückgeschrieben.",
     "protected": "Geschützte Felder",
     "protectedHint": "Diese externen Felder schreibt Runlane nie, auch wenn sie bei den schreibbaren stehen. Ein Feld pro Zeile.",
     "shadowed": "Geschützt hat Vorrang: {{names}} steht bei beiden Listen und wird nicht geschrieben.",
@@ -291,7 +302,8 @@
       "truncated": "Der Lauf wurde gekürzt, es gibt mehr Elemente als gelesen wurden.",
       "awaiting_switch": "Wartet auf die Umstellung des Issue-Abgleichs (RUNLANE_ISSUE_SYNC_ENGINE). Bis dahin gleicht der bisherige Dienst das Repository ab.",
       "unknown": "Unbekannter Fehler."
-    }
+    },
+    "countsHints": "angelegt {{created}}, geändert {{updated}}, archiviert {{archived}}, Hinweise {{conflicts}}, zurückgeschrieben {{pushed}}"
   },
   "conflicts": {
     "title": "Offene Konflikte",
@@ -313,7 +325,8 @@
       "priority": "Priorität",
       "labels": "Labels",
       "type": "Art",
-      "custom": "Eigenes Feld „{{key}}“"
+      "custom": "Eigenes Feld „{{key}}“",
+      "deleted": "Gelöscht"
     },
     "choose": {
       "local": "Unsere Version übernehmen",
@@ -334,7 +347,8 @@
     "originShort": "aus {{source}}",
     "openOriginal": "Original öffnen",
     "newTab": "(öffnet in neuem Tab)",
-    "conflict": "Konflikt"
+    "conflict": "Konflikt",
+    "hint": "Neues aus der Quelle"
   },
   "stale": {
     "title": "Abgleich steht still",
@@ -350,6 +364,33 @@
       "transient": "Grund: Das externe System ist nicht erreichbar.",
       "permanent": "Grund: Der Abgleich ist dauerhaft fehlgeschlagen.",
       "other": "Grund: Der letzte Lauf ist fehlgeschlagen."
+    }
+  },
+  "hints": {
+    "title": "Neues aus {{source}}",
+    "theSource": "der Quelle",
+    "intro": "Deine Karte bleibt, wie sie ist, bis du übernimmst.",
+    "loading": "Hinweise werden gelesen…",
+    "loadFailed": "Die Hinweise konnten nicht gelesen werden.",
+    "retry": "Erneut versuchen",
+    "saving": "Wird gespeichert…",
+    "local": "In Runlane",
+    "external": "In {{source}}",
+    "take": "Übernehmen",
+    "leave": "Lassen",
+    "deleted": "In {{source}} gelöscht. Die Karte bleibt in Runlane.",
+    "deletedShort": "In der Quelle gelöscht",
+    "archive": "Karte archivieren",
+    "keep": "Behalten",
+    "list": "Hinweise",
+    "none": "Keine offenen Hinweise.",
+    "show": "Ansehen",
+    "hide": "Ausblenden",
+    "done": {
+      "taken": "Übernommen: {{fields}}.",
+      "left": "Gelassen: {{fields}}.",
+      "archived": "Die Karte ist archiviert.",
+      "kept": "Die Karte bleibt."
     }
   }
 }

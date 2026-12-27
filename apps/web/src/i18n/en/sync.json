@@ -38,14 +38,22 @@
     "error": "Error"
   },
   "direction": {
-    "import": "Import only",
-    "two_way": "Both directions"
+    "import": "Bring in only",
+    "two_way": "Bring in and report finished work back"
   },
   "conflictRule": {
+    "runlane_leads": "Runlane leads (recommended)",
     "manual": "Resolve manually",
     "external_wins": "External system wins",
     "local_wins": "Runlane wins",
     "latest_wins": "Newer change wins"
+  },
+  "conflictRuleHint": {
+    "runlane_leads": "Your cards never change by themselves; what the source changes appears as a hint on the card.",
+    "manual": "If both sides change the same field, you decide in the conflict list; otherwise the card follows the source.",
+    "external_wins": "If both sides change the same field, the source overwrites your card.",
+    "local_wins": "If both sides change the same field, your card stays; all other changes of the source are applied.",
+    "latest_wins": "If both sides change the same field, the newer change applies."
   },
   "newBoards": {
     "propose": "Propose",
@@ -151,7 +159,7 @@
   "project": {
     "button": "Sync",
     "title": "Sync",
-    "intro": "Boards of other systems that are mirrored into this project. New links are created in the settings under \"Sync sources\".",
+    "intro": "Runlane is the leading board, the sources feed it. New links are created in the settings under \"Sync sources\".",
     "readOnly": "You can see the status. Only project leads and the owner can change it.",
     "empty": "This project is not linked to any board.",
     "listLabel": "Linked boards",
@@ -181,7 +189,9 @@
     "confirmDeleteLabel": "Delete link",
     "saved": "Saved.",
     "stateLabel": "State: {{state}}",
-    "errorText": "Last error: {{text}}"
+    "errorText": "Last error: {{text}}",
+    "openHints_one": "1 hint",
+    "openHints_other": "{{count}} hints"
   },
   "preview": {
     "title": "Planned changes",
@@ -198,7 +208,8 @@
       "update": "Update",
       "archive": "Archive",
       "conflict": "Conflict",
-      "push": "Write back"
+      "push": "Write back",
+      "hint": "Hint"
     },
     "noWrite": "The dry run writes nothing."
   },
@@ -241,7 +252,7 @@
     "roleOption": "Role: {{role}}",
     "columnOption": "Column: {{name}}",
     "writable": "Writable fields",
-    "writableHint": "Only these external fields may be written back by Runlane (with direction both ways). One field per line. Empty means nothing is written back.",
+    "writableHint": "Only these external fields may be written back by Runlane (with \"Bring in and report finished work back\"). One field per line. Empty means nothing is written back.",
     "protected": "Protected fields",
     "protectedHint": "Runlane never writes these external fields, even when they are listed as writable. One field per line.",
     "shadowed": "Protected wins: {{names}} is in both lists and is not written.",
@@ -291,7 +302,8 @@
       "truncated": "The run was cut short, there are more items than were read.",
       "awaiting_switch": "Waiting for the issue sync switch-over (RUNLANE_ISSUE_SYNC_ENGINE). Until then the previous service syncs the repository.",
       "unknown": "Unknown error."
-    }
+    },
+    "countsHints": "created {{created}}, changed {{updated}}, archived {{archived}}, hints {{conflicts}}, written back {{pushed}}"
   },
   "conflicts": {
     "title": "Open conflicts",
@@ -313,7 +325,8 @@
       "priority": "Priority",
       "labels": "Labels",
       "type": "Kind",
-      "custom": "Custom field \"{{key}}\""
+      "custom": "Custom field \"{{key}}\"",
+      "deleted": "Deleted"
     },
     "choose": {
       "local": "Keep our version",
@@ -334,7 +347,8 @@
     "originShort": "from {{source}}",
     "openOriginal": "Open original",
     "newTab": "(opens in a new tab)",
-    "conflict": "Conflict"
+    "conflict": "Conflict",
+    "hint": "New from the source"
   },
   "stale": {
     "title": "Sync has stopped",
@@ -350,6 +364,33 @@
       "transient": "Reason: the external system cannot be reached.",
       "permanent": "Reason: the sync failed permanently.",
       "other": "Reason: the last run failed."
+    }
+  },
+  "hints": {
+    "title": "New from {{source}}",
+    "theSource": "the source",
+    "intro": "Your card stays as it is until you take something over.",
+    "loading": "Reading the hints…",
+    "loadFailed": "The hints could not be read.",
+    "retry": "Try again",
+    "saving": "Saving…",
+    "local": "In Runlane",
+    "external": "In {{source}}",
+    "take": "Take over",
+    "leave": "Leave",
+    "deleted": "Deleted in {{source}}. The card stays in Runlane.",
+    "deletedShort": "Deleted in the source",
+    "archive": "Archive card",
+    "keep": "Keep",
+    "list": "Hints",
+    "none": "No open hints.",
+    "show": "Show",
+    "hide": "Hide",
+    "done": {
+      "taken": "Taken over: {{fields}}.",
+      "left": "Left as it is: {{fields}}.",
+      "archived": "The card is archived.",
+      "kept": "The card stays."
     }
   }
 }

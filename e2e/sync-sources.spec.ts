@@ -84,8 +84,8 @@ test('source, discovery, three boards into two new and one existing project, dry
   const dialog = page.getByRole('dialog', { name: 'Synchronisierung' });
   const link = dialog.getByRole('listitem', { name: 'Fake Alpha' });
   await expect(link).toContainText('Quelle: Fake-System');
-  await expect(link).toContainText('Nur importieren');
-  await expect(link).toContainText('Manuell auflösen');
+  await expect(link).toContainText('Nur hereinholen');
+  await expect(link).toContainText('Runlane führt (empfohlen)');
   await expect(link.getByRole('button', { name: 'Jetzt abgleichen' })).toBeDisabled();
 
   // Mapping editor: shows the profile, protects the owner-only switch.

@@ -5,7 +5,7 @@ import { errorText } from '../../lib/api.ts';
 import { linkRunsQuery, type SyncRun } from '../../sync/api.ts';
 import { errorKey, runCounts, runSeconds } from '../../sync/view.ts';
 
-function RunRow({ run }: { run: SyncRun }) {
+function RunRow({ run, hints }: { run: SyncRun; hints: boolean }) {
   const { t } = useTranslation('sync');
   const counts = runCounts(run);
   const seconds = runSeconds(run);
@@ -21,7 +21,7 @@ function RunRow({ run }: { run: SyncRun }) {
       </span>
       {run.kind !== 'discover' && (
         <span className="text-muted">
-          {t('runs.counts', {
+          {t(hints ? 'runs.countsHints' : 'runs.counts', {
             created: counts.created,
             updated: counts.updated,
             archived: counts.archived,
@@ -38,7 +38,15 @@ function RunRow({ run }: { run: SyncRun }) {
 }
 
 /** The last runs of a link as a small list (updates through the live events, see `useSyncLive`). */
-export function RunList({ project, link }: { project: string; link: string }) {
+export function RunList({
+  project,
+  link,
+  hints,
+}: {
+  project: string;
+  link: string;
+  hints: boolean;
+}) {
   const { t } = useTranslation('sync');
   const runs = useQuery(linkRunsQuery(project, link));
   return (
@@ -53,7 +61,7 @@ export function RunList({ project, link }: { project: string; link: string }) {
       {runs.data && runs.data.length > 0 && (
         <ul aria-label={t('runs.title')}>
           {runs.data.map((run) => (
-            <RunRow key={run.id} run={run} />
+            <RunRow key={run.id} run={run} hints={hints} />
           ))}
         </ul>
       )}

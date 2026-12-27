@@ -1,14 +1,19 @@
 import { describe, expect, test } from 'vitest';
-import type { ProjectLink, SyncConflict } from './api.ts';
+import type { ProjectLink, SyncConflict, SyncHint } from './api.ts';
 import {
   cardOrigin,
   conflictCardIds,
   errorKey,
   groupConflicts,
-  openConflictTotal,
+  openCounts,
   runCounts,
   runSeconds,
   safeHttpUrl,
+  canTake,
+  selectedHintIds,
+  splitByRule,
+  splitHints,
+  usesHints,
 } from './view.ts';
 
 const link = (id: string, open: number): ProjectLink =>
@@ -83,8 +88,8 @@ describe('runs and conflicts', () => {
     expect(errorKey('<script>')).toBe('unknown');
   });
   test('badge total, grouping by card, open only', () => {
-    expect(openConflictTotal([link('a', 2), link('b', 1)])).toBe(3);
-    expect(openConflictTotal(undefined)).toBe(0);
+    expect(openCounts([link('a', 2), link('b', 1)])).toEqual({ hints: 0, conflicts: 3 });
+    expect(openCounts(undefined)).toEqual({ hints: 0, conflicts: 0 });
     const list = [
       conflict('1', 'c1'),
       conflict('2', 'c2'),
@@ -97,5 +102,44 @@ describe('runs and conflicts', () => {
       ['c2', ['2']],
     ]);
     expect([...conflictCardIds(list)].sort()).toEqual(['c1', 'c2']);
+  });
+});
+
+const leading = (id: string, open: number): ProjectLink => ({
+  ...link(id, open),
+  conflict_rule: 'runlane_leads',
+});
+
+const hint = (
+  id: string,
+  field: string,
+  external_error: SyncHint['external_error'] = null,
+): SyncHint => ({ id, field, local: 'a', external: external_error ? null : 'b', external_error });
+
+describe('hints', () => {
+  test('only links where Runlane leads count as hints', () => {
+    const links = [leading('a', 2), { ...link('b', 1), conflict_rule: 'manual' as const }];
+    expect(usesHints(links[0])).toBe(true);
+    expect(usesHints(links[1])).toBe(false);
+    expect(usesHints(undefined)).toBe(false);
+    expect(openCounts(links)).toEqual({ hints: 2, conflicts: 1 });
+    const entry = (id: string, link_id: string) => ({ ...conflict(id, 'c'), link_id });
+    const split = splitByRule([entry('1', 'a'), entry('2', 'b'), entry('3', 'gone')], links);
+    expect(split.hints.map((c) => c.id)).toEqual(['1']);
+    expect(split.conflicts.map((c) => c.id)).toEqual(['2', '3']);
+  });
+  test('deletion is separate, everything else starts selected', () => {
+    const list = [hint('1', 'title'), hint('2', 'deleted'), hint('3', 'text')];
+    const { deleted, fields } = splitHints(list);
+    expect(deleted?.id).toBe('2');
+    expect(selectedHintIds(fields, new Set())).toEqual(['1', '3']);
+    expect(selectedHintIds(fields, new Set(['1']))).toEqual(['3']);
+    expect(splitHints([]).deleted).toBeNull();
+  });
+  test('taking over needs a readable selection', () => {
+    const list = [hint('1', 'title'), hint('2', 'text', 'unreadable')];
+    expect(canTake(list, ['1'])).toBe(true);
+    expect(canTake(list, ['1', '2'])).toBe(false);
+    expect(canTake(list, [])).toBe(false);
   });
 });

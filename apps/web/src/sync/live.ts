@@ -10,6 +10,7 @@ export function useSyncLive(projectId: string): void {
     void client.invalidateQueries({ queryKey: ['sync', 'links'] });
     void client.invalidateQueries({ queryKey: ['sync', 'runs'] });
     void client.invalidateQueries({ queryKey: ['sync', 'conflicts'] });
+    void client.invalidateQueries({ queryKey: ['sync', 'hints'] });
     void client.invalidateQueries({ queryKey: ['board'] });
     void client.invalidateQueries({ queryKey: ['card'] });
   });

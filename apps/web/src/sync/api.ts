@@ -147,6 +147,36 @@ export interface ConflictValues {
   external_error: 'unreadable' | 'missing' | null;
 }
 
+export interface SyncHint {
+  id: string;
+  /** `title`, `text`, `status`, `priority`, `labels`, `type`, `deleted` or `custom:<key>`. */
+  field: string;
+  local: string | null;
+  external: string | null;
+  external_error: 'unreadable' | 'missing' | null;
+}
+
+export interface CardHints {
+  hints: SyncHint[];
+  source: { id: string; name: string } | null;
+}
+
+export type HintChoice = 'external' | 'local';
+
+const hintsPath = (project: string, card: string) =>
+  `/projects/${encodeURIComponent(project)}/sync-hints/${encodeURIComponent(card)}`;
+
+export const hintResolvePath = (project: string, card: string) =>
+  `${hintsPath(project, card)}/resolve`;
+
+export const cardHintsQuery = (project: string, card: string) =>
+  queryOptions({
+    queryKey: ['sync', 'hints', project, card],
+    queryFn: () => api<CardHints>(hintsPath(project, card)),
+    staleTime: 0,
+    retry: false,
+  });
+
 export const RUNS_SHOWN = 5;
 
 export const linkRunsQuery = (project: string, link: string) =>
