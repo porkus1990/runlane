@@ -206,6 +206,8 @@ export interface PassCursor {
   prev: string | null;
   /** Pages read in this run so far. */
   n: number;
+  /** This pass also asks for closed issues (to report those of known cards). */
+  all: boolean;
 }
 
 export function encodePassCursor(cursor: PassCursor): string {
@@ -235,6 +237,7 @@ export function decodePassCursor(text: string): PassCursor {
       mx: typeof raw.mx === 'string' ? raw.mx : null,
       prev: typeof raw.prev === 'string' ? raw.prev : null,
       n: Number.isInteger(raw.n) ? raw.n! : 0,
+      all: raw.all === true,
     };
   } catch {
     throw new SyncError('permanent', 'The cursor is invalid.');
@@ -524,7 +527,6 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
 
   /** Closed issues only count if they were delivered while open (a closed issue alone never creates a card). */
   function visible(issues: IssueInfo[], state: RepoState): IssueInfo[] {
-    if (config.scope === 'open') return issues.filter((i) => i.state === 'open');
     const known = new Set(state.known);
     const out: IssueInfo[] = [];
     for (const issue of issues) {
@@ -570,15 +572,18 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
         mx: null,
         prev: state.since,
         n: 0,
+        // With nothing known yet a full pass has no closed issue to report.
+        all: config.scope === 'all' || !full || state.known.length > 0,
       };
     }
 
+    const wanted = config.scope === 'all' || cursor.all ? 'all' : 'open';
     if (!provider.syncIssues) {
       // Hosts without incremental reads: the whole list, served in pages from one reading.
       const listKey = `${key}|${cursor.started}`;
       let list = memo.get(listKey);
       if (!list || cursor.o === 0) {
-        list = await guarded(ctx, provider.listIssues(repo, { state: config.scope }));
+        list = await guarded(ctx, provider.listIssues(repo, { state: wanted }));
         memo.clear();
         memo.set(listKey, list);
       }
@@ -601,7 +606,7 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
     const page = await guarded(
       ctx,
       provider.syncIssues(repo, {
-        state: config.scope,
+        state: wanted,
         ...(cursor.since ? { since: cursor.since } : {}),
         ...(cursor.p > 1 ? { page: cursor.p } : {}),
         ...(etag ? { etag } : {}),
@@ -764,7 +769,8 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
       const page = await guarded(
         ctx,
         provider.syncIssues(repo, {
-          state: config.scope,
+          // Closing an issue must be noticed for an import too.
+          state: 'all',
           since,
           maxPages: PAGES_PER_CALL,
           ...(previous?.etag ? { etag: previous.etag } : {}),

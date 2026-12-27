@@ -49,6 +49,8 @@ The migration changes data only. Links with the former default rule `manual` and
 - New: the sync log is pruned after 30 days by default (`RUNLANE_RETENTION_SYNC_RUNS_DAYS`, `0` = never). New variables: [Sync with other systems](operations.md#sync-with-other-systems).
 - After the update nothing is connected and nothing runs: the owner creates sources ([Sync](sync/README.md)).
 
+Existing links keep their direction. If on a link with direction `import` a status or field differs from the source although the connector could write and the mapping names the field writable, the card shows that this value is not sent (it is not part of the counters and tiles). A button in the card dialog turns on write-back for each such link.
+
 ### Issue mirroring on the sync engine
 
 The engine (connector `git-issues`) is now the default; `RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service (deprecated). At the first start a one-time, idempotent take-over moves the old state (linked cards, ETags, continuation, pause) into sources, links and elements without creating cards twice, without writing anything back and without a further database migration; audit `sync.migrated_issue_sync`. This includes repositories reached through a GitHub App.

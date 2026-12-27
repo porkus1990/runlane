@@ -41,6 +41,8 @@ Die Migration ändert nur Daten. Links mit der bisherigen Standardregel `manual`
 - Neu: das Abgleichprotokoll wird standardmäßig nach 30 Tagen bereinigt (`RUNLANE_RETENTION_SYNC_RUNS_DAYS`, `0` = nie). Neue Variablen: [Abgleich mit anderen Systemen](betrieb.md#abgleich-mit-anderen-systemen).
 - Nach dem Update ist nichts verbunden und nichts läuft: Quellen legt der Besitzer an ([Sync](sync/README.md)).
 
+Bestehende Verknüpfungen behalten ihre Richtung. Weicht bei einer Verknüpfung mit Richtung `import` ein Status oder Feld von der Quelle ab, obwohl der Konnektor schreiben könnte und die Zuordnung das Feld als schreibbar nennt, zeigt die Karte, dass dieser Wert nicht gesendet wird (nicht in den Zählern und Kacheln). Im Dialog der Karte schaltet „Rückmeldung einschalten“ die Rückrichtung je Verknüpfung ein.
+
 ### Issue-Abgleich auf dem Sync-Motor
 
 Der Motor (Konnektor `git-issues`) ist jetzt der Standard; `RUNLANE_ISSUE_SYNC_ENGINE=0` behält den alten Dienst (veraltet). Beim ersten Start übernimmt eine einmalige, idempotente Umstellung den alten Zustand (verknüpfte Karten, ETags, Fortsetzung, Pause) in Quellen, Links und Elemente, ohne Karten doppelt anzulegen, ohne etwas zurückzuschreiben und ohne weitere Datenbankmigration; Audit `sync.migrated_issue_sync`. Das gilt auch für Repositories über eine GitHub App.

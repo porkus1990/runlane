@@ -585,6 +585,7 @@ function seedLink(
         mx: state.resume.max_updated,
         prev: state.since,
         n: 0,
+        all: true,
       });
     }
     const until = Date.parse(state.backoff_until ?? '');
@@ -612,10 +613,7 @@ function seedLink(
       const config = gitIssuesConfigSchema.parse(source.config);
       const stateKey = repoStateKey(config, board.external_board_id, token);
       const existing = store.load(stateKey);
-      const merged = new Set([
-        ...(existing?.known ?? []),
-        ...(config.scope === 'all' ? known : []),
-      ]);
+      const merged = new Set([...(existing?.known ?? []), ...known]);
       store.save(stateKey, {
         since: existing?.since ?? state?.since ?? null,
         etag: existing?.etag ?? state?.etag ?? null,

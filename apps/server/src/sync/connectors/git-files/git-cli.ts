@@ -244,6 +244,26 @@ export class GitCliRemote implements GitFilesRemote {
     });
   }
 
+  async remoteHeads(
+    prefix: string,
+    _purpose: RemotePurpose,
+    signal: AbortSignal,
+  ): Promise<Map<string, string>> {
+    // https://git-scm.com/docs/git-ls-remote (a pattern is matched with fnmatch against the ref name)
+    const result = await this.#ok(
+      ['ls-remote', '--quiet', '--', this.#url, `refs/heads/${prefix}*`],
+      signal,
+      { network: true },
+    );
+    const heads = new Map<string, string>();
+    for (const line of result.stdout.toString('utf8').split('\n')) {
+      const [commit, name] = line.split('\t');
+      if (name?.startsWith(`refs/heads/${prefix}`) && commit && /^[0-9a-f]{40,64}$/.test(commit))
+        heads.set(name.slice('refs/heads/'.length), commit);
+    }
+    return heads;
+  }
+
   async lastTip(branch: string, signal: AbortSignal): Promise<string | null> {
     const found = await this.#git(
       ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`],

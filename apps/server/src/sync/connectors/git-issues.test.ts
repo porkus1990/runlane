@@ -365,6 +365,30 @@ describe('git-issues connector', () => {
     expect(second.items.map((i) => [i.externalId, i.fields['state']])).toEqual([['1', 'closed']]);
   });
 
+  it('reports a known issue that was closed to an import, never a foreign closed one', async () => {
+    const s = syncSubject();
+    const ctx = ctxOf();
+    s.answer(() => page({ issues: [info(1, '2026-12-17T09:00:00Z')], loaded: 1 }));
+    await s.connector.pull({ boardId: BOARD, cursor: null, since: null }, ctx);
+    s.answer((o) =>
+      page({
+        issues: [
+          info(1, '2026-12-17T09:05:00Z', { state: 'closed' }),
+          info(2, '2026-12-17T09:06:00Z', { state: 'closed' }),
+        ].filter((i) => o.state === 'all' || i.state === o.state),
+        loaded: 2,
+      }),
+    );
+    const next = await s.connector.pull(
+      { boardId: BOARD, cursor: null, since: '2026-12-17T09:30:00Z' },
+      ctx,
+    );
+    expect(next.items.map((i) => [i.externalId, i.fields['state']])).toEqual([['1', 'closed']]);
+    // The next full pass still asks for the closed ones.
+    const full = await s.connector.pull({ boardId: BOARD, cursor: null, since: null }, ctx);
+    expect(full.items.map((i) => i.externalId)).toEqual(['1']);
+  });
+
   it('reads comments only for two-way sources', async () => {
     for (const comments of [false, true]) {
       const s = subject({ repositories: [REPO], comments });

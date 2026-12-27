@@ -1,5 +1,11 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import type { Change, ChangeResult, Connector, ConnectorContext } from '@runlane/sync-sdk';
+import type {
+  Change,
+  ChangeResult,
+  Connector,
+  ConnectorContext,
+  ProbeState,
+} from '@runlane/sync-sdk';
 import { SyncError } from '@runlane/sync-sdk';
 import { runConnectorContract } from '@runlane/sync-sdk/conformance';
 import { gitFilesConfigSchema, globToRegExp, staticPrefix } from './config.ts';
@@ -485,11 +491,71 @@ describe('writing back to where a card came from', () => {
     expect(system.pushLog()).toHaveLength(pushes);
   });
 
-  it('says that a pull lists every card, unless something was skipped', async () => {
+  it('lists every card or names the unreadable ones; entries without an ID do not count', async () => {
     const { system, pull } = await cockpit();
-    expect((await pull()).complete).toBe(true);
-    system.writeFile(COCKPIT, cockpitBoard([{ column: 'bugs', title: 'ohne Kennung' }]));
-    expect((await pull()).complete).toBeUndefined();
+    expect(await pull()).toMatchObject({ complete: true });
+    system.writeFile(
+      COCKPIT,
+      cockpitBoard([
+        { column: 'bugs', title: 'ohne Kennung' },
+        { id: 'c1', column: 'bugs', title: 'Eins' },
+        { id: 'big', column: 'bugs', title: 'x'.repeat(70_000) },
+      ]),
+    );
+    const page = await pull();
+    expect(page).toMatchObject({ complete: true, skipped: 2, unreadable: ['big'] });
+    expect(page.items.map((i) => i.externalId)).toEqual(['c1']);
+  });
+
+  it('leaves the column alone if the card would not read back with the status sent', async () => {
+    const { system, send, pull } = await cockpit();
+    // A card with a date is postponed whatever column it stands in.
+    system.writeFile(
+      COCKPIT,
+      cockpitBoard([{ id: 'c1', column: 'bugs', title: 'Eins', wann: 'später' }]),
+    );
+    const pushes = system.pushLog().length;
+    const result = await send({ idempotencyKey: 'todo', op: 'update', fields: { role: 'todo' } });
+    expect(result).toMatchObject({ status: 'applied', skipped: ['role'] });
+    const other = await send({ idempotencyKey: 'wait', op: 'update', fields: { role: 'waiting' } });
+    expect(other).toMatchObject({ status: 'applied', skipped: ['role'] });
+    expect(system.pushLog()).toHaveLength(pushes);
+    expect(system.readDoc(COCKPIT).cards[0]!['column']).toBe('bugs');
+    expect((await pull()).items[0]!.fields['role']).toBe('backlog');
+    // Done wins over the date: that move is written.
+    const done = await send({ idempotencyKey: 'done', op: 'update', fields: { role: 'done' } });
+    expect(done).not.toHaveProperty('skipped');
+    expect(system.readDoc(COCKPIT).cards[0]!['column']).toBe('done');
+  });
+
+  it('sees a sync branch and a closed pull request when probing, asking for its state sparingly', async () => {
+    const { connector, system, send } = await cockpit({ writeMode: 'pull_request' });
+    let now = Date.parse('2026-06-01T00:00:00.000Z');
+    const probe = async () =>
+      (await connector.probe!({ ...ctx(), now: () => new Date(now) })) as ProbeState;
+    const quiet = await probe();
+    await send({ idempotencyKey: 'a', op: 'update', fields: { role: 'done' } });
+    const open = await probe();
+    expect(open.boards![COCKPIT]).not.toBe(quiet.boards![COCKPIT]);
+    expect(open.revision).not.toBe(quiet.revision);
+
+    const latest = system.provider.latestPullRequest!.bind(system.provider);
+    let asked = 0;
+    system.provider.latestPullRequest = (repo, head) => {
+      asked += 1;
+      return latest(repo, head);
+    };
+    system.provider.close(1);
+    now += 30_000;
+    expect(await probe()).toEqual(open);
+    expect(asked).toBe(0);
+    now += 31_000;
+    const closed = await probe();
+    expect(closed.boards![COCKPIT]).not.toBe(open.boards![COCKPIT]);
+    expect(closed.revision).not.toBe(open.revision);
+    now += 600_000;
+    expect(await probe()).toEqual(closed);
+    expect(asked).toBe(1);
   });
 
   it('reports a change that waits in a pull request, and one that was closed without merging', async () => {

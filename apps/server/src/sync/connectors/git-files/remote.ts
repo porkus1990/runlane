@@ -48,6 +48,12 @@ export interface GitFilesRemote {
   ): Promise<BranchTip | null>;
   /** Commit id of the branch on the host without fetching anything; `null` if the branch does not exist. */
   remoteHead(branch: string, purpose: RemotePurpose, signal: AbortSignal): Promise<string | null>;
+  /** Branches on the host whose name starts with `prefix`, with their tips; nothing is fetched. */
+  remoteHeads(
+    prefix: string,
+    purpose: RemotePurpose,
+    signal: AbortSignal,
+  ): Promise<Map<string, string>>;
   /** Tip of the branch as last fetched into the mirror; it stays when the host deletes the branch. */
   lastTip(branch: string, signal: AbortSignal): Promise<string | null>;
   /** Common ancestor of two fetched commits, `null` if there is none. */

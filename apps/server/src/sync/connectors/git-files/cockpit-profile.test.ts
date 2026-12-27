@@ -403,6 +403,62 @@ describe('through the engine', () => {
     await engine.idle();
   });
 
+  test.each([
+    ['moves the link to the renamed board file', 3, 1],
+    ['makes a new project for a file with other elements', 1, 2],
+  ])('%s', async (_name, kept, projects) => {
+    const cards = ['Eins', 'Zwei', 'Drei'].map((title, i) => ({
+      id: `r-${i}`,
+      column: 'tech',
+      title,
+    }));
+    const system = new GitFilesTestSystem(gitFilesConfigSchema.parse(applyPreset(SOURCE_CONFIG)));
+    systems.push(system);
+    system.writeFile('board/projects/alt.json', pretty(board('Alt', cards)));
+    const engine = engineFor(system);
+    const source = app.ctx.repos.syncSources.create({
+      connector: 'git-files',
+      name: 'cockpit',
+      config: SOURCE_CONFIG,
+      schedule: null,
+      new_boards: 'auto_create',
+    });
+    await engine.runDiscovery(source.id);
+    const [link] = app.ctx.repos.syncLinks.listBySource(source.id);
+    await engine.runLink(link!.id);
+    const before = app.ctx.repos.cards.search({}).map((c) => c.id);
+
+    system.sync();
+    system.git(['rm', '--quiet', 'board/projects/alt.json'], system.workDir);
+    system.git(['commit', '--quiet', '-m', 'rename'], system.workDir);
+    system.git(['push', '--quiet', 'origin', 'main'], system.workDir);
+    system.writeFile(
+      'board/projects/neu.json',
+      pretty(
+        board(
+          'Neu',
+          cards.map((c, i) => (i < kept ? c : { ...c, title: `${c.title} anders` })),
+        ),
+      ),
+    );
+    const outcome = await engine.runDiscovery(source.id);
+    expect(outcome.status).toBe('succeeded');
+    const links = app.ctx.repos.syncLinks.listBySource(source.id);
+    expect(links).toHaveLength(projects);
+    if (projects === 1) {
+      const moved = app.ctx.repos.syncBoards.get(links[0]!.board_id)!;
+      expect(moved.external_board_id).toBe('board/projects/neu.json');
+      expect((await engine.runLink(link!.id)).status).toBe('succeeded');
+      const after = app.ctx.repos.cards.search({});
+      expect(after.map((c) => c.id).sort()).toEqual(before.sort());
+      expect(after[0]!.external_ref).toMatchObject({
+        external_board_id: 'board/projects/neu.json',
+        origin: expect.any(String),
+      });
+    }
+    await engine.idle();
+  });
+
   test('a card taken out of the file is archived, never deleted', async () => {
     const system = seed();
     const engine = engineFor(system);

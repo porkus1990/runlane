@@ -187,6 +187,10 @@ export class GitFilesTestSystem implements ContractSystem {
         await this.enter(purpose, signal);
         return inner.remoteHead(branch, purpose, signal);
       },
+      remoteHeads: async (prefix, purpose, signal) => {
+        await this.enter(purpose, signal);
+        return inner.remoteHeads(prefix, purpose, signal);
+      },
       lastTip: (b, s) => inner.lastTip(b, s),
       mergeBase: (a, b, s) => inner.mergeBase(a, b, s),
       listFiles: (c, p, s) => inner.listFiles(c, p, s),
