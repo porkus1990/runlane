@@ -9,6 +9,7 @@
  *   their base and current hashes); a replay never applies twice.
  * - Results: `applied` updates the base, `conflict` waits for a fresh pull (the conflict rule is applied there),
  *   `rejected` is final (no retry, fixed code), retryable failures back off and end as a dead letter.
+ * - Under `runlane_leads` an open hint does not hold the item back (Runlane wins); a pushed field closes its hint.
  */
 import { backoffMs } from '@runlane/providers';
 import type {
@@ -31,6 +32,7 @@ import {
   type JsonValue,
 } from '@runlane/sync-sdk';
 import type { AppContext } from '../../context.ts';
+import { DELETED_FIELD, GONE_MARK, oldMark, REREAD_MARK } from './leads.ts';
 import {
   hashValue,
   localValue,
@@ -85,6 +87,8 @@ export interface PlannedChange {
   op: 'update' | 'delete';
   targets: PlannedTarget[];
   change: Change;
+  /** The link follows `runlane_leads`: the applied change is remembered for the reading back. */
+  leads: boolean;
 }
 
 /** External field that carries a target and may be written, or `null`. */
@@ -144,7 +148,7 @@ export interface PlanEnv {
  */
 export function planItem(
   env: PlanEnv,
-  link: Pick<SyncLinkRow, 'id' | 'mapping'>,
+  link: Pick<SyncLinkRow, 'id' | 'mapping' | 'conflict_rule'>,
   item: SyncItemRow,
   card: Card,
   counts: PushCounts,
@@ -152,7 +156,9 @@ export function planItem(
 ): PlannedChange | null {
   const hashes = item.base_hashes;
   const mapping = link.mapping;
-  if (item.external_version === null) return null;
+  // Nothing is sent to an item that disappeared in the source.
+  if (item.external_version === null || hashes[GONE_MARK] === '1') return null;
+  const leads = link.conflict_rule === 'runlane_leads';
 
   if (card.archived) {
     if (!mapping.propagate_delete || !env.canDelete || hashes['x:archived'] === '1') return null;
@@ -163,6 +169,7 @@ export function planItem(
       card,
       op: 'delete',
       targets: [],
+      leads,
       change: {
         idempotencyKey: key,
         op: 'delete',
@@ -224,6 +231,7 @@ export function planItem(
     card,
     op: 'update',
     targets,
+    leads,
     change: {
       idempotencyKey: key,
       op: 'update',
@@ -234,7 +242,10 @@ export function planItem(
   };
 }
 
-/** Stores what an applied change did: new version, both sides' base for the sent fields. */
+/**
+ * Stores what an applied change did: new version, both sides' base for the sent fields. Fields the connector left
+ * out (`skipped`, external names) keep their external base: the card value is only acknowledged as handled.
+ */
 export function recordApplied(
   ctx: AppContext,
   planned: PlannedChange,
@@ -243,11 +254,18 @@ export function recordApplied(
 ): void {
   const latest = ctx.repos.syncItems.get(planned.item.id) ?? planned.item;
   const hashes = { ...latest.base_hashes };
+  const skipped = new Set(result.skipped ?? []);
   if (planned.op === 'delete') hashes['x:archived'] = '1';
   for (const t of planned.targets) {
     hashes[`l:${t.target}`] = t.localHash;
+    if (skipped.has(t.external)) continue;
+    const before = hashes[`e:${t.target}`];
+    if (planned.leads && before !== undefined && before !== t.extHash) {
+      hashes[oldMark(t.target)] ??= before;
+    }
     hashes[`e:${t.target}`] = t.extHash;
   }
+  if (planned.leads && planned.op === 'update') hashes[REREAD_MARK] = result.version;
   ctx.repos.syncItems.upsert({
     link_id: latest.link_id,
     external_id: latest.external_id,
@@ -255,6 +273,16 @@ export function recordApplied(
     base_hashes: hashes,
     now,
   });
+  if (!planned.leads) return;
+  const sent = new Set<string>(
+    planned.targets.filter((t) => !skipped.has(t.external)).map((t) => t.target),
+  );
+  for (const hint of ctx.repos.syncConflicts.listByItem(latest.id)) {
+    // Both sides are equal now: the hint is settled by the card value.
+    if (hint.state === 'open' && hint.field !== DELETED_FIELD && sent.has(hint.field)) {
+      ctx.repos.syncConflicts.resolve(hint.id, 'local', now);
+    }
+  }
 }
 
 export async function pushLink(
@@ -298,7 +326,10 @@ export async function pushLink(
     if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
     const card = item.card_id ? ctx.repos.cards.get(item.card_id) : undefined;
     if (!card) continue;
-    if (ctx.repos.syncConflicts.listByItem(item.id).some((c) => c.state === 'open')) {
+    if (
+      link.conflict_rule !== 'runlane_leads' &&
+      ctx.repos.syncConflicts.listByItem(item.id).some((c) => c.state === 'open')
+    ) {
       // A person decides first; what is queued stays queued.
       bump(counts, 'skipped_conflict');
       continue;
@@ -376,6 +407,8 @@ function applyResult(
   switch (outcome.status) {
     case 'applied':
       recordApplied(ctx, planned, outcome, now);
+      // The source has no place for the value (e.g. no column for the status): counted, not a failed run.
+      if (outcome.skipped?.length) bump(counts, 'unmapped_status', outcome.skipped.length);
       ctx.repos.syncOutbox.delete(row.id);
       bump(counts, 'pushed');
       recordPush(ctx, source.connector, 'applied');
@@ -461,6 +494,7 @@ async function pushComments(
   for (const entry of ctx.repos.syncItems.listUserComments(link.id)) {
     const item = items.get(entry.item_id);
     if (!item || item.base_hashes[`lc:${entry.comment_id}`] !== undefined) continue;
+    if (item.base_hashes[GONE_MARK] === '1') continue;
     if (sent >= MAX_COMMENT_PUSH || env.signal.aborted) break;
     sent += 1;
     let mark = '1';

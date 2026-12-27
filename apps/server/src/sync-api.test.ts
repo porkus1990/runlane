@@ -95,6 +95,14 @@ function fakeServices(app: FastifyInstance): SyncServices {
           external_error: null,
         };
       },
+      cardHints: async (projectId, cardId) => {
+        calls.push(`hints:${projectId}:${cardId}`);
+        return { hints: [], source: null };
+      },
+      resolveHints: async (projectId, cardId, ids, choice, actor) => {
+        calls.push(`hints-resolve:${cardId}:${ids.length}:${choice}:${actor.split(':')[0]}`);
+        return { resolved: ids.length };
+      },
       resolveConflict: async (conflictId, choice, actor) => {
         calls.push(`resolve:${conflictId}:${choice}:${actor.split(':')[0]}`);
         app.ctx.repos.syncConflicts.resolve(conflictId, choice, new Date().toISOString());
@@ -530,7 +538,7 @@ describe('linking several boards at once', () => {
     expect(l2.project.created).toBe(true);
     expect(l2.project.slug).toMatch(/^neues-projekt-eins/);
     expect(l2.link.mapping.statuses).toHaveLength(1);
-    expect(l2.link).toMatchObject({ direction: 'import', conflict_rule: 'manual' });
+    expect(l2.link).toMatchObject({ direction: 'import', conflict_rule: 'runlane_leads' });
     expect(l3.project.created).toBe(true);
     const columns = app.ctx.repos.columns.listByProject(l2.project.id);
     expect(columns.length).toBe(6);
@@ -700,7 +708,7 @@ describe('links of a project', () => {
     const id = created.body.link.id as string;
     expect(created.body.link).toMatchObject({
       direction: 'two_way',
-      conflict_rule: 'manual',
+      conflict_rule: 'runlane_leads',
       status: 'active',
       open_conflicts: 0,
       project_id: w.project.id,
@@ -744,6 +752,8 @@ describe('links of a project', () => {
       ['GET', `/api/projects/${w.project.slug}/sync-conflicts`],
       ['POST', `/api/projects/${w.project.slug}/sync-conflicts/x/resolve`],
       ['GET', `/api/projects/${w.project.slug}/sync-conflicts/x/values`],
+      ['GET', `/api/projects/${w.project.slug}/sync-hints/x`],
+      ['POST', `/api/projects/${w.project.slug}/sync-hints/x/resolve`],
     ];
     for (const caller of callers) {
       for (const [method, url] of routes) {
@@ -1064,6 +1074,52 @@ describe('dry run, run now, runs and conflicts', () => {
         })
       ).body.error.code,
     ).toBe('sync.conflict_not_found');
+  });
+
+  test('hints of a card: lead and owner, own project only, bounded input, audited', async () => {
+    const { w } = await linked();
+    const card = (
+      await call('POST', `/api/projects/${w.project.slug}/cards`, O(), {
+        title: 'Hinweiskarte',
+        column_id: app.ctx.repos.columns.listByProject(w.project.id)[0]!.id,
+      })
+    ).body.card;
+    const url = `/api/projects/${w.project.slug}/sync-hints/${card.id}`;
+    const shown = await call('GET', url, w.roles.lead);
+    expect(shown.status, shown.text).toBe(200);
+    expect(shown.body).toEqual({ hints: [], source: null });
+    const foreign = `/api/projects/${w.other.slug}/sync-hints/${card.id}`;
+    const body = { choice: 'local', conflict_ids: ['01JF0000000000000000000001'] };
+    expect((await call('GET', foreign, O())).status).toBe(404);
+    expect((await call('POST', `${foreign}/resolve`, O(), body)).status).toBe(404);
+    for (const bad of [
+      { choice: 'both', conflict_ids: body.conflict_ids },
+      { choice: 'local', conflict_ids: [] },
+      { choice: 'local', conflict_ids: Array.from({ length: 101 }, () => body.conflict_ids[0]) },
+      { ...body, extra: 1 },
+    ]) {
+      expect((await call('POST', `${url}/resolve`, w.roles.lead, bad)).status).toBe(400);
+    }
+    const resolved = await call('POST', `${url}/resolve`, w.roles.lead, body);
+    expect(resolved.status, resolved.text).toBe(200);
+    expect(resolved.body).toEqual({ resolved: 1 });
+    expect(calls).toContain(`hints-resolve:${card.id}:1:local:user`);
+    expect(auditOf('sync.hints_resolved').at(-1)!.details).toEqual({
+      project_id: w.project.id,
+      choice: 'local',
+      count: 1,
+    });
+    const secret = randomToken('rl_');
+    app.ctx.repos.apiTokens.create({
+      name: 'expired',
+      scopes: ['api:write'],
+      project_id: null,
+      expires_at: new Date(Date.now() - 1000).toISOString(),
+      hash: hashToken(secret),
+    });
+    const expired = { headers: { authorization: 'Bearer ' + secret } };
+    expect((await call('GET', url, expired)).status).toBe(401);
+    expect((await call('POST', `${url}/resolve`, expired, body)).status).toBe(401);
   });
 
   test('engine errors pass through with their code', async () => {

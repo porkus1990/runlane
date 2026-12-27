@@ -6,6 +6,7 @@
  * Rules: nothing starts by itself (trigger columns are avoided, the actor never
  * starts a run), no silent overwrite (both sides changed: conflict rule), no echo (the hashes of what the sync
  * wrote become the new base, so its own writes never count as local changes), external deletion archives.
+ * Under `runlane_leads` (`leads.ts`) the source changes no existing card: it opens hints instead.
  */
 import type { SyncBoardRow, SyncItemRow, SyncLinkRow, SyncSourceRow } from '@runlane/db';
 import type { Card, Column, ExternalRef, Project, ServerEvent } from '@runlane/shared';
@@ -19,6 +20,7 @@ import type { ExternalItem } from '@runlane/sync-sdk';
 import { addComment, createCard, moveCard, updateCard } from '../../board/cards.ts';
 import type { AppContext } from '../../context.ts';
 import { syncActorFor } from '../actor.ts';
+import { decideLeads, DELETED_FIELD, GONE_MARK, oldMark, REREAD_MARK } from './leads.ts';
 import {
   defaultColumn,
   hashValue,
@@ -28,6 +30,7 @@ import {
   type Target,
   type TargetValue,
 } from './mapping.ts';
+import { planItem } from './push.ts';
 
 /** Guard against a connector that never ends. */
 const MAX_PAGES = 10_000;
@@ -43,6 +46,14 @@ export interface PullEnv {
   signal: AbortSignal;
   /** Called after every page (lease renewal, progress). */
   heartbeat: () => void;
+}
+
+/** State of one pull, shared by its pages. */
+interface PullState extends PullEnv {
+  /** The connector accepts changes (needed to know whether a local value will overwrite the source). */
+  canPush: boolean;
+  /** Cards of this project that came from this board, by external ID; read once, only if needed. */
+  knownCards: () => Map<string, string>;
 }
 
 export interface PullResult {
@@ -66,6 +77,13 @@ export async function pullLink(
   const project = ctx.repos.projects.get(link.project_id);
   if (!project) throw new SyncError('permanent', 'Target project is gone.');
   const counts: PullCounts = {};
+  let knownCards: Map<string, string> | undefined;
+  const state: PullState = {
+    ...env,
+    canPush: connector.push !== undefined && connector.describe().capabilities.includes('push'),
+    knownCards: () =>
+      (knownCards ??= cardsFromBoard(ctx, link, source.id, board.external_board_id)),
+  };
   let truncated = false;
   let cursor = link.cursor;
   const since = link.last_run_at
@@ -85,7 +103,7 @@ export async function pullLink(
     const page = parsed.data;
     if (page.truncated) truncated = true;
     if (page.skipped) bump(counts, 'skipped_invalid', page.skipped);
-    await processPage(env, link, source, project, page.items, counts);
+    await processPage(state, link, source, project, page.items, counts);
     env.heartbeat();
     cursor = page.nextCursor;
     // The cursor is stored per page: an interrupted run continues here instead of starting over.
@@ -108,7 +126,7 @@ const EVENT_BUNDLE_OVER = 10;
 const yieldLoop = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
 async function processPage(
-  env: PullEnv,
+  env: PullState,
   link: SyncLinkRow,
   source: SyncSourceRow,
   project: Project,
@@ -133,7 +151,7 @@ async function processPage(
 }
 
 function processChunk(
-  env: PullEnv,
+  env: PullState,
   link: SyncLinkRow,
   source: SyncSourceRow,
   project: Project,
@@ -147,7 +165,7 @@ function processChunk(
   const chunkCtx: AppContext = Object.create(ctx, {
     events: { value: { publish: (event: ServerEvent) => void buffered.push(event) } },
   });
-  const chunkEnv: PullEnv = { ...env, ctx: chunkCtx };
+  const chunkEnv: PullState = { ...env, ctx: chunkCtx };
   const known = new Map(
     ctx.repos.syncItems
       .listByExternalIds(
@@ -156,6 +174,7 @@ function processChunk(
       )
       .map((row) => [row.external_id, row]),
   );
+  const hinted = new Set(ctx.repos.syncConflicts.listOpenByLink(link.id).map((c) => c.item_id));
   ctx.db.transaction(() => {
     for (const item of items) {
       if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
@@ -170,6 +189,7 @@ function processChunk(
             columns,
             item,
             known.get(item.externalId),
+            hinted,
             counts,
           ),
         );
@@ -198,40 +218,179 @@ function processChunk(
 }
 
 function processItem(
-  env: PullEnv,
+  env: PullState,
   link: SyncLinkRow,
   source: SyncSourceRow,
   project: Project,
   columns: Column[],
   item: ExternalItem,
-  existing: SyncItemRow | undefined,
+  stored: SyncItemRow | undefined,
+  /** Items of the link with an open conflict or hint. */
+  hinted: Set<string>,
   counts: PullCounts,
 ): void {
   const { ctx } = env;
   const actor = syncActorFor(link.id);
+  const leads = link.conflict_rule === 'runlane_leads';
   const mapped = mapFields(item.fields, link.mapping);
   for (const issue of mapped.issues) bump(counts, issue);
 
   if (item.deleted) {
-    archiveDeleted(env, link, item, existing, actor, counts);
+    if (leads) hintDeleted(env, link, item, stored, actor, counts);
+    else archiveDeleted(env, link, item, stored, actor, counts);
     return;
   }
-  if (existing?.card_id && existing.external_version === item.version) {
-    bump(counts, 'unchanged');
-    return;
-  }
+  // An item that is back settles its `deleted` hint.
+  const returned = stored?.base_hashes[GONE_MARK] === '1';
+  const existing = returned ? markReturned(env, stored) : stored;
 
   const card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
+  const unseen = existing?.external_version !== item.version;
+  if (existing?.card_id && !unseen && !returned) {
+    // With open hints the item is looked at again: they close once both sides are equal.
+    if (!(
+      leads &&
+      (hinted.has(existing.id) || existing.base_hashes[REREAD_MARK] === item.version)
+    )) {
+      bump(counts, 'unchanged');
+      return;
+    }
+  }
   if (!existing || !card) {
     createFromItem(env, link, source, project, columns, item, existing, mapped, counts);
     return;
   }
   if (card.archived) {
     // A person archived it (or an earlier deletion did): it is not brought back by the sync.
+    if (leads) closeHints(env, existing.id);
     bump(counts, 'skipped_archived');
     return;
   }
+  if (leads && existing.base_hashes[REREAD_MARK] === item.version) {
+    acknowledgeReread(env, link, source, columns, item, existing, card, mapped, counts);
+    return;
+  }
   updateFromItem(env, link, source, columns, item, existing, card, mapped, counts);
+}
+
+/** Drops the mark of a vanished item and closes its hint. */
+function markReturned(env: PullState, item: SyncItemRow): SyncItemRow {
+  const { ctx } = env;
+  const hashes = { ...item.base_hashes };
+  delete hashes[GONE_MARK];
+  for (const hint of ctx.repos.syncConflicts.listByItem(item.id)) {
+    if (hint.state === 'open' && hint.field === DELETED_FIELD)
+      ctx.repos.syncConflicts.resolve(hint.id, 'manual', env.now().toISOString());
+  }
+  return ctx.repos.syncItems.upsert({
+    link_id: item.link_id,
+    external_id: item.external_id,
+    base_hashes: hashes,
+    now: env.now().toISOString(),
+  }).row;
+}
+
+function closeHints(env: PullState, itemId: string): void {
+  for (const hint of env.ctx.repos.syncConflicts.listByItem(itemId)) {
+    if (hint.state === 'open')
+      env.ctx.repos.syncConflicts.resolve(hint.id, 'local', env.now().toISOString());
+  }
+}
+
+/** The item disappeared in the source: the card stays, a person decides. Reported once per disappearance. */
+function hintDeleted(
+  env: PullState,
+  link: SyncLinkRow,
+  item: ExternalItem,
+  existing: SyncItemRow | undefined,
+  actor: string,
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  const card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
+  if (!existing || !card || card.archived || existing.base_hashes[GONE_MARK] === '1') {
+    if (existing && card?.archived) closeHints(env, existing.id);
+    bump(counts, 'unchanged');
+    return;
+  }
+  // Hints on single fields cannot be applied any more.
+  closeHints(env, existing.id);
+  ctx.repos.syncConflicts.open({
+    link_id: link.id,
+    item_id: existing.id,
+    field: DELETED_FIELD,
+    local_hash: hashValue(false),
+    external_hash: hashValue(true),
+    external_version: item.version,
+  });
+  ctx.repos.cardEvents.create({
+    card_id: card.id,
+    type: 'sync_conflict',
+    actor,
+    payload: { field: DELETED_FIELD, link_id: link.id },
+  });
+  ctx.repos.syncItems.upsert({
+    link_id: link.id,
+    external_id: item.externalId,
+    base_hashes: { ...existing.base_hashes, [GONE_MARK]: '1' },
+    now: env.now().toISOString(),
+  });
+  bump(counts, 'conflicts');
+}
+
+/** The item as our push left it: whatever it reads back is the new external base, never a hint. */
+function acknowledgeReread(
+  env: PullState,
+  link: SyncLinkRow,
+  source: SyncSourceRow,
+  columns: Column[],
+  item: ExternalItem,
+  existing: SyncItemRow,
+  card: Card,
+  mapped: ReturnType<typeof mapFields>,
+  counts: PullCounts,
+): void {
+  const hashes: Record<string, string> = { ...existing.base_hashes };
+  for (const key of Object.keys(hashes)) {
+    if (key === REREAD_MARK || key.startsWith(oldMark(''))) delete hashes[key];
+  }
+  for (const [target, value] of mapped.values) {
+    const ext =
+      target === 'status'
+        ? resolveStatusColumn(columns, link.mapping, value as string)?.column.id
+        : value;
+    if (ext !== undefined) hashes[`e:${target}`] = hashValue(ext);
+  }
+  importComments(env, card.id, item, hashes, counts, source.connector);
+  env.ctx.repos.syncItems.upsert({
+    link_id: link.id,
+    external_id: item.externalId,
+    external_version: item.version,
+    base_hashes: hashes,
+    now: env.now().toISOString(),
+  });
+  bump(counts, 'unchanged');
+}
+
+/**
+ * Cards of the project that came from this board (external ID to card ID), also after the link was removed and
+ * the board linked again. Of several cards with one ID an active one wins.
+ */
+export function cardsFromBoard(
+  ctx: AppContext,
+  link: SyncLinkRow,
+  sourceId: string,
+  externalBoardId: string,
+): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const ref of ctx.repos.cards.listSyncRefs(link.project_id, {
+    link_id: link.id,
+    source_id: sourceId,
+    external_board_id: externalBoardId,
+  })) {
+    if (!found.has(ref.external_id)) found.set(ref.external_id, ref.id);
+  }
+  return found;
 }
 
 function externalRef(
@@ -255,7 +414,7 @@ function externalRef(
 }
 
 function createFromItem(
-  env: PullEnv,
+  env: PullState,
   link: SyncLinkRow,
   source: SyncSourceRow,
   project: Project,
@@ -268,6 +427,13 @@ function createFromItem(
   const { ctx } = env;
   const actor = syncActorFor(link.id);
   const syncBoard = ctx.repos.syncBoards.get(link.board_id);
+
+  const earlierId = env.knownCards().get(item.externalId);
+  const earlier = earlierId ? ctx.repos.cards.get(earlierId) : undefined;
+  if (!existing && earlier) {
+    adoptCard(env, link, source, columns, item, earlier, mapped, counts);
+    return;
+  }
 
   const status = mapped.values.get('status');
   let column: Column | null = null;
@@ -297,7 +463,8 @@ function createFromItem(
       now: env.now().toISOString(),
     }).row;
 
-  const orphan = existing ? findOrphan(project, ctx, link, item.externalId) : undefined;
+  // A crash between creating the card and storing its ID: the card is found again instead of doubled.
+  const orphan = existing && earlier?.external_ref?.['link_id'] === link.id ? earlier : undefined;
   const title =
     typeof mapped.values.get('title') === 'string'
       ? (mapped.values.get('title') as string)
@@ -365,29 +532,47 @@ function createFromItem(
 }
 
 /**
- * Card of this link and external ID that exists without a stored mapping: a crash between creating the card and
- * storing its ID. Only looked for when an item row without a card is found, never on the normal path.
+ * A card that already came from this board is linked again instead of creating a second one. It stays as it is:
+ * an archived one stays away, for an active one the link's rule decides about differences.
  */
-function findOrphan(
-  project: Project,
-  ctx: AppContext,
+function adoptCard(
+  env: PullState,
   link: SyncLinkRow,
-  externalId: string,
-): Card | undefined {
-  const all = [
-    ...ctx.repos.cards.listByProject(project.id, { archived: false }),
-    ...ctx.repos.cards.listByProject(project.id, { archived: true }),
-  ];
-  return all.find(
-    (c) =>
-      c.external_ref?.['provider'] === 'sync' &&
-      c.external_ref['link_id'] === link.id &&
-      c.external_ref.id === externalId,
-  );
+  source: SyncSourceRow,
+  columns: Column[],
+  item: ExternalItem,
+  card: Card,
+  mapped: ReturnType<typeof mapFields>,
+  counts: PullCounts,
+): void {
+  const { ctx } = env;
+  const syncBoard = ctx.repos.syncBoards.get(link.board_id);
+  const hashes: Record<string, string> = {};
+  // Comments the card may already hold are not imported a second time.
+  for (const comment of item.comments ?? []) hashes[`c:${comment.externalId}`] = '1';
+  // Archived before: that is never passed on to the source as a deletion.
+  if (card.archived) hashes['x:archived'] = '1';
+  const linked = ctx.repos.cards.update(card.id, {
+    external_ref: externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
+  })!;
+  const row = ctx.repos.syncItems.upsert({
+    link_id: link.id,
+    external_id: item.externalId,
+    card_id: card.id,
+    external_version: card.archived ? item.version : null,
+    base_hashes: hashes,
+    now: env.now().toISOString(),
+  }).row;
+  if (card.archived) {
+    bump(counts, 'skipped_archived');
+    return;
+  }
+  bump(counts, 'adopted');
+  updateFromItem(env, link, source, columns, item, row, linked, mapped, counts);
 }
 
 function updateFromItem(
-  env: PullEnv,
+  env: PullState,
   link: SyncLinkRow,
   source: SyncSourceRow,
   columns: Column[],
@@ -405,6 +590,19 @@ function updateFromItem(
     .filter((c) => c.state === 'open');
   const apply: { target: Target; value: TargetValue; extHash: string }[] = [];
   let conflicts = 0;
+  const leads = link.conflict_rule === 'runlane_leads';
+  // Source values from before our push that it still shows, and real changes next to them.
+  let pending = 0;
+  let changed = 0;
+  const delivery = ctx.repos.syncOutbox.findByItem(existing.id);
+  const planEnv = { columns, canDelete: false, statusMemo: new Map<string, string | null>() };
+  const willSend = (target: Target) =>
+    link.direction === 'two_way' &&
+    env.canPush &&
+    delivery?.state !== 'rejected' &&
+    delivery?.state !== 'dead' &&
+    planItem(planEnv, link, { ...existing, external_version: item.version }, card, {}, target) !==
+      null;
 
   for (const [target, value] of mapped.values) {
     let ext: TargetValue = value;
@@ -423,6 +621,63 @@ function updateFromItem(
     const baseExt = hashes[`e:${target}`];
     const baseLoc = hashes[`l:${target}`];
     const openConflict = openConflicts.find((c) => c.field === target);
+    const settle = (resolution: 'external' | 'local' | 'manual') => {
+      if (openConflict)
+        ctx.repos.syncConflicts.resolve(openConflict.id, resolution, env.now().toISOString());
+    };
+    const report = () => {
+      const { created } = ctx.repos.syncConflicts.open({
+        link_id: link.id,
+        item_id: existing.id,
+        field: target,
+        local_hash: locHash,
+        external_hash: extHash,
+        external_version: item.version,
+      });
+      if (!created) return;
+      conflicts += 1;
+      ctx.repos.cardEvents.create({
+        card_id: card.id,
+        type: 'sync_conflict',
+        actor,
+        payload: { field: target, link_id: link.id },
+      });
+    };
+
+    if (leads) {
+      const verdict = decideLeads({
+        target,
+        ext: extHash,
+        loc: locHash,
+        baseExt,
+        baseLoc,
+        before: hashes[oldMark(target)],
+        willSend: () => willSend(target),
+      });
+      if (verdict === 'pending') {
+        pending += 1;
+        continue;
+      }
+      delete hashes[oldMark(target)];
+      if (verdict === 'known') continue;
+      if (extHash !== baseExt) changed += 1;
+      hashes[`e:${target}`] = extHash;
+      if (verdict === 'same') {
+        hashes[`l:${target}`] = locHash;
+        settle('manual');
+      } else if (verdict === 'take') {
+        apply.push({ target, value: ext, extHash });
+        settle('external');
+      } else if (verdict === 'hint') {
+        // Without a base a later local edit could not be told apart from this state.
+        hashes[`l:${target}`] ??= locHash;
+        report();
+      } else {
+        if (verdict === 'send') bump(counts, 'local_kept');
+        settle('local');
+      }
+      continue;
+    }
 
     if (extHash === baseExt && !openConflict) continue; // the external side did not change this field
     const localChanged = baseLoc === undefined ? locHash !== extHash : locHash !== baseLoc;
@@ -454,26 +709,10 @@ function updateFromItem(
             bump(counts, 'local_kept');
           }
           break;
-        case 'manual': {
-          const { created } = ctx.repos.syncConflicts.open({
-            link_id: link.id,
-            item_id: existing.id,
-            field: target,
-            local_hash: locHash,
-            external_hash: extHash,
-            external_version: item.version,
-          });
-          if (created) {
-            conflicts += 1;
-            ctx.repos.cardEvents.create({
-              card_id: card.id,
-              type: 'sync_conflict',
-              actor,
-              payload: { field: target, link_id: link.id },
-            });
-          }
+        case 'manual':
+        case 'runlane_leads':
+          report();
           continue;
-        }
       }
     }
     if (take) {
@@ -528,12 +767,17 @@ function updateFromItem(
   }
 
   importComments(env, card.id, item, hashes, counts, source.connector);
+  if (!leads) delete hashes[REREAD_MARK];
   if (apply.length > 0) bump(counts, 'updated');
   else if (conflicts === 0) bump(counts, 'unchanged');
   if (conflicts > 0) bump(counts, 'conflicts', conflicts);
 
-  // With an open conflict the version is not stored as seen, so the next run looks at the item again.
-  const stillOpen = ctx.repos.syncConflicts.listByItem(existing.id).some((c) => c.state === 'open');
+  // With an open conflict the version is not stored as seen, so the next run looks at the item again. Under
+  // `runlane_leads` a hint is remembered by its hashes; only a source that has not caught up with our push keeps
+  // the pushed version.
+  const stillOpen = leads
+    ? pending > 0 && changed === 0
+    : ctx.repos.syncConflicts.listByItem(existing.id).some((c) => c.state === 'open');
   ctx.repos.syncItems.upsert({
     link_id: link.id,
     external_id: item.externalId,

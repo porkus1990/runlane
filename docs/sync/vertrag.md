@@ -25,7 +25,7 @@ Seiten sind begrenzt (`SYNC_LIMITS`: 100 Boards, 200 Elemente je Seite, 100 Änd
 
 Jede Änderung (`create`, `update`, `delete`) trägt einen `idempotencyKey` und die `baseVersion`, auf der sie beruht. Derselbe Schlüssel darf nichts ein zweites Mal anwenden und liefert dasselbe Ergebnis. Ergebnis je Änderung:
 
-- `applied` mit `externalId` und neuer `version`,
+- `applied` mit `externalId` und neuer `version`, optional `skipped`: Feldschlüssel der Änderung, für die das System keinen Platz hat (nicht geschrieben, der Rest schon; kein Fehler),
 - `conflict` mit Code `version_mismatch` (die Version im System weicht ab; nichts wurde geändert),
 - `rejected` mit festem Code: `field_not_writable`, `invalid_value`, `not_supported`, `not_found`, `too_large`.
 
@@ -73,4 +73,4 @@ Jeder Konnektor ruft in seinem Test `runConnectorContract(factory, options)` aus
 
 ## Zuordnung
 
-Die Zuordnung (`syncMappingSchema`) ist Daten: Statuswert → Spaltenrolle oder Spalten-ID, externe Felder → Titel, Text, Priorität, Labels, Typ oder freie Felder, Allowlist `writable`, Liste `protected` (gewinnt immer), `allow_trigger_columns` (Standard aus). Richtung `import` oder `two_way`, Konfliktregel `manual`, `external_wins`, `local_wins` oder `latest_wins`, Verhalten bei neuen Boards `propose`, `auto_create` oder `ignore`.
+Die Zuordnung (`syncMappingSchema`) ist Daten: Statuswert → Spaltenrolle oder Spalten-ID, externe Felder → Titel, Text, Priorität, Labels, Typ oder freie Felder, Allowlist `writable`, Liste `protected` (gewinnt immer), `allow_trigger_columns` (Standard aus). Richtung `import` oder `two_way`, Konfliktregel `runlane_leads` (Standard), `manual`, `external_wins`, `local_wins` oder `latest_wins`, Verhalten bei neuen Boards `propose`, `auto_create` oder `ignore`.

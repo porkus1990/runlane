@@ -242,25 +242,54 @@ function derivedValue(
 }
 
 /**
- * Column (by id) a derived `rules` field with `write` would put a card into for `value`: the first column whose
- * title alone (`$group` rules) gives that value.
+ * Where a derived `rules` field with `write` puts a card for `value`, judged by the column titles alone (`$group`
+ * rules): the column the card stands in if it already gives the value, else the first one that does, else a new
+ * column (`create`) if the configuration names a title. `null`: there is no place for the value.
  */
 export function columnForDerivedValue(
   doc: BoardDocument,
   config: GitFilesConfig,
   key: string,
   value: unknown,
-): { id: string; title: string } | null {
+  card: Json | null = null,
+): { id: string; title: string } | { create: string } | null {
   const rule = config.mapping.derived[key];
   if (!rule || rule.kind !== 'rules' || !rule.write || typeof value !== 'string') return null;
-  const groupOnly: Rules = {
-    ...rule,
-    rules: rule.rules.filter((r) => r.when.every((c) => c.path === '$group')),
+  const groupOnly = rule.rules.filter((r) => r.when.every((c) => c.path === '$group'));
+  const avoid = rule.write.notByDefault ? new RegExp(rule.write.notByDefault, 'iu') : null;
+  const gives = (title: string): boolean => {
+    const hit = groupOnly.find((r) => r.when.every((c) => holds(c, {}, title)));
+    if (hit) return hit.value === value;
+    return rule.default === value && !avoid?.test(title.slice(0, MATCH_INPUT_MAX));
   };
-  for (const column of boardColumns(doc, config) ?? []) {
-    if (ruleValue(groupOnly, {}, column.title) === value) return column;
-  }
-  return null;
+  const columns = boardColumns(doc, config) ?? [];
+  const currentId = card ? textOf(getPath(card, config.mapping.cardColumn)) : '';
+  const found =
+    columns.find((c) => c.id === currentId && gives(c.title)) ??
+    columns.find((c) => gives(c.title));
+  if (found) return found;
+  const title = rule.write.create?.[value];
+  return title !== undefined && columns.length < 100 && gives(title) ? { create: title } : null;
+}
+
+/** Adds a column at the end of the board and returns its id (derived from the title, unique on the board). */
+export function appendColumn(doc: BoardDocument, config: GitFilesConfig, title: string): string {
+  const list = getPath(doc.root, config.mapping.columns);
+  if (!Array.isArray(list))
+    throw new SyncError('invalid_config', 'The column list is missing in the board file.');
+  const taken = new Set((boardColumns(doc, config) ?? []).map((c) => c.id));
+  const base =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'column';
+  let id = base;
+  for (let n = 2; taken.has(id); n += 1) id = `${base}-${n}`;
+  const column: Json = {};
+  setPath(column, config.mapping.columnId, id);
+  setPath(column, config.mapping.columnTitle, title);
+  list.push(column);
+  return id;
 }
 
 /** External fields of a card by the configured paths; fields the card does not have are left out. */

@@ -301,7 +301,7 @@ export function ensureLink(
     project_id: project.id,
     direction: mode,
     mapping,
-    conflict_rule: 'latest_wins',
+    conflict_rule: 'runlane_leads',
     status: 'active',
   });
   ctx.repos.auditLog.create({

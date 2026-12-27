@@ -56,7 +56,11 @@ describe('sync schema', () => {
     const w = world();
     expect(w.source).toMatchObject({ new_boards: 'propose', status: 'active', config: {} });
     expect(w.board.state).toBe('proposed');
-    expect(w.link).toMatchObject({ direction: 'import', conflict_rule: 'manual', cursor: null });
+    expect(w.link).toMatchObject({
+      direction: 'import',
+      conflict_rule: 'runlane_leads',
+      cursor: null,
+    });
     expect(syncMappingSchema.parse(repos.syncLinks.get(w.link.id)!.mapping)).toEqual(mapping);
     expect(w.item.base_hashes).toEqual({});
   });

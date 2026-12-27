@@ -168,6 +168,8 @@ export const changeResultSchema = z.discriminatedUnion('status', [
     idempotencyKey: z.string().min(1).max(L.maxIdLength),
     externalId: id,
     version: id,
+    /** External fields of the change the system has no place for; they were not written, the rest was. */
+    skipped: z.array(z.string().min(1).max(64)).max(50).optional(),
   }),
   z.strictObject({
     status: z.literal('conflict'),

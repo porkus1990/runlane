@@ -262,6 +262,24 @@ export function cardRepository(db: Db) {
           .get();
       });
     },
+    /**
+     * Cards of a project that the sync created from one board: by the link, or by source and external board (the
+     * link may have been removed and created again). Archived ones included, active ones first.
+     */
+    listSyncRefs(
+      projectId: string,
+      origin: { link_id: string; source_id: string; external_board_id: string },
+    ): { id: string; external_id: string }[] {
+      return db.all(
+        sql`SELECT id, json_extract(external_ref, '$.id') AS external_id FROM cards
+            WHERE project_id = ${projectId}
+              AND json_extract(external_ref, '$.provider') = 'sync'
+              AND (json_extract(external_ref, '$.link_id') = ${origin.link_id}
+                OR (json_extract(external_ref, '$.source_id') = ${origin.source_id}
+                  AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id}))
+            ORDER BY archived, created_at, id`,
+      ) as { id: string; external_id: string }[];
+    },
     listByProject: (projectId: string, { archived = false } = {}) =>
       base.list(
         and(eq(cards.project_id, projectId), eq(cards.archived, archived)),

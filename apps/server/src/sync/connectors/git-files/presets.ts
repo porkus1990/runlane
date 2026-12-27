@@ -54,7 +54,13 @@ export const PERSONAL_COCKPIT_PRESET = {
           { when: [{ path: '$group', matches: 'entscheidung|wartet auf dich' }], value: 'waiting' },
         ],
         default: 'todo',
-        write: { path: 'column' },
+        write: {
+          path: 'column',
+          // These columns count as "todo" only for lack of a rule; a card is never moved there for it.
+          notByDefault:
+            'fertig|läuft|in arbeit|laufende|entschieden|gebaut|abgeschlossen|rechtlich|^recht$|später|gefunden',
+          create: { done: 'Erledigt' },
+        },
       },
       kind: { kind: 'rules', rules: [{ when: personal, value: 'action' }], default: 'code' },
       labels: { kind: 'list', constants: ['cockpit'], paths: ['type', 'check'] },

@@ -17,13 +17,14 @@ import {
 import { actorOf } from '../auth/guard.ts';
 import { syncProfileNames } from '../sync/profiles.ts';
 import { WEBHOOK_CONNECTION_TYPE } from '../sync/webhooks.ts';
-import { findProject } from '../board/common.ts';
+import { findCard, findProject } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
-import { AppError, parse } from '../errors.ts';
+import { AppError, notFound, parse } from '../errors.ts';
 import {
   SYNC_API_LIMITS,
   boardsLinkSchema,
   boardsQuerySchema,
+  hintResolveSchema,
   linkCreateSchema,
   linkUpdateSchema,
   pageQuerySchema,
@@ -52,6 +53,7 @@ type SourceBoard = { Params: { id: string; board: string } };
 type ProjectId = { Params: { id: string } };
 type ProjectLink = { Params: { id: string; link: string } };
 type ProjectConflict = { Params: { id: string; conflict: string } };
+type ProjectCard = { Params: { id: string; card: string } };
 
 /** Only the logged-in owner may approve trigger columns (like `assertOwnerChange`). */
 const isOwner = (request: FastifyRequest) =>
@@ -341,7 +343,7 @@ const syncModule: FastifyPluginAsync = async (app) => {
             project_id: projectId,
             direction: step.entry.direction ?? 'import',
             mapping: step.mapping,
-            conflict_rule: step.entry.conflict_rule ?? 'manual',
+            conflict_rule: step.entry.conflict_rule ?? 'runlane_leads',
           });
           inTx.syncBoards.setState(step.board.id, 'linked');
           inTx.auditLog.create({
@@ -419,7 +421,7 @@ const syncModule: FastifyPluginAsync = async (app) => {
         project_id: project.id,
         direction: input.direction ?? 'import',
         mapping,
-        conflict_rule: input.conflict_rule ?? 'manual',
+        conflict_rule: input.conflict_rule ?? 'runlane_leads',
       });
       inTx.syncBoards.setState(board.id, 'linked');
       return created;
@@ -531,6 +533,44 @@ const syncModule: FastifyPluginAsync = async (app) => {
     const rows = repos.syncRuns.pageByLink(link.id, query.cursor ?? null, limit + 1);
     const { items, next_cursor } = paged(rows, limit);
     return { runs: items.map(runView), next_cursor };
+  });
+
+  // ---- Hints of a card (lead and owner) ------------------------------------------------------
+
+  /** The card of the project in the path; a card of another project is "not found". */
+  const cardOf = (request: FastifyRequest & { params: { id: string; card: string } }) => {
+    const project = findProject(ctx, request.params.id);
+    const { card } = findCard(ctx, request.params.card);
+    if (card.project_id !== project.id) throw notFound();
+    return { project, card };
+  };
+
+  app.get<ProjectCard>(
+    '/api/projects/:id/sync-hints/:card',
+    { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },
+    async (request) => {
+      const { project, card } = cardOf(request);
+      const found = await services(ctx).engine.cardHints(project.id, card.id);
+      return ctx.redactor.redactDeep(found);
+    },
+  );
+
+  app.post<ProjectCard>('/api/projects/:id/sync-hints/:card/resolve', async (request) => {
+    const { project, card } = cardOf(request);
+    const { choice, conflict_ids } = parse(hintResolveSchema, request.body);
+    const result = await services(ctx).engine.resolveHints(
+      project.id,
+      card.id,
+      conflict_ids,
+      choice,
+      actorOf(request),
+    );
+    audit(request, 'sync.hints_resolved', card.id, {
+      project_id: project.id,
+      choice,
+      count: result.resolved,
+    });
+    return result;
   });
 
   // ---- Conflicts (lead and owner) ------------------------------------------------------------

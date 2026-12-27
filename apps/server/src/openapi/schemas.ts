@@ -47,7 +47,10 @@ import {
   boardViewSchema,
   boardsLinkSchema,
   boardsQuerySchema,
+  cardHintsSchema,
   conflictValuesSchema,
+  hintResolveSchema,
+  hintsResolvedSchema,
   conflictViewSchema,
   connectorViewSchema,
   linkBatchResultSchema,
@@ -369,5 +372,14 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
     summary: 'Resolve a conflict for the external or the local side',
     body: resolveSchema,
     response: one('conflict', conflictViewSchema),
+  },
+  'GET /api/projects/:id/sync-hints/:card': {
+    summary: 'Open sync hints of a card with both current values (text, shortened)',
+    response: ok(cardHintsSchema),
+  },
+  'POST /api/projects/:id/sync-hints/:card/resolve': {
+    summary: 'Take over or dismiss sync hints of a card',
+    body: hintResolveSchema,
+    response: ok(hintsResolvedSchema),
   },
 };

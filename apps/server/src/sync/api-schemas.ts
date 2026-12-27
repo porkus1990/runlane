@@ -105,6 +105,11 @@ export type BoardsLink = z.infer<typeof boardsLinkSchema>;
 
 export const resolveSchema = z.strictObject({ choice: z.enum(['external', 'local']) });
 
+export const hintResolveSchema = z.strictObject({
+  choice: z.enum(['external', 'local']),
+  conflict_ids: z.array(idSchema).min(1).max(100),
+});
+
 const page = {
   cursor: z.string().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(SYNC_API_LIMITS.pageMax).optional(),
@@ -198,6 +203,13 @@ export const conflictValuesSchema = z.object({
   external: z.string().nullable(),
   external_error: z.enum(['unreadable', 'missing']).nullable(),
 });
+
+export const cardHintsSchema = z.object({
+  hints: z.array(conflictValuesSchema.extend({ id: idSchema })),
+  source: z.object({ id: idSchema, name: z.string() }).nullable(),
+});
+
+export const hintsResolvedSchema = z.object({ resolved: z.number().int() });
 
 export const previewViewSchema = z.object({
   changes: z.array(

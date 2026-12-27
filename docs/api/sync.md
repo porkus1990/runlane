@@ -40,7 +40,7 @@ POST /api/v1/sync/sources/<quelle>/boards/link
 ] }
 ```
 
-Je Eintrag genau eines von `project_id` (bestehendes Projekt) und `create` (neues Projekt mit den Standardspalten), höchstens ein Wert von `profile` (gespeicherte Zuordnung des Konnektors) und `mapping` (eigene Zuordnung), dazu `direction` (`import` Standard, `two_way`) und `conflict_rule` (`manual` Standard, `external_wins`, `local_wins`, `latest_wins`). Höchstens 50 Einträge. Die Anfrage ist transaktional: alles wird geprüft, dann in einer Transaktion geschrieben; ein Fehler legt nichts an. Antwort 201 mit `links[]` (`link`, `project: { id, slug, created }`). Audit `sync.link_created` je Eintrag, `project.created` je neuem Projekt.
+Je Eintrag genau eines von `project_id` (bestehendes Projekt) und `create` (neues Projekt mit den Standardspalten), höchstens ein Wert von `profile` (gespeicherte Zuordnung des Konnektors) und `mapping` (eigene Zuordnung), dazu `direction` (`import` Standard, `two_way`) und `conflict_rule` (`runlane_leads` Standard, `manual`, `external_wins`, `local_wins`, `latest_wins`). Höchstens 50 Einträge. Die Anfrage ist transaktional: alles wird geprüft, dann in einer Transaktion geschrieben; ein Fehler legt nichts an. Antwort 201 mit `links[]` (`link`, `project: { id, slug, created }`). Audit `sync.link_created` je Eintrag, `project.created` je neuem Projekt.
 
 ## Links eines Projekts
 
@@ -66,6 +66,15 @@ Je Eintrag genau eines von `project_id` (bestehendes Projekt) und `create` (neue
 | `GET /api/projects/:id/sync-conflicts` | Leitung, Besitzer | Offene Konflikte des Projekts (`limit`, `cursor`, `next_cursor`): ID, Link, Karte, externe ID, Feldname; keine Werte |
 | `GET /api/projects/:id/sync-conflicts/:conflict/values` | Leitung, Besitzer | Beide aktuellen Werte frisch gelesen (Datenbank speichert nur Hashes): `{"values": {"field", "local", "external", "external_error"}}`. Werte sind Text, auf 2000 Zeichen gekürzt (Spaltenname bei `status`). `external` ist `null`, wenn das externe System nicht lesbar ist (`external_error: "unreadable"`) oder das Element fehlt (`"missing"`). Schreibt nichts; 30 Aufrufe je Minute |
 | `POST /api/projects/:id/sync-conflicts/:conflict/resolve` | Leitung, Besitzer | Auflösen mit `{ "choice": "external" }` oder `{ "choice": "local" }`; Audit `sync.conflict_resolved` (Feldname und Wahl, keine Werte) |
+
+## Hinweise an einer Karte
+
+Unter der Regel `runlane_leads` (Standard) ändert die Quelle keine vorhandene Karte; jede Abweichung steht als offener Hinweis an der Karte. Die Routen zeigen auch offene Konflikte anderer Regeln.
+
+| Route | Rolle | Zweck |
+|---|---|---|
+| `GET /api/projects/:id/sync-hints/:card` | Leitung, Besitzer | `{"hints": [{"id", "field", "local", "external", "external_error"}], "source": {"id", "name"} \| null}`; `field` ist `title`, `text`, `status`, `priority`, `labels`, `type`, `deleted` oder `custom:<Name>`. Werte als Text wie bei Konflikten, je Element ein externer Abruf; bei `deleted` sind `local` und `external` `null`. 120 Aufrufe je Minute |
+| `POST /api/projects/:id/sync-hints/:card/resolve` | Leitung, Besitzer | `{"choice": "external" \| "local", "conflict_ids": [1 bis 100 IDs]}`, Antwort `{"resolved": n}`. `external` übernimmt die Werte (bei `deleted`: Karte archivieren), `local` schließt nur, es wird nichts gesendet. Unbekannte, fremde oder schon gelöste IDs: 409 `sync.conflict_resolved`, nichts geändert. Audit `sync.hints_resolved` (Wahl und Anzahl) |
 
 ## Live-Ereignis
 

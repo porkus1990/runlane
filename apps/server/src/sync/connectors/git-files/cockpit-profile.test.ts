@@ -418,10 +418,16 @@ describe('through the engine', () => {
       doc.cards = doc.cards.filter((c) => c['id'] !== 'a-1');
     });
     for (const link of links) await engine.runLink(link.id);
-    const gone = app.ctx.repos.cards
-      .search({ include_archived: true } as never)
-      .find((c) => c.title === 'Beete sortieren');
-    expect(gone?.archived).toBe(true);
+    const find = () =>
+      app.ctx.repos.cards
+        .search({ include_archived: true } as never)
+        .find((c) => c.title === 'Beete sortieren')!;
+    // The card stays and carries a hint; taking it over archives it.
+    expect(find().archived).toBe(false);
+    const [hint] = links.flatMap((l) => app.ctx.repos.syncConflicts.listOpenByLink(l.id));
+    expect(hint?.field).toBe('deleted');
+    await engine.resolveConflict(hint!.id, 'external', 'user:tester');
+    expect(find().archived).toBe(true);
     const kept = app.ctx.repos.cards.search({}).find((c) => c.title === 'Wasserhahn wählen');
     expect(kept?.archived).toBe(false);
     await engine.idle();
@@ -517,9 +523,10 @@ describe('writing back', () => {
       code: 'field_not_writable',
     });
     expect(await attempt({ labels: 'x' })).toMatchObject({ code: 'field_not_writable' });
+    // No column stands for this value: it is not sent, and that is no error.
     expect(await attempt({ role: 'running' })).toMatchObject({
-      status: 'rejected',
-      code: 'invalid_value',
+      status: 'applied',
+      skipped: ['role'],
     });
     expect(system.remoteHead()).toBe(head);
   });

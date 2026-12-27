@@ -14,14 +14,14 @@ Runlane kann Boards anderer Systeme in Projekte spiegeln, ohne dass es für jede
 | **Link** | Verbindet ein Board mit einem Projekt. Ein Projekt kann Links zu mehreren Boards aus mehreren Quellen haben; Karten tragen ihre Herkunft (`external_ref`). Leitung und Besitzer des Projekts legen Links an. |
 | **Zuordnung** | Datenmenge am Link: Statuswert zu Spalte oder Rolle, externe Felder zu Kartenfeldern (Titel, Text, Priorität, Labels, Typ, freie Felder), Liste schreibbarer und geschützter Felder. **Profile** (z. B. `personal-cockpit`) sind nur gespeicherte Zuordnungen. |
 | **Richtung** | `import`: nur lesen, nichts wird zurückgeschrieben (Standard). `two_way`: lokale Änderungen der erlaubten Felder gehen zurück an das System (nur mit Fähigkeit `push`). |
-| **Konfliktregel** | `manual` (Standard): Konflikt wird gemerkt und in der Oberfläche aufgelöst; `external_wins`; `local_wins`; `latest_wins` (neuerer Zeitstempel, bei Gleichstand extern; so laufen migrierte Issue-Verbindungen). |
+| **Konfliktregel** | `runlane_leads` (Standard): Die Karte gehört Runlane, Änderungen der Quelle werden zu Hinweisen, lokale Änderungen gewinnen auf dem Rückweg; `manual`: Konflikt wird gemerkt und in der Oberfläche aufgelöst; `external_wins`; `local_wins`; `latest_wins` (neuerer Zeitstempel, bei Gleichstand extern). |
 
 ### Regeln, die immer gelten
 
 - **Nichts startet von selbst.** Abgeglichene Karten landen nie in Spalten, die Läufe starten (Auslöser); der Akteur `sync:<Link>` startet nie einen Lauf. Eine Zuordnung auf solche Spalten braucht die ausdrückliche Freigabe des Besitzers je Link (im Audit-Log). Texte aus fremden Systemen gelten als fremd (Prompt-Injection), Kommentare kommen als `system`-Kommentar.
-- **Keine stille Überschreibung.** Der Abgleich arbeitet je Feld mit dem zuletzt abgeglichenen Wert beider Seiten: ändert nur eine Seite, wird übernommen; ändern beide, entscheidet die Konfliktregel. Der Server speichert dafür nur Hashes, nie Texte.
+- **Keine stille Überschreibung.** Der Abgleich arbeitet je Feld mit dem zuletzt abgeglichenen Wert beider Seiten: ändert nur eine Seite, wird übernommen; ändern beide, entscheidet die Konfliktregel. Unter `runlane_leads` übernimmt der Abgleich an vorhandenen Karten nichts von selbst ([Motor](motor.md#runlane-führt-runlane_leads-standard)). Der Server speichert dafür nur Hashes, nie Texte.
 - **Kein Echo.** Was der Abgleich selbst schreibt, wird nicht zurückgespiegelt.
-- **Löschen ist vorsichtig.** Extern gelöschte Elemente archivieren die Karte, nie löschen. Lokal archivierte Karten gehen nur mit Fähigkeit `delete` und `propagate_delete` an das System.
+- **Löschen ist vorsichtig.** Extern gelöschte Elemente führen zu einem Hinweis (bei den anderen Regeln wird die Karte archiviert), nie wird gelöscht. Lokal archivierte Karten gehen nur mit Fähigkeit `delete` und `propagate_delete` an das System.
 - **Geschützte Felder** werden nie geschrieben (Cockpit: `wer`).
 - **Rechte:** Quellen (mit Zugangsdaten) nur Besitzer; Links Leitung und Besitzer; lesende Rollen sehen nur den Status. Die Zugangsverbindung muss für das Projekt freigegeben sein.
 - **Betrieb:** Läufe sind Jobs mit Lease (kein Doppellauf, neustartsicher), Wiederholung mit Backoff, Kennzahlen, Diagnose-Hinweise, Audit ohne Inhalte.
@@ -35,7 +35,7 @@ Runlane kann Boards anderer Systeme in Projekte spiegeln, ohne dass es für jede
    ```
    und die Verbindung aus Schritt 1. Ohne Zeitplan läuft nur auf Anforderung; ein Cron-Ausdruck mit fünf Feldern (z. B. `*/15 * * * *`) gleicht regelmäßig ab.
 3. **Boards erkennen** („Jetzt erkennen“). Alle Dateien `board/projects/*.json` erscheinen in der Reihenfolge aus `board/overview.json`.
-4. **Verbinden**: Boards auswählen, je Board „Als neues Projekt“ oder „Bestehendem Projekt zuordnen“, Profil `personal-cockpit`, Richtung `import`, Konfliktregel `manual`; „Ausgewählte verbinden“ legt alle in einer Anfrage an (alles oder nichts).
+4. **Verbinden**: Boards auswählen, je Board „Als neues Projekt“ oder „Bestehendem Projekt zuordnen“, Profil `personal-cockpit`, Richtung `import`, Konfliktregel `runlane_leads`; „Ausgewählte verbinden“ legt alle in einer Anfrage an (alles oder nichts).
 5. **Probelauf** im Projekt (Schaltfläche „Synchronisierung“) ansehen, dann „Jetzt abgleichen“. Ohne Probelauf bleibt der erste Lauf in der Oberfläche gesperrt.
 
 Details, Zuordnungstabelle und Rückschreiben: [Cockpit](cockpit.md), Konnektor: [git-files](git-files.md). Mehrere Cockpits oder Repositories sind weitere Quellen.

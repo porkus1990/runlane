@@ -19816,6 +19816,285 @@
         }
       }
     },
+    "/projects/{id}/sync-hints/{card}": {
+      "get": {
+        "operationId": "getProjectsIdSyncHintsCard",
+        "tags": [
+          "projects"
+        ],
+        "summary": "Open sync hints of a card with both current values (text, shortened)",
+        "description": "Rolle: Projektrolle Leitung.",
+        "x-runlane-class": "manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "card",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hints": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "local": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "external": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "external_error": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "unreadable",
+                                  "missing"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "ulid",
+                            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "local",
+                          "external",
+                          "external_error",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "source": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "ulid",
+                              "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "hints",
+                    "source"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden (`common.not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/sync-hints/{card}/resolve": {
+      "post": {
+        "operationId": "postProjectsIdSyncHintsCardResolve",
+        "tags": [
+          "projects"
+        ],
+        "summary": "Take over or dismiss sync hints of a card",
+        "description": "Rolle: Projektrolle Leitung.",
+        "x-runlane-class": "manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "card",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "choice": {
+                    "type": "string",
+                    "enum": [
+                      "external",
+                      "local"
+                    ]
+                  },
+                  "conflict_ids": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "ulid",
+                      "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                    }
+                  }
+                },
+                "required": [
+                  "choice",
+                  "conflict_ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "resolved": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "resolved"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Ungültige Eingabe (`common.validation`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden (`common.not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/sync-links": {
       "get": {
         "operationId": "getProjectsIdSyncLinks",
@@ -20094,6 +20373,7 @@
                           "conflict_rule": {
                             "type": "string",
                             "enum": [
+                              "runlane_leads",
                               "manual",
                               "external_wins",
                               "local_wins",
@@ -20413,6 +20693,7 @@
                   "conflict_rule": {
                     "type": "string",
                     "enum": [
+                      "runlane_leads",
                       "manual",
                       "external_wins",
                       "local_wins",
@@ -20685,6 +20966,7 @@
                         "conflict_rule": {
                           "type": "string",
                           "enum": [
+                            "runlane_leads",
                             "manual",
                             "external_wins",
                             "local_wins",
@@ -21151,6 +21433,7 @@
                         "conflict_rule": {
                           "type": "string",
                           "enum": [
+                            "runlane_leads",
                             "manual",
                             "external_wins",
                             "local_wins",
@@ -21467,6 +21750,7 @@
                   "conflict_rule": {
                     "type": "string",
                     "enum": [
+                      "runlane_leads",
                       "manual",
                       "external_wins",
                       "local_wins",
@@ -21743,6 +22027,7 @@
                         "conflict_rule": {
                           "type": "string",
                           "enum": [
+                            "runlane_leads",
                             "manual",
                             "external_wins",
                             "local_wins",
@@ -27703,6 +27988,7 @@
                         "conflict_rule": {
                           "type": "string",
                           "enum": [
+                            "runlane_leads",
                             "manual",
                             "external_wins",
                             "local_wins",
@@ -27987,6 +28273,7 @@
                               "conflict_rule": {
                                 "type": "string",
                                 "enum": [
+                                  "runlane_leads",
                                   "manual",
                                   "external_wins",
                                   "local_wins",

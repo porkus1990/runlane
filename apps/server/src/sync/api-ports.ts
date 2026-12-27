@@ -69,6 +69,23 @@ export interface SyncEngineApi {
   resolveConflict(conflictId: string, choice: 'external' | 'local', actor: string): Promise<void>;
   /** Both current values of an open conflict, read afresh (the database keeps only hashes). Writes nothing. */
   conflictValues(conflictId: string): Promise<ConflictValuesView>;
+  /** Open hints of a card with both current values. Writes nothing. */
+  cardHints(projectId: string, cardId: string): Promise<CardHintsView>;
+  /** Takes over (`external`) or dismisses (`local`) exactly these open hints of a card; all or nothing. */
+  resolveHints(
+    projectId: string,
+    cardId: string,
+    ids: string[],
+    choice: 'external' | 'local',
+    actor: string,
+  ): Promise<{ resolved: number }>;
+}
+
+export interface CardHintsView {
+  /** `local`/`external` are text (at most 2000 characters); both `null` for the field `deleted`. */
+  hints: (ConflictValuesView & { id: string })[];
+  /** Where the card comes from, `null` if it is not linked. */
+  source: { id: string; name: string } | null;
 }
 
 export interface ConflictValuesView {

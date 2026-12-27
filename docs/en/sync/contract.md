@@ -25,7 +25,7 @@ Pages are bounded (`SYNC_LIMITS`: 100 boards and 200 items per page, 100 changes
 
 Every change (`create`, `update`, `delete`) carries an `idempotencyKey` and the `baseVersion` it is based on. The same key must never apply anything twice and returns the same result. Result per change:
 
-- `applied` with `externalId` and the new `version`,
+- `applied` with `externalId` and the new `version`, optionally `skipped`: field keys of the change the system has no place for (not written, the rest is; not an error),
 - `conflict` with code `version_mismatch` (the version in the system differs; nothing was changed),
 - `rejected` with a fixed code: `field_not_writable`, `invalid_value`, `not_supported`, `not_found`, `too_large`.
 
@@ -73,4 +73,4 @@ Every connector calls `runConnectorContract(factory, options)` from `@runlane/sy
 
 ## Mapping
 
-The mapping (`syncMappingSchema`) is data: status value to column role or column id, external fields to title, text, priority, labels, type or free fields, allowlist `writable`, list `protected` (always wins), `allow_trigger_columns` (off by default). Direction `import` or `two_way`, conflict rule `manual`, `external_wins`, `local_wins` or `latest_wins`, behaviour for new boards `propose`, `auto_create` or `ignore`.
+The mapping (`syncMappingSchema`) is data: status value to column role or column id, external fields to title, text, priority, labels, type or free fields, allowlist `writable`, list `protected` (always wins), `allow_trigger_columns` (off by default). Direction `import` or `two_way`, conflict rule `runlane_leads` (default), `manual`, `external_wins`, `local_wins` or `latest_wins`, behaviour for new boards `propose`, `auto_create` or `ignore`.

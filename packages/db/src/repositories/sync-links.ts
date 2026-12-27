@@ -9,6 +9,8 @@ export function syncLinkRepository(db: Db) {
   const base = crud(db, syncLinks);
   return {
     ...base,
+    create: (values: typeof syncLinks.$inferInsert): SyncLinkRow =>
+      base.create({ ...values, conflict_rule: values.conflict_rule ?? 'runlane_leads' }),
     listBySource: (sourceId: string) => base.list(eq(syncLinks.source_id, sourceId)),
     listByProject: (projectId: string) => base.list(eq(syncLinks.project_id, projectId)),
     listByBoard: (boardId: string) => base.list(eq(syncLinks.board_id, boardId)),

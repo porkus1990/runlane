@@ -101,14 +101,17 @@ function registerBoard(
     const project = createProjectFor(repos, board.name, row);
     const columns = board.columns ?? [];
     const profile = env.profileFor ? env.profileFor(source, row, columns) : deriveMapping(columns);
+    // A source that is mirrored both ways everywhere stays so for new boards.
+    const links = repos.syncLinks.listBySource(source.id);
+    const bothWays = links.length > 0 && links.every((l) => l.direction === 'two_way');
     // Explicit rule: automatic connection never maps into trigger columns, whatever the profile says.
     repos.syncLinks.create({
       source_id: source.id,
       board_id: row.id,
       project_id: project.id,
-      direction: 'import',
+      direction: bothWays ? 'two_way' : 'import',
       mapping: { ...profile, allow_trigger_columns: false },
-      conflict_rule: 'manual',
+      conflict_rule: 'runlane_leads',
       status: 'active',
       next_run_at: now,
     });

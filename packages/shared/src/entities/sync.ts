@@ -8,7 +8,12 @@ export const SYNC_DIRECTIONS = ['import', 'two_way'] as const;
 export const syncDirectionSchema = z.enum(SYNC_DIRECTIONS);
 export type SyncDirection = z.infer<typeof syncDirectionSchema>;
 
+/**
+ * `runlane_leads` (default): the card belongs to Runlane, changes of the source become hints that a person takes
+ * over or dismisses, and local changes win on the way back.
+ */
 export const SYNC_CONFLICT_RULES = [
+  'runlane_leads',
   'manual',
   'external_wins',
   'local_wins',

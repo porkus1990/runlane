@@ -162,6 +162,8 @@ const manage = new Set([
   'GET /api/projects/:id/sync-conflicts',
   'GET /api/projects/:id/sync-conflicts/:conflict/values',
   'POST /api/projects/:id/sync-conflicts/:conflict/resolve',
+  'GET /api/projects/:id/sync-hints/:card',
+  'POST /api/projects/:id/sync-hints/:card/resolve',
 ]);
 const review = new Set([
   'POST /api/plans/:id/accept',

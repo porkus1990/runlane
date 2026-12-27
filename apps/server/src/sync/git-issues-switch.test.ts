@@ -178,10 +178,16 @@ describe.each(['import', 'two_way'] as const)('on, off, on again (%s)', (mode) =
     // One card per issue, none twice.
     expect(cards()).toHaveLength(4);
     expect(cardOf('Vier')).toBeDefined();
-    expect(app.ctx.repos.syncConflicts.list()).toHaveLength(0);
+    // What changed on the issue side only is offered as a hint on the card, never applied by itself.
+    expect(
+      app.ctx.repos.syncConflicts
+        .list()
+        .map((c) => [c.field, app.ctx.repos.syncItems.get(c.item_id)!.external_id]),
+    ).toEqual(twoWay ? [['text', '3']] : [['title', '1']]);
     if (twoWay) {
       expect(byNumber(1).title).toBe('Eins lokal');
-      expect(cardOf('Drei')!.body).toBe('Text drei neu');
+      expect(cardOf('Drei')!.body).toBe('Text drei');
+      expect(byNumber(3).body).toBe('Text drei neu');
       expect(byNumber(2).state).toBe('closed');
       // Nothing comes back and nothing is sent again.
       const stamp = byNumber(1).updated_at;

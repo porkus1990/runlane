@@ -19,6 +19,13 @@ import { nextRun, type CronSchedule } from '../../schedule/cron.ts';
 import { AppError } from '../../errors.ts';
 import { readConflictValues, resolveConflictNow, type ConflictValues } from './conflicts.ts';
 import { discoverBoards } from './discover.ts';
+import {
+  openHints,
+  readHintValues,
+  resolveHintsNow,
+  type CardHints,
+  type HintGroup,
+} from './hints.ts';
 import { previewLinkNow } from './preview.ts';
 import { pullLink } from './pull.ts';
 import { pushLink, type PushCounts } from './push.ts';
@@ -449,6 +456,86 @@ export class SyncEngine {
     } finally {
       abort.dispose();
     }
+  }
+
+  /** Open hints of a card with both current values (one external read per item). Writes nothing. */
+  async cardHints(projectId: string, cardId: string): Promise<CardHints> {
+    const groups = openHints(this.#ctx, projectId, cardId);
+    const abort = this.#abortSignal();
+    try {
+      return await readHintValues(
+        { ctx: this.#ctx, now: () => this.#now, signal: abort.signal },
+        cardId,
+        groups,
+        (source) => this.#external(source, abort.signal, 'sync.conflict_values'),
+      );
+    } finally {
+      abort.dispose();
+    }
+  }
+
+  /** Takes over or dismisses exactly the named open hints of a card (the route writes the audit entry). */
+  async resolveHints(
+    projectId: string,
+    cardId: string,
+    ids: string[],
+    choice: 'external' | 'local',
+    actor: string,
+  ): Promise<{ resolved: number }> {
+    const wanted = new Set(ids);
+    const select = (): HintGroup[] => {
+      const groups = openHints(this.#ctx, projectId, cardId)
+        .map((g) => ({ ...g, conflicts: g.conflicts.filter((c) => wanted.has(c.id)) }))
+        .filter((g) => g.conflicts.length > 0);
+      if (groups.reduce((n, g) => n + g.conflicts.length, 0) !== wanted.size) {
+        throw new AppError(409, 'sync.conflict_resolved', 'Der Konflikt ist schon gelöst.');
+      }
+      return groups;
+    };
+    const groups = select();
+    const abort = this.#abortSignal();
+    const run = async () => {
+      // Read again under the lock: a run may have settled a hint in the meantime.
+      await resolveHintsNow(
+        { ctx: this.#ctx, now: () => this.#now, signal: abort.signal },
+        cardId,
+        select(),
+        choice,
+        actor,
+        (source) => this.#external(source, abort.signal, 'sync.resolve'),
+      );
+      return { status: 'resolved' as const };
+    };
+    try {
+      // Dismissing only closes rows; taking over must not race a run of the same link.
+      let work: () => Promise<{ status: 'resolved' | 'busy' }> = run;
+      if (choice === 'external') {
+        for (const linkId of new Set(groups.map((g) => g.link.id))) {
+          const inner = work;
+          work = () =>
+            this.#exclusive(`link:${linkId}`, { kind: 'resolve', link_id: linkId }, inner);
+        }
+      }
+      if ((await work()).status === 'busy') {
+        throw new AppError(409, 'sync.busy', 'Der Abgleich läuft gerade schon.');
+      }
+      if (choice === 'local') {
+        for (const { link } of groups) this.#announce({ link_id: link.id }, 'idle');
+      }
+      return { resolved: wanted.size };
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(409, 'sync.cannot_resolve', 'Der Konflikt lässt sich gerade nicht lösen.');
+    } finally {
+      abort.dispose();
+    }
+  }
+
+  async #external(source: SyncSourceRow, signal: AbortSignal, purpose: string) {
+    return {
+      connector: await this.#connector(source),
+      context: this.#connectorContext(source, signal, purpose),
+    };
   }
 
   /** Board discovery of a source, now. */

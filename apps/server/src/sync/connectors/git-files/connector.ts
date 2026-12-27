@@ -29,6 +29,7 @@ import {
 } from './config.ts';
 import {
   appendCard,
+  appendColumn,
   boardColumns,
   boardName,
   cardFields,
@@ -288,6 +289,13 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
     });
     // Plain fields write to their path; a derived field with `write` writes the id of a matching column.
     const writes = new Map<string, unknown>();
+    /** Columns to add once the change is known to be applied, by the path their id goes to. */
+    const added = new Map<string, string>();
+    /** Fields there is no place for: not written, the others of the change are. */
+    const skipped: string[] = [];
+    const target =
+      change.op === 'update' && change.externalId ? findCard(doc, config, change.externalId) : null;
+    const left = () => (skipped.length > 0 ? { skipped } : {});
     for (const [field, value] of Object.entries(change.fields)) {
       const path = config.mapping.fields[field];
       const rule = config.mapping.derived[field];
@@ -297,9 +305,13 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
         if (path === config.mapping.cardId) return reject('field_not_writable');
         writes.set(path, value);
       } else if (rule?.kind === 'rules' && rule.write) {
-        const column = columnForDerivedValue(doc, config, field, value);
-        if (!column) return reject('invalid_value');
-        writes.set(rule.write.path, column.id);
+        if (typeof value !== 'string') return reject('invalid_value');
+        const column = columnForDerivedValue(doc, config, field, value, target);
+        if (!column) {
+          if (change.op !== 'update') return reject('invalid_value');
+          skipped.push(field);
+        } else if ('create' in column) added.set(rule.write.path, column.create);
+        else writes.set(rule.write.path, column.id);
       } else return reject('field_not_writable');
     }
     if (change.op === 'delete') return reject('not_supported');
@@ -317,6 +329,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
           changed: false,
         };
       }
+      for (const [path, title] of added) writes.set(path, appendColumn(doc, config, title));
       const card: Record<string, unknown> = {};
       setPath(card, config.mapping.cardId, id);
       for (const [path, value] of writes) setPath(card, path, value);
@@ -331,12 +344,14 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
         changed: true,
       };
     }
-    const card = change.externalId ? findCard(doc, config, change.externalId) : null;
+    const card = target;
     if (!card || !change.externalId) return reject('not_found');
     const current = cardVersion(card);
-    const alreadyThere = [...writes].every(
-      ([path, value]) => JSON.stringify(getPath(card, path)) === JSON.stringify(value),
-    );
+    const alreadyThere =
+      added.size === 0 &&
+      [...writes].every(
+        ([path, value]) => JSON.stringify(getPath(card, path)) === JSON.stringify(value),
+      );
     if (alreadyThere) {
       return {
         result: {
@@ -344,6 +359,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
           idempotencyKey: key,
           externalId: change.externalId,
           version: current,
+          ...left(),
         },
         changed: false,
       };
@@ -362,6 +378,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
         changed: false,
       };
     }
+    for (const [path, title] of added) writes.set(path, appendColumn(doc, config, title));
     for (const [path, value] of writes) patchCardField(card, path, value);
     return {
       result: {
@@ -369,6 +386,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
         idempotencyKey: key,
         externalId: change.externalId,
         version: cardVersion(card),
+        ...left(),
       },
       changed: true,
     };
@@ -541,7 +559,9 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
             changed ||= outcome.changed;
             if (outcome.changed) {
               touched.cards += 1;
-              for (const field of Object.keys(change.fields)) touched.fields.add(field);
+              const skipped = outcome.result?.status === 'applied' ? outcome.result.skipped : [];
+              for (const field of Object.keys(change.fields))
+                if (!skipped?.includes(field)) touched.fields.add(field);
             }
           }
           if (changed) {

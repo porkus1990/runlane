@@ -83,7 +83,11 @@ describe.each(['import', 'two_way'] as const)('upgrade with an old %s state', (m
     const result = migrate();
     expect(result).toMatchObject({ done: true, projects: 1, links: 1, items: 2 });
     const [{ link, source, board }] = links() as [ReturnType<typeof links>[number]];
-    expect(link).toMatchObject({ direction: mode, conflict_rule: 'latest_wins', status: 'active' });
+    expect(link).toMatchObject({
+      direction: mode,
+      conflict_rule: 'runlane_leads',
+      status: 'active',
+    });
     expect(source).toMatchObject({ connector: 'git-issues', new_boards: 'ignore' });
     expect((source.config as { scope: string }).scope).toBe(mode === 'two_way' ? 'all' : 'open');
     expect(board).toMatchObject({ external_board_id: 'octo/demo', state: 'linked' });
@@ -249,10 +253,23 @@ describe('two-way through the engine (end to end)', () => {
     expect(app.ctx.repos.cardComments.listByCard(card().id)).toHaveLength(1);
   });
 
+  test('by default the card wins over a later change of the issue', async () => {
+    await call('PATCH', `/api/cards/${card().id}`, { title: 'hier' });
+    Object.assign(issue(), {
+      title: 'dort',
+      updated_at: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await runLink();
+    expect(card().title).toBe('hier');
+    expect(issue().title).toBe('hier');
+    expect(app.ctx.repos.syncConflicts.countOpen()).toBe(0);
+  });
+
   test.each([
     ['the later change on the issue side wins', 60_000, 'dort'],
     ['the later change on the card side wins', -60_000, 'hier'],
   ])('latest_wins: %s', async (_name, offset, winner) => {
+    app.ctx.repos.syncLinks.update(links()[0]!.link.id, { conflict_rule: 'latest_wins' });
     await call('PATCH', `/api/cards/${card().id}`, { title: 'hier' });
     Object.assign(issue(), {
       title: 'dort',

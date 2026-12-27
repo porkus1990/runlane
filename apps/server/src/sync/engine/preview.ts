@@ -14,6 +14,7 @@ import {
 } from '@runlane/sync-sdk';
 import type { AppContext } from '../../context.ts';
 import type { PreviewChange, SyncPreview } from '../api-ports.ts';
+import { decideLeads, DELETED_FIELD, GONE_MARK, oldMark, REREAD_MARK } from './leads.ts';
 import {
   hashValue,
   localValue,
@@ -22,6 +23,7 @@ import {
   type Target,
   type TargetValue,
 } from './mapping.ts';
+import { cardsFromBoard } from './pull.ts';
 import { planItem } from './push.ts';
 
 /** Pages read at most; beyond that the result is reported as cut short. */
@@ -51,6 +53,7 @@ export function decideField(
     case 'latest_wins':
       return Date.parse(externalUpdatedAt) >= Date.parse(cardUpdatedAt) ? 'take' : 'keep';
     case 'manual':
+    case 'runlane_leads':
       return 'conflict';
   }
 }
@@ -91,6 +94,13 @@ export async function previewLinkNow(
   const project = ctx.repos.projects.get(link.project_id);
   if (!project) throw new SyncError('permanent', 'Target project is gone.');
   const columns = ctx.repos.columns.listByProject(project.id);
+  const leads = link.conflict_rule === 'runlane_leads';
+  const capabilities = new Set(connector.describe().capabilities);
+  const boardCards = cardsFromBoard(ctx, link, link.source_id, board.external_board_id);
+  const earlier: Earlier = {
+    cards: boardCards,
+    canPush: connector.push !== undefined && capabilities.has('push'),
+  };
 
   let cursor: string | null = null;
   for (let page = 0; ; page += 1) {
@@ -119,7 +129,7 @@ export async function previewLinkNow(
     for (const item of parsed.data.items) {
       const existing = known.get(item.externalId);
       const card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
-      previewItem(ctx, link, columns, item, existing, card, add);
+      previewItem(ctx, link, columns, item, existing, card, earlier, add);
     }
     cursor = parsed.data.nextCursor;
     if (cursor === null) break;
@@ -137,7 +147,7 @@ export async function previewLinkNow(
     );
     for (const item of ctx.repos.syncItems.listByLink(link.id)) {
       const card = item.card_id ? ctx.repos.cards.get(item.card_id) : undefined;
-      if (!card || open.has(item.id)) continue;
+      if (!card || (!leads && open.has(item.id))) continue;
       const planned = planItem(planEnv, link, item, card, {});
       if (!planned) continue;
       add(
@@ -151,6 +161,12 @@ export async function previewLinkNow(
   return { changes, total, truncated };
 }
 
+interface Earlier {
+  /** Cards already created from this board (external ID to card ID): linked again, not created. */
+  cards: Map<string, string>;
+  canPush: boolean;
+}
+
 function previewItem(
   ctx: AppContext,
   link: SyncLinkRow,
@@ -158,20 +174,31 @@ function previewItem(
   item: ExternalItem,
   existing: ReturnType<AppContext['repos']['syncItems']['get']>,
   card: Card | undefined,
+  earlier: Earlier,
   add: (kind: PreviewChange['kind'], id: string, title: string, fields: string[]) => void,
 ): void {
   const mapped = mapFields(item.fields, link.mapping);
   const title =
     typeof mapped.values.get('title') === 'string' ? (mapped.values.get('title') as string) : '';
+  const leads = link.conflict_rule === 'runlane_leads';
   if (item.deleted) {
-    if (card && !card.archived) add('archive', item.externalId, card.title, []);
+    if (!card || card.archived || !existing) return;
+    if (!leads) add('archive', item.externalId, card.title, []);
+    else if (existing.base_hashes[GONE_MARK] !== '1') {
+      add('conflict', item.externalId, card.title, [DELETED_FIELD]);
+    }
     return;
   }
   if (!existing || !card) {
-    add('create', item.externalId, title, [...mapped.values.keys()]);
+    // A card from an earlier link is taken up again.
+    if (!earlier.cards.has(item.externalId)) {
+      add('create', item.externalId, title, [...mapped.values.keys()]);
+    }
     return;
   }
   if (card.archived || existing.external_version === item.version) return;
+  if (leads && existing.base_hashes[REREAD_MARK] === item.version) return;
+  const planEnv = { columns, canDelete: false, statusMemo: new Map<string, string | null>() };
 
   const take: string[] = [];
   const conflicts: string[] = [];
@@ -187,6 +214,31 @@ function previewItem(
       const choice = resolveStatusColumn(columns, link.mapping, value as string);
       if (!choice) continue;
       ext = choice.column.id;
+    }
+    if (leads) {
+      const hashes = existing.base_hashes;
+      const verdictLeads = decideLeads({
+        target,
+        ext: hashValue(ext),
+        loc: hashValue(localValue(card, target)),
+        baseExt: hashes[`e:${target}`],
+        baseLoc: hashes[`l:${target}`],
+        before: hashes[oldMark(target)],
+        willSend: () =>
+          link.direction === 'two_way' &&
+          earlier.canPush &&
+          planItem(
+            planEnv,
+            link,
+            { ...existing, external_version: item.version },
+            card,
+            {},
+            target,
+          ) !== null,
+      });
+      if (verdictLeads === 'take') take.push(target);
+      else if (verdictLeads === 'hint') conflicts.push(target);
+      continue;
     }
     const verdict = decideField(
       link.conflict_rule,

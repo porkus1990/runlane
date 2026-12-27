@@ -2,6 +2,7 @@
  * Settling an open conflict (SY-3b). Both current values are read again (the card, and the external item through a
  * pull of the board: the contract has no single-item call), the chosen side is written to the other, the base
  * values are updated and the conflict is closed. The audit entry is written by the route, not here.
+ * The building blocks are shared with the card hints (`hints.ts`).
  */
 import type {
   SyncBoardRow,
@@ -16,16 +17,25 @@ import {
   type ConnectorContext,
   type ExternalItem,
 } from '@runlane/sync-sdk';
+import type { Card, Column, SyncMapping } from '@runlane/shared';
 import { moveCard, updateCard } from '../../board/cards.ts';
 import type { AppContext } from '../../context.ts';
 import { AppError } from '../../errors.ts';
 import { syncActorFor } from '../actor.ts';
-import { hashValue, localValue, mapFields, resolveStatusColumn, type Target } from './mapping.ts';
+import { DELETED_FIELD } from './leads.ts';
+import {
+  hashValue,
+  localValue,
+  mapFields,
+  resolveStatusColumn,
+  type Target,
+  type TargetValue,
+} from './mapping.ts';
 import { planItem, recordApplied, type PushCounts } from './push.ts';
 
 const MAX_PAGES = 1000;
 
-const cannotResolve = () =>
+export const cannotResolve = () =>
   new AppError(
     409,
     'sync.cannot_resolve',
@@ -60,6 +70,88 @@ export interface ResolveEnv {
   signal: AbortSignal;
 }
 
+/** External value of a target in local terms (status: the column ID), `undefined` if there is none. */
+export function externalValue(
+  columns: Column[],
+  mapping: SyncMapping,
+  external: ExternalItem,
+  target: Target,
+): TargetValue | undefined {
+  const value = mapFields(external.fields, mapping).values.get(target);
+  if (target !== 'status' || typeof value !== 'string') return value;
+  return resolveStatusColumn(columns, mapping, value)?.column.id;
+}
+
+/** Writes external values onto a card as the sync: all fields at once, then the column. Starts nothing. */
+export function writeValues(
+  ctx: AppContext,
+  card: Card,
+  values: Map<Target, TargetValue>,
+  actor: string,
+): Card {
+  const patch: Record<string, unknown> = {};
+  const custom: Record<string, unknown> = { ...card.fields };
+  let columnId: string | null = null;
+  for (const [target, value] of values) {
+    switch (target) {
+      case 'status':
+        columnId = value as string;
+        break;
+      case 'title':
+        patch['title'] = value;
+        break;
+      case 'text':
+        patch['body'] = value;
+        break;
+      case 'priority':
+        patch['priority'] = value;
+        break;
+      case 'labels':
+        patch['labels'] = value;
+        break;
+      case 'type':
+        patch['kind'] = value;
+        break;
+      default:
+        custom[target.slice('custom:'.length)] = value;
+        patch['fields'] = custom;
+    }
+  }
+  let latest = card;
+  if (Object.keys(patch).length > 0) latest = updateCard(ctx, card.id, patch, actor);
+  if (columnId !== null && columnId !== latest.column_id) {
+    latest = moveCard(ctx, card.id, { column_id: columnId }, actor);
+  }
+  return latest;
+}
+
+/** Takes over a disappearance: the card is archived (never deleted) and nothing is sent back. */
+export function archiveGone(
+  ctx: AppContext,
+  linkId: string,
+  item: SyncItemRow,
+  card: Card,
+  now: string,
+): void {
+  const actor = syncActorFor(linkId);
+  if (!card.archived) {
+    updateCard(ctx, card.id, { archived: true }, actor);
+    ctx.repos.cardEvents.create({
+      card_id: card.id,
+      type: 'sync_deleted',
+      actor,
+      payload: { link_id: linkId },
+    });
+  }
+  const stored = ctx.repos.syncItems.get(item.id) ?? item;
+  ctx.repos.syncItems.upsert({
+    link_id: linkId,
+    external_id: item.external_id,
+    base_hashes: { ...stored.base_hashes, 'x:archived': '1' },
+    now,
+  });
+}
+
 export async function resolveConflictNow(
   env: ResolveEnv,
   link: SyncLinkRow,
@@ -74,6 +166,19 @@ export async function resolveConflictNow(
 ): Promise<void> {
   const { ctx } = env;
   const card = item.card_id ? ctx.repos.cards.get(item.card_id) : undefined;
+  if (conflict.field === DELETED_FIELD) {
+    if (!card) throw cannotResolve();
+    const now = env.now().toISOString();
+    if (choice === 'external') archiveGone(ctx, link.id, item, card, now);
+    ctx.repos.syncConflicts.resolve(conflict.id, choice, now);
+    ctx.repos.cardEvents.create({
+      card_id: card.id,
+      type: 'sync_conflict_resolved',
+      actor,
+      payload: { field: conflict.field, choice, link_id: link.id, source_id: source.id },
+    });
+    return;
+  }
   if (!card || card.archived) throw cannotResolve();
   const external = await fetchExternalItem(
     connector,
@@ -86,10 +191,7 @@ export async function resolveConflictNow(
 
   const field = conflict.field as Target;
   const columns = ctx.repos.columns.listByProject(link.project_id);
-  let extValue = mapFields(external.fields, link.mapping).values.get(field);
-  if (field === 'status' && typeof extValue === 'string') {
-    extValue = resolveStatusColumn(columns, link.mapping, extValue)?.column.id;
-  }
+  const extValue = externalValue(columns, link.mapping, external, field);
   if (extValue === undefined) throw cannotResolve();
 
   const now = env.now().toISOString();
@@ -99,39 +201,7 @@ export async function resolveConflictNow(
   let localHash: string | null = null;
 
   if (choice === 'external') {
-    let latest: typeof card;
-    switch (field) {
-      case 'status':
-        latest = moveCard(ctx, card.id, { column_id: extValue as string }, syncActor);
-        break;
-      case 'title':
-        latest = updateCard(ctx, card.id, { title: extValue as string }, syncActor);
-        break;
-      case 'text':
-        latest = updateCard(ctx, card.id, { body: extValue as string }, syncActor);
-        break;
-      case 'priority':
-        latest = updateCard(
-          ctx,
-          card.id,
-          { priority: extValue as typeof card.priority },
-          syncActor,
-        );
-        break;
-      case 'labels':
-        latest = updateCard(ctx, card.id, { labels: extValue as string[] }, syncActor);
-        break;
-      case 'type':
-        latest = updateCard(ctx, card.id, { kind: extValue as typeof card.kind }, syncActor);
-        break;
-      default:
-        latest = updateCard(
-          ctx,
-          card.id,
-          { fields: { ...card.fields, [field.slice('custom:'.length)]: extValue } },
-          syncActor,
-        );
-    }
+    const latest = writeValues(ctx, card, new Map([[field, extValue]]), syncActor);
     localHash = hashValue(localValue(latest, field));
   } else {
     // The external value counts as seen; the local one is sent if the link and the field allow it.
@@ -218,17 +288,13 @@ export async function readConflictValues(
   item: SyncItemRow,
 ): Promise<ConflictValues> {
   const { ctx } = env;
+  if (conflict.field === DELETED_FIELD) {
+    return { field: conflict.field, local: null, external: null, external_error: null };
+  }
   const field = conflict.field as Target;
   const columns = ctx.repos.columns.listByProject(link.project_id);
   const card = item.card_id ? ctx.repos.cards.get(item.card_id) : undefined;
-  let local: string | null = null;
-  if (card && !card.archived) {
-    const raw = localValue(card, field);
-    local =
-      field === 'status'
-        ? valueText(columns.find((c) => c.id === raw)?.name ?? '')
-        : valueText(raw);
-  }
+  const local = localText(columns, card, field);
   let external: ExternalItem | null;
   try {
     external = await fetchExternalItem(
@@ -241,14 +307,31 @@ export async function readConflictValues(
   } catch {
     return { field: conflict.field, local, external: null, external_error: 'unreadable' };
   }
-  const raw = external ? mapFields(external.fields, link.mapping).values.get(field) : undefined;
-  if (raw === undefined) {
+  const shown = external ? externalText(columns, link.mapping, external, field) : null;
+  if (shown === null) {
     return { field: conflict.field, local, external: null, external_error: 'missing' };
   }
-  let shown: unknown = raw;
-  if (field === 'status' && typeof raw === 'string') {
-    const choice = resolveStatusColumn(columns, link.mapping, raw);
-    shown = choice?.column.name ?? raw;
-  }
-  return { field: conflict.field, local, external: valueText(shown), external_error: null };
+  return { field: conflict.field, local, external: shown, external_error: null };
+}
+
+/** Card value of a target as display text (status: the column name), `null` for a gone or archived card. */
+export function localText(columns: Column[], card: Card | undefined, field: Target): string | null {
+  if (!card || card.archived) return null;
+  const raw = localValue(card, field);
+  return field === 'status'
+    ? valueText(columns.find((c) => c.id === raw)?.name ?? '')
+    : valueText(raw);
+}
+
+/** External value of a target as display text, `null` if the item has none. */
+export function externalText(
+  columns: Column[],
+  mapping: SyncMapping,
+  external: ExternalItem,
+  field: Target,
+): string | null {
+  const raw = mapFields(external.fields, mapping).values.get(field);
+  if (raw === undefined) return null;
+  if (field !== 'status' || typeof raw !== 'string') return valueText(raw);
+  return valueText(resolveStatusColumn(columns, mapping, raw)?.column.name ?? raw);
 }

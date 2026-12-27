@@ -111,9 +111,21 @@ const rulesSchema = z.strictObject({
   default: z.string().min(1).max(100),
   /**
    * Write-back: the requested value is turned into the card path `path` by looking for a column whose rules that
-   * only look at `$group` give that value (`column` id). Without it the field is read-only.
+   * only look at `$group` give that value (`column` id). A card that stands in such a column stays there. Without
+   * a matching column the value is not sent (see `create`). Without `write` the field is read-only.
    */
-  write: z.strictObject({ path: valuePath }).optional(),
+  write: z
+    .strictObject({
+      path: valuePath,
+      /** Column titles that are never chosen for a value they only get by `default` (finished, in progress). */
+      notByDefault: pattern.optional(),
+      /** Value -> title of a column that is added at the end if no column gives the value. */
+      create: z
+        .record(z.string().min(1).max(100), z.string().min(1).max(100))
+        .refine((r) => Object.keys(r).length <= 20, { message: 'too many columns to create' })
+        .optional(),
+    })
+    .optional(),
 });
 
 const listSchema = z.strictObject({
@@ -260,10 +272,31 @@ export function applyPreset(raw: unknown): unknown {
   return {
     ...preset,
     ...raw,
-    mapping: { ...preset.mapping, ...mapping },
+    mapping: withWriteDefaults({ ...preset.mapping, ...mapping }, preset.mapping.derived),
     protected: [...new Set([...preset.protected, ...own])],
     changeLog: raw['changeLog'] ?? preset.changeLog,
   };
+}
+
+/**
+ * A stored source holds the whole derived table, so write options the preset gained later are filled into rules
+ * that write to the same path.
+ */
+function withWriteDefaults(
+  mapping: Record<string, unknown>,
+  preset: Record<string, unknown>,
+): Record<string, unknown> {
+  const derived = mapping['derived'];
+  if (!isRecord(derived)) return mapping;
+  const out: Record<string, unknown> = { ...derived };
+  for (const [key, rule] of Object.entries(derived)) {
+    const base = preset[key];
+    const write = isRecord(rule) ? rule['write'] : undefined;
+    const known = isRecord(base) ? base['write'] : undefined;
+    if (!isRecord(rule) || !isRecord(write) || !isRecord(known)) continue;
+    if (write['path'] === known['path']) out[key] = { ...rule, write: { ...known, ...write } };
+  }
+  return { ...mapping, derived: out };
 }
 
 /** The schema sources are validated with: preset first, then the strict schema. */

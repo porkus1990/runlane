@@ -91,6 +91,7 @@ export const syncLinks = sqliteTable(
       .references(() => projects.id, { onDelete: 'cascade' }),
     direction: text({ enum: SYNC_DIRECTIONS }).notNull().default('import'),
     mapping: text({ mode: 'json' }).$type<SyncMapping>().notNull(),
+    // The SQL default stays as released (no table rebuild); the repository sets the current standard.
     conflict_rule: text({ enum: SYNC_CONFLICT_RULES }).notNull().default('manual'),
     status: text({ enum: SYNC_STATUSES }).notNull().default('active'),
     /** Opaque pull cursor of the connector. */
