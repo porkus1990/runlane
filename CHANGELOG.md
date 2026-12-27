@@ -5,7 +5,7 @@
 ## Unveröffentlicht
 
 - Runlane ist beim Abgleich das führende Board (neue Konfliktregel `runlane_leads`, Standard): Änderungen der Quelle an vorhandenen Karten werden zu Hinweisen, die man übernimmt oder verwirft; Übernehmen startet nie einen Lauf; lokale Änderungen gehen zurück (bei beidseitig geändertem Feld erst nach der Entscheidung, der Status gehört Runlane), was nicht ankommt, steht an der Karte; in Runlane Archiviertes bleibt auch nach neuem Verknüpfen weg. Verknüpfungen mit der bisherigen Standardregel `manual` werden umgestellt (Migration 0013).
-- Der Issue-Abgleich läuft jetzt über den Sync-Motor (`RUNLANE_ISSUE_SYNC_ENGINE=0` behält den alten Dienst, veraltet). Er prüft in Sekunden auf Neues.
+- Der Issue-Abgleich läuft jetzt über den Sync-Motor (`RUNLANE_ISSUE_SYNC_ENGINE=0` behält den alten Dienst, veraltet). Er prüft in Sekunden auf Neues, auch bei GitHub-App-Verbindungen; von Hand pausierte Links bleiben pausiert.
 - Neue Verknüpfungen sind zweiseitig, wenn der Konnektor schreiben kann und die Zuordnung schreibbare Felder hat.
 - Git-Board-Dateien: eine wieder geöffnete Karte kommt in ihre frühere Spalte; Löschen lässt sich ausdrücklich weitergeben; wartende und ohne Merge geschlossene Pull Requests werden erkannt, ein abgelehnter Branch wird nicht wiederverwendet.
 - Abgleich: nur geänderte Boards laufen, eine Pause bleibt auch während eines Laufs bestehen, Quellen und Links mit Fehler erholen sich von selbst.

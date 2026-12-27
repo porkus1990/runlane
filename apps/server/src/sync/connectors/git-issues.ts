@@ -144,6 +144,17 @@ export type ProviderFor = (
   fetcher: typeof fetch,
 ) => GitProvider;
 
+/**
+ * Access of a GitHub App connection, handed over as `credentials.app` instead of a token: a short-lived token per
+ * repository, and the repositories the app grants.
+ */
+export interface AppAccess {
+  /** Stands for the connection where state is kept per credential. */
+  identity: string;
+  repositories(): RepoRef[];
+  forRepo(repo: RepoRef, write: boolean): Promise<{ token: string; fetch: typeof fetch }>;
+}
+
 export interface GitIssuesDeps {
   providerFor?: ProviderFor;
   store?: GitIssuesStateStore;
@@ -377,20 +388,38 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
   /** Issue list of the current pass for hosts without `syncIssues` (one connector serves all pages of a run). */
   const memo = new Map<string, IssueInfo[]>();
 
-  function enter(ctx: ConnectorContext): { provider: GitProvider; token: string } {
+  const appOf = (ctx: ConnectorContext) => ctx.credentials['app'] as AppAccess | undefined;
+
+  /** Checks the credentials; `identity` is what state is kept under. */
+  function enter(ctx: ConnectorContext): { identity: string } {
     if (ctx.signal.aborted) throw new SyncError('transient', 'The request was aborted.');
+    const app = appOf(ctx);
+    if (app) return { identity: app.identity };
     const token = ctx.credentials['token'];
     if (typeof token !== 'string' || token === '') {
       throw new SyncError('unauthorized', 'Credentials are missing.');
     }
+    return { identity: token };
+  }
+
+  /** The provider for one repository; `write` asks an app for the right to change issues. */
+  async function providerOf(
+    ctx: ConnectorContext,
+    repo: RepoRef | null,
+    write = false,
+  ): Promise<GitProvider> {
+    const { identity } = enter(ctx);
+    const app = appOf(ctx);
+    const granted = app && repo ? await app.forRepo(repo, write) : null;
+    const base = granted?.fetch ?? ctx.fetch;
     // The signal also reaches the HTTP request, so an abort stops the transfer, not only the wait.
     const fetcher: typeof fetch = (input, init) =>
-      ctx.fetch(input, {
+      base(input, {
         ...init,
         signal: init?.signal ? AbortSignal.any([init.signal, ctx.signal]) : ctx.signal,
       });
     try {
-      return { provider: shared.providerFor(config, token, fetcher), token };
+      return shared.providerFor(config, granted?.token ?? identity, fetcher);
     } catch (error) {
       throw toSyncError(error, ctx);
     }
@@ -425,11 +454,14 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
     input: { cursor: string | null },
     ctx: ConnectorContext,
   ): Promise<BoardPage> {
-    const { provider } = enter(ctx);
+    enter(ctx);
     let repos: RepoRef[];
     let cut = false;
+    const app = appOf(ctx);
     if (config.repositories) repos = config.repositories;
+    else if (app) repos = app.repositories();
     else {
+      const provider = await providerOf(ctx, null);
       const listed = await guarded(ctx, provider.listRepos());
       repos = listed;
       // The hosts cap their repository lists at a fixed number of pages without saying so.
@@ -508,9 +540,10 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
   }
 
   async function pull(input: PullInput, ctx: ConnectorContext): Promise<PullPage> {
-    const { provider, token } = enter(ctx);
+    const { identity } = enter(ctx);
     const repo = repoOfBoard(input.boardId);
-    const key = repoStateKey(config, input.boardId, token);
+    const provider = await providerOf(ctx, repo);
+    const key = repoStateKey(config, input.boardId, identity);
     const state: RepoState = structuredClone(
       store.load(key) ?? { since: null, etag: null, full_at: null, known: [] },
     );
@@ -767,14 +800,17 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
   }
 
   async function probe(ctx: ConnectorContext): Promise<ProbeState> {
-    const { provider, token } = enter(ctx);
-    const key = repoStateKey(config, sha(JSON.stringify(config.repositories ?? []), 16), token);
+    const { identity } = enter(ctx);
+    const app = appOf(ctx);
+    const key = repoStateKey(config, sha(JSON.stringify(config.repositories ?? []), 16), identity);
     let source = shared.probes.get(key);
     if (!source) shared.probes.set(key, (source = { repos: new Map(), list: null, next: 0 }));
     const nowMs = ctx.now().getTime();
     let boards: string[];
     if (config.repositories) boards = config.repositories.map(boardIdOf);
+    else if (app) boards = app.repositories().map(boardIdOf);
     else {
+      const provider = await providerOf(ctx, null);
       if (!source.list || nowMs - source.list.at >= PROBE_LIST_MS) {
         const listed = await guarded(ctx, provider.listRepos());
         source.list = { boards: listed.map(boardIdOf), at: nowMs };
@@ -791,10 +827,14 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
       if (previous && nowMs - previous.checkedAt < slow) continue;
       looked += 1;
       try {
-        source.repos.set(boardId, await probeRepo(provider, repoOfBoard(boardId), previous, ctx));
+        const repo = repoOfBoard(boardId);
+        const provider = await providerOf(ctx, repo);
+        source.repos.set(boardId, await probeRepo(provider, repo, previous, ctx));
       } catch (error) {
         // A repository that is gone says nothing about the others; its own pull reports it.
-        if (!(error instanceof SyncError) || error.kind !== 'not_found') throw error;
+        // The same for a repository the app no longer grants.
+        const gone = app ? ['not_found', 'unauthorized'] : ['not_found'];
+        if (!(error instanceof SyncError) || !gone.includes(error.kind)) throw error;
       }
     }
     source.next = at;
@@ -813,8 +853,9 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
     pull,
 
     async push(input: PushInput, ctx: ConnectorContext): Promise<ChangeResult[]> {
-      const { provider } = enter(ctx);
+      enter(ctx);
       const repo = repoOfBoard(input.boardId);
+      const provider = await providerOf(ctx, repo, true);
       const results: ChangeResult[] = [];
       for (const change of input.changes) {
         const memoKey = `${input.boardId}|${change.idempotencyKey}`;
@@ -832,8 +873,9 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
     },
 
     async addComment(input: AddCommentInput, ctx: ConnectorContext) {
-      const { provider } = enter(ctx);
+      enter(ctx);
       const repo = repoOfBoard(input.boardId);
+      const provider = await providerOf(ctx, repo, true);
       const memoKey = `${input.boardId}|${input.externalId}|${input.idempotencyKey}`;
       const known = shared.commented.get(memoKey);
       if (known) return known;

@@ -15,6 +15,7 @@ import {
 } from '../git/github-app.ts';
 import { exchangeGitGrant, RUNNER_GIT_PATH } from '../git/runner-grant.ts';
 import { issueSyncService } from '../issues/service.ts';
+import { reconcileProject } from '../sync/git-issues-link.ts';
 
 const owner = {
   ownerOnly: true,
@@ -187,6 +188,8 @@ const githubApps: FastifyPluginAsync = async (app) => {
         issue,
         actorOf(request),
       );
+      // The engine takes the card over, so the next pull does not create a second one.
+      if (ctx.config.issueSyncEngine) reconcileProject(ctx, found.project);
       return reply
         .status(outcome.created ? 201 : 200)
         .send({ card: apiCard(found.project, outcome.card) });

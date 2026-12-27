@@ -45,6 +45,7 @@ import {
   sourceView,
 } from '../sync/api-rules.ts';
 import { defaultDirection } from '../sync/engine/mapping.ts';
+import { userPauseKey } from '../sync/git-issues-link.ts';
 
 const owner = { ownerOnly: true };
 const busy = { rateLimit: { max: 30, timeWindow: '1 minute' } };
@@ -466,6 +467,12 @@ const syncModule: FastifyPluginAsync = async (app) => {
       values.mapping = patch.mapping;
     }
     const row = repos.syncLinks.update(link.id, values) ?? link;
+    // Kept apart from the status, so that nothing automatic (issue sync settings, restart) resumes the link.
+    if (patch.status === 'paused') repos.settings.setValue(userPauseKey(link.id), true);
+    if (patch.status === 'active') {
+      const mark = repos.settings.findByKey(userPauseKey(link.id));
+      if (mark) repos.settings.delete(mark.id);
+    }
     audit(request, 'sync.link_updated', link.id, {
       project_id: project.id,
       fields: Object.keys(patch),

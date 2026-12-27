@@ -33,6 +33,7 @@ import { errorWaitMs, lookedAfter, retriesByItself } from './recovery.ts';
 import { recordRun } from './stats.ts';
 import type { SyncPreview } from '../api-ports.ts';
 import type { EngineDeps, RunOptions, RunOutcome } from './types.ts';
+import { sourceCredentials } from '../credentials.ts';
 
 export const SYNC_JOB = 'sync.run';
 const DEFAULT_LEASE_MS = 2 * 60_000;
@@ -731,18 +732,7 @@ export class SyncEngine {
   #connectorContext(source: SyncSourceRow, signal: AbortSignal, purpose: string): ConnectorContext {
     if (this.#deps.contextFor) return this.#deps.contextFor(source, signal);
     const ctx = this.#ctx;
-    let credentials: Record<string, unknown> = {};
-    if (source.connection_id) {
-      try {
-        const token = ctx.connections.getSecret(source.connection_id, {
-          actor: 'system',
-          purpose,
-        });
-        credentials = { token };
-      } catch {
-        throw new SyncError('unauthorized', 'The connection of the source has no usable secret.');
-      }
-    }
+    const credentials = sourceCredentials(ctx, source, purpose, () => this.#now.getTime());
     const log = this.#deps.log;
     const note = (message: string) => log?.(message);
     return {

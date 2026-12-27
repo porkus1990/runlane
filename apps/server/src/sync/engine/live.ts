@@ -31,6 +31,7 @@ import type { SyncEngine } from './engine.ts';
 import { planItem, type PlanEnv } from './push.ts';
 import { lookedAfter } from './recovery.ts';
 import type { ResolveConnector, RunOutcome } from './types.ts';
+import { appConnectionOf, sourceCredentials } from '../credentials.ts';
 
 const PROBE_TIMEOUT_MS = 30_000;
 /** Longest pause between probes of a failing source (a longer `retryAfterMs` of the host still counts). */
@@ -305,11 +306,19 @@ export class LiveSync {
     const note = (message: string) => this.#deps.log?.(message);
     return {
       fetch: this.#ctx.fetcher,
-      credentials: source.connection_id ? { token: this.#token(source.connection_id) } : {},
+      credentials: this.#credentialsOf(source),
       logger: { debug: () => {}, info: () => {}, warn: note, error: note },
       now: () => new Date(this.#nowMs),
       signal,
     };
+  }
+
+  #credentialsOf(source: SyncSourceRow): Record<string, unknown> {
+    if (!source.connection_id) return {};
+    // A GitHub App hands out tokens per repository itself; nothing to keep here.
+    if (appConnectionOf(this.#ctx, source))
+      return sourceCredentials(this.#ctx, source, 'sync.probe', () => this.#nowMs);
+    return { token: this.#token(source.connection_id) };
   }
 
   #token(connectionId: string): string {

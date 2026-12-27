@@ -72,7 +72,10 @@ describe.each(['import', 'two_way'] as const)('upgrade with an old %s state', (m
     const { engineSync, owns } = service;
     service.engineSync = null;
     service.owns = () => false;
+    const config = app.ctx.config as { issueSyncEngine: boolean };
+    config.issueSyncEngine = false;
     await service.sync();
+    config.issueSyncEngine = true;
     service.engineSync = engineSync;
     service.owns = owns;
     expect(cards()).toHaveLength(2);

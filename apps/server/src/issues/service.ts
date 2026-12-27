@@ -102,8 +102,6 @@ const freshRepoState = (scope: RepoSyncState['scope']): RepoSyncState => ({
 export interface SyncFilter {
   projectId?: string;
   repo?: RepoRef;
-  /** Only the repositories of the old service, without running the engine's links. */
-  legacyOnly?: boolean;
 }
 
 export interface SyncResult {
@@ -193,12 +191,7 @@ export class IssueSyncService {
 
   /** Passes run one after the other, so a card is never created or written twice at once. */
   sync(filter: SyncFilter = {}): Promise<SyncResult> {
-    const key = JSON.stringify([
-      filter.projectId,
-      filter.repo?.owner,
-      filter.repo?.name,
-      filter.legacyOnly,
-    ]);
+    const key = JSON.stringify([filter.projectId, filter.repo?.owner, filter.repo?.name]);
     const waiting = this.#waiting.get(key);
     if (waiting) return waiting;
     const pass = this.#queue.then(() => {
@@ -212,7 +205,7 @@ export class IssueSyncService {
 
   async #sync(filter: SyncFilter): Promise<SyncResult> {
     const result: SyncResult = { imported: 0, errors: [], truncated: [], paused_until: null };
-    if (this.engineSync && !filter.legacyOnly) {
+    if (this.engineSync) {
       const fresh = await this.engineSync(filter, this.now());
       result.imported += fresh.imported;
       result.errors.push(...fresh.errors);
@@ -240,6 +233,12 @@ export class IssueSyncService {
           connectionId ? (this.#backoff.get(connectionId) ?? 0) : 0,
           Date.parse(this.#loadRepo(project, repo)?.backoff_until ?? '') || 0,
         );
+        // With the engine this service changes nothing: a repository without a link has no connection to use.
+        if (this.#ctx.config.issueSyncEngine) {
+          if (!connectionId)
+            result.errors.push(`${repo.owner}/${repo.name}: Keine GitHub-Verbindung gewählt.`);
+          continue;
+        }
         if (waitUntil > this.now()) {
           this.#noteBackoff(result, waitUntil);
           continue;

@@ -17,7 +17,6 @@ import type { SyncBoardRow, SyncLinkRow, SyncSourceRow } from '@runlane/db';
 import type { Card, Column, Project, ProjectRepo, SyncMapping } from '@runlane/shared';
 import { syncMappingSchema } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
-import { isGithubApp } from '../git/github-app.ts';
 import {
   GIT_ISSUES_CONNECTOR,
   createGitIssuesFactory,
@@ -32,10 +31,13 @@ import {
   type RepoState,
 } from './connectors/git-issues.ts';
 import { hashValue, resolveStatusColumn } from './engine/mapping.ts';
+import { appConnectionOf, appIdentity } from './credentials.ts';
 
 export const MIGRATION_KEY = 'sync.migrated_issue_sync';
 /** Set once per link when its old conflict rule was replaced; a later choice of a person stays. */
 const ruleKey = (linkId: string) => `sync.issue_rule.${linkId}`;
+/** Set while a person has paused the link: nothing but that person resumes it. */
+export const userPauseKey = (linkId: string) => `sync.paused_by_user.${linkId}`;
 /** Which path synced at the last start: `{ active: true }` = the engine, `{ active: false }` = the old service. */
 export const ENGINE_ACTIVE_KEY = 'sync.issue_engine_active';
 /** The old service polled every five minutes. */
@@ -261,8 +263,7 @@ export function ensureLink(
   now = new Date().toISOString(),
 ): EnsureResult | null {
   const connectionId = connectionIdOf(ctx, repo);
-  // A GitHub App has no stored token the connector could use: the old service keeps these repositories.
-  if (!connectionId || isGithubApp(ctx, connectionId)) return null;
+  if (!connectionId) return null;
   const scope = scopeOf(mode);
   const source = ensureSource(ctx, connectionId, scope, repo);
   const board = ensureBoard(ctx, source, repo, now);
@@ -278,7 +279,10 @@ export function ensureLink(
       board_id: board.id,
       direction: mode,
       mapping: { ...current.link.mapping, statuses: mapping.statuses, writable: mapping.writable },
-      status: 'active' as const,
+      // A pause by a person stays; other pauses (issue sync off, switch-over) end here.
+      status: ctx.repos.settings.findByKey(userPauseKey(current.link.id))
+        ? ('paused' as const)
+        : ('active' as const),
     };
     // Links made before "Runlane leads" became the rule are changed once.
     const oldRule =
@@ -289,11 +293,12 @@ export function ensureLink(
       oldRule ||
       current.link.board_id !== board.id ||
       current.link.direction !== mode ||
-      current.link.status !== 'active' ||
+      current.link.status !== patch.status ||
       JSON.stringify(current.link.mapping) !== JSON.stringify(patch.mapping);
     // Comments written while nothing was mirrored (off, or import only) are never published afterwards.
     if (
       mode === 'two_way' &&
+      patch.status === 'active' &&
       (current.link.status !== 'active' || current.link.direction !== 'two_way')
     ) {
       holdLocalComments(ctx, current.link.id, now);
@@ -360,7 +365,12 @@ export function reconcileProject(ctx: AppContext, project: Project): SyncLinkRow
   for (const repo of ctx.repos.projectRepos.listByProject(project.id)) {
     if (repo.provider !== 'github') continue;
     const result = ensureLink(ctx, project, repo, mode);
-    if (result) links.push(result.link);
+    if (!result) continue;
+    links.push(result.link);
+    // A card for one of its issues may exist already (imported by hand, or by the old service): never twice.
+    const now = new Date().toISOString();
+    const columns = ctx.repos.columns.listByProject(project.id);
+    seedCards(ctx, repo, result.link, columns, allCards(ctx, project.id), now, false);
   }
   return links;
 }
@@ -466,18 +476,19 @@ export function migrateIssueSync(
   return result;
 }
 
-function seedLink(
+/**
+ * Items for the cards of a link's repository that have none yet (with `refresh`: also for those the old service
+ * worked on), with the old service's state as their base. Returns the issue numbers of the seeded cards.
+ */
+function seedCards(
   ctx: AppContext,
-  store: GitIssuesStateStore,
-  project: Project,
   repo: ProjectRepo,
-  mode: Mode,
-  { link, source, board }: EnsureResult,
+  link: SyncLinkRow,
   columns: Column[],
   cards: Card[],
   now: string,
   refresh: boolean,
-): number {
+): number[] {
   const key = keyOf(repo.owner, repo.name);
   const done = columns.find((c) => c.role === 'done');
   const columnOf = (state: 'open' | 'closed') =>
@@ -486,7 +497,6 @@ function seedLink(
   const isDone = (card: Card) => columns.find((c) => c.id === card.column_id)?.role === 'done';
 
   const known: number[] = [];
-  let items = 0;
   for (const card of cards) {
     const issue = linkedIssueOf(card, link.id);
     if (!issue || issue.key !== key) continue;
@@ -531,10 +541,26 @@ function seedLink(
       now,
     });
     known.push(issue.number);
-    items += 1;
   }
+  return known;
+}
+
+function seedLink(
+  ctx: AppContext,
+  store: GitIssuesStateStore,
+  project: Project,
+  repo: ProjectRepo,
+  mode: Mode,
+  { link, source, board }: EnsureResult,
+  columns: Column[],
+  cards: Card[],
+  now: string,
+  refresh: boolean,
+): number {
+  const known = seedCards(ctx, repo, link, columns, cards, now, refresh);
 
   // Stored state of the old service for this repository.
+  const key = keyOf(repo.owner, repo.name);
   const legacyRepo = ctx.repos.settings.findByKey(`issue_sync.repo.${project.id}.${key}#0`)
     ?.value as LegacyRepoState | undefined;
   const state =
@@ -573,10 +599,12 @@ function seedLink(
   if (source.connection_id) {
     let token: string | null;
     try {
-      token = ctx.connections.getSecret(source.connection_id, {
-        actor: 'system',
-        purpose: 'sync.migrate',
-      });
+      token = appConnectionOf(ctx, source)
+        ? appIdentity(source.connection_id)
+        : ctx.connections.getSecret(source.connection_id, {
+            actor: 'system',
+            purpose: 'sync.migrate',
+          });
     } catch {
       token = null;
     }
@@ -596,8 +624,14 @@ function seedLink(
       });
     }
   }
-  return items;
+  return known.length;
 }
+
+/** Every card of a project, archived ones too. */
+const allCards = (ctx: AppContext, projectId: string): Card[] => [
+  ...ctx.repos.cards.listByProject(projectId, { archived: false }),
+  ...ctx.repos.cards.listByProject(projectId, { archived: true }),
+];
 
 // --- switch on and off -------------------------------------------------------------------------------------
 

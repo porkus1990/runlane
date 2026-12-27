@@ -4,7 +4,6 @@ import type { FastifyPluginAsync } from 'fastify';
 import { findProject } from '../board/common.ts';
 import { gitService } from '../git/service.ts';
 import { issueSyncService, type SyncFilter } from '../issues/service.ts';
-import { isGithubApp } from '../git/github-app.ts';
 
 export const ISSUE_POLL_MS = 5 * 60_000;
 
@@ -39,13 +38,9 @@ const issues: FastifyPluginAsync = async (app) => {
         queueMicrotask(() => sync({ projectId }));
       },
     });
-    // With the engine its own schedule polls (every five minutes per source); only repositories of a GitHub App,
-    // which the engine cannot read, stay with this timer.
-    timer = setInterval(() => {
-      if (!ctx.config.issueSyncEngine) return sync();
-      if (ctx.repos.connections.list().some((c) => isGithubApp(ctx, c.id)))
-        sync({ legacyOnly: true });
-    }, ISSUE_POLL_MS);
+    // With the engine its own schedule polls (every five minutes per source).
+    if (ctx.config.issueSyncEngine) return;
+    timer = setInterval(() => sync(), ISSUE_POLL_MS);
     timer.unref();
   });
   app.addHook('onClose', async () => {

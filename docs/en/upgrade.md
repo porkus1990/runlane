@@ -51,7 +51,7 @@ The migration changes data only. Links with the former default rule `manual` and
 
 ### Issue mirroring on the sync engine
 
-The engine (connector `git-issues`) is now the default; `RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service (deprecated). At the first start a one-time, idempotent take-over moves the old state (linked cards, ETags, continuation, pause) into sources, links and elements without creating cards twice, without writing anything back and without a further database migration; audit `sync.migrated_issue_sync`. Repositories reached through a GitHub App stay with the old service.
+The engine (connector `git-issues`) is now the default; `RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service (deprecated). At the first start a one-time, idempotent take-over moves the old state (linked cards, ETags, continuation, pause) into sources, links and elements without creating cards twice, without writing anything back and without a further database migration; audit `sync.migrated_issue_sync`. This includes repositories reached through a GitHub App.
 
 - **Switch:** only the environment variable (`0` = old service); `defaults.issue_sync` per project (`off`, `import`, `two_way`) stays valid and switches the links (`off` pauses them).
 - **Differences** (deliberate, from the engine's rules): `import` keeps cards up to date afterwards, origin as `external_ref` with `provider: sync`, comment header "(external, git-issues)", open issues never land in trigger columns, changes of an issue become hints on existing cards (`runlane_leads`), a long sync stops after 20 pages. Full list: [git-issues](sync/git-issues.md#switching-over-from-the-old-mirroring). Old routes (`POST /api/projects/:id/issues/sync`) stay as a deprecated alias with a `Deprecation` header.

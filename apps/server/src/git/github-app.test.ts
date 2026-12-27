@@ -6,6 +6,7 @@ import { createGithubProvider } from '@runlane/providers';
 import { createFakeExecutor, createPublishStep, type RunnerAgent } from '@runlane/runner-core';
 import { createSandbox, git, type Sandbox } from '@runlane/runner-core/testing/git';
 import { startEmbeddedRunner } from '../runners/embedded.ts';
+import { syncEngineOf } from '../modules/sync-engine.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
 
 let app: FastifyInstance;
@@ -39,11 +40,14 @@ const privateKey = generateKeyPairSync('rsa', { modulusLength: 2048 })
   .privateKey.export({ type: 'pkcs1', format: 'pem' })
   .toString();
 
+let issueTitle = 'Pilot issue';
+
 beforeEach(async () => {
   box = createSandbox();
   mint = [];
   open = null;
   comments = [];
+  issueTitle = 'Pilot issue';
   remoteAllowed = true;
   duringPull = undefined;
   const fetcher: typeof fetch = async (input, init) => {
@@ -76,11 +80,13 @@ beforeEach(async () => {
     }
     expect(token).toMatch(/^Bearer scoped-credential-/);
     expect(pathname.startsWith('/repos/testorg/allowed/')).toBe(true);
+    if (pathname.endsWith('/issues/2/comments')) return Response.json([]);
     if (pathname.endsWith('/issues'))
       return Response.json([
         {
           number: 2,
-          title: 'Pilot issue',
+          title: issueTitle,
+          updated_at: `2026-12-01T00:00:0${issueTitle.length % 10}Z`,
           body: 'Implement this.',
           state: 'open',
           labels: [],
@@ -312,4 +318,43 @@ test('removing the repository after runner checkout blocks its next push and lea
   ).toBe(true);
   expect(open).toBeNull();
   expect(git(box.remote, 'branch', '--list')).toBe('* main');
+}, 35_000);
+
+test('the sync engine reads issues with scoped app tokens and never writes onto the card', async () => {
+  const { project, card, installation } = await installed();
+  await send('PATCH', `/api/projects/${project.id}`, { defaults: { issue_sync: 'two_way' } });
+  const links = () => app.ctx.repos.syncLinks.listByProject(project.id);
+  const cards = () => app.ctx.repos.cards.search({ project_id: project.id });
+  await send('POST', `/api/projects/${project.id}/issues/sync`, {});
+  expect(links()).toHaveLength(1);
+  // The card imported by hand is the card of the issue: no second one.
+  expect(cards()).toHaveLength(1);
+
+  issueTitle = 'Renamed at GitHub';
+  await send('POST', `/api/projects/${project.id}/issues/sync`, {});
+  expect(app.ctx.repos.cards.get(card.id)!.title).toBe('Pilot issue');
+  expect(app.ctx.repos.syncConflicts.list().map((c) => c.field)).toEqual(['title']);
+  // The private key of the app is not stored, logged or handed on; tokens are asked per repository.
+  expect(mint.filter((m) => m.repository_ids).every((m) => m.repository_ids!.length === 1)).toBe(
+    true,
+  );
+  const stored = JSON.stringify([
+    app.ctx.repos.settings.list(),
+    app.ctx.repos.syncSources.list(),
+    app.ctx.repos.syncRuns.latestByLink(links()[0]!.id, 10),
+    app.ctx.repos.auditLog.list(),
+  ]);
+  expect(stored).not.toContain('scoped-credential');
+
+  // Another connector never gets anything from an app connection.
+  const other = app.ctx.repos.syncSources.create({
+    connector: 'git-files',
+    name: 'files',
+    config: { repository: { provider: 'github', owner: 'testorg', name: 'allowed' } },
+    connection_id: installation.id,
+  });
+  const before = mint.length;
+  const outcome = await syncEngineOf(app.ctx)!.runDiscovery(other.id);
+  expect(outcome).toMatchObject({ status: 'failed', errorCode: 'unauthorized' });
+  expect(mint).toHaveLength(before);
 }, 35_000);

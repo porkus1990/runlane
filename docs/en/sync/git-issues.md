@@ -26,7 +26,7 @@ Credentials come from the connection of the source (fine-grained token); the con
 
 ## Switching over from the old mirroring
 
-The engine is the default for issue mirroring. `RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service (deprecated, will be removed). Repositories reached through a GitHub App stay with the old service, because the connector cannot read their access. At the first start with the engine a one-time take-over runs (marker `sync.migrated_issue_sync` in the settings, audit `sync.migrated_issue_sync` with counts):
+The engine is the default for issue mirroring. `RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service (deprecated, will be removed). Repositories reached through a GitHub App are synced by the engine too: the connector gets a short-lived installation token per repository (held in memory only, never the private key); other connectors cannot use an app connection. A link you paused yourself stays paused after a restart or a change of `issue_sync`. At the first start with the engine a one-time take-over runs (marker `sync.migrated_issue_sync` in the settings, audit `sync.migrated_issue_sync` with counts):
 
 - Every project with `issue_sync` other than `off` and each linked GitHub repository gets a link. Sources exist per connection and scope (`open` for `import`, `all` for `two_way`), schedule every five minutes as before, conflict rule `runlane_leads` (an existing link with `latest_wins` is switched once, a later choice of your own stays), direction as the setting says.
 - Mapping: open goes to the column with role `backlog` (else `todo`), closed to role `done`; title, text and labels are mapped; for `two_way` title, text and state are writable.
