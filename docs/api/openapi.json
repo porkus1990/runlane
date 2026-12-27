@@ -19990,6 +19990,9 @@
                           },
                           "local_changed": {
                             "type": "boolean"
+                          },
+                          "seen": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -19998,7 +20001,8 @@
                           "external",
                           "external_error",
                           "id",
-                          "local_changed"
+                          "local_changed",
+                          "seen"
                         ],
                         "additionalProperties": false
                       }
@@ -20018,7 +20022,9 @@
                               "rejected",
                               "waiting_review",
                               "review_rejected",
-                              "unreachable"
+                              "unreachable",
+                              "gone",
+                              "import_only"
                             ]
                           },
                           "url": {
@@ -20026,12 +20032,18 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "link_id": {
+                            "type": "string",
+                            "format": "ulid",
+                            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
                           }
                         },
                         "required": [
                           "field",
                           "reason",
-                          "url"
+                          "url",
+                          "link_id"
                         ],
                         "additionalProperties": false
                       }
@@ -20146,20 +20158,35 @@
                       "local"
                     ]
                   },
-                  "conflict_ids": {
+                  "hints": {
                     "minItems": 1,
                     "maxItems": 100,
                     "type": "array",
                     "items": {
-                      "type": "string",
-                      "format": "ulid",
-                      "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "ulid",
+                          "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                        },
+                        "seen": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "seen"
+                      ],
+                      "additionalProperties": false
                     }
                   }
                 },
                 "required": [
                   "choice",
-                  "conflict_ids"
+                  "hints"
                 ],
                 "additionalProperties": false
               }

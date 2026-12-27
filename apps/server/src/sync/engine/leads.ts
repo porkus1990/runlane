@@ -61,7 +61,8 @@ export function decideLeads(input: {
   if (before !== undefined && ext === before && ext !== baseExt) return 'pending';
   if (ext === loc) return 'same';
   if (ext === baseExt) return 'known';
-  if (!custom && baseExt === undefined && baseLoc !== undefined) return 'baseline';
+  // Without a source base a card value changed here still waits for a person.
+  if (!custom && baseExt === undefined && loc === baseLoc) return 'baseline';
   const localChanged =
     baseLoc === undefined ? loc !== ext && !(custom && loc === NOTHING) : loc !== baseLoc;
   if (custom) return localChanged ? 'keep' : 'take';

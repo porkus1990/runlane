@@ -130,8 +130,8 @@ export function writeValues(
   }
   let latest = card;
   if (Object.keys(patch).length > 0) {
-    // Before the write: no start that is still waiting may pick up foreign text.
-    withdrawStart(ctx, card.id);
+    // Before the write: no start that is still waiting may pick up a foreign title or text.
+    if ('title' in patch || 'body' in patch) withdrawStart(ctx, card.id);
     latest = updateCard(ctx, card.id, patch, actor);
   }
   if (columnId !== null && columnId !== latest.column_id) {

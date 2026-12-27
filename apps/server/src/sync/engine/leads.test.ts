@@ -19,7 +19,7 @@ import {
 import { createCard, moveCard, updateCard } from '../../board/cards.ts';
 import { createTestApp, loginOwner } from '../../testing/app.ts';
 import { SyncEngine } from './engine.ts';
-import { backfillOrigins } from './origin.ts';
+import { backfillOrigins, originKey } from './origin.ts';
 import { cardsFromBoard } from './pull.ts';
 
 let app: FastifyInstance;
@@ -161,6 +161,11 @@ async function world(direction: 'import' | 'two_way' = 'two_way', map = mapping(
         .map((c) => c.field)
         .sort(),
     hintIds: () => app.ctx.repos.syncConflicts.listOpenByLink(created.id).map((c) => c.id),
+    /** Settles hints the way the dialog does: with what it showed when it was opened. */
+    decide: async (choice: 'external' | 'local') => {
+      const { hints } = await engine.cardHints(projectId, cardId);
+      return engine.resolveHints(projectId, cardId, hints, choice, user);
+    },
   };
   return w;
 }
@@ -208,9 +213,7 @@ describe('the source changes nothing by itself', () => {
     w.edit({ title: 'Neu' });
     await w.run();
     const pushes = system.callCount('push');
-    await expect(
-      engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user),
-    ).resolves.toEqual({ resolved: 1 });
+    await expect(w.decide('local')).resolves.toEqual({ resolved: 1 });
     await w.run();
     expect(w.hints()).toEqual([]);
     expect(system.callCount('push')).toBe(pushes);
@@ -224,7 +227,7 @@ describe('the source changes nothing by itself', () => {
     updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
     w.edit({ title: 'Extern' });
     await w.run();
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.decide('local');
     await w.run();
     expect(w.hints()).toEqual([]);
     expect(w.ext().fields['title']).toBe('Lokal');
@@ -244,13 +247,7 @@ describe('hints', () => {
     const byField = Object.fromEntries(shown.hints.map((h) => [h.field, h]));
     expect(byField['title']).toMatchObject({ local: 'Alpha', external: 'Neu' });
     expect(byField['status']!.external).toBe(app.ctx.repos.columns.get(w.column('done'))!.name);
-    const result = await engine.resolveHints(
-      w.projectId,
-      w.cardId,
-      shown.hints.map((h) => h.id),
-      'external',
-      user,
-    );
+    const result = await engine.resolveHints(w.projectId, w.cardId, shown.hints, 'external', user);
     expect(result).toEqual({ resolved: 3 });
     expect(w.card()).toMatchObject({ title: 'Neu', body: 'Anders', column_id: w.column('done') });
     expect(app.ctx.repos.jobs.list().filter((j) => j.type !== 'sync.run')).toEqual([]);
@@ -264,8 +261,10 @@ describe('hints', () => {
     const w = await world();
     w.edit({ title: 'Neu' });
     await w.run();
+    const { hints } = await engine.cardHints(w.projectId, w.cardId);
+    const unknown = [...hints, { id: 'nope', seen: 'x' }];
     await expect(
-      engine.resolveHints(w.projectId, w.cardId, [...w.hintIds(), 'nope'], 'external', user),
+      engine.resolveHints(w.projectId, w.cardId, unknown, 'external', user),
     ).rejects.toMatchObject({ code: 'sync.conflict_resolved' });
     expect(w.hints()).toEqual(['title']);
     expect(w.card().title).toBe('Alpha');
@@ -280,7 +279,7 @@ describe('an item that disappears', () => {
     await w.run();
     expect(w.card().archived).toBe(false);
     expect(w.hints()).toEqual(['deleted']);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.decide('local');
     updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
     const pushes = system.callCount('push');
     await w.run();
@@ -308,7 +307,7 @@ describe('an item that disappears', () => {
       external_error: null,
     });
     if (way === 'card hints') {
-      await engine.resolveHints(w.projectId, w.cardId, [id], 'external', user);
+      await w.decide('external');
     } else await engine.resolveConflict(id, 'external', user);
     expect(w.card().archived).toBe(true);
     const pushes = system.callCount('push');
@@ -331,7 +330,7 @@ describe('the way back', () => {
     expect(preview.changes.filter((c) => c.kind === 'push')).toEqual([]);
     const { hints } = await engine.cardHints(w.projectId, w.cardId);
     expect(hints).toMatchObject([{ field: 'title', local_changed: true }]);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.decide('local');
     await w.run();
     expect(w.ext().fields['title']).toBe('Lokal');
     expect(w.hints()).toEqual([]);
@@ -342,8 +341,7 @@ describe('the way back', () => {
     updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
     w.edit({ title: 'Extern' });
     await w.run();
-    await engine.cardHints(w.projectId, w.cardId);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    await w.decide('external');
     await w.run();
     expect(w.card().title).toBe('Extern');
     expect(w.ext().fields['title']).toBe('Extern');
@@ -368,7 +366,7 @@ describe('the way back', () => {
     w.edit({ status: 'later' });
     await w.run();
     moveCard(app.ctx, w.cardId, { column_id: w.column('done') }, user);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.decide('local');
     await w.run();
     expect(w.ext().fields['status']).toBe('done');
   });
@@ -378,7 +376,7 @@ describe('the way back', () => {
     w.edit({ title: 'Quelle' });
     await w.run();
     updateCard(app.ctx, w.cardId, { title: 'Meiner' }, user);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.decide('local');
     await w.run();
     expect(w.ext().fields['title']).toBe('Meiner');
   });
@@ -500,7 +498,9 @@ describe('what did not reach the source is visible at the card (5)', () => {
     moveCard(app.ctx, w.cardId, { column_id: w.column('review') }, user);
     await w.run();
     const shown = await engine.cardHints(w.projectId, w.cardId);
-    expect(shown.unsent).toEqual([{ field: 'status', reason: 'unknown_status', url: null }]);
+    expect(shown.unsent).toEqual([
+      { field: 'status', reason: 'unknown_status', url: null, link_id: w.linkId },
+    ]);
     expect(app.ctx.repos.syncItems.attentionByProject(w.projectId)).toEqual([
       { card_id: w.cardId, hints: 0, unsent: 1 },
     ]);
@@ -570,12 +570,9 @@ describe('a missing source base (7)', () => {
 });
 
 describe('the same board from a source set up again (8)', () => {
-  test('cards are recognised by repository and board, not by the source row', async () => {
-    const w = await world('import');
-    updateCard(app.ctx, w.cardId, { archived: true }, user);
-    const old = app.ctx.repos.syncLinks.get(w.linkId)!.source_id;
-    app.ctx.repos.syncSources.delete(old);
-    const source = app.ctx.repos.syncSources.create({ connector: 'fake', name: 'F', config: {} });
+  /** A source set up anew for the same board, linked to the same project. */
+  const linkAnew = (w: Awaited<ReturnType<typeof world>>, connector = 'fake', config = {}) => {
+    const source = app.ctx.repos.syncSources.create({ connector, name: 'F', config });
     const board = app.ctx.repos.syncBoards.upsertDiscovered(
       source.id,
       { external_board_id: w.boardId, name: 'x' },
@@ -589,9 +586,57 @@ describe('the same board from a source set up again (8)', () => {
       direction: 'import',
       mapping: mapping(),
     });
-    const counts = await w.run(link.id);
+    return { source, link };
+  };
+
+  test('the key names what tells source systems apart', () => {
+    const files = (branch?: string, name = 'boards') => ({
+      id: 's1',
+      connector: 'git-files',
+      config: {
+        repository: { provider: 'github', owner: 'acme', name },
+        ...(branch ? { branch } : {}),
+      },
+    });
+    expect(originKey(files(), 'b')).toBe(originKey({ ...files('main'), id: 's2' }, 'b'));
+    expect(originKey(files(), 'b')).not.toBe(originKey(files('dev'), 'b'));
+    expect(originKey(files(), 'b')).not.toBe(originKey(files('main', 'other'), 'b'));
+    const issues = (base_url: string) => ({
+      id: 's1',
+      connector: 'git-issues',
+      config: { provider: 'gitea', base_url },
+    });
+    expect(originKey(issues('https://a.example.test'), 'o/r')).not.toBe(
+      originKey(issues('https://b.example.test'), 'o/r'),
+    );
+    const other = { id: 's1', connector: 'fake', config: {} };
+    expect(originKey(other, 'b')).not.toBe(originKey({ ...other, id: 's2' }, 'b'));
+  });
+
+  test('a card from before the key, its source gone: connector, board and ID find it', async () => {
+    const w = await world('import');
+    updateCard(app.ctx, w.cardId, { archived: true }, user);
+    const { origin, ...ref } = w.card().external_ref!;
+    expect(origin).toBeDefined();
+    app.ctx.repos.cards.update(w.cardId, { external_ref: ref });
+    app.ctx.repos.syncSources.delete(app.ctx.repos.syncLinks.get(w.linkId)!.source_id);
+    const counts = await w.run(linkAnew(w).link.id);
     expect(counts['created']).toBeUndefined();
-    expect(app.ctx.repos.cards.listByProject(w.projectId, { archived: false })).toEqual([]);
+  });
+
+  test('a card another link still looks after is not taken away', async () => {
+    const w = await world('import');
+    const first = w.card().external_ref!;
+    const source = app.ctx.repos.syncSources.get(app.ctx.repos.syncLinks.get(w.linkId)!.source_id)!;
+    const { link } = linkAnew(w);
+    // Same key on purpose: only the existing link protects the card.
+    app.ctx.repos.cards.update(w.cardId, {
+      external_ref: { ...first, source_id: link.source_id },
+    });
+    const counts = await w.run(link.id);
+    expect(counts['created']).toBe(1);
+    expect(app.ctx.repos.syncItems.listByCard(w.cardId)).toHaveLength(1);
+    expect(source.id).not.toBe(link.source_id);
   });
 
   test('older cards get their origin key at start, without counting as changed', async () => {
@@ -666,8 +711,7 @@ describe('taking over never starts a run (10)', () => {
     await expect.poll(() => pending().length).toBe(1);
     w.edit({ text: 'fremder Text' });
     await w.run();
-    await engine.cardHints(w.projectId, w.cardId);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    await w.decide('external');
     expect(pending()).toEqual([]);
     expect(comments(w.cardId).join()).toContain('zurückgenommen');
   });
@@ -686,8 +730,7 @@ describe('taking over never starts a run (10)', () => {
     await expect.poll(() => pending().length).toBe(1);
     w.edit({ status: 'done' });
     await w.run();
-    await engine.cardHints(w.projectId, w.cardId);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    await w.decide('external');
     await new Promise((r) => setTimeout(r, 20));
     expect(app.ctx.repos.runs.list()).toEqual([]);
     expect(pending()).toEqual([]);
@@ -732,7 +775,7 @@ describe('a change under review (12)', () => {
     page = review('open');
     await w.run();
     expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([
-      { field: 'title', reason: 'waiting_review', url },
+      { field: 'title', reason: 'waiting_review', url, link_id: w.linkId },
     ]);
     const pushes = () => sent;
     const before = pushes();
@@ -740,7 +783,7 @@ describe('a change under review (12)', () => {
     await w.run();
     await w.run();
     expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([
-      { field: 'title', reason: 'review_rejected', url },
+      { field: 'title', reason: 'review_rejected', url, link_id: w.linkId },
     ]);
     expect(w.hints()).toEqual([]);
     expect(pushes()).toBe(before);
@@ -772,15 +815,14 @@ describe('edited between showing and taking over (16)', () => {
     const w = await world();
     w.edit({ text: 'Quelltext' });
     await w.run();
-    await engine.cardHints(w.projectId, w.cardId);
+    const { hints } = await engine.cardHints(w.projectId, w.cardId);
     updateCard(app.ctx, w.cardId, { body: 'inzwischen getippt' }, user);
     await expect(
-      engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user),
+      engine.resolveHints(w.projectId, w.cardId, hints, 'external', user),
     ).rejects.toMatchObject(stale);
     expect(w.card().body).toBe('inzwischen getippt');
     expect(w.hints()).toEqual(['text']);
-    await engine.cardHints(w.projectId, w.cardId);
-    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    await w.decide('external');
     expect(w.card().body).toBe('Quelltext');
   });
 
@@ -788,7 +830,7 @@ describe('edited between showing and taking over (16)', () => {
     const w = await world();
     w.edit({ text: 'Quelltext' });
     await w.run();
-    await engine.cardHints(w.projectId, w.cardId);
+    const { hints } = await engine.cardHints(w.projectId, w.cardId);
     const [id] = w.hintIds() as [string];
     duringPull = () => {
       duringPull = null;
@@ -796,9 +838,176 @@ describe('edited between showing and taking over (16)', () => {
     };
     const resolving =
       way === 'card hints'
-        ? engine.resolveHints(w.projectId, w.cardId, [id], 'external', user)
+        ? engine.resolveHints(w.projectId, w.cardId, hints, 'external', user)
         : engine.resolveConflict(id, 'external', user);
     await expect(resolving).rejects.toMatchObject(stale);
     expect(w.card().body).toBe('gerade eben getippt');
+  });
+});
+
+describe('a link that only reads says so (N1)', () => {
+  test('a local change of a writable field is shown, and not counted', async () => {
+    const w = await world('import');
+    updateCard(app.ctx, w.cardId, { title: 'Lokal', priority: 'hoch' }, user);
+    moveCard(app.ctx, w.cardId, { column_id: w.column('done') }, user);
+    await w.run();
+    const { unsent } = await engine.cardHints(w.projectId, w.cardId);
+    expect(unsent).toEqual([
+      { field: 'title', reason: 'import_only', url: null, link_id: w.linkId },
+      { field: 'status', reason: 'import_only', url: null, link_id: w.linkId },
+    ]);
+    expect(app.ctx.repos.syncItems.attentionByProject(w.projectId)).toEqual([]);
+  });
+});
+
+describe('a deletion that is passed on (N4)', () => {
+  test('goes through although the source changed in the meantime', async () => {
+    const w = await world('two_way', mapping({ propagate_delete: true }));
+    updateCard(app.ctx, w.cardId, { archived: true }, user);
+    beforePush = () => {
+      beforePush = null;
+      w.edit({ title: 'Inzwischen anders' });
+    };
+    await w.run();
+    await w.run();
+    expect(w.ext().deleted).toBe(true);
+  });
+});
+
+describe('the values a person saw (N7)', () => {
+  test.each(['external', 'local'] as const)(
+    'the source changed since the hint was shown: nothing happens (%s)',
+    async (choice) => {
+      const w = await world();
+      w.edit({ text: 'gesehen' });
+      await w.run();
+      const { hints } = await engine.cardHints(w.projectId, w.cardId);
+      w.edit({ text: 'nie gesehen' });
+      await expect(
+        engine.resolveHints(w.projectId, w.cardId, hints, choice, user),
+      ).rejects.toMatchObject({ code: 'sync.hint_stale' });
+      expect(w.card().body).toBe('Body');
+      expect(w.hints()).toEqual(['text']);
+    },
+  );
+
+  test('reading the hints writes nothing', async () => {
+    const w = await world();
+    w.edit({ text: 'Quelltext' });
+    await w.run();
+    updateCard(app.ctx, w.cardId, { body: 'neu' }, user);
+    const before = app.ctx.repos.syncConflicts.list();
+    await engine.cardHints(w.projectId, w.cardId);
+    expect(app.ctx.repos.syncConflicts.list()).toEqual(before);
+  });
+});
+
+describe('a complete listing with unreadable entries (N9)', () => {
+  test('still reports what is gone, but not what could not be read', async () => {
+    const w = await world('import');
+    system.createItem(system.boards.get(w.boardId)!, { title: 'Beta', status: 'open', text: '' });
+    await w.run();
+    page = (p) => ({ ...p, items: [], complete: true, skipped: 2, unreadable: [w.itemId] });
+    await w.run();
+    const hinted = app.ctx.repos.syncConflicts.list().map((c) => c.item_id);
+    expect(hinted).toHaveLength(1);
+    expect(hinted).not.toContain(app.ctx.repos.syncItems.listByCard(w.cardId)[0]!.id);
+  });
+});
+
+describe('after the upgrade, without a source base for the text (N10)', () => {
+  const forget = (cardId: string) => {
+    const [item] = app.ctx.repos.syncItems.listByCard(cardId);
+    const hashes = { ...item!.base_hashes };
+    delete hashes['e:text'];
+    app.ctx.repos.syncItems.upsert({
+      link_id: item!.link_id,
+      external_id: item!.external_id,
+      external_version: 'x:upgrade',
+      base_hashes: hashes,
+      now: new Date().toISOString(),
+    });
+  };
+
+  test('a text changed here and different there is a hint and is not sent', async () => {
+    const w = await world();
+    updateCard(app.ctx, w.cardId, { body: 'hier geaendert' }, user);
+    forget(w.cardId);
+    await w.run();
+    expect(w.hints()).toEqual(['text']);
+    expect(w.ext().fields['text']).toBe('Body');
+  });
+});
+
+describe('what takes back a waiting start (N11)', () => {
+  test('not the labels or the priority of the source', async () => {
+    const map = mapping({
+      fields: [
+        { external: 'title', target: { field: 'title' } },
+        { external: 'text', target: { field: 'text' } },
+        { external: 'prio', target: { field: 'priority' } },
+      ],
+    });
+    const w = await world('import', map);
+    app.ctx.repos.jobs.create({
+      type: 'card.entered',
+      run_at: new Date(Date.UTC(2030, 0, 1)).toISOString(),
+      payload: { card_id: w.cardId, column_id: w.column('running'), actor: user },
+    });
+    w.edit({ prio: 'hoch' });
+    await w.run();
+    await w.decide('external');
+    expect(w.card().priority).toBe('hoch');
+    expect(app.ctx.repos.jobs.listByType('card.entered')).toHaveLength(1);
+  });
+});
+
+describe('changes of a card whose item is gone (N12)', () => {
+  test('are listed as not reported until the item is back', async () => {
+    const w = await world();
+    system.deleteItem(w.boardId, w.itemId);
+    await w.run();
+    updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toMatchObject([
+      { field: 'title', reason: 'gone' },
+    ]);
+    expect(app.ctx.repos.syncItems.attentionByProject(w.projectId)).toMatchObject([{ unsent: 1 }]);
+    w.ext().deleted = false;
+    await w.run();
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([]);
+    expect(w.ext().fields['title']).toBe('Lokal');
+  });
+});
+
+describe('an item that is back (N13)', () => {
+  const gone = async (rule: 'latest_wins' | 'runlane_leads') => {
+    const w = await world('import');
+    app.ctx.repos.syncLinks.update(w.linkId, { conflict_rule: rule });
+    system.deleteItem(w.boardId, w.itemId);
+    await w.run();
+    return w;
+  };
+  const back = async (w: Awaited<ReturnType<typeof world>>) => {
+    app.ctx.repos.syncLinks.update(w.linkId, { conflict_rule: 'runlane_leads' });
+    w.ext().deleted = false;
+    await w.run();
+    return w.card().archived;
+  };
+
+  test('brings back the card the sync had archived itself', async () => {
+    const w = await gone('latest_wins');
+    expect(w.card().archived).toBe(true);
+    expect(await back(w)).toBe(false);
+  });
+
+  test('not a card a person archived, neither by hand nor by taking over', async () => {
+    const byHand = await gone('runlane_leads');
+    updateCard(app.ctx, byHand.cardId, { archived: true }, user);
+    expect(await back(byHand)).toBe(true);
+    const taken = await gone('runlane_leads');
+    await taken.decide('external');
+    expect(await back(taken)).toBe(true);
   });
 });

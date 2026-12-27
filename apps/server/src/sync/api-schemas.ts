@@ -107,7 +107,11 @@ export const resolveSchema = z.strictObject({ choice: z.enum(['external', 'local
 
 export const hintResolveSchema = z.strictObject({
   choice: z.enum(['external', 'local']),
-  conflict_ids: z.array(idSchema).min(1).max(100),
+  /** Each hint with the `seen` stamp that was shown with it. */
+  hints: z
+    .array(z.strictObject({ id: idSchema, seen: z.string().min(1).max(100) }))
+    .min(1)
+    .max(100),
 });
 
 const page = {
@@ -205,7 +209,9 @@ export const conflictValuesSchema = z.object({
 });
 
 export const cardHintsSchema = z.object({
-  hints: z.array(conflictValuesSchema.extend({ id: idSchema, local_changed: z.boolean() })),
+  hints: z.array(
+    conflictValuesSchema.extend({ id: idSchema, local_changed: z.boolean(), seen: z.string() }),
+  ),
   unsent: z.array(
     z.object({
       field: z.string(),
@@ -215,8 +221,11 @@ export const cardHintsSchema = z.object({
         'waiting_review',
         'review_rejected',
         'unreachable',
+        'gone',
+        'import_only',
       ]),
       url: z.string().nullable(),
+      link_id: idSchema,
     }),
   ),
   source: z.object({ id: idSchema, name: z.string() }).nullable(),

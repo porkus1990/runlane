@@ -119,8 +119,10 @@ export async function pullLink(
     const page = parsed.data;
     if (page.truncated) truncated = true;
     if (page.skipped) bump(counts, 'skipped_invalid', page.skipped);
-    whole &&= page.complete === true && !page.truncated && !page.skipped;
+    // Entries without an ID cannot be known items; known ones that could not be read are named.
+    whole &&= page.complete === true && !page.truncated;
     for (const item of page.items) listed.add(item.externalId);
+    for (const id of page.unreadable ?? []) listed.add(id);
     await processPage(state, link, source, project, page.items, counts);
     env.heartbeat();
     cursor = page.nextCursor;
@@ -283,10 +285,14 @@ function processItem(
     return;
   }
   // An item that is back settles its `deleted` hint.
-  const returned = stored?.base_hashes[GONE_MARK] === '1';
-  const existing = returned ? markReturned(env, stored) : stored;
+  let returned = stored?.base_hashes[GONE_MARK] === '1';
+  let existing = returned ? markReturned(env, stored!) : stored;
 
-  const card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
+  let card = existing?.card_id ? ctx.repos.cards.get(existing.card_id) : undefined;
+  if (existing && card?.archived && archivedBySync(ctx, card.id)) {
+    ({ card, item: existing } = revive(env, link, card, existing));
+    returned = true;
+  }
   const unseen = existing?.external_version !== item.version;
   if (existing?.card_id && !unseen && !returned) {
     // With open hints the item is looked at again: they close once both sides are equal.
@@ -309,6 +315,19 @@ function processItem(
   if (card.archived) {
     // A person archived it (or an earlier deletion did): it is not brought back by the sync.
     if (leads) closeHints(env, existing.id);
+    // Archiving is passed on even if the source changed since: the deletion needs its present version.
+    if (
+      link.mapping.propagate_delete &&
+      link.direction === 'two_way' &&
+      existing.base_hashes['x:archived'] !== '1'
+    ) {
+      ctx.repos.syncItems.upsert({
+        link_id: link.id,
+        external_id: item.externalId,
+        external_version: item.version,
+        now: env.now().toISOString(),
+      });
+    }
     bump(counts, 'skipped_archived');
     return;
   }
@@ -319,11 +338,52 @@ function processItem(
   updateFromItem(env, link, source, columns, item, existing, card, mapped, counts);
 }
 
+/**
+ * Archived by the sync itself because the item was gone (the former rules), not by a person: neither by hand nor
+ * by taking over a `deleted` hint.
+ */
+function archivedBySync(ctx: AppContext, cardId: string): boolean {
+  const events = ctx.repos.cardEvents.listByCard(cardId);
+  const at = events.findLastIndex((e) => e.type === 'archived');
+  if (at < 0 || !events[at]!.actor.startsWith('sync:')) return false;
+  return !events
+    .slice(at)
+    .some(
+      (e) =>
+        e.type === 'sync_conflict_resolved' &&
+        e.payload['field'] === DELETED_FIELD &&
+        e.payload['choice'] === 'external',
+    );
+}
+
+/** The item is back: so is its card. */
+function revive(
+  env: PullState,
+  link: SyncLinkRow,
+  card: Card,
+  item: SyncItemRow,
+): { card: Card; item: SyncItemRow } {
+  const { ctx } = env;
+  updateCard(ctx, card.id, { archived: false }, syncActorFor(link.id));
+  const hashes = { ...item.base_hashes };
+  delete hashes['x:archived'];
+  const { row } = ctx.repos.syncItems.upsert({
+    link_id: item.link_id,
+    external_id: item.external_id,
+    base_hashes: hashes,
+    now: env.now().toISOString(),
+  });
+  return { card: ctx.repos.cards.get(card.id)!, item: row };
+}
+
 /** Drops the mark of a vanished item and closes its hint. */
 function markReturned(env: PullState, item: SyncItemRow): SyncItemRow {
   const { ctx } = env;
   const hashes = { ...item.base_hashes };
   delete hashes[GONE_MARK];
+  for (const [key, mark] of Object.entries(hashes)) {
+    if (key.startsWith(unsentMark('')) && mark.startsWith('gone:')) delete hashes[key];
+  }
   for (const hint of ctx.repos.syncConflicts.listByItem(item.id)) {
     if (hint.state === 'open' && hint.field === DELETED_FIELD)
       ctx.repos.syncConflicts.resolve(hint.id, 'manual', env.now().toISOString());
@@ -480,7 +540,8 @@ export function cardsFromBoard(
     link_id: link.id,
     source_id: sourceId,
     external_board_id: externalBoardId,
-    key: source ? originKey(source.connector, source.config, externalBoardId) : '',
+    key: source ? originKey(source, externalBoardId) : '',
+    connector: source?.connector ?? '',
   });
   // The former Cockpit import keyed its cards by board file name and card ID.
   if (source?.connector === 'git-files') {
@@ -488,6 +549,8 @@ export function cardsFromBoard(
     refs.push(...ctx.repos.cards.listCockpitRefs(link.project_id, `${toSlug(file)}/`));
   }
   for (const ref of refs) {
+    // A card another link still keeps up to date stays with it.
+    if (ctx.repos.syncItems.listByCard(ref.id).some((item) => item.link_id !== link.id)) continue;
     if (!found.has(ref.external_id)) found.set(ref.external_id, ref.id);
   }
   return found;
@@ -512,7 +575,7 @@ function externalRef(
     ...(externalBoardId
       ? {
           external_board_id: externalBoardId,
-          origin: originKey(source.connector, source.config, externalBoardId),
+          origin: originKey(source, externalBoardId),
         }
       : {}),
   };
@@ -658,12 +721,13 @@ function adoptCard(
   // Comments the card may already hold are not imported a second time.
   for (const comment of item.comments ?? []) hashes[`c:${comment.externalId}`] = '1';
   // Archived before: that is never passed on to the source as a deletion.
-  if (card.archived) hashes['x:archived'] = '1';
+  const back = card.archived && archivedBySync(ctx, card.id);
+  if (card.archived && !back) hashes['x:archived'] = '1';
   const imported =
     card.external_ref?.provider === 'cockpit'
       ? card.external_ref.id
       : card.external_ref?.['cockpit'];
-  const linked = ctx.repos.cards.update(card.id, {
+  let linked = ctx.repos.cards.update(card.id, {
     external_ref: {
       ...externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
       // The former import still recognises its card.
@@ -674,11 +738,14 @@ function adoptCard(
     link_id: link.id,
     external_id: item.externalId,
     card_id: card.id,
-    external_version: card.archived ? item.version : null,
+    external_version: card.archived && !back ? item.version : null,
     base_hashes: hashes,
     now: env.now().toISOString(),
   }).row;
-  if (card.archived) {
+  if (back) {
+    updateCard(ctx, card.id, { archived: false }, syncActorFor(link.id));
+    linked = ctx.repos.cards.get(card.id)!;
+  } else if (card.archived) {
     bump(counts, 'skipped_archived');
     return;
   }

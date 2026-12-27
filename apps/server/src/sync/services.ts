@@ -28,8 +28,8 @@ export function buildSyncServices(
         engine.resolveConflict(conflictId, choice, actor),
       conflictValues: (conflictId) => engine.conflictValues(conflictId),
       cardHints: (projectId, cardId) => engine.cardHints(projectId, cardId),
-      resolveHints: (projectId, cardId, ids, choice, actor) =>
-        engine.resolveHints(projectId, cardId, ids, choice, actor),
+      resolveHints: (projectId, cardId, hints, choice, actor) =>
+        engine.resolveHints(projectId, cardId, hints, choice, actor),
     },
     registry: {
       list: () => registry().list().map(infoOf),

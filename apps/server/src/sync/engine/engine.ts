@@ -531,6 +531,16 @@ export class SyncEngine {
         cardId,
         groups,
         (source) => this.#external(source, abort.signal, 'sync.conflict_values'),
+        async (source) => {
+          try {
+            const connector = await this.#connector(source);
+            return (
+              connector.push !== undefined && connector.describe().capabilities.includes('push')
+            );
+          } catch {
+            return false;
+          }
+        },
       );
     } finally {
       abort.dispose();
@@ -541,11 +551,11 @@ export class SyncEngine {
   async resolveHints(
     projectId: string,
     cardId: string,
-    ids: string[],
+    hints: { id: string; seen: string }[],
     choice: 'external' | 'local',
     actor: string,
   ): Promise<{ resolved: number }> {
-    const wanted = new Set(ids);
+    const wanted = new Map(hints.map((h) => [h.id, h.seen]));
     const select = (): HintGroup[] => {
       const groups = openHints(this.#ctx, projectId, cardId)
         .map((g) => ({ ...g, conflicts: g.conflicts.filter((c) => wanted.has(c.id)) }))
@@ -564,6 +574,7 @@ export class SyncEngine {
         cardId,
         select(),
         choice,
+        wanted,
         actor,
         (source) => this.#external(source, abort.signal, 'sync.resolve'),
       );

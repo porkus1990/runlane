@@ -75,7 +75,7 @@ export interface SyncEngineApi {
   resolveHints(
     projectId: string,
     cardId: string,
-    ids: string[],
+    hints: { id: string; seen: string }[],
     choice: 'external' | 'local',
     actor: string,
   ): Promise<{ resolved: number }>;
@@ -83,12 +83,20 @@ export interface SyncEngineApi {
 
 export interface CardHintsView {
   /** `local`/`external` are text (at most 2000 characters); both `null` for the field `deleted`. */
-  hints: (ConflictValuesView & { id: string; local_changed: boolean })[];
+  hints: (ConflictValuesView & { id: string; local_changed: boolean; seen: string })[];
   /** Card values that did not reach the source. */
   unsent: {
     field: string;
-    reason: 'unknown_status' | 'rejected' | 'waiting_review' | 'review_rejected' | 'unreachable';
+    reason:
+      | 'unknown_status'
+      | 'rejected'
+      | 'waiting_review'
+      | 'review_rejected'
+      | 'unreachable'
+      | 'gone'
+      | 'import_only';
     url: string | null;
+    link_id: string;
   }[];
   /** Where the card comes from, `null` if it is not linked. */
   source: { id: string; name: string } | null;

@@ -268,7 +268,13 @@ export function cardRepository(db: Db) {
      */
     listSyncRefs(
       projectId: string,
-      origin: { link_id: string; source_id: string; external_board_id: string; key: string },
+      origin: {
+        link_id: string;
+        source_id: string;
+        external_board_id: string;
+        key: string;
+        connector: string;
+      },
     ): { id: string; external_id: string }[] {
       return db.all(
         sql`SELECT id, json_extract(external_ref, '$.id') AS external_id FROM cards
@@ -277,7 +283,13 @@ export function cardRepository(db: Db) {
               AND (json_extract(external_ref, '$.link_id') = ${origin.link_id}
                 OR json_extract(external_ref, '$.origin') = ${origin.key}
                 OR (json_extract(external_ref, '$.source_id') = ${origin.source_id}
-                  AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id}))
+                  AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id})
+                -- From before the origin key, and the source is gone: connector and board must do.
+                OR (json_extract(external_ref, '$.origin') IS NULL
+                  AND json_extract(external_ref, '$.type') = ${origin.connector}
+                  AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id}
+                  AND NOT EXISTS (SELECT 1 FROM sync_sources s
+                    WHERE s.id = json_extract(cards.external_ref, '$.source_id'))))
             ORDER BY archived, created_at, id`,
       ) as { id: string; external_id: string }[];
     },

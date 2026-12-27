@@ -573,11 +573,11 @@ const syncModule: FastifyPluginAsync = async (app) => {
 
   app.post<ProjectCard>('/api/projects/:id/sync-hints/:card/resolve', async (request) => {
     const { project, card } = cardOf(request);
-    const { choice, conflict_ids } = parse(hintResolveSchema, request.body);
+    const { choice, hints } = parse(hintResolveSchema, request.body);
     const result = await services(ctx).engine.resolveHints(
       project.id,
       card.id,
-      conflict_ids,
+      hints,
       choice,
       actorOf(request),
     );

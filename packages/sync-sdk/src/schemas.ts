@@ -129,6 +129,7 @@ export const pullPageSchema = z.strictObject({
    * no longer exists.
    */
   complete: z.boolean().optional(),
+  unreadable: z.array(z.string()).optional(),
 });
 export type PullPage = z.infer<typeof pullPageSchema>;
 

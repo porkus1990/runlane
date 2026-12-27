@@ -148,12 +148,36 @@ function externalStatus(
 }
 
 export type UnsentReason =
-  'unknown_status' | 'rejected' | 'waiting_review' | 'review_rejected' | 'unreachable';
+  | 'unknown_status'
+  | 'rejected'
+  | 'waiting_review'
+  | 'review_rejected'
+  | 'unreachable'
+  /** The item is gone in the source. */
+  | 'gone'
+  /** The link only reads; turned to two-way the value would be sent. Found when read, never stored. */
+  | 'import_only';
 
 export interface PlanEnv {
   columns: Column[];
   canDelete: boolean;
   statusMemo: Map<string, string | null>;
+}
+
+/** Writable targets whose card value differs from what was last synchronised. */
+export function changedTargets(
+  mapping: SyncMapping,
+  hashes: Record<string, string>,
+  card: Card,
+): Target[] {
+  return mappedTargets(mapping).filter((target) => {
+    const base = hashes[`l:${target}`];
+    return (
+      writableField(mapping, target) !== null &&
+      base !== undefined &&
+      hashValue(localValue(card, target)) !== base
+    );
+  });
 }
 
 /**
@@ -174,8 +198,14 @@ export function planItem(
 ): PlannedChange | null {
   const hashes = item.base_hashes;
   const mapping = link.mapping;
-  // Nothing is sent to an item that disappeared in the source.
-  if (item.external_version === null || hashes[GONE_MARK] === '1') return null;
+  if (item.external_version === null) return null;
+  // Nothing is sent to an item that disappeared in the source; a change made here stays visible.
+  if (hashes[GONE_MARK] === '1') {
+    if (!card.archived) {
+      for (const target of changedTargets(mapping, hashes, card)) unsent?.set(target, 'gone');
+    }
+    return null;
+  }
   const leads = link.conflict_rule === 'runlane_leads';
 
   if (card.archived) {

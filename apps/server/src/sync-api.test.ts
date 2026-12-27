@@ -99,9 +99,9 @@ function fakeServices(app: FastifyInstance): SyncServices {
         calls.push(`hints:${projectId}:${cardId}`);
         return { hints: [], unsent: [], source: null };
       },
-      resolveHints: async (projectId, cardId, ids, choice, actor) => {
-        calls.push(`hints-resolve:${cardId}:${ids.length}:${choice}:${actor.split(':')[0]}`);
-        return { resolved: ids.length };
+      resolveHints: async (projectId, cardId, hints, choice, actor) => {
+        calls.push(`hints-resolve:${cardId}:${hints.length}:${choice}:${actor.split(':')[0]}`);
+        return { resolved: hints.length };
       },
       resolveConflict: async (conflictId, choice, actor) => {
         calls.push(`resolve:${conflictId}:${choice}:${actor.split(':')[0]}`);
@@ -1127,13 +1127,16 @@ describe('dry run, run now, runs and conflicts', () => {
     expect(shown.status, shown.text).toBe(200);
     expect(shown.body).toEqual({ hints: [], unsent: [], source: null });
     const foreign = `/api/projects/${w.other.slug}/sync-hints/${card.id}`;
-    const body = { choice: 'local', conflict_ids: ['01JF0000000000000000000001'] };
+    const hint = { id: '01JF0000000000000000000001', seen: 'stamp' };
+    const body = { choice: 'local', hints: [hint] };
     expect((await call('GET', foreign, O())).status).toBe(404);
     expect((await call('POST', `${foreign}/resolve`, O(), body)).status).toBe(404);
     for (const bad of [
-      { choice: 'both', conflict_ids: body.conflict_ids },
-      { choice: 'local', conflict_ids: [] },
-      { choice: 'local', conflict_ids: Array.from({ length: 101 }, () => body.conflict_ids[0]) },
+      { choice: 'both', hints: [hint] },
+      { choice: 'local', hints: [] },
+      { choice: 'local', hints: Array.from({ length: 101 }, () => hint) },
+      { choice: 'local', hints: [{ id: hint.id }] },
+      { choice: 'local', conflict_ids: [hint.id] },
       { ...body, extra: 1 },
     ]) {
       expect((await call('POST', `${url}/resolve`, w.roles.lead, bad)).status).toBe(400);
