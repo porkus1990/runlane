@@ -26,6 +26,7 @@ import { Select } from '../Select.tsx';
 import { MappingEditor } from './MappingEditor.tsx';
 import { ConflictList } from './ConflictList.tsx';
 import { PreviewTable } from './PreviewTable.tsx';
+import { EnableReport } from './EnableReport.tsx';
 import { RunList } from './RunList.tsx';
 import { SyncBadges } from './SyncBadges.tsx';
 
@@ -133,6 +134,16 @@ function LinkItem({
           </li>
         )}
       </ul>
+      {canManage && (
+        <EnableReport
+          project={project.id}
+          link={link}
+          onEnabled={() => {
+            setDirection('two_way');
+            setSaved(true);
+          }}
+        />
+      )}
       <RunList project={project.id} link={link.id} hints={usesHints(link)} />
 
       {canManage && (

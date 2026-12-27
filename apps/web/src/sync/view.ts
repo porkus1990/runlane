@@ -130,12 +130,29 @@ const UNSENT_REASONS = [
   'waiting_review',
   'review_rejected',
   'unreachable',
+  'import_only',
+  'gone',
 ] as const;
 
 export function unsentReason(reason: string): (typeof UNSENT_REASONS)[number] | 'other' {
   return (UNSENT_REASONS as readonly string[]).includes(reason)
     ? (reason as (typeof UNSENT_REASONS)[number])
     : 'other';
+}
+
+/** True for a link that only brings in although its source takes writes and the mapping names fields. */
+export function canEnableReport(
+  link: Pick<ProjectLink, 'direction' | 'mapping'>,
+  capabilities: readonly string[] | undefined,
+): boolean {
+  if (link.direction !== 'import' || !capabilities?.includes('push')) return false;
+  const { writable = [], protected: closed = [] } = link.mapping;
+  return writable.some((field) => !closed.includes(field));
+}
+
+/** What a decision sends: exactly the chosen hints, each with the mark of what was shown. */
+export function seenHints(hints: SyncHint[], ids: string[]): { id: string; seen: string }[] {
+  return hints.filter((h) => ids.includes(h.id)).map(({ id, seen }) => ({ id, seen }));
 }
 
 /** Splits the open entries by the rule of their link; an unknown link counts as a conflict. */

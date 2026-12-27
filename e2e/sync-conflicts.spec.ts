@@ -379,6 +379,22 @@ test('own change next to a hint, leave, unsent column and the count on a phone',
   await count.click();
   await expect(page.getByRole('dialog', { name: 'Synchronisierung' })).toBeVisible();
 
+  // A link that only brings in offers the way back in the dialog.
+  await json(
+    await page.request.patch(`/api/projects/${project.id}/sync-links/${link.id}`, {
+      data: { direction: 'import' },
+    }),
+  );
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.reload();
+  await page
+    .getByRole('button', { name: /Synchronisierung/ })
+    .first()
+    .click();
+  const enable = page.getByRole('button', { name: 'Rückmeldung einschalten: Fake Gamma' });
+  await enable.click();
+  await expect(enable).toHaveCount(0);
+
   await change('Gamma eins eigen', 'Gamma eins');
   expect((await page.request.delete(`/api/sync/sources/${source.id}`)).status()).toBe(204);
   expect((await page.request.delete(`/api/connections/${connection.connection.id}`)).ok()).toBe(

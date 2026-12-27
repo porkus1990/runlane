@@ -14,6 +14,7 @@ import {
   canTake,
   cardOrigin,
   isSelected,
+  seenHints,
   selectedHintIds,
   splitHints,
   usesHints,
@@ -27,7 +28,7 @@ import { UnsentList } from './UnsentList.tsx';
 
 interface Resolution {
   choice: HintChoice;
-  ids: string[];
+  hints: { id: string; seen: string }[];
   done: string;
 }
 
@@ -57,10 +58,10 @@ export function SyncHints({
   useSyncLive(project);
 
   const resolve = useMutation({
-    mutationFn: ({ choice, ids }: Resolution) =>
+    mutationFn: ({ choice, hints }: Resolution) =>
       api<{ resolved: number }>(hintResolvePath(project, card), {
         method: 'POST',
-        body: { choice, conflict_ids: ids },
+        body: { choice, hints },
       }),
     onSuccess: (_data, { done }) => {
       setNotice(done);
@@ -79,10 +80,6 @@ export function SyncHints({
         ),
       ),
   });
-  const act = (choice: HintChoice, ids: string[], done: string) => {
-    setNotice(null);
-    resolve.mutate({ choice, ids, done });
-  };
 
   const list = showHints ? (hints.data?.hints ?? []) : [];
   const unsent = hints.data?.unsent ?? [];
@@ -92,6 +89,10 @@ export function SyncHints({
   const names = (items: SyncHint[]) => items.map((h) => fieldLabel(t, h.field)).join(', ');
   const toggle = (id: string, on: boolean) => setChoices((current) => new Map(current).set(id, on));
   const chosenNames = () => names(fields.filter((h) => selected.includes(h.id)));
+  const act = (choice: HintChoice, ids: string[], done: string) => {
+    setNotice(null);
+    resolve.mutate({ choice, hints: seenHints(list, ids), done });
+  };
 
   return (
     <>
@@ -200,5 +201,10 @@ export function CardSyncHints({ card, canManage }: { card: ApiCard; canManage: b
   if (!synced || !canManage || !links.data) return null;
   const linkId = cardOrigin(card.external_ref ?? null, links.data)?.linkId;
   const leading = usesHints(links.data.find((l) => l.id === linkId));
-  return <SyncHints key={card.id} project={card.project_id} card={card.id} showHints={leading} />;
+  // The space separates the panel from the origin line above.
+  return (
+    <div className="mt-3 flex flex-col gap-3">
+      <SyncHints key={card.id} project={card.project_id} card={card.id} showHints={leading} />
+    </div>
+  );
 }

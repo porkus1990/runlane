@@ -194,7 +194,9 @@
     "openHints_one": "1 hint",
     "openHints_other": "{{count}} hints",
     "unsent_one": "1 not reported",
-    "unsent_other": "{{count}} not reported"
+    "unsent_other": "{{count}} not reported",
+    "importOnly": "This link only brings in: the source does not learn what you change in Runlane.",
+    "enableReport": "Turn on reporting back"
   },
   "preview": {
     "title": "Planned changes",
@@ -408,7 +410,9 @@
       "waiting_review": "The change waits in the source for the review of a pull request.",
       "review_rejected": "The pull request was closed without merging. The change applies in Runlane; it is only sent again once you change something.",
       "unreachable": "The source is unreachable right now. Runlane will try again.",
-      "other": "The change has not reached the source yet."
+      "other": "The change has not reached the source yet.",
+      "import_only": "This link only brings in, the change stays in Runlane. You turn on reporting back under \"Sync\".",
+      "gone": "The entry no longer exists in the source. The change stays in Runlane."
     }
   }
 }

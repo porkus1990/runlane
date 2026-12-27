@@ -20,7 +20,7 @@ Runlane ist das führende Board, die Quellen liefern zu. Titel, Text, Status, Pr
 - **Gelöscht:** Verschwindet der Eintrag in der Quelle, bleibt die Karte. Du kannst sie archivieren oder behalten.
 - **Gelöschtes bleibt weg:** Was du in Runlane archivierst, kommt nicht wieder, auch nicht nach dem Trennen und erneuten Verknüpfen desselben Boards.
 - **Rückweg:** „Hereinholen und Erledigtes zurückmelden“ schreibt deine Änderungen an erlaubten Feldern in die Quelle, „Nur hereinholen“ schreibt nichts. Voreingestellt ist der Rückweg, wenn die Quelle schreiben kann und das Profil schreibbare Felder hat.
-- **Nicht gemeldet:** Kommt eine Änderung nicht in der Quelle an, steht an der Karte, warum, zum Beispiel weil die Quelle die Spalte nicht kennt oder ein Pull Request noch geprüft wird.
+- **Nicht gemeldet:** Kommt eine Änderung nicht in der Quelle an, steht an der Karte, warum, zum Beispiel weil die Quelle die Spalte nicht kennt, ein Pull Request noch geprüft wird, der Eintrag dort nicht mehr existiert oder die Verknüpfung nur hereinholt. Im letzten Fall hilft „Rückmeldung einschalten“ unter „Synchronisierung“.
 
 Es startet nichts von selbst. Pro Verknüpfung kannst du statt „Runlane führt“ eine ältere Konfliktregel wählen; dann folgt die Karte den Änderungen der Quelle, und auch dort gelöschte Einträge archivieren die Karte.
 

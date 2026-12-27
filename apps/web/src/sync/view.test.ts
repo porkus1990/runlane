@@ -18,6 +18,8 @@ import {
   suggestedDirection,
   syncCounts,
   unsentReason,
+  canEnableReport,
+  seenHints,
 } from './view.ts';
 
 const link = (id: string, open: number): ProjectLink =>
@@ -124,6 +126,7 @@ const hint = (
   local: 'a',
   external: external_error ? null : 'b',
   external_error,
+  seen: `seen-${id}`,
   local_changed: false,
 });
 
@@ -196,5 +199,29 @@ describe('own changes, unsent changes and directions', () => {
   test('unknown reasons get the general sentence', () => {
     expect(unsentReason('waiting_review')).toBe('waiting_review');
     expect(unsentReason('<x>')).toBe('other');
+  });
+});
+
+describe('way back and what was seen', () => {
+  test('offered only where bringing in could also report back', () => {
+    const at = (direction: 'import' | 'two_way', writable: string[], closed: string[] = []) => ({
+      direction,
+      mapping: { ...link('a', 0).mapping, writable, protected: closed },
+    });
+    expect(canEnableReport(at('import', ['role']), ['pull', 'push'])).toBe(true);
+    expect(canEnableReport(at('two_way', ['role']), ['pull', 'push'])).toBe(false);
+    expect(canEnableReport(at('import', ['role']), ['pull'])).toBe(false);
+    expect(canEnableReport(at('import', []), ['pull', 'push'])).toBe(false);
+    expect(canEnableReport(at('import', ['role'], ['role']), ['push'])).toBe(false);
+    expect(canEnableReport(at('import', ['role']), undefined)).toBe(false);
+  });
+  test('a decision names the chosen hints with their marks', () => {
+    expect(seenHints([hint('1', 'title'), hint('2', 'text')], ['2'])).toEqual([
+      { id: '2', seen: 'seen-2' },
+    ]);
+  });
+  test('the new reasons have their own sentences', () => {
+    expect(unsentReason('import_only')).toBe('import_only');
+    expect(unsentReason('gone')).toBe('gone');
   });
 });

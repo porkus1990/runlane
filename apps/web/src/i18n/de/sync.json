@@ -194,7 +194,9 @@
     "openHints_one": "1 Hinweis",
     "openHints_other": "{{count}} Hinweise",
     "unsent_one": "1 nicht gemeldet",
-    "unsent_other": "{{count}} nicht gemeldet"
+    "unsent_other": "{{count}} nicht gemeldet",
+    "importOnly": "Diese Verknüpfung holt nur herein: Was du in Runlane änderst, erfährt die Quelle nicht.",
+    "enableReport": "Rückmeldung einschalten"
   },
   "preview": {
     "title": "Geplante Änderungen",
@@ -408,7 +410,9 @@
       "waiting_review": "Die Änderung wartet in der Quelle auf die Prüfung eines Pull Requests.",
       "review_rejected": "Der Pull Request wurde ohne Übernahme geschlossen. In Runlane gilt die Änderung; gesendet wird erst wieder, wenn du erneut etwas änderst.",
       "unreachable": "Die Quelle ist gerade nicht erreichbar. Runlane versucht es erneut.",
-      "other": "Die Änderung ist noch nicht in der Quelle angekommen."
+      "other": "Die Änderung ist noch nicht in der Quelle angekommen.",
+      "import_only": "Diese Verknüpfung holt nur herein, die Änderung bleibt in Runlane. Die Rückmeldung schaltest du unter „Synchronisierung“ ein.",
+      "gone": "Den Eintrag gibt es in der Quelle nicht mehr. Die Änderung bleibt in Runlane."
     }
   }
 }

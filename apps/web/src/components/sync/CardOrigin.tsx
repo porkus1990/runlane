@@ -60,7 +60,7 @@ export function CardOriginNote({ card, canManage }: { card: ApiCard; canManage: 
   const { origin, ...badges } = useCardSync(card, canManage);
   if (!origin) return null;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+    <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
       <span>
         {origin.board
           ? t('card.origin', { source: origin.source, board: origin.board })

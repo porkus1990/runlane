@@ -155,6 +155,8 @@ export interface SyncHint {
   local: string | null;
   external: string | null;
   external_error: 'unreadable' | 'missing' | null;
+  /** Opaque mark of the two values shown; the server refuses a decision if either changed since. */
+  seen: string;
   /** The card value was changed in Runlane too. */
   local_changed: boolean;
 }
