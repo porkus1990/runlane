@@ -44,6 +44,9 @@ const SEQ_STEP = 1000;
 /** `exit_reason`s of a report that does not prove the agent is gone. */
 const UNCONFIRMED_STOPS = new Set(['stop_unconfirmed', 'cancel_failed', 'run_not_found']);
 
+/** The longest wait for the reset of a usage limit that Runlane plans on its own. */
+const LIMIT_WAIT_MS = 24 * 3_600_000;
+
 /** What a runner reports about its run, up to the end, and the limits checked on the way. */
 export class RunReports {
   #ctx: AppContext;
@@ -253,7 +256,9 @@ export class RunReports {
     // Keep the failure reason and require reconciliation before a retry or rework.
     const limited = exit_reason === 'usage_limit';
     // A usage limit with a shell locked away published nothing: the work is only local.
-    const harmless = untouched || (limited && shellLocked(this.#ctx, updated));
+    // The same holds if the provider refused the very first request: no answer, no tool.
+    const harmless =
+      untouched || (limited && (shellLocked(this.#ctx, updated) || this.#idle(updated)));
     if (status !== 'succeeded' && run.executor !== 'fake' && !harmless)
       recordRunnerEffects(this.#ctx, updated);
     this.#journal.store(updated, {
@@ -265,10 +270,7 @@ export class RunReports {
       if (message.phase === 'prepare' && !configuration)
         delay = prepareRetryDelay(this.#ctx, updated, this.#service.random);
       else if (limited && message.retry_at && (run.executor === 'fake' || harmless))
-        delay =
-          retriesBefore(this.#ctx, updated) < PREPARE_RETRIES
-            ? Math.max(0, Date.parse(message.retry_at) - Date.now())
-            : null;
+        delay = this.#limitDelay(updated, message.retry_at);
       else delay = nextRetryDelay(this.#ctx, { ...updated, exit_reason }, this.#service.random);
     }
     if (limited) this.#noteUsageLimit(updated, message.retry_at ?? null, delay !== null);
@@ -315,6 +317,22 @@ export class RunReports {
     });
     this.#checkBudget();
     return true;
+  }
+
+  /** The agent wrote nothing and used no tool. */
+  #idle(run: Run): boolean {
+    return (
+      run.usage?.output_tokens === 0 &&
+      !this.#ctx.repos.runEvents
+        .listByRun(run.id)
+        .some(({ type }) => type === 'tool_call' || type === 'tool_result')
+    );
+  }
+
+  /** A run that would wait for days blocks its card: then a person decides, e.g. for another model. */
+  #limitDelay(run: Run, retryAt: string): number | null {
+    const delay = Math.max(0, Date.parse(retryAt) - Date.now());
+    return delay <= LIMIT_WAIT_MS && retriesBefore(this.#ctx, run) < PREPARE_RETRIES ? delay : null;
   }
 
   #noteUsageLimit(run: Run, resetAt: string | null, automatic: boolean): void {

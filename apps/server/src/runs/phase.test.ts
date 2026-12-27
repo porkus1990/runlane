@@ -104,4 +104,29 @@ describe('usage limit', () => {
     });
     expect(h.service.retry(first.id, 'system').not_before).toBe(retry_at);
   });
+
+  const refused = {
+    exit_reason: 'usage_limit',
+    phase: 'agent' as const,
+    usage: { input_tokens: 0, output_tokens: 0, cost_usd: 0 },
+  };
+  const inDays = () => new Date(Date.now() + 4 * 86_400_000).toISOString();
+
+  test('a refused first request leaves nothing to check; another model starts at once', async () => {
+    const retry_at = inDays();
+    const { card, run: first } = await run({ ...refused, retry_at });
+    expect(await pending(card.id)).toBe(0);
+    // Days away: no run is planned that would block the card until then.
+    expect(h.runsOf(card.id)).toHaveLength(1);
+    await h.api('PATCH', `/api/cards/${card.id}`, {
+      agent_config: { executor: 'claude-code', model: 'opus' },
+    });
+    expect(h.service.retry(first.id, 'system')).toMatchObject({ model: 'opus', not_before: null });
+  });
+
+  test('the same model still waits for its reset', async () => {
+    const retry_at = inDays();
+    const { run: first } = await run({ ...refused, retry_at });
+    expect(h.service.retry(first.id, 'system').not_before).toBe(retry_at);
+  });
 });

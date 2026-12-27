@@ -212,6 +212,10 @@ export class RunQueue {
             'models.ineligible',
             'Für diesen Auftrag ist kein passendes Modell verfügbar.',
           );
+        const notBefore =
+          options.limitedModel === undefined || options.limitedModel === selection.model
+            ? (options.notBefore ?? null)
+            : null;
         const created = repos.runs.create({
           card_id: card.id,
           attempt: (earlier.at(-1)?.attempt ?? 0) + 1,
@@ -220,12 +224,12 @@ export class RunQueue {
           prompt,
           session_ref: resumeSession ? (parent?.session_ref ?? null) : null,
           parent_run_id: parent?.id ?? null,
-          not_before: options.notBefore ?? null,
+          not_before: notBefore,
         });
         repos.jobs.create({
           type: 'run',
           run_id: created.id,
-          run_at: options.notBefore ?? new Date().toISOString(),
+          run_at: notBefore ?? new Date().toISOString(),
           payload: {
             approval_level: level,
             execution_profile: executionProfile,

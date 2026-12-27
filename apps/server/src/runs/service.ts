@@ -182,7 +182,9 @@ export class RunService implements Dispatcher {
     return this.enqueue(parent.card_id, {
       actor,
       parent,
-      ...(reset && Date.parse(reset) > Date.now() ? { notBefore: reset } : {}),
+      ...(reset && Date.parse(reset) > Date.now()
+        ? { notBefore: reset, limitedModel: parent.model }
+        : {}),
     });
   }
 

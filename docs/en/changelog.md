@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Model choice "Automatic" takes Sonnet for Claude when no rule matches, not the first model of the list. After a usage limit that refused the first request there is nothing to check, and with another model the new run starts at once.
 - Imported cards first show what to do or what they are about; the full text of the source is folded.
 - Git board files: writing back keeps the file character for character, only the real change is touched.
 - Turning a link two-way (or changing its mapping or source) sends the differences at once and lists them at the card until then. Renamed boards cause neither a second project nor an error, small ones included; cards of plugin sources are recognised after the source was set up again.

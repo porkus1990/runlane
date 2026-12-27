@@ -41,7 +41,7 @@ test('the standard rules pick the model by kind, label and text length', async (
   await api('POST', '/api/projects/demo/repos', { provider: 'local', name: 'd', local_path: '/x' });
   expect(await modelOf({})).toBe('haiku');
   expect(await modelOf({ kind: 'action' })).toBe('haiku');
-  expect(await modelOf({ kind: 'code' })).toBeNull();
+  expect(await modelOf({ kind: 'code' })).toBe('sonnet');
   expect(await modelOf({ kind: 'code', labels: ['Gross'] })).toBe('opus');
   expect(await modelOf({ kind: 'code', body: 'x'.repeat(2001) })).toBe('opus');
   expect(await modelOf({ agent_config: { executor: 'claude-code', model: 'opus' } })).toBe('opus');
@@ -50,9 +50,39 @@ test('the standard rules pick the model by kind, label and text length', async (
   expect(await modelOf({ kind: 'code', labels: ['gross'] }, 'agent-sdk')).toBe('opus');
 });
 
+test('without a rule a connected runner does not get the first model of its list', async () => {
+  await api('POST', '/api/projects/demo/repos', { provider: 'local', name: 'd', local_path: '/x' });
+  app.ctx.repos.runners.create({
+    name: 'claude',
+    kind: 'embedded',
+    capabilities: {
+      os: 'linux',
+      executors: ['claude-code'],
+      tools: [],
+      labels: [],
+      models: {
+        'claude-code': [
+          { id: 'fable', label: 'Fable' },
+          { id: 'opus', label: 'Opus', tier: 'strong' },
+          { id: 'sonnet', label: 'Sonnet' },
+          { id: 'haiku', label: 'Haiku', tier: 'small' },
+        ],
+      },
+    } as ReportedCapabilities,
+    limits: { max_parallel: 1, resources: {} },
+  });
+  expect(await modelOf({ kind: 'code' })).toBe('sonnet');
+  const fable = { executor: 'claude-code', model: 'fable' };
+  expect(await modelOf({ kind: 'code', agent_config: fable })).toBe('fable');
+});
+
 test('rules and model lists can be changed and reset', async () => {
   const before = await api('GET', '/api/models');
-  expect(before.executors['claude-code']).toMatchObject({ small: 'haiku', strong: 'opus' });
+  expect(before.executors['claude-code']).toMatchObject({
+    small: 'haiku',
+    default: 'sonnet',
+    strong: 'opus',
+  });
 
   await api('PUT', '/api/models', {
     rules: [{ kinds: ['research'], tier: 'strong' }],

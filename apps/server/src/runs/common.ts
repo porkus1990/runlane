@@ -71,6 +71,8 @@ export interface EnqueueOptions {
   byPerson?: boolean;
   /** Earliest start (ISO) of an automatic retry after a transient failure (HL-7). */
   notBefore?: string;
+  /** `notBefore` only counts while this model would run again: another one has its own limit. */
+  limitedModel?: string | null;
   /** Set for the run that continues one with an answered question. */
   answer?: { question: string; answer: string };
   /** Set for the run that continues one after a decision on an approval. */

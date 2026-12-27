@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Modellwahl „Automatisch“ nimmt für Claude ohne passende Regel Sonnet statt des ersten Modells der Liste. Nach einem sofort abgelehnten Nutzungslimit muss nichts mehr geprüft werden, und mit einem anderen Modell startet der neue Lauf sofort.
 - Importierte Karten zeigen zuerst, was zu tun ist oder worum es geht; der ausführliche Text der Quelle ist eingeklappt.
 - Git-Board-Dateien: Beim Zurückschreiben bleibt die Datei Zeichen für Zeichen erhalten, nur die wirklich geänderte Stelle wird angefasst.
 - Wird eine Verknüpfung zweiseitig geschaltet (oder Zuordnung bzw. Quelle geändert), gehen die Abweichungen sofort an die Quelle und stehen bis dahin an der Karte. Umbenannte Boards erzeugen weder ein zweites Projekt noch einen Fehler, auch kleine; Karten von Plugin-Quellen werden nach neuem Anlegen der Quelle wiedererkannt.

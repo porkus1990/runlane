@@ -66,6 +66,12 @@ export const DEFAULT_RULES: ModelRule[] = [
   { kinds: ['code'], min_chars: 2000, tier: 'strong' },
 ];
 
+/**
+ * The model `auto` takes when no rule names a tier. Without it the first model of a runner's list would win, for Claude
+ * the most expensive one. Kept here and not in the reported lists: older servers and runners do not know such a tier.
+ */
+const STANDARD_MODELS: Record<string, string> = { 'claude-code': 'sonnet', 'agent-sdk': 'sonnet' };
+
 const builtin: Record<string, ModelInfo[]> = {};
 
 /**
@@ -100,7 +106,7 @@ export function defaultEntry(ctx: AppContext, executor: string): ExecutorModels 
   return {
     models: models.map((m) => m.id),
     small: models.find((m) => m.tier === 'small')?.id ?? '',
-    default: '',
+    default: models.find((m) => m.id === STANDARD_MODELS[executor])?.id ?? '',
     strong: models.find((m) => m.tier === 'strong')?.id ?? '',
   };
 }
@@ -230,17 +236,28 @@ export function chooseModel(
   const configured = settings.executors?.[executor];
   const catalogs = hosts.flatMap((host) => reported(host, executor) ?? []);
   const available = catalogs.length ? catalogs : (builtin[executor] ?? []);
+  const standard = configured
+    ? configured.default
+    : available.find(({ id }) => id === STANDARD_MODELS[executor])?.id;
   const preferred =
-    tier && (configured ? configured[tier] : available.find((item) => item.tier === tier)?.id);
+    tier &&
+    (tier === 'default'
+      ? standard
+      : configured
+        ? configured[tier]
+        : available.find((item) => item.tier === tier)?.id);
+  const untiered = available.filter(({ tier: modelTier }) => !modelTier);
   const hasExecutorDefault =
     hosts.some((host) => !reported(host, executor)?.length) || allowUnconnected;
   const ids = [
     ...new Set<string | null>([
       ...(preferred ? [preferred] : []),
-      ...(configured?.default ? [configured.default] : []),
+      ...(standard ? [standard] : []),
       ...(hasExecutorDefault ? [null] : []),
-      ...available.filter(({ tier: modelTier }) => !modelTier).map(({ id }) => id),
-      ...available.map(({ id }) => id),
+      // Beside a standard model, one without a tier is a special choice (Fable): only as the last resort.
+      ...(standard ? [] : untiered.map(({ id }) => id)),
+      ...available.filter(({ tier: modelTier }) => modelTier).map(({ id }) => id),
+      ...untiered.map(({ id }) => id),
       ...(configured?.models ?? []),
     ]),
   ];
