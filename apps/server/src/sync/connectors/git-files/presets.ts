@@ -48,9 +48,10 @@ export const PERSONAL_COCKPIT_PRESET = {
         kind: 'rules',
         rules: [
           { when: [{ path: '$group', matches: '^erledigt' }], value: 'done' },
+          // Postponed comes first: "waiting" is only for what a person can do now.
+          { when: [{ path: 'wann', present: true }], value: 'backlog' },
           { when: personal, value: 'waiting' },
           { when: [{ path: '$group', matches: 'entscheidung|wartet auf dich' }], value: 'waiting' },
-          { when: [{ path: 'wann', present: true }], value: 'backlog' },
         ],
         default: 'todo',
         write: { path: 'column' },

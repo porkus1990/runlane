@@ -25,6 +25,7 @@
 - Karten lassen sich an Personen des Projekts geben, mit Initialen auf der Kachel und dem Filter „Meine Karten“. Jedes Konto verbindet unter „Konto“ eigene Geräte und wählt „nur meine Karten“, „alle meine Projekte“ oder „aus“. Bereits verbundene Geräte gehen beim Update an den Besitzer (Migration 0011).
 - Meldungen von Runlane an Karten und im Laufprotokoll erscheinen in der eigenen Sprache. Die Sprache der Benachrichtigungen ist einstellbar (Vorgabe Deutsch). Neue Projekte bekommen Spaltennamen in der Sprache der anlegenden Person (Migration 0012).
 - Meldet der Agent, dass noch etwas offen ist, steht der Lauf gelb auf „Nicht abgeschlossen“ und nennt unter „Das fehlt noch“, was fehlt; Rot heißt nur noch, dass der Lauf gescheitert ist. Ein ausgeführter freigegebener Plan gilt als erledigt, auch wenn Folgekarten offen bleiben.
+- Abgleich mit dem Personal Cockpit: Karten mit „wann“ (zurückgestellt) landen unter „Ideen“ statt unter „Wartet auf dich“, auch wenn sie einer Person zugeordnet sind. Bestehende Quellen behalten ihre gespeicherte Regel.
 - Zuerst alle Runner auf 0.7.0 aktualisieren, danach den Server ([Hinweis](docs/upgrade.md#runner-vor-server-aktualisieren)). Ältere Runner arbeiten weiter, zeigen aber keine Änderungsansicht, erhalten keine Anhänge und melden sich nur auf Deutsch.
 
 ## 0.1.0-alpha.4 – 2026-12-24

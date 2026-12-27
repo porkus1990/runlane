@@ -249,6 +249,9 @@ describe('shapes that real boards have (invented data)', () => {
           { id: '8', column: 'e', title: 't' },
           { id: '9', column: 'a', title: 't', wann: 'zum Go-live' },
           { id: '10', column: 'a', title: 't', wer: 'claude' },
+          { id: '11', column: 'a', title: 't', wer: 'Martin', wann: 'zum Go-live' },
+          { id: '12', column: 'b', title: 't', wann: 'zum Go-live' },
+          { id: '13', column: 'd', title: 't', wann: 'zum Go-live' },
         ],
       }),
     );
@@ -265,6 +268,9 @@ describe('shapes that real boards have (invented data)', () => {
       '8': 'done',
       '9': 'backlog',
       '10': 'todo',
+      '11': 'backlog',
+      '12': 'backlog',
+      '13': 'done',
     });
     expect(page.items.find((i) => i.externalId === '3')?.fields['kind']).toBe('action');
     expect(page.items.find((i) => i.externalId === '2')?.fields['kind']).toBe('code');
