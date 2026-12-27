@@ -28,6 +28,10 @@ Die Migration legt `push_devices` und `notification_prefs` an und ergänzt `noti
 
 Nach dem Update prüft der Server aktive Quellen des Konnektors `git-files` alle 10 Sekunden (`git ls-remote`) und gleicht bei Änderungen sowie einmal nach jedem Start ab, auch ohne Zeitplan. Lokale Änderungen an Karten von `two_way`-Links gehen nach wenigen Sekunden an die Quelle. Wer das Prüfen nicht will, setzt `RUNLANE_SYNC_PROBE_SECONDS=0` oder pausiert die Quelle; keine Datenbankmigration. Siehe [Sofort-Abgleich](sync/motor.md#sofort-abgleich).
 
+## Runlane führt den Abgleich (Migration `0013`)
+
+Die Migration ändert nur Daten. Links mit der bisherigen Standardregel `manual` und `git-issues`-Links mit `latest_wins` bekommen `runlane_leads`: Die Quelle ändert keine vorhandene Karte mehr von selbst. Andere gewählte Regeln bleiben. Offene Konflikte bleiben als Hinweise an der Karte; ein beidseitig geändertes Feld wird bis zu deiner Entscheidung nicht gesendet. Bei `git-files`-Quellen wird jedes Element einmal neu gelesen und der Stand des Textes still neu gemerkt, damit die neue Zusammensetzung des Texts keine Hinweise erzeugt. Beim ersten Start bekommen vorhandene Karten zusätzlich einen Herkunftsschlüssel. Ein Rückweg auf die alte Version braucht die Sicherung von vor dem Update.
+
 ## Abgleich mit anderen Systemen (Teil der Migration `0007`)
 
 **Vorher sichern.** Die Migrationen laufen beim Start automatisch und ändern keine bestehenden Daten; trotzdem vor dem Update eine Datenbank-Sicherung anlegen und prüfen (`RUNLANE_BACKUP`, siehe [Sichern und Wiederherstellen](betrieb.md#sichern-und-wiederherstellen)). Ein Rückweg auf die alte Version braucht diese Sicherung (der Server startet eine ältere Version nicht auf der migrierten Datenbank, siehe [Rückweg](#rückweg-nach-einem-update)); die neuen Tabellen bleiben dann ungenutzt zurück.

@@ -19816,6 +19816,104 @@
         }
       }
     },
+    "/projects/{id}/sync-hints": {
+      "get": {
+        "operationId": "getProjectsIdSyncHints",
+        "tags": [
+          "projects"
+        ],
+        "summary": "GET /api/projects/:id/sync-hints",
+        "description": "Rolle: Projektrolle Leitung.",
+        "x-runlane-class": "manage",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Erfolg.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cards": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "card_id": {
+                            "type": "string",
+                            "format": "ulid",
+                            "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                          },
+                          "hints": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unsent": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "card_id",
+                          "hints",
+                          "unsent"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "cards"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Nicht angemeldet (`auth.required`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Keine Berechtigung (`auth.forbidden`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nicht gefunden (`common.not_found`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/sync-hints/{card}": {
       "get": {
         "operationId": "getProjectsIdSyncHintsCard",
@@ -19889,6 +19987,9 @@
                             "type": "string",
                             "format": "ulid",
                             "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                          },
+                          "local_changed": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -19896,7 +19997,41 @@
                           "local",
                           "external",
                           "external_error",
-                          "id"
+                          "id",
+                          "local_changed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unsent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "unknown_status",
+                              "rejected",
+                              "waiting_review",
+                              "review_rejected",
+                              "unreachable"
+                            ]
+                          },
+                          "url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "reason",
+                          "url"
                         ],
                         "additionalProperties": false
                       }
@@ -19929,6 +20064,7 @@
                   },
                   "required": [
                     "hints",
+                    "unsent",
                     "source"
                   ],
                   "additionalProperties": false

@@ -108,6 +108,10 @@ export const externalItemSchema = z.strictObject({
   comments: z.array(commentSchema).max(L.maxCommentsPerItem).optional(),
   /** True if the item no longer exists (or is archived) in the external system. */
   deleted: z.boolean().optional(),
+  /** A change of this item waits in a review (for example a pull request) or was closed without being merged. */
+  review: z
+    .strictObject({ state: z.enum(['open', 'closed']), url: z.url().max(2000).optional() })
+    .optional(),
 });
 export type ExternalItem = z.infer<typeof externalItemSchema>;
 
@@ -117,6 +121,8 @@ export const pullPageSchema = z.strictObject({
   truncated: z.boolean(),
   /** Entries of the external board that were not usable (for example without an id) and left out; counted by the run. */
   skipped: z.number().int().min(0).max(1_000_000).optional(),
+  /** A pull from cursor `null` lists every item, nothing skipped or truncated: a known item not listed is gone. */
+  complete: z.literal(true).optional(),
 });
 export type PullPage = z.infer<typeof pullPageSchema>;
 

@@ -545,6 +545,11 @@ const syncModule: FastifyPluginAsync = async (app) => {
     return { project, card };
   };
 
+  app.get<ProjectId>('/api/projects/:id/sync-hints', async (request) => {
+    const project = findProject(ctx, request.params.id);
+    return { cards: repos.syncItems.attentionByProject(project.id) };
+  });
+
   app.get<ProjectCard>(
     '/api/projects/:id/sync-hints/:card',
     { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } },

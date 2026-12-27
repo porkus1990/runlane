@@ -205,8 +205,27 @@ export const conflictValuesSchema = z.object({
 });
 
 export const cardHintsSchema = z.object({
-  hints: z.array(conflictValuesSchema.extend({ id: idSchema })),
+  hints: z.array(conflictValuesSchema.extend({ id: idSchema, local_changed: z.boolean() })),
+  unsent: z.array(
+    z.object({
+      field: z.string(),
+      reason: z.enum([
+        'unknown_status',
+        'rejected',
+        'waiting_review',
+        'review_rejected',
+        'unreachable',
+      ]),
+      url: z.string().nullable(),
+    }),
+  ),
   source: z.object({ id: idSchema, name: z.string() }).nullable(),
+});
+
+export const hintSummarySchema = z.object({
+  cards: z.array(
+    z.object({ card_id: idSchema, hints: z.number().int(), unsent: z.number().int() }),
+  ),
 });
 
 export const hintsResolvedSchema = z.object({ resolved: z.number().int() });

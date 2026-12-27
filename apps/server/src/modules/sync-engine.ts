@@ -5,6 +5,7 @@ import { profileForSource } from '../sync/profiles.ts';
 import { SyncEngine, connectorResolverOf, setConnectorResolver } from '../sync/engine/index.ts';
 import { isLinkHeld } from '../sync/git-issues-link.ts';
 import { LiveSync } from '../sync/engine/live.ts';
+import { backfillOrigins } from '../sync/engine/origin.ts';
 import { syncNow } from '../sync/clock.ts';
 import { syncRegistry } from '../sync/registry.ts';
 import { buildSyncServices } from '../sync/services.ts';
@@ -50,6 +51,7 @@ const syncEngine: FastifyPluginAsync = async (app) => {
   });
   ctx.sync ??= buildSyncServices(ctx, engine, registry);
   app.addHook('onReady', async () => {
+    backfillOrigins(ctx);
     // Tests run on an in-memory database and drive the engine themselves.
     if (ctx.db.$client.memory) return;
     // The engine first: it closes the runs a restart left open.

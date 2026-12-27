@@ -115,12 +115,16 @@ function apply(ctx: AppContext, card: Card, action: Action, actor: Actor): BulkS
 const pendingStarts = (ctx: AppContext) => ctx.repos.jobs.listByType(TRIGGER_JOB);
 
 /** Cards that waited for the ones just finished keep waiting for a person. */
-function holdBack(ctx: AppContext, finished: ReadonlySet<string>): void {
+export function holdBack(
+  ctx: AppContext,
+  finished: ReadonlySet<string>,
+  code: 'bulk.held' | 'sync.held' = 'bulk.held',
+): void {
   for (const job of pendingStarts(ctx)) {
     const card = ctx.repos.cards.get(String(job.payload['card_id']));
     if (!card?.depends_on.some((id) => finished.has(id))) continue;
     if (openDependencies(ctx, card).length > 0) continue;
     ctx.repos.jobs.delete(job.id);
-    addSystemComment(ctx, card.id, 'bulk.held');
+    addSystemComment(ctx, card.id, code);
   }
 }

@@ -83,7 +83,13 @@ export interface SyncEngineApi {
 
 export interface CardHintsView {
   /** `local`/`external` are text (at most 2000 characters); both `null` for the field `deleted`. */
-  hints: (ConflictValuesView & { id: string })[];
+  hints: (ConflictValuesView & { id: string; local_changed: boolean })[];
+  /** Card values that did not reach the source. */
+  unsent: {
+    field: string;
+    reason: 'unknown_status' | 'rejected' | 'waiting_review' | 'review_rejected' | 'unreachable';
+    url: string | null;
+  }[];
   /** Where the card comes from, `null` if it is not linked. */
   source: { id: string; name: string } | null;
 }

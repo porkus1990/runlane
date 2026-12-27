@@ -9,7 +9,9 @@
  *   their base and current hashes); a replay never applies twice.
  * - Results: `applied` updates the base, `conflict` waits for a fresh pull (the conflict rule is applied there),
  *   `rejected` is final (no retry, fixed code), retryable failures back off and end as a dead letter.
- * - Under `runlane_leads` an open hint does not hold the item back (Runlane wins); a pushed field closes its hint.
+ * - Under `runlane_leads` an open hint holds back its field only, until someone decides; the status is always sent
+ *   (Runlane wins) and a pushed field closes its hint.
+ * - What cannot be told to the source stays marked on the item (`u:<target>`) and is shown at the card.
  */
 import { backoffMs } from '@runlane/providers';
 import type {
@@ -32,7 +34,16 @@ import {
   type JsonValue,
 } from '@runlane/sync-sdk';
 import type { AppContext } from '../../context.ts';
-import { DELETED_FIELD, GONE_MARK, oldMark, REREAD_MARK } from './leads.ts';
+import {
+  DELETED_FIELD,
+  GONE_MARK,
+  oldMark,
+  REREAD_MARK,
+  sentMark,
+  statusMark,
+  unsentMark,
+} from './leads.ts';
+import { addSystemComment } from '../../board/system-comments.ts';
 import {
   hashValue,
   localValue,
@@ -136,6 +147,9 @@ function externalStatus(
   return found;
 }
 
+export type UnsentReason =
+  'unknown_status' | 'rejected' | 'waiting_review' | 'review_rejected' | 'unreachable';
+
 export interface PlanEnv {
   columns: Column[];
   canDelete: boolean;
@@ -153,6 +167,10 @@ export function planItem(
   card: Card,
   counts: PushCounts,
   only?: string,
+  /** Targets that wait for a person (open hint): not sent. */
+  held?: ReadonlySet<string>,
+  /** Filled with the card values that cannot be told to the source. */
+  unsent?: Map<Target, UnsentReason>,
 ): PlannedChange | null {
   const hashes = item.base_hashes;
   const mapping = link.mapping;
@@ -182,7 +200,7 @@ export function planItem(
 
   const targets: PlannedTarget[] = [];
   for (const target of mappedTargets(mapping)) {
-    if (only !== undefined && target !== only) continue;
+    if ((only !== undefined && target !== only) || held?.has(target)) continue;
     const external = writableField(mapping, target);
     if (external === null) continue;
     const base = hashes[`l:${target}`];
@@ -195,9 +213,17 @@ export function planItem(
     let extHash: string;
     if (target === 'status') {
       const column = env.columns.find((c) => c.id === card.column_id);
-      const status = column ? externalStatus(env.columns, mapping, column, env.statusMemo) : null;
+      // Back to a column the source was seen in: its own word for it, not just the first mapped one.
+      const seen = column ? hashes[statusMark(column.id)] : undefined;
+      const status = !column
+        ? null
+        : seen !== undefined &&
+            resolveStatusColumn(env.columns, mapping, seen)?.column.id === column.id
+          ? seen
+          : externalStatus(env.columns, mapping, column, env.statusMemo);
       if (status === null) {
         bump(counts, 'unmapped_status');
+        unsent?.set(target, 'unknown_status');
         continue;
       }
       value = status;
@@ -207,6 +233,7 @@ export function planItem(
       const mapped = mapFields({ [external]: current as JsonValue }, mapping).values.get(target);
       if (mapped === undefined) {
         bump(counts, 'invalid_value');
+        unsent?.set(target, 'rejected');
         continue;
       }
       extHash = hashValue(mapped);
@@ -258,7 +285,15 @@ export function recordApplied(
   if (planned.op === 'delete') hashes['x:archived'] = '1';
   for (const t of planned.targets) {
     hashes[`l:${t.target}`] = t.localHash;
-    if (skipped.has(t.external)) continue;
+    delete hashes[unsentMark(t.target)];
+    delete hashes[sentMark(t.target)];
+    if (skipped.has(t.external)) {
+      // The source has no place for it: handled, but it stays visible as not reported.
+      hashes[unsentMark(t.target)] = `unknown_status:${t.localHash}`;
+      continue;
+    }
+    if (planned.leads) hashes[sentMark(t.target)] = t.extHash;
+    if (t.target === 'status') hashes[statusMark(planned.card.column_id)] = String(t.value);
     const before = hashes[`e:${t.target}`];
     if (planned.leads && before !== undefined && before !== t.extHash) {
       hashes[oldMark(t.target)] ??= before;
@@ -281,8 +316,51 @@ export function recordApplied(
     // Both sides are equal now: the hint is settled by the card value.
     if (hint.state === 'open' && hint.field !== DELETED_FIELD && sent.has(hint.field)) {
       ctx.repos.syncConflicts.resolve(hint.id, 'local', now);
+      // A status of the source that nobody took over is being replaced: keep that in the card.
+      if (hint.field === 'status') noteReplacedStatus(ctx, planned, hint.external_hash);
     }
   }
+}
+
+function noteReplacedStatus(ctx: AppContext, planned: PlannedChange, replacedHash: string): void {
+  const column = ctx.repos.columns
+    .listByProject(planned.card.project_id)
+    .find((c) => hashValue(c.id) === replacedHash);
+  if (column)
+    addSystemComment(ctx, planned.card.id, 'sync.status_replaced', { status: column.name });
+}
+
+/** Keeps the `u:` marks of one item true: dropped once the card value changed, added for what was just planned. */
+function markUnsent(
+  ctx: AppContext,
+  item: SyncItemRow,
+  card: Card,
+  found: Map<Target, UnsentReason>,
+  now: string,
+): SyncItemRow {
+  const hashes = { ...item.base_hashes };
+  let changed = false;
+  for (const [key, mark] of Object.entries(hashes)) {
+    if (!key.startsWith(unsentMark(''))) continue;
+    const target = key.slice(unsentMark('').length) as Target;
+    if (mark.slice(mark.indexOf(':') + 1) !== hashValue(localValue(card, target))) {
+      delete hashes[key];
+      changed = true;
+    }
+  }
+  for (const [target, reason] of found) {
+    const mark = `${reason}:${hashValue(localValue(card, target))}`;
+    if (hashes[unsentMark(target)] === mark) continue;
+    hashes[unsentMark(target)] = mark;
+    changed = true;
+  }
+  if (!changed) return item;
+  return ctx.repos.syncItems.upsert({
+    link_id: item.link_id,
+    external_id: item.external_id,
+    base_hashes: hashes,
+    now,
+  }).row;
 }
 
 export async function pushLink(
@@ -322,7 +400,15 @@ export async function pushLink(
 
   // 1. Plan: which items have a local change; the outbox row of an item follows the plan.
   const due: { row: SyncOutboxRow; planned: PlannedChange }[] = [];
-  for (const item of ctx.repos.syncItems.listByLink(link.id)) {
+  const hinted = new Map<string, Set<string>>();
+  if (link.conflict_rule === 'runlane_leads') {
+    for (const hint of ctx.repos.syncConflicts.listOpenByLink(link.id)) {
+      // The status belongs to Runlane: it is sent even with an open hint.
+      if (hint.field === 'status' || hint.field === DELETED_FIELD) continue;
+      hinted.set(hint.item_id, (hinted.get(hint.item_id) ?? new Set()).add(hint.field));
+    }
+  }
+  for (let item of ctx.repos.syncItems.listByLink(link.id)) {
     if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
     const card = item.card_id ? ctx.repos.cards.get(item.card_id) : undefined;
     if (!card) continue;
@@ -334,7 +420,12 @@ export async function pushLink(
       bump(counts, 'skipped_conflict');
       continue;
     }
-    const planned = planItem(planEnv, link, item, card, counts);
+    const unsent = new Map<Target, UnsentReason>();
+    const held = hinted.get(item.id);
+    let planned = planItem(planEnv, link, item, card, counts, undefined, held, unsent);
+    const marked = markUnsent(ctx, item, card, unsent, now);
+    if (planned && marked !== item) planned = { ...planned, item: marked };
+    item = marked;
     if (!planned) {
       ctx.repos.syncOutbox.deleteByItem(item.id);
       continue;
@@ -410,6 +501,11 @@ function applyResult(
       // The source has no place for the value (e.g. no column for the status): counted, not a failed run.
       if (outcome.skipped?.length) bump(counts, 'unmapped_status', outcome.skipped.length);
       ctx.repos.syncOutbox.delete(row.id);
+      // Nothing of it arrived: that is not a push.
+      if (planned.targets.length > 0) {
+        const left = new Set(outcome.skipped ?? []);
+        if (planned.targets.every((t) => left.has(t.external))) return;
+      }
       bump(counts, 'pushed');
       recordPush(ctx, source.connector, 'applied');
       return;

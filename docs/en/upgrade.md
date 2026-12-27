@@ -36,6 +36,10 @@ The migration adds the new, initially empty table `notification_deliveries`; it 
 
 After the update the server checks active sources of the connector `git-files` every 10 seconds (`git ls-remote`) and syncs on a change and once after every start, also without a schedule. Local changes of cards in `two_way` links reach the source after a few seconds. To turn the checking off set `RUNLANE_SYNC_PROBE_SECONDS=0` or pause the source; no database migration. See [Immediate sync](sync/engine.md#immediate-sync).
 
+## Runlane leads the sync (migration `0013`)
+
+The migration changes data only. Links with the former default rule `manual` and `git-issues` links with `latest_wins` get `runlane_leads`: the source no longer changes an existing card by itself. Other chosen rules stay. Open conflicts stay as hints on the card; a field changed on both sides is not sent until you decide. For `git-files` sources every item is read once more and the source state of its text is remembered silently, so that the new composition of the text raises no hints. On the first start existing cards also get an origin key. Going back to the old version needs the backup from before the update.
+
 ## Sync with other systems (part of migration `0007`)
 
 **Back up first.** The migrations run automatically at start and change no existing data; still, take and check a database backup before updating (`RUNLANE_BACKUP`, see [Backup and restore](operations.md#backup-and-restore)). Rolling back to the old version needs that backup (the server refuses to start an older version on the migrated database, see [Rollback](#rollback-after-an-update)); the new tables stay unused.

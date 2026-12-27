@@ -4,7 +4,7 @@
 
 ## Unreleased
 
-- Runlane now leads the sync (new conflict rule `runlane_leads`, the default): changes of the source to existing cards become hints you take over or dismiss; local changes go back and win; what you archived in Runlane stays away, also after linking again. Links with the former default `manual` are switched (migration 0013).
+- Runlane now leads the sync (new conflict rule `runlane_leads`, the default): changes of the source to existing cards become hints you take over or dismiss; taking over never starts a run; local changes go back (a field changed on both sides only after your decision, the status belongs to Runlane), and what does not arrive is shown at the card; what you archived in Runlane stays away, also after linking again. Links with the former default `manual` are switched (migration 0013).
 - Sync within seconds: news from Git board files appears without waiting for the schedule, local changes of two-way linked cards go back after a short quiet time. `RUNLANE_SYNC_PROBE_SECONDS` (default 10, `0` = off) controls the checking.
 - Without a network, Runlane says so at once with the number of waiting changes and warns before closing. A comment that has not been sent survives closing the tab and is not stored twice when you send it.
 - On phones, “All projects” shows the four states as tabs; each lane shows 50 cards at first.

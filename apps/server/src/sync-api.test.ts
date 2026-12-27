@@ -97,7 +97,7 @@ function fakeServices(app: FastifyInstance): SyncServices {
       },
       cardHints: async (projectId, cardId) => {
         calls.push(`hints:${projectId}:${cardId}`);
-        return { hints: [], source: null };
+        return { hints: [], unsent: [], source: null };
       },
       resolveHints: async (projectId, cardId, ids, choice, actor) => {
         calls.push(`hints-resolve:${cardId}:${ids.length}:${choice}:${actor.split(':')[0]}`);
@@ -752,6 +752,7 @@ describe('links of a project', () => {
       ['GET', `/api/projects/${w.project.slug}/sync-conflicts`],
       ['POST', `/api/projects/${w.project.slug}/sync-conflicts/x/resolve`],
       ['GET', `/api/projects/${w.project.slug}/sync-conflicts/x/values`],
+      ['GET', `/api/projects/${w.project.slug}/sync-hints`],
       ['GET', `/api/projects/${w.project.slug}/sync-hints/x`],
       ['POST', `/api/projects/${w.project.slug}/sync-hints/x/resolve`],
     ];
@@ -1076,6 +1077,43 @@ describe('dry run, run now, runs and conflicts', () => {
     ).toBe('sync.conflict_not_found');
   });
 
+  test('hint numbers of a project come from the database alone', async () => {
+    const { w, link } = await linked();
+    const base = `/api/projects/${w.project.slug}`;
+    const column_id = app.ctx.repos.columns.listByProject(w.project.id)[0]!.id;
+    const card = (await call('POST', `${base}/cards`, O(), { title: 'Zahl', column_id })).body.card;
+    const item = app.ctx.repos.syncItems.upsert({
+      link_id: link,
+      external_id: 'x1',
+      card_id: card.id,
+      base_hashes: { 'u:status': 'unknown_status:h', 'u:title': 'rejected:h' },
+      now: new Date().toISOString(),
+    }).row;
+    app.ctx.repos.syncConflicts.open({
+      link_id: link,
+      item_id: item.id,
+      field: 'text',
+      local_hash: 'a',
+      external_hash: 'b',
+    });
+    // The same field from the outbox is not counted twice.
+    const { row } = app.ctx.repos.syncOutbox.put({
+      link_id: link,
+      item_id: item.id,
+      op: 'update',
+      targets: ['title', 'labels'],
+      idempotency_key: 'k',
+    });
+    app.ctx.repos.syncOutbox.update(row.id, { state: 'rejected' });
+    const before = calls.length;
+    const reply = await call('GET', `${base}/sync-hints`, w.roles.lead);
+    expect(reply.status, reply.text).toBe(200);
+    expect(reply.body).toEqual({ cards: [{ card_id: card.id, hints: 1, unsent: 3 }] });
+    expect(calls).toHaveLength(before);
+    const other = await call('GET', `/api/projects/${w.other.slug}/sync-hints`, O());
+    expect(other.body).toEqual({ cards: [] });
+  });
+
   test('hints of a card: lead and owner, own project only, bounded input, audited', async () => {
     const { w } = await linked();
     const card = (
@@ -1087,7 +1125,7 @@ describe('dry run, run now, runs and conflicts', () => {
     const url = `/api/projects/${w.project.slug}/sync-hints/${card.id}`;
     const shown = await call('GET', url, w.roles.lead);
     expect(shown.status, shown.text).toBe(200);
-    expect(shown.body).toEqual({ hints: [], source: null });
+    expect(shown.body).toEqual({ hints: [], unsent: [], source: null });
     const foreign = `/api/projects/${w.other.slug}/sync-hints/${card.id}`;
     const body = { choice: 'local', conflict_ids: ['01JF0000000000000000000001'] };
     expect((await call('GET', foreign, O())).status).toBe(404);

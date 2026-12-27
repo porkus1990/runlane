@@ -268,17 +268,46 @@ export function cardRepository(db: Db) {
      */
     listSyncRefs(
       projectId: string,
-      origin: { link_id: string; source_id: string; external_board_id: string },
+      origin: { link_id: string; source_id: string; external_board_id: string; key: string },
     ): { id: string; external_id: string }[] {
       return db.all(
         sql`SELECT id, json_extract(external_ref, '$.id') AS external_id FROM cards
             WHERE project_id = ${projectId}
               AND json_extract(external_ref, '$.provider') = 'sync'
               AND (json_extract(external_ref, '$.link_id') = ${origin.link_id}
+                OR json_extract(external_ref, '$.origin') = ${origin.key}
                 OR (json_extract(external_ref, '$.source_id') = ${origin.source_id}
                   AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id}))
             ORDER BY archived, created_at, id`,
       ) as { id: string; external_id: string }[];
+    },
+    /** Cards of the former Cockpit import of one board file (key `<prefix><card id>`), active ones first. */
+    listCockpitRefs(projectId: string, prefix: string): { id: string; external_id: string }[] {
+      return db.all(
+        sql`SELECT id, substr(json_extract(external_ref, '$.id'), ${prefix.length + 1}) AS external_id FROM cards
+            WHERE project_id = ${projectId}
+              AND json_extract(external_ref, '$.provider') = 'cockpit'
+              AND substr(json_extract(external_ref, '$.id'), 1, ${prefix.length}) = ${prefix}
+            ORDER BY archived, created_at, id`,
+      ) as { id: string; external_id: string }[];
+    },
+    /** Synchronised cards that have no origin key yet. */
+    listSyncRefsWithoutOrigin(): { id: string; source_id: string; external_board_id: string }[] {
+      return db.all(
+        sql`SELECT id, json_extract(external_ref, '$.source_id') AS source_id,
+                   json_extract(external_ref, '$.external_board_id') AS external_board_id
+            FROM cards
+            WHERE json_extract(external_ref, '$.provider') = 'sync'
+              AND json_extract(external_ref, '$.origin') IS NULL
+              AND json_extract(external_ref, '$.source_id') IS NOT NULL
+              AND json_extract(external_ref, '$.external_board_id') IS NOT NULL`,
+      ) as { id: string; source_id: string; external_board_id: string }[];
+    },
+    /** Bookkeeping only: the card does not count as changed (`updated_at` stays). */
+    setSyncOrigin(id: string, origin: string): void {
+      db.run(
+        sql`UPDATE cards SET external_ref = json_set(external_ref, '$.origin', ${origin}) WHERE id = ${id}`,
+      );
     },
     listByProject: (projectId: string, { archived = false } = {}) =>
       base.list(

@@ -18,9 +18,21 @@ import {
 } from '@runlane/sync-sdk';
 import type { ExternalItem } from '@runlane/sync-sdk';
 import { addComment, createCard, moveCard, updateCard } from '../../board/cards.ts';
+import { addSystemComment } from '../../board/system-comments.ts';
 import type { AppContext } from '../../context.ts';
+import { toSlug } from '../cockpit-upload.ts';
 import { syncActorFor } from '../actor.ts';
-import { decideLeads, DELETED_FIELD, GONE_MARK, oldMark, REREAD_MARK } from './leads.ts';
+import {
+  decideLeads,
+  DELETED_FIELD,
+  GONE_MARK,
+  oldMark,
+  REREAD_MARK,
+  REVIEW_URL,
+  sentMark,
+  statusMark,
+  unsentMark,
+} from './leads.ts';
 import {
   defaultColumn,
   hashValue,
@@ -30,6 +42,7 @@ import {
   type Target,
   type TargetValue,
 } from './mapping.ts';
+import { originKey } from './origin.ts';
 import { planItem } from './push.ts';
 
 /** Guard against a connector that never ends. */
@@ -86,6 +99,9 @@ export async function pullLink(
   };
   let truncated = false;
   let cursor = link.cursor;
+  // Only a listing from the start that the connector calls complete tells what is gone.
+  let whole = cursor === null;
+  const listed = new Set<string>();
   const since = link.last_run_at
     ? new Date(Date.parse(link.last_run_at) - SINCE_OVERLAP_MS).toISOString()
     : null;
@@ -103,6 +119,8 @@ export async function pullLink(
     const page = parsed.data;
     if (page.truncated) truncated = true;
     if (page.skipped) bump(counts, 'skipped_invalid', page.skipped);
+    whole &&= page.complete === true && !page.truncated && !page.skipped;
+    for (const item of page.items) listed.add(item.externalId);
     await processPage(state, link, source, project, page.items, counts);
     env.heartbeat();
     cursor = page.nextCursor;
@@ -113,8 +131,32 @@ export async function pullLink(
       throw new SyncError('permanent', 'The connector repeated a cursor.');
     seenCursors.add(cursor);
   }
+  if (whole) {
+    const missing = missingItems(env, link, listed);
+    await processPage(state, link, source, project, missing, counts);
+  }
   if (truncated) bump(counts, 'truncated');
   return { counts, truncated };
+}
+
+/** Linked items a complete listing no longer names, as deletions. */
+function missingItems(env: PullEnv, link: SyncLinkRow, listed: Set<string>): ExternalItem[] {
+  return env.ctx.repos.syncItems
+    .listByLink(link.id)
+    .filter(
+      (row) =>
+        row.card_id !== null &&
+        !listed.has(row.external_id) &&
+        row.base_hashes[GONE_MARK] !== '1' &&
+        row.base_hashes['x:archived'] !== '1',
+    )
+    .map((row) => ({
+      externalId: row.external_id,
+      version: row.external_version ?? 'gone',
+      updatedAt: env.now().toISOString(),
+      fields: {},
+      deleted: true,
+    }));
 }
 
 /** Items per transaction: one commit (one disk sync) per chunk instead of several per card, short blocks of the loop. */
@@ -248,10 +290,14 @@ function processItem(
   const unseen = existing?.external_version !== item.version;
   if (existing?.card_id && !unseen && !returned) {
     // With open hints the item is looked at again: they close once both sides are equal.
-    if (!(
-      leads &&
-      (hinted.has(existing.id) || existing.base_hashes[REREAD_MARK] === item.version)
-    )) {
+    // A review changes without a new version of the item.
+    const reviewed =
+      item.review !== undefined ||
+      Object.values(existing.base_hashes).some((v) => v.startsWith('waiting_review:'));
+    if (
+      !reviewed &&
+      !(leads && (hinted.has(existing.id) || existing.base_hashes[REREAD_MARK] === item.version))
+    ) {
       bump(counts, 'unchanged');
       return;
     }
@@ -354,12 +400,11 @@ function acknowledgeReread(
   for (const key of Object.keys(hashes)) {
     if (key === REREAD_MARK || key.startsWith(oldMark(''))) delete hashes[key];
   }
+  noteReview(hashes, link, columns, item, card, mapped);
   for (const [target, value] of mapped.values) {
-    const ext =
-      target === 'status'
-        ? resolveStatusColumn(columns, link.mapping, value as string)?.column.id
-        : value;
+    const ext = externalOf(columns, link, target, value);
     if (ext !== undefined) hashes[`e:${target}`] = hashValue(ext);
+    if (target === 'status' && typeof ext === 'string') hashes[statusMark(ext)] = value as string;
   }
   importComments(env, card.id, item, hashes, counts, source.connector);
   env.ctx.repos.syncItems.upsert({
@@ -370,6 +415,53 @@ function acknowledgeReread(
     now: env.now().toISOString(),
   });
   bump(counts, 'unchanged');
+}
+
+/** A mapped value in local terms (status: the column ID), `undefined` if it has none. */
+function externalOf(
+  columns: Column[],
+  link: SyncLinkRow,
+  target: Target,
+  value: TargetValue,
+): TargetValue | undefined {
+  if (target !== 'status') return value;
+  return resolveStatusColumn(columns, link.mapping, value as string)?.column.id;
+}
+
+/**
+ * Sent values that are not in the source yet: marked at the card while their review is open. Closed without being
+ * merged, the source value counts as seen and nothing is sent again until the card changes.
+ */
+function noteReview(
+  hashes: Record<string, string>,
+  link: SyncLinkRow,
+  columns: Column[],
+  item: ExternalItem,
+  card: Card,
+  mapped: ReturnType<typeof mapFields>,
+): void {
+  for (const [key, sent] of Object.entries(hashes)) {
+    if (!key.startsWith(sentMark(''))) continue;
+    const target = key.slice(sentMark('').length) as Target;
+    const value = mapped.values.get(target);
+    const ext = value === undefined ? undefined : externalOf(columns, link, target, value);
+    const arrived = ext !== undefined && hashValue(ext) === sent;
+    if (arrived || !item.review) {
+      delete hashes[key];
+      if (hashes[unsentMark(target)]?.startsWith('waiting_review:'))
+        delete hashes[unsentMark(target)];
+      continue;
+    }
+    const open = item.review.state === 'open';
+    const reason = open ? 'waiting_review' : 'review_rejected';
+    hashes[unsentMark(target)] = `${reason}:${hashValue(localValue(card, target))}`;
+    if (item.review.url) hashes[REVIEW_URL] = item.review.url;
+    else delete hashes[REVIEW_URL];
+    if (open) continue;
+    delete hashes[key];
+    delete hashes[oldMark(target)];
+    if (ext !== undefined) hashes[`e:${target}`] = hashValue(ext);
+  }
 }
 
 /**
@@ -383,11 +475,19 @@ export function cardsFromBoard(
   externalBoardId: string,
 ): Map<string, string> {
   const found = new Map<string, string>();
-  for (const ref of ctx.repos.cards.listSyncRefs(link.project_id, {
+  const source = ctx.repos.syncSources.get(sourceId);
+  const refs = ctx.repos.cards.listSyncRefs(link.project_id, {
     link_id: link.id,
     source_id: sourceId,
     external_board_id: externalBoardId,
-  })) {
+    key: source ? originKey(source.connector, source.config, externalBoardId) : '',
+  });
+  // The former Cockpit import keyed its cards by board file name and card ID.
+  if (source?.connector === 'git-files') {
+    const file = externalBoardId.split('/').at(-1) ?? externalBoardId;
+    refs.push(...ctx.repos.cards.listCockpitRefs(link.project_id, `${toSlug(file)}/`));
+  }
+  for (const ref of refs) {
     if (!found.has(ref.external_id)) found.set(ref.external_id, ref.id);
   }
   return found;
@@ -409,7 +509,12 @@ function externalRef(
     source_id: source.id,
     link_id: link.id,
     board_id: link.board_id,
-    ...(externalBoardId ? { external_board_id: externalBoardId } : {}),
+    ...(externalBoardId
+      ? {
+          external_board_id: externalBoardId,
+          origin: originKey(source.connector, source.config, externalBoardId),
+        }
+      : {}),
   };
 }
 
@@ -518,6 +623,8 @@ function createFromItem(
     // Both sides start from what the card holds now (a rejected or clamped value is not "changed").
     hashes[`e:${target}`] = hashValue(ext);
     hashes[`l:${target}`] = hashValue(local);
+    if (target === 'status' && typeof status === 'string')
+      hashes[statusMark(created.column_id)] = status;
   }
   importComments(env, created.id, item, hashes, counts, source.connector);
   ctx.repos.syncItems.upsert({
@@ -552,8 +659,16 @@ function adoptCard(
   for (const comment of item.comments ?? []) hashes[`c:${comment.externalId}`] = '1';
   // Archived before: that is never passed on to the source as a deletion.
   if (card.archived) hashes['x:archived'] = '1';
+  const imported =
+    card.external_ref?.provider === 'cockpit'
+      ? card.external_ref.id
+      : card.external_ref?.['cockpit'];
   const linked = ctx.repos.cards.update(card.id, {
-    external_ref: externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
+    external_ref: {
+      ...externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
+      // The former import still recognises its card.
+      ...(typeof imported === 'string' ? { cockpit: imported } : {}),
+    },
   })!;
   const row = ctx.repos.syncItems.upsert({
     link_id: link.id,
@@ -604,6 +719,8 @@ function updateFromItem(
     planItem(planEnv, link, { ...existing, external_version: item.version }, card, {}, target) !==
       null;
 
+  noteReview(hashes, link, columns, item, card, mapped);
+
   for (const [target, value] of mapped.values) {
     let ext: TargetValue = value;
     if (target === 'status') {
@@ -615,6 +732,7 @@ function updateFromItem(
       if (choice.trigger === 'replaced') bump(counts, 'trigger_replaced');
       if (choice.trigger === 'allowed') bump(counts, 'trigger_allowed');
       ext = choice.column.id;
+      hashes[statusMark(choice.column.id)] = value as string;
     }
     const extHash = hashValue(ext);
     const locHash = hashValue(localValue(card, target));
@@ -660,6 +778,10 @@ function updateFromItem(
       }
       delete hashes[oldMark(target)];
       if (verdict === 'known') continue;
+      if (verdict === 'baseline') {
+        hashes[`e:${target}`] = extHash;
+        continue;
+      }
       if (extHash !== baseExt) changed += 1;
       hashes[`e:${target}`] = extHash;
       if (verdict === 'same') {
@@ -673,7 +795,13 @@ function updateFromItem(
         hashes[`l:${target}`] ??= locHash;
         report();
       } else {
-        if (verdict === 'send') bump(counts, 'local_kept');
+        if (verdict === 'send') {
+          bump(counts, 'local_kept');
+          const replaced = columns.find((c) => c.id === ext)?.name;
+          if (replaced) {
+            addSystemComment(ctx, card.id, 'sync.status_replaced', { status: replaced });
+          }
+        }
         settle('local');
       }
       continue;

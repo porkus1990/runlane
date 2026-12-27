@@ -18,9 +18,13 @@ import {
   type ExternalItem,
 } from '@runlane/sync-sdk';
 import type { Card, Column, SyncMapping } from '@runlane/shared';
+import { holdBack } from '../../board/bulk.ts';
 import { moveCard, updateCard } from '../../board/cards.ts';
+import { addSystemComment } from '../../board/system-comments.ts';
 import type { AppContext } from '../../context.ts';
 import { AppError } from '../../errors.ts';
+import { runService } from '../../runs/service.ts';
+import { TRIGGER_JOB } from '../../runs/triggers.ts';
 import { syncActorFor } from '../actor.ts';
 import { DELETED_FIELD } from './leads.ts';
 import {
@@ -40,6 +44,13 @@ export const cannotResolve = () =>
     409,
     'sync.cannot_resolve',
     'Der Konflikt lässt sich gerade nicht lösen (Karte archiviert oder Element extern nicht mehr lesbar).',
+  );
+
+export const staleHint = () =>
+  new AppError(
+    409,
+    'sync.hint_stale',
+    'Die Karte wurde seit der Anzeige geändert. Bitte den Hinweis neu laden.',
   );
 
 /** The external item, found by paging through the board; `null` if it is not (or no longer) there. */
@@ -118,11 +129,34 @@ export function writeValues(
     }
   }
   let latest = card;
-  if (Object.keys(patch).length > 0) latest = updateCard(ctx, card.id, patch, actor);
+  if (Object.keys(patch).length > 0) {
+    // Before the write: no start that is still waiting may pick up foreign text.
+    withdrawStart(ctx, card.id);
+    latest = updateCard(ctx, card.id, patch, actor);
+  }
   if (columnId !== null && columnId !== latest.column_id) {
-    latest = moveCard(ctx, card.id, { column_id: columnId }, actor);
+    // Like a bulk change: cards waiting for this one are not started.
+    latest = moveCard(ctx, card.id, { column_id: columnId }, actor, 'bulk');
+    if (ctx.repos.columns.get(columnId)?.role === 'done') {
+      holdBack(ctx, new Set([card.id]), 'sync.held');
+    }
   }
   return latest;
+}
+
+function withdrawStart(ctx: AppContext, cardId: string): void {
+  let withdrawn = false;
+  for (const job of ctx.repos.jobs.listByType(TRIGGER_JOB)) {
+    if (job.payload['card_id'] !== cardId) continue;
+    ctx.repos.jobs.delete(job.id);
+    withdrawn = true;
+  }
+  const run = runService(ctx).openRun(cardId);
+  if (run?.status === 'queued') {
+    runService(ctx).cancel(run.id, 'system');
+    withdrawn = true;
+  }
+  if (withdrawn) addSystemComment(ctx, cardId, 'sync.start_withdrawn');
 }
 
 /** Takes over a disappearance: the card is archived (never deleted) and nothing is sent back. */
@@ -180,6 +214,7 @@ export async function resolveConflictNow(
     return;
   }
   if (!card || card.archived) throw cannotResolve();
+  const shown = hashValue(localValue(card, conflict.field as Target));
   const external = await fetchExternalItem(
     connector,
     board.external_board_id,
@@ -201,7 +236,10 @@ export async function resolveConflictNow(
   let localHash: string | null = null;
 
   if (choice === 'external') {
-    const latest = writeValues(ctx, card, new Map([[field, extValue]]), syncActor);
+    // Edited while the source was read: nothing is overwritten.
+    const fresh = ctx.repos.cards.get(card.id)!;
+    if (hashValue(localValue(fresh, field)) !== shown) throw staleHint();
+    const latest = writeValues(ctx, fresh, new Map([[field, extValue]]), syncActor);
     localHash = hashValue(localValue(latest, field));
   } else {
     // The external value counts as seen; the local one is sent if the link and the field allow it.

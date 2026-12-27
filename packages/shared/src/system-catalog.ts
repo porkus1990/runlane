@@ -279,6 +279,19 @@ export const SYSTEM_CATALOG = {
     de: 'Die erwarteten Karten wurden per Sammelaktion erledigt; dabei startet kein Lauf. Starte ihn bei Bedarf selbst.',
     en: 'The cards this one waited for were finished by a bulk action, which starts no run. Start it yourself if needed.',
   },
+  'sync.status_replaced': {
+    de: 'Runlane gewinnt beim Status: „{{status}}“ aus der Quelle wurde ersetzt.',
+    en: 'Runlane wins on the status: “{{status}}” from the source was replaced.',
+    params: { status: 'line' },
+  },
+  'sync.start_withdrawn': {
+    de: 'Text aus der Quelle wurde übernommen. Der wartende Start wurde zurückgenommen.',
+    en: 'Text from the source was taken over. The waiting start was withdrawn.',
+  },
+  'sync.held': {
+    de: 'Die erwarteten Karten wurden durch Übernehmen aus der Quelle erledigt; dabei startet kein Lauf. Starte ihn bei Bedarf selbst.',
+    en: 'The cards this one waited for were finished by taking over from the source, which starts no run. Start it yourself if needed.',
+  },
   'issue.start_withdrawn': {
     de: 'Der Issue-Text wurde auf GitHub geändert. Der wartende Start wurde zurückgenommen.',
     en: 'The issue text was changed on GitHub. The waiting start was withdrawn.',

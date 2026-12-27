@@ -9,13 +9,18 @@ import { syncMappingSchema } from '@runlane/shared';
 import {
   createFakeConnector,
   FakeSystem,
+  type Change,
+  type ChangeResult,
   type Connector,
   type ConnectorContext,
   type ExternalItem,
+  type PullPage,
 } from '@runlane/sync-sdk';
 import { createCard, moveCard, updateCard } from '../../board/cards.ts';
 import { createTestApp, loginOwner } from '../../testing/app.ts';
 import { SyncEngine } from './engine.ts';
+import { backfillOrigins } from './origin.ts';
+import { cardsFromBoard } from './pull.ts';
 
 let app: FastifyInstance;
 let system: FakeSystem;
@@ -26,6 +31,11 @@ let beforePush: (() => void) | null;
 /** Changes what a pull returns (a source that reads values back differently or lags behind). */
 let rewrite: ((item: ExternalItem) => ExternalItem) | null;
 let reads: number;
+/** Changes a whole page of a pull, runs while one is read, answers a push instead of the source. */
+let page: ((page: PullPage) => PullPage) | null;
+let duringPull: (() => void) | null;
+let answerPush: ((changes: Change[]) => ChangeResult[]) | null;
+let sent: number;
 
 const mapping = (extra: Partial<SyncMapping> = {}): SyncMapping =>
   syncMappingSchema.parse({
@@ -52,6 +62,10 @@ beforeEach(async () => {
   beforePush = null;
   rewrite = null;
   reads = 0;
+  page = null;
+  duringPull = null;
+  answerPush = null;
+  sent = 0;
   // The fake stamps its items around this time; a later clock would hide them behind `since`.
   const clock = new Date(Date.UTC(2026, 0, 1));
   engine = new SyncEngine(app.ctx, {
@@ -63,12 +77,15 @@ beforeEach(async () => {
           ...base,
           pull: async (input, ctx) => {
             reads += 1;
-            const page = await base.pull(input, ctx);
-            return { ...page, items: page.items.map((i) => rewrite?.(i) ?? i) };
+            duringPull?.();
+            const found = await base.pull(input, ctx);
+            const changed = { ...found, items: found.items.map((i) => rewrite?.(i) ?? i) };
+            return page?.(changed) ?? changed;
           },
           push: async (input, ctx) => {
             beforePush?.();
-            return base.push!(input, ctx);
+            sent += 1;
+            return answerPush?.(input.changes) ?? base.push!(input, ctx);
           },
         };
       },
@@ -201,7 +218,7 @@ describe('the source changes nothing by itself', () => {
     expect(w.ext().fields['title']).toBe('Neu');
   });
 
-  test('a manual-rule conflict dismissed the same way sends nothing either', async () => {
+  test('a manual-rule conflict dismissed the same way sends the card value', async () => {
     const w = await world();
     app.ctx.repos.syncLinks.update(w.linkId, { conflict_rule: 'manual' });
     updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
@@ -210,7 +227,7 @@ describe('the source changes nothing by itself', () => {
     await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
     await w.run();
     expect(w.hints()).toEqual([]);
-    expect(w.ext().fields['title']).toBe('Extern');
+    expect(w.ext().fields['title']).toBe('Lokal');
     expect(w.card().title).toBe('Lokal');
   });
 });
@@ -301,17 +318,72 @@ describe('an item that disappears', () => {
 });
 
 describe('the way back', () => {
-  test('changed on both sides: the card value ends up in the source', async () => {
+  test('changed on both sides: a hint, the field is not sent until someone decides (2)', async () => {
     const w = await world();
-    updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
+    updateCard(app.ctx, w.cardId, { title: 'Lokal', body: 'Auch lokal' }, user);
     w.edit({ title: 'Extern' });
     await w.run();
+    await w.run();
     expect(w.card().title).toBe('Lokal');
+    expect(w.ext().fields).toMatchObject({ title: 'Extern', text: 'Auch lokal' });
+    expect(w.hints()).toEqual(['title']);
+    const preview = await engine.previewLink(w.linkId, { limit: 10 });
+    expect(preview.changes.filter((c) => c.kind === 'push')).toEqual([]);
+    const { hints } = await engine.cardHints(w.projectId, w.cardId);
+    expect(hints).toMatchObject([{ field: 'title', local_changed: true }]);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.run();
     expect(w.ext().fields['title']).toBe('Lokal');
     expect(w.hints()).toEqual([]);
   });
 
-  test('the source moves on while we send: read again, then the card value wins', async () => {
+  test('changed on both sides and taken over: the source value wins (2)', async () => {
+    const w = await world();
+    updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
+    w.edit({ title: 'Extern' });
+    await w.run();
+    await engine.cardHints(w.projectId, w.cardId);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    await w.run();
+    expect(w.card().title).toBe('Extern');
+    expect(w.ext().fields['title']).toBe('Extern');
+  });
+
+  const comments = (cardId: string) =>
+    app.ctx.repos.cardComments.listByCard(cardId).map((c) => c.body);
+
+  test('status changed on both sides: Runlane wins and the card names the replaced status (2)', async () => {
+    const w = await world();
+    moveCard(app.ctx, w.cardId, { column_id: w.column('done') }, user);
+    w.edit({ status: 'later' });
+    await w.run();
+    expect(w.ext().fields['status']).toBe('done');
+    expect(w.hints()).toEqual([]);
+    const backlog = app.ctx.repos.columns.get(w.column('backlog'))!.name;
+    expect(comments(w.cardId).join()).toContain(backlog);
+  });
+
+  test('keeping a status hint does not swallow the move made since (1)', async () => {
+    const w = await world();
+    w.edit({ status: 'later' });
+    await w.run();
+    moveCard(app.ctx, w.cardId, { column_id: w.column('done') }, user);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.run();
+    expect(w.ext().fields['status']).toBe('done');
+  });
+
+  test('keeping a title hint sends the title typed since (1)', async () => {
+    const w = await world();
+    w.edit({ title: 'Quelle' });
+    await w.run();
+    updateCard(app.ctx, w.cardId, { title: 'Meiner' }, user);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'local', user);
+    await w.run();
+    expect(w.ext().fields['title']).toBe('Meiner');
+  });
+
+  test('the source moves on while we send: read again, then a hint', async () => {
     const w = await world();
     updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
     beforePush = () => {
@@ -320,11 +392,12 @@ describe('the way back', () => {
     };
     const counts = await w.run();
     expect(counts['repulled']).toBe(1);
-    expect(w.ext().fields['title']).toBe('Lokal');
+    expect(w.ext().fields['title']).toBe('Extern');
     expect(w.card().title).toBe('Lokal');
+    expect(w.hints()).toEqual(['title']);
   });
 
-  test('an open hint does not hold other changes back and is settled by a local edit of its field', async () => {
+  test('an open hint holds back its field only, also when that is edited later (2)', async () => {
     const w = await world();
     w.edit({ title: 'Extern' });
     await w.run();
@@ -334,8 +407,8 @@ describe('the way back', () => {
     expect(w.hints()).toEqual(['title']);
     updateCard(app.ctx, w.cardId, { title: 'Meins' }, user);
     await w.run();
-    expect(w.ext().fields['title']).toBe('Meins');
-    expect(w.hints()).toEqual([]);
+    expect(w.ext().fields['title']).toBe('Extern');
+    expect(w.hints()).toEqual(['title']);
   });
 
   test('a source that reads the written status back differently raises no hint', async () => {
@@ -418,5 +491,314 @@ describe('a newly discovered board', () => {
       .listBySource(sourceId)
       .find((l) => app.ctx.repos.syncBoards.get(l.board_id)!.external_board_id === added)!;
     expect(link).toMatchObject({ direction: expected, conflict_rule: 'runlane_leads' });
+  });
+});
+
+describe('what did not reach the source is visible at the card (5)', () => {
+  test('a column without an external status', async () => {
+    const w = await world();
+    moveCard(app.ctx, w.cardId, { column_id: w.column('review') }, user);
+    await w.run();
+    const shown = await engine.cardHints(w.projectId, w.cardId);
+    expect(shown.unsent).toEqual([{ field: 'status', reason: 'unknown_status', url: null }]);
+    expect(app.ctx.repos.syncItems.attentionByProject(w.projectId)).toEqual([
+      { card_id: w.cardId, hints: 0, unsent: 1 },
+    ]);
+    moveCard(app.ctx, w.cardId, { column_id: w.column('todo') }, user);
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([]);
+  });
+
+  test('a field the connector leaves out is not counted as pushed', async () => {
+    const w = await world();
+    answerPush = (changes) =>
+      changes.map((c) => ({
+        status: 'applied',
+        idempotencyKey: c.idempotencyKey,
+        externalId: c.externalId!,
+        version: c.baseVersion!,
+        skipped: Object.keys(c.fields),
+      }));
+    moveCard(app.ctx, w.cardId, { column_id: w.column('done') }, user);
+    const counts = await w.run();
+    expect(counts['pushed']).toBeUndefined();
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toMatchObject([
+      { field: 'status', reason: 'unknown_status' },
+    ]);
+  });
+});
+
+describe('back to an earlier column (6)', () => {
+  test('sends the status the source had there, not the first one mapped to it', async () => {
+    const map = mapping({
+      statuses: [
+        { external: 'spaeter', target: { role: 'todo' } },
+        { external: 'open', target: { role: 'todo' } },
+        { external: 'done', target: { role: 'done' } },
+      ],
+    });
+    const w = await world('two_way', map);
+    moveCard(app.ctx, w.cardId, { column_id: w.column('done') }, user);
+    await w.run();
+    moveCard(app.ctx, w.cardId, { column_id: w.column('todo') }, user);
+    await w.run();
+    expect(w.ext().fields['status']).toBe('open');
+  });
+});
+
+describe('a missing source base (7)', () => {
+  test('is set silently instead of raising a hint', async () => {
+    const w = await world('import');
+    const [item] = app.ctx.repos.syncItems.listByCard(w.cardId);
+    const hashes = { ...item!.base_hashes };
+    delete hashes['e:text'];
+    app.ctx.repos.syncItems.upsert({
+      link_id: item!.link_id,
+      external_id: item!.external_id,
+      base_hashes: hashes,
+      now: new Date().toISOString(),
+    });
+    w.edit({ text: 'Neu zusammengesetzt' });
+    await w.run();
+    expect(w.hints()).toEqual([]);
+    expect(w.card().body).toBe('Body');
+    w.edit({ text: 'Wirklich geaendert' });
+    await w.run();
+    expect(w.hints()).toEqual(['text']);
+  });
+});
+
+describe('the same board from a source set up again (8)', () => {
+  test('cards are recognised by repository and board, not by the source row', async () => {
+    const w = await world('import');
+    updateCard(app.ctx, w.cardId, { archived: true }, user);
+    const old = app.ctx.repos.syncLinks.get(w.linkId)!.source_id;
+    app.ctx.repos.syncSources.delete(old);
+    const source = app.ctx.repos.syncSources.create({ connector: 'fake', name: 'F', config: {} });
+    const board = app.ctx.repos.syncBoards.upsertDiscovered(
+      source.id,
+      { external_board_id: w.boardId, name: 'x' },
+      new Date().toISOString(),
+      'linked',
+    ).row;
+    const link = app.ctx.repos.syncLinks.create({
+      source_id: source.id,
+      board_id: board.id,
+      project_id: w.projectId,
+      direction: 'import',
+      mapping: mapping(),
+    });
+    const counts = await w.run(link.id);
+    expect(counts['created']).toBeUndefined();
+    expect(app.ctx.repos.cards.listByProject(w.projectId, { archived: false })).toEqual([]);
+  });
+
+  test('older cards get their origin key at start, without counting as changed', async () => {
+    const w = await world('import');
+    const { origin, ...ref } = w.card().external_ref!;
+    app.ctx.repos.cards.update(w.cardId, { external_ref: ref });
+    const stamp = w.card().updated_at;
+    expect(backfillOrigins(app.ctx)).toBe(1);
+    expect(w.card().external_ref!['origin']).toBe(origin);
+    expect(w.card().updated_at).toBe(stamp);
+  });
+
+  test('cards of the former Cockpit import of the same board are found', async () => {
+    const w = await world('import');
+    const project = app.ctx.repos.projects.get(w.projectId)!;
+    const card = createCard(app.ctx, project, { column_id: w.column('todo'), title: 'Alt' }, user);
+    app.ctx.repos.cards.update(card.id, {
+      external_ref: { provider: 'cockpit', type: 'board-card', id: 'demo/7' },
+    });
+    const source = app.ctx.repos.syncSources.create({
+      connector: 'git-files',
+      name: 'Files',
+      config: {},
+    });
+    const link = app.ctx.repos.syncLinks.get(w.linkId)!;
+    expect(cardsFromBoard(app.ctx, link, source.id, 'board/projects/demo.json').get('7')).toBe(
+      card.id,
+    );
+  });
+});
+
+describe('a complete listing (9)', () => {
+  test('a known item that is no longer listed is reported as deleted', async () => {
+    const w = await world('import');
+    system.createItem(system.boards.get(w.boardId)!, { title: 'Beta', status: 'open', text: '' });
+    await w.run();
+    page = (p) => ({ ...p, items: p.items.filter((i) => i.externalId !== w.itemId) });
+    await w.run();
+    expect(w.hints()).toEqual([]);
+    page = (p) => ({
+      ...p,
+      items: p.items.filter((i) => i.externalId !== w.itemId),
+      complete: true,
+    });
+    await w.run();
+    await w.run();
+    expect(w.hints()).toEqual(['deleted']);
+  });
+});
+
+describe('taking over never starts a run (10)', () => {
+  const runColumn = (w: Awaited<ReturnType<typeof world>>) => {
+    const running = w.column('running');
+    app.ctx.repos.columns.update(running, { trigger: { on_enter: 'start_run' } });
+    return running;
+  };
+  const pending = () => app.ctx.repos.jobs.listByType('card.entered');
+  const comments = (cardId: string) =>
+    app.ctx.repos.cardComments.listByCard(cardId).map((c) => c.body);
+
+  test('a waiting start of the card is withdrawn when foreign text is taken over', async () => {
+    const w = await world('import');
+    const project = app.ctx.repos.projects.get(w.projectId)!;
+    const first = createCard(
+      app.ctx,
+      project,
+      { column_id: w.column('todo'), title: 'Vorgaenger' },
+      user,
+    );
+    updateCard(app.ctx, w.cardId, { depends_on: [first.id] }, user);
+    moveCard(app.ctx, w.cardId, { column_id: runColumn(w) }, user);
+    await expect.poll(() => pending().length).toBe(1);
+    w.edit({ text: 'fremder Text' });
+    await w.run();
+    await engine.cardHints(w.projectId, w.cardId);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    expect(pending()).toEqual([]);
+    expect(comments(w.cardId).join()).toContain('zurückgenommen');
+  });
+
+  test('taking over "done" does not start the cards waiting for it', async () => {
+    const w = await world('import');
+    const project = app.ctx.repos.projects.get(w.projectId)!;
+    const follow = createCard(
+      app.ctx,
+      project,
+      { column_id: w.column('todo'), title: 'Folge', body: 'b' },
+      user,
+    );
+    updateCard(app.ctx, follow.id, { depends_on: [w.cardId], kind: 'action' }, user);
+    moveCard(app.ctx, follow.id, { column_id: runColumn(w) }, user);
+    await expect.poll(() => pending().length).toBe(1);
+    w.edit({ status: 'done' });
+    await w.run();
+    await engine.cardHints(w.projectId, w.cardId);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(app.ctx.repos.runs.list()).toEqual([]);
+    expect(pending()).toEqual([]);
+    expect(comments(follow.id).join()).toContain('startet kein Lauf');
+  });
+});
+
+describe('an open conflict of the former rule (11)', () => {
+  test('stays a hint and nothing is overwritten by the upgrade', async () => {
+    const w = await world();
+    app.ctx.repos.syncLinks.update(w.linkId, { conflict_rule: 'manual' });
+    updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
+    w.edit({ title: 'Quelle neu' });
+    await w.run();
+    app.ctx.repos.syncLinks.update(w.linkId, { conflict_rule: 'runlane_leads' });
+    await w.run();
+    expect(w.hints()).toEqual(['title']);
+    expect(w.ext().fields['title']).toBe('Quelle neu');
+  });
+});
+
+describe('a change under review (12)', () => {
+  const url = 'https://git.example.test/pr/1';
+  // Pull request mode: the push is accepted, the source still shows the old value.
+  const accept: NonNullable<typeof answerPush> = (changes) =>
+    changes.map((c) => ({
+      status: 'applied',
+      idempotencyKey: c.idempotencyKey,
+      externalId: c.externalId!,
+      version: c.baseVersion!,
+    }));
+  const review = (state: 'open' | 'closed') => (p: PullPage) => ({
+    ...p,
+    items: p.items.map((i) => ({ ...i, review: { state, url } })),
+  });
+
+  test('waiting, then closed without merge; only a new local change sends again', async () => {
+    const w = await world();
+    answerPush = accept;
+    updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
+    await w.run();
+    page = review('open');
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([
+      { field: 'title', reason: 'waiting_review', url },
+    ]);
+    const pushes = () => sent;
+    const before = pushes();
+    page = review('closed');
+    await w.run();
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([
+      { field: 'title', reason: 'review_rejected', url },
+    ]);
+    expect(w.hints()).toEqual([]);
+    expect(pushes()).toBe(before);
+    page = null;
+    updateCard(app.ctx, w.cardId, { title: 'Neuer Versuch' }, user);
+    await w.run();
+    expect(pushes()).toBe(before + 1);
+  });
+
+  test('merged: the mark goes away', async () => {
+    const w = await world();
+    answerPush = accept;
+    updateCard(app.ctx, w.cardId, { title: 'Lokal' }, user);
+    await w.run();
+    page = review('open');
+    await w.run();
+    page = null;
+    w.edit({ title: 'Lokal' });
+    await w.run();
+    expect((await engine.cardHints(w.projectId, w.cardId)).unsent).toEqual([]);
+    expect(w.hints()).toEqual([]);
+  });
+});
+
+describe('edited between showing and taking over (16)', () => {
+  const stale = { code: 'sync.hint_stale', statusCode: 409 };
+
+  test('after the hint was shown', async () => {
+    const w = await world();
+    w.edit({ text: 'Quelltext' });
+    await w.run();
+    await engine.cardHints(w.projectId, w.cardId);
+    updateCard(app.ctx, w.cardId, { body: 'inzwischen getippt' }, user);
+    await expect(
+      engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user),
+    ).rejects.toMatchObject(stale);
+    expect(w.card().body).toBe('inzwischen getippt');
+    expect(w.hints()).toEqual(['text']);
+    await engine.cardHints(w.projectId, w.cardId);
+    await engine.resolveHints(w.projectId, w.cardId, w.hintIds(), 'external', user);
+    expect(w.card().body).toBe('Quelltext');
+  });
+
+  test.each(['card hints', 'old conflict route'])('while the source is read (%s)', async (way) => {
+    const w = await world();
+    w.edit({ text: 'Quelltext' });
+    await w.run();
+    await engine.cardHints(w.projectId, w.cardId);
+    const [id] = w.hintIds() as [string];
+    duringPull = () => {
+      duringPull = null;
+      updateCard(app.ctx, w.cardId, { body: 'gerade eben getippt' }, user);
+    };
+    const resolving =
+      way === 'card hints'
+        ? engine.resolveHints(w.projectId, w.cardId, [id], 'external', user)
+        : engine.resolveConflict(id, 'external', user);
+    await expect(resolving).rejects.toMatchObject(stale);
+    expect(w.card().body).toBe('gerade eben getippt');
   });
 });

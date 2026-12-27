@@ -51,13 +51,12 @@ const cockpitImport: FastifyPluginAsync = async (app) => {
   /** Keys of everything imported before, with the project it went to. */
   const imported = () =>
     new Map(
-      repos.cards
-        .search({})
-        .flatMap((card) =>
-          card.external_ref?.provider === PROVIDER
-            ? [[card.external_ref.id, card.project_id] as const]
-            : [],
-        ),
+      repos.cards.search({}).flatMap((card) => {
+        const ref = card.external_ref;
+        // A card the sync took over keeps the key of its import.
+        const key = ref?.provider === PROVIDER ? ref.id : ref?.['cockpit'];
+        return typeof key === 'string' ? [[key, card.project_id] as const] : [];
+      }),
     );
 
   /** The project of earlier imports of this board, even if renamed since; else the same slug. */

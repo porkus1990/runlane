@@ -253,7 +253,7 @@ describe('two-way through the engine (end to end)', () => {
     expect(app.ctx.repos.cardComments.listByCard(card().id)).toHaveLength(1);
   });
 
-  test('by default the card wins over a later change of the issue', async () => {
+  test('by default a title changed on both sides waits for a person', async () => {
     await call('PATCH', `/api/cards/${card().id}`, { title: 'hier' });
     Object.assign(issue(), {
       title: 'dort',
@@ -261,8 +261,8 @@ describe('two-way through the engine (end to end)', () => {
     });
     await runLink();
     expect(card().title).toBe('hier');
-    expect(issue().title).toBe('hier');
-    expect(app.ctx.repos.syncConflicts.countOpen()).toBe(0);
+    expect(issue().title).toBe('dort');
+    expect(app.ctx.repos.syncConflicts.countOpen()).toBe(1);
   });
 
   test.each([

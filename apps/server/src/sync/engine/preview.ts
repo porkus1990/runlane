@@ -148,7 +148,16 @@ export async function previewLinkNow(
     for (const item of ctx.repos.syncItems.listByLink(link.id)) {
       const card = item.card_id ? ctx.repos.cards.get(item.card_id) : undefined;
       if (!card || (!leads && open.has(item.id))) continue;
-      const planned = planItem(planEnv, link, item, card, {});
+      // As in the push: a field with an open hint waits, the status does not.
+      const held = new Set(
+        link.conflict_rule === 'runlane_leads'
+          ? ctx.repos.syncConflicts
+              .listByItem(item.id)
+              .filter((c) => c.state === 'open' && c.field !== 'status')
+              .map((c) => c.field)
+          : [],
+      );
+      const planned = planItem(planEnv, link, item, card, {}, undefined, held);
       if (!planned) continue;
       add(
         'push',

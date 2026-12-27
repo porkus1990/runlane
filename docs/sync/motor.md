@@ -23,10 +23,13 @@ Stand: Pakete SY-3a (Pull, Zuordnung, Board-Erkennung, Ausführung) und SY-3b (P
 
 Die Karte gehört Runlane: Die Quelle ändert, verschiebt oder archiviert keine vorhandene Karte. Neue Elemente werden wie immer als Karten angelegt.
 
-- **Hinweise.** Ändert die Quelle Titel, Text, Priorität, Labels, Art oder Status, entsteht ein offener Eintrag in `sync_conflicts` (nur Hashes). Er blockiert nichts. Der Stand gilt sofort als gesehen: Nach dem Verwerfen meldet er sich nicht erneut, eine weitere Änderung aktualisiert den offenen Hinweis, und sind beide Seiten gleich, schließt er sich.
+- **Hinweise.** Ändert die Quelle Titel, Text, Priorität, Labels, Art oder Status, entsteht ein offener Eintrag in `sync_conflicts` (nur Hashes). Er blockiert nichts außer dem Senden seines Felds. Der Stand gilt sofort als gesehen: Nach „Lassen“ meldet er sich nicht erneut, eine weitere Änderung aktualisiert den offenen Hinweis, und sind beide Seiten gleich, schließt er sich. Fehlt zu einem Feld nur der Stand der Quelle (z. B. weil sie es nach einem Update anders zusammensetzt), wird er still gemerkt.
 - **Zusatzangaben** (`custom:*`) sind Herkunftsangaben: ohne lokale Änderung werden sie still aktualisiert, lokal geänderte bleiben, beides ohne Hinweis.
-- **Verschwundenes Element:** ein Hinweis `deleted`, die Karte bleibt; an das Element wird nichts mehr gesendet. Taucht es wieder auf, schließt sich der Hinweis.
-- **Rückweg.** Bei `two_way` gewinnt der Kartenwert: Haben beide Seiten ein schreibbares Feld geändert, wird er gesendet, ohne Hinweis. Ein offener Hinweis hält den Push nicht auf; wird sein Feld gesendet, schließt er sich.
+- **Verschwundenes Element:** ein Hinweis `deleted`, die Karte bleibt; an das Element wird nichts mehr gesendet. Taucht es wieder auf, schließt sich der Hinweis. Liefert ein Konnektor `complete: true`, gilt auch ein nicht mehr gelistetes Element als verschwunden.
+- **Beide Seiten geändert** (`two_way`). Titel, Text, Priorität, Labels und Art: Hinweis, das Feld wird bis zur Entscheidung nicht gesendet (andere Felder schon). „Lassen“ sendet dann den Kartenwert, „Übernehmen“ nimmt den der Quelle. Der Status gehört Runlane: Er wird gesendet, ein Kommentar an der Karte nennt den ersetzten Status.
+- **Übernehmen** prüft unmittelbar vor dem Schreiben, ob das Kartenfeld noch dem gezeigten Stand entspricht (sonst 409 `sync.hint_stale`), und startet nie einen Lauf: Ein wartender Start der Karte wird zurückgenommen, auf sie wartende Karten starten nicht.
+- **Nicht gemeldet.** Was die Quelle nicht erreicht (kein passender Status, abgelehnt, nicht zustellbar, im Pull Request offen oder ohne Merge geschlossen), steht an der Karte. Nach einem ohne Merge geschlossenen Pull Request wird erst eine neue lokale Änderung wieder gesendet. Zurück in einer früheren Spalte wird der Status gesendet, den die Quelle dort hatte.
+- **Wiedererkennen.** Karten tragen einen Herkunftsschlüssel (Konnektor, Repository bzw. System, Board). Eine neu eingerichtete Quelle übernimmt sie, ebenso Karten des früheren Cockpit-Imports im selben Projekt.
 - **Zurücklesen.** Der gerade gesendete Stand erzeugt keinen Hinweis, auch wenn die Quelle abgeleitete Werte anders liest oder die Änderung noch nicht zeigt (offener Pull Request).
 
 ## Ausführung

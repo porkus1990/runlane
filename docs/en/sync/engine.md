@@ -41,10 +41,13 @@ After the pull of a `two_way` link the engine finds local changes and hands them
 
 The card belongs to Runlane: the source never changes, moves or archives an existing card. New items become cards as usual.
 
-- **Hints.** A change of title, text, priority, labels, type or status in the source opens a row in `sync_conflicts` (hashes only). It blocks nothing. The state counts as seen at once: once dismissed it is not reported again, a further change refreshes the open hint, and it closes when both sides are equal.
+- **Hints.** A change of title, text, priority, labels, type or status in the source opens a row in `sync_conflicts` (hashes only). It blocks nothing but the sending of its field. The state counts as seen at once: once kept it is not reported again, a further change refreshes the open hint, and it closes when both sides are equal. If only the source's earlier value of a field is unknown (for example because it composes the field differently after an update), it is remembered silently.
 - **Origin data** (`custom:*`) is updated silently without a local change and left alone with one; neither raises a hint.
-- **Vanished item:** one `deleted` hint, the card stays, nothing is sent to the item. If it returns, the hint closes.
-- **Way back.** On `two_way` the card wins: if both sides changed a writable field it is sent, without a hint. An open hint does not hold the push back; sending its field closes it.
+- **Vanished item:** one `deleted` hint, the card stays, nothing is sent to the item. If it returns, the hint closes. With `complete: true` from a connector, an item no longer listed counts as vanished too.
+- **Both sides changed** (`two_way`). Title, text, priority, labels and type: a hint, and the field is not sent until someone decides (other fields are). Keeping then sends the card value, taking over uses the source's. The status belongs to Runlane: it is sent, and a comment on the card names the replaced status.
+- **Taking over** checks right before writing that the card field is still what was shown (otherwise 409 `sync.hint_stale`) and never starts a run: a waiting start of the card is withdrawn, cards waiting for it do not start.
+- **Not reported.** What does not reach the source (no matching status, refused, not deliverable, open in a pull request or closed without merge) is shown at the card. After a pull request closed without merge only a new local change sends again. Back in an earlier column, the status the source had there is sent.
+- **Recognising cards.** Cards carry an origin key (connector, repository or system, board). A source set up anew takes them up again, as well as cards of the former Cockpit import in the same project.
 - **Reading back.** The state just sent raises no hint, even if the source reads derived values differently or does not show the change yet (open pull request).
 - **Linking again.** Linking a board of the same source to the project again reuses the cards already there, archived ones included (counters `adopted`, `skipped_archived`).
 

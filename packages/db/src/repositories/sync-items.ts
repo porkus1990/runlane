@@ -30,6 +30,32 @@ export function syncItemRepository(db: Db) {
       base.findOne(and(eq(syncItems.link_id, linkId), eq(syncItems.card_id, cardId))),
     /** Every item of a card, over all links (a card may come from several boards of one project). */
     listByCard: (cardId: string) => base.list(eq(syncItems.card_id, cardId)),
+    /**
+     * Open hints and not reported fields per card of a project, in one query: marks `u:` of the items and outbox rows
+     * that were refused or failed to arrive.
+     */
+    attentionByProject(projectId: string): { card_id: string; hints: number; unsent: number }[] {
+      return db.all(sql`
+        WITH linked AS (
+          SELECT i.id, i.card_id, i.base_hashes FROM sync_items i
+          JOIN sync_links l ON l.id = i.link_id
+          JOIN cards c ON c.id = i.card_id AND c.archived = 0
+          WHERE l.project_id = ${projectId}
+        )
+        SELECT card_id, sum(kind = 'h') AS hints, sum(kind = 'u') AS unsent FROM (
+          SELECT linked.card_id, 'h' AS kind, s.id AS entry FROM linked
+            JOIN sync_conflicts s ON s.item_id = linked.id AND s.state = 'open'
+          UNION
+          SELECT linked.card_id, 'u', linked.id || ':' || substr(j.key, 3) FROM linked,
+            json_each(linked.base_hashes) j WHERE substr(j.key, 1, 2) = 'u:'
+          UNION
+          SELECT linked.card_id, 'u', linked.id || ':' || t.value FROM linked
+            JOIN sync_outbox o ON o.item_id = linked.id
+              AND (o.state IN ('rejected', 'dead') OR o.attempts > 0),
+            json_each(o.targets) t
+        ) GROUP BY card_id ORDER BY card_id
+      `) as { card_id: string; hints: number; unsent: number }[];
+    },
     listByLink: (linkId: string) => base.list(eq(syncItems.link_id, linkId), syncItems.external_id),
     /** Items of a link for the given external IDs, in one query (page of a pull). */
     listByExternalIds(linkId: string, externalIds: string[]): SyncItemRow[] {

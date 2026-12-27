@@ -96,6 +96,13 @@ export function syncConflictRepository(db: Db) {
         .from(syncConflicts)
         .where(eq(syncConflicts.state, 'open'))
         .get()?.n ?? 0,
+    /** Remembers the card value a person was shown, so that a later change of it is noticed. */
+    shown(id: string, localHash: string): void {
+      db.update(syncConflicts)
+        .set({ local_hash: localHash })
+        .where(and(eq(syncConflicts.id, id), eq(syncConflicts.state, 'open')))
+        .run();
+    },
     /** Settles an open conflict; returns `false` if it is gone or already resolved. */
     resolve(id: string, resolution: SyncResolution, now: string): boolean {
       const result = db
