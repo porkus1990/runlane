@@ -107,15 +107,11 @@ describe('writing', () => {
     );
     expect(result?.status).toBe('applied');
     const text = system.git(['show', 'main:' + board], system.remoteDir);
-    // 4-space indentation and the trailing newline stay, the other card is untouched.
-    expect(text.startsWith('{\n    "title"')).toBe(true);
-    expect(text.endsWith('}\n')).toBe(true);
-    expect(JSON.parse(text).cards.map((c: { title: string }) => c.title)).toEqual([
-      'Changed',
-      'Two',
-    ]);
-    const roundTrip = serializeDocument(parseDocument(text));
-    expect(roundTrip).toBe(text);
+    // Everything but the one value stays as it was written, line by line.
+    expect(text).toBe(
+      '{\n    "title": "Demo",\n    "columns": [{"id":"open","title":"Open"}],\n    "cards": [\n        {"id": "x1", "column": "open", "title": "Changed"},\n        {"id": "x2", "column": "open", "title": "Two"}\n    ]\n}\n',
+    );
+    expect(serializeDocument(parseDocument(text, { keepLayout: true }))).toBe(text);
   });
 
   it('keeps a concurrent foreign change of ANOTHER card in the same file', async () => {

@@ -305,7 +305,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
     const texts = await remote.readBlobs([file.blob], MAX_FILE_BYTES, ctx.signal);
     const text = texts.get(file.blob);
     if (text === undefined) throw new SyncError('permanent', 'The board file could not be read.');
-    return parseDocument(text);
+    return parseDocument(text, { keepLayout: true });
   }
 
   /** Card versions of the board file at a commit; `null` if the file is missing or cannot be read. */
@@ -581,7 +581,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
     added: ReadonlyMap<string, string>,
     field: string,
   ): unknown {
-    const trial = structuredClone(doc);
+    const trial = structuredClone({ ...doc, layout: null });
     const copy = findCard(trial, config, cardIdOf(card, config)!)!;
     for (const [path, title] of added)
       patchCardField(copy, path, appendColumn(trial, config, title));
@@ -945,7 +945,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
       );
       if (text === undefined) return null;
       try {
-        doc = parseDocument(text);
+        doc = parseDocument(text, { keepLayout: true });
       } catch {
         return null;
       }

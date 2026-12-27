@@ -116,9 +116,11 @@ describe('secrets', () => {
     expect(app.ctx.connections.getSecret(id, { actor: 'agent:run1', purpose: 'git.push' })).toBe(
       PAT,
     );
-    expect(app.ctx.repos.auditLog.listRecent(1)[0]).toMatchObject({
+    // Entries of the same millisecond have no fixed order: look for the entry, not for the first one.
+    const used = app.ctx.repos.auditLog.listRecent(10).filter((e) => e.action === 'secret.used');
+    expect(used).toHaveLength(1);
+    expect(used[0]).toMatchObject({
       actor: 'agent:run1',
-      action: 'secret.used',
       target: id,
       details: { purpose: 'git.push' },
     });

@@ -10,6 +10,7 @@ import {
   type DerivedField,
   type GitFilesConfig,
 } from './config.ts';
+import { readLayout, writeLayout, type Layout } from './layout.ts';
 
 type Json = Record<string, unknown>;
 
@@ -18,6 +19,8 @@ export interface BoardDocument {
   indent: string | number;
   eol: '\n' | '\r\n';
   trailingNewline: boolean;
+  /** Layout of the source text, for writing it back with only the real change. */
+  layout?: Layout | null;
 }
 
 const isObject = (v: unknown): v is Json =>
@@ -55,7 +58,7 @@ export function setPath(target: Json, path: string, value: unknown): void {
 }
 
 /** Parses JSON text; a broken file is a configuration problem of this board only. */
-export function parseDocument(text: string): BoardDocument {
+export function parseDocument(text: string, options: { keepLayout?: boolean } = {}): BoardDocument {
   let root: unknown;
   try {
     root = JSON.parse(text);
@@ -70,16 +73,23 @@ export function parseDocument(text: string): BoardDocument {
       ? '\t'
       : Math.min(indentMatch[1]!.length, 10)
     : 2;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
   return {
     root,
     indent,
-    eol: text.includes('\r\n') ? '\r\n' : '\n',
+    eol,
     trailingNewline: text.endsWith('\n'),
+    ...(options.keepLayout ? { layout: readLayout(text, root, { eol, indent }) } : {}),
   };
 }
 
-/** Serialises with the indentation, line ends and final newline the file had. */
+/**
+ * The text of the document. With a kept layout everything that did not change stays character for character; without
+ * one it is written anew with the indentation, line ends and final newline the file had.
+ */
 export function serializeDocument(doc: BoardDocument): string {
+  const kept = doc.layout ? writeLayout(doc.layout, doc.root) : null;
+  if (kept !== null) return kept;
   let text = JSON.stringify(doc.root, null, doc.indent);
   if (doc.eol === '\r\n') text = text.replace(/\n/g, '\r\n');
   return doc.trailingNewline ? `${text}${doc.eol}` : text;
