@@ -28,7 +28,8 @@ import {
 import type { AppContext } from '../../context.ts';
 import { isSyncActor } from '../actor.ts';
 import type { SyncEngine } from './engine.ts';
-import { planItem, type PlanEnv } from './push.ts';
+import { planItem, unsentHashes, type PlanEnv, type UnsentReason } from './push.ts';
+import type { Target } from './mapping.ts';
 import { lookedAfter } from './recovery.ts';
 import type { ResolveConnector, RunOutcome } from './types.ts';
 import { appConnectionOf, sourceCredentials } from '../credentials.ts';
@@ -490,7 +491,10 @@ export class LiveSync {
     for (const item of items) {
       const card = repos.cards.get(item.card_id!);
       if (!card) continue;
-      const planned = planItem(env, link, item, card, {});
+      const refused = new Map<Target, UnsentReason>();
+      const planned = planItem(env, link, item, card, {}, undefined, undefined, refused);
+      // What the source cannot take (or can take again) is shown at the card: the run writes that down.
+      if (unsentHashes(item, card, refused)) return 0;
       if (!planned) continue;
       const row = repos.syncOutbox.findByItem(item.id);
       // Refused or given up: the same change is not sent again.

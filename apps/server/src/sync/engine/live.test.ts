@@ -11,7 +11,7 @@ import {
   type Connector,
   type ConnectorContext,
 } from '@runlane/sync-sdk';
-import { addComment, updateCard } from '../../board/cards.ts';
+import { addComment, moveCard, updateCard } from '../../board/cards.ts';
 import { loadConfig } from '../../config.ts';
 import { createTestApp, loginOwner } from '../../testing/app.ts';
 import { gitFilesConfigSchema } from '../connectors/git-files/config.ts';
@@ -328,6 +328,30 @@ describe('way back', () => {
     await advance(30_000);
     expect(runsOf(w.linkId)).toBe(pulls);
     expect(timers).toEqual([]);
+  });
+
+  test('a move the source cannot take is noted at the card right away, once', async () => {
+    const w = await twoWay();
+    const columns = app.ctx.repos.columns.listByProject(w.projectId);
+    const start = app.ctx.repos.cards.get(w.cardId)!.column_id;
+    const attention = () => app.ctx.repos.syncItems.attentionByProject(w.projectId);
+    app.ctx.repos.syncLinks.update(w.linkId, {
+      conflict_rule: 'runlane_leads',
+      mapping: { ...mapping, writable: ['title', 'status'] },
+    });
+    const pulls = runsOf(w.linkId);
+    moveCard(
+      app.ctx,
+      w.cardId,
+      { column_id: columns.find((c) => c.role === 'review')!.id },
+      'user:tester',
+    );
+    await advance(30_000);
+    expect(attention()).toEqual([{ card_id: w.cardId, hints: 0, unsent: 1 }]);
+    expect(runsOf(w.linkId)).toBe(pulls + 1);
+    moveCard(app.ctx, w.cardId, { column_id: start }, 'user:tester');
+    await advance(30_000);
+    expect(attention()).toEqual([]);
   });
 
   test('a comment of a person is sent', async () => {

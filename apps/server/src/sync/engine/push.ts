@@ -330,14 +330,12 @@ function noteReplacedStatus(ctx: AppContext, planned: PlannedChange, replacedHas
     addSystemComment(ctx, planned.card.id, 'sync.status_replaced', { status: column.name });
 }
 
-/** Keeps the `u:` marks of one item true: dropped once the card value changed, added for what was just planned. */
-function markUnsent(
-  ctx: AppContext,
+/** The item's marks brought up to date with what cannot be sent now, or `null` if they already are. */
+export function unsentHashes(
   item: SyncItemRow,
   card: Card,
   found: Map<Target, UnsentReason>,
-  now: string,
-): SyncItemRow {
+): Record<string, string> | null {
   const hashes = { ...item.base_hashes };
   let changed = false;
   for (const [key, mark] of Object.entries(hashes)) {
@@ -354,7 +352,19 @@ function markUnsent(
     hashes[unsentMark(target)] = mark;
     changed = true;
   }
-  if (!changed) return item;
+  return changed ? hashes : null;
+}
+
+/** Keeps the `u:` marks of one item true: dropped once the card value changed, added for what was just planned. */
+function markUnsent(
+  ctx: AppContext,
+  item: SyncItemRow,
+  card: Card,
+  found: Map<Target, UnsentReason>,
+  now: string,
+): SyncItemRow {
+  const hashes = unsentHashes(item, card, found);
+  if (!hashes) return item;
   return ctx.repos.syncItems.upsert({
     link_id: item.link_id,
     external_id: item.external_id,

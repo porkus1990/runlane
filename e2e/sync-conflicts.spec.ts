@@ -358,11 +358,11 @@ test('own change next to a hint, leave, unsent column and the count on a phone',
     await page.request.get(`/api/projects/${project.id}/board`),
   );
   await json(
-    await page.request.patch(`/api/cards/${card.id}`, {
+    await page.request.post(`/api/cards/${card.id}/move`, {
       data: { column_id: board.columns.find((c) => c.role === 'review')!.id },
     }),
   );
-  await run();
+  // No run is started by hand: the move itself lets the sync look.
   const tile = page.getByRole('button', { name: /Gamma eins eigen/ });
   await expect(tile).toContainText('Nicht gemeldet', { timeout: 30_000 });
   await tile.click();
