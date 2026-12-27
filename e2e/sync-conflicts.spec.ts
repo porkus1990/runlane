@@ -385,6 +385,10 @@ test('own change next to a hint, leave, unsent column and the count on a phone',
       data: { direction: 'import' },
     }),
   );
+  // A change made while the link only reads stays here ...
+  await json(
+    await page.request.patch(`/api/cards/${card.id}`, { data: { title: 'Gamma eins später' } }),
+  );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.reload();
   await page
@@ -392,10 +396,27 @@ test('own change next to a hint, leave, unsent column and the count on a phone',
     .first()
     .click();
   const enable = page.getByRole('button', { name: 'Rückmeldung einschalten: Fake Gamma' });
+  await expect(page.getByRole('dialog', { name: 'Synchronisierung' })).toContainText(
+    'alle bisherigen Abweichungen an die Quelle gesendet',
+  );
   await enable.click();
   await expect(enable).toHaveCount(0);
 
-  await change('Gamma eins eigen', 'Gamma eins');
+  // ... and reaches the source after turning the way back on, without anything else to do. The test route finds
+  // the item by its title, so it only answers once the new one has arrived.
+  await expect
+    .poll(
+      async () =>
+        (
+          await page.request.post('/api/test/sync-fake/change', {
+            data: { board: 'Fake Gamma', title: 'Gamma eins später', fields: {} },
+          })
+        ).status(),
+      { timeout: 30_000 },
+    )
+    .toBe(200);
+
+  await change('Gamma eins später', 'Gamma eins');
   expect((await page.request.delete(`/api/sync/sources/${source.id}`)).status()).toBe(204);
   expect((await page.request.delete(`/api/connections/${connection.connection.id}`)).ok()).toBe(
     true,

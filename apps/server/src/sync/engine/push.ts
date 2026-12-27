@@ -153,6 +153,8 @@ export type UnsentReason =
   | 'waiting_review'
   | 'review_rejected'
   | 'unreachable'
+  /** The link may write it since a moment ago; it goes with the next run. */
+  | 'pending'
   /** The item is gone in the source. */
   | 'gone'
   /** The link only reads; turned to two-way the value would be sent. Found when read, never stored. */
@@ -371,7 +373,10 @@ export function unsentHashes(
   for (const [key, mark] of Object.entries(hashes)) {
     if (!key.startsWith(unsentMark(''))) continue;
     const target = key.slice(unsentMark('').length) as Target;
-    if (mark.slice(mark.indexOf(':') + 1) !== hashValue(localValue(card, target))) {
+    const current = hashValue(localValue(card, target));
+    // Waiting to be sent ends as well once both sides hold the same value.
+    const settled = mark.startsWith('pending:') && item.base_hashes[`l:${target}`] === current;
+    if (settled || mark.slice(mark.indexOf(':') + 1) !== current) {
       delete hashes[key];
       changed = true;
     }

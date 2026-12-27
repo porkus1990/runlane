@@ -31,6 +31,11 @@ export function EnableReport({
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <p className="text-muted">{t('project.importOnly')}</p>
+      <p className="text-muted">
+        {link.unreported_cards
+          ? t('project.sendsCards', { count: link.unreported_cards })
+          : t('project.sendsAll')}
+      </p>
       <Button
         variant="secondary"
         aria-label={`${t('project.enableReport')}: ${link.board.name}`}

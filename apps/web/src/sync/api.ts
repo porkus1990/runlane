@@ -56,6 +56,7 @@ export interface ProjectLink {
   next_run_at: string | null;
   last_error_code: string | null;
   open_conflicts: number;
+  unreported_cards?: number;
 }
 
 export interface PreviewChange {

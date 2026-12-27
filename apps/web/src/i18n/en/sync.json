@@ -25,7 +25,7 @@
     "cannot_resolve": "The conflict cannot be settled right now (card archived or the item can no longer be read externally).",
     "preview_failed": "The dry run could not read the external system.",
     "webhook_unsupported": "This connector does not support webhooks.",
-    "hint_stale": "The card changed in the meantime. The values have been read again, please check them once more."
+    "hint_stale": "The card or the source changed in the meantime. These are the new values."
   },
   "common": {
     "required": "(required)",
@@ -196,6 +196,9 @@
     "unsent_one": "1 not reported",
     "unsent_other": "{{count}} not reported",
     "importOnly": "This link only brings in: the source does not learn what you change in Runlane.",
+    "sendsAll": "Turning this on sends all differences made so far to the source.",
+    "sendsCards_one": "Turning this on sends all differences made so far to the source (1 card).",
+    "sendsCards_other": "Turning this on sends all differences made so far to the source ({{count}} cards).",
     "enableReport": "Turn on reporting back"
   },
   "preview": {
@@ -412,7 +415,8 @@
       "unreachable": "The source is unreachable right now. Runlane will try again.",
       "other": "The change has not reached the source yet.",
       "import_only": "This link only brings in, the change stays in Runlane. You turn on reporting back under \"Sync\".",
-      "gone": "The entry no longer exists in the source. The change stays in Runlane."
+      "gone": "The entry no longer exists in the source. The change stays in Runlane.",
+      "pending": "The change is about to be sent to the source."
     }
   }
 }

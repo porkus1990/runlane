@@ -7,13 +7,16 @@ import {
   createRepositories,
   sortKeyBetween,
   type SyncBoardRow,
+  type SyncItemRow,
   type SyncSourceRow,
 } from '@runlane/db';
 import { DEFAULT_COLUMNS, type Project } from '@runlane/shared';
 import {
   boardPageSchema,
   pullPageSchema,
+  isSyncError,
   SyncError,
+  type SyncErrorKind,
   type Connector,
   type ConnectorContext,
 } from '@runlane/sync-sdk';
@@ -76,12 +79,17 @@ export async function discoverBoards(
     if (seen.has(cursor)) throw new SyncError('permanent', 'The connector repeated a cursor.');
     seen.add(cursor);
   }
-  const moved = truncated
-    ? new Set<string>()
+  const { moved, held } = truncated
+    ? { moved: new Set<string>(), held: new Set<string>() }
     : await moveRenamed(env, source, boards, connector, connectorContext);
   for (const board of boards) {
     if (moved.has(board.boardId)) {
       bump('moved');
+      continue;
+    }
+    // Possibly the renamed one: no project before it could be read.
+    if (held.has(board.boardId)) {
+      bump('held');
       continue;
     }
     const outcome = registerBoard(env, source, board, connector.describe().capabilities);
@@ -95,7 +103,8 @@ export async function discoverBoards(
 
 /**
  * A linked board that is gone and a new one with the same elements (IDs and titles) are one renamed board: the
- * links move over. Nothing moves if two boards would fit. Returns the IDs of the boards that took over.
+ * links move over. Nothing moves if two boards would fit. `held` are new boards that must wait: they could not be
+ * read (or were too many to read at once) and might be a renamed one.
  */
 async function moveRenamed(
   env: DiscoverEnv,
@@ -103,7 +112,7 @@ async function moveRenamed(
   boards: Board[],
   connector: Connector,
   connectorContext: ConnectorContext,
-): Promise<Set<string>> {
+): Promise<{ moved: Set<string>; held: Set<string> }> {
   const { repos } = env.ctx;
   const listed = new Set(boards.map((b) => b.boardId));
   const known = repos.syncBoards.listBySource(source.id);
@@ -113,52 +122,66 @@ async function moveRenamed(
   const knownIds = new Set(known.map((b) => b.external_board_id));
   const fresh = gone.length > 0 ? boards.filter((b) => !knownIds.has(b.boardId)) : [];
   const moved = new Set<string>();
-  if (fresh.length === 0) return moved;
+  const held = new Set(fresh.slice(MOVE_MAX_CANDIDATES).map((b) => b.boardId));
+  if (fresh.length === 0) return { moved, held };
 
   const contents: { board: Board; items: Map<string, Record<string, unknown>> }[] = [];
   for (const board of fresh.slice(0, MOVE_MAX_CANDIDATES)) {
     const items = await itemsOfBoard(env, connector, connectorContext, board.boardId);
-    if (items) contents.push({ board, items });
+    if (items === 'unreadable') held.add(board.boardId);
+    else if (items !== 'missing') contents.push({ board, items });
     env.heartbeat();
   }
 
-  for (const old of gone) {
-    const links = repos.syncLinks.listByBoard(old.id);
-    const elements = links.flatMap((link) => {
+  const fits = gone.map((old) => {
+    const elements = new Map<string, { item: SyncItemRow; title: string }>();
+    for (const link of repos.syncLinks.listByBoard(old.id)) {
       const title =
         link.mapping.fields.find((f) => 'field' in f.target && f.target.field === 'title')
           ?.external ?? 'title';
-      return repos.syncItems.listByLink(link.id).map((item) => ({ item, title }));
-    });
-    const matches = contents.filter(({ board, items }) => {
-      if (moved.has(board.boardId)) return false;
+      for (const item of repos.syncItems.listByLink(link.id))
+        elements.set(item.external_id, { item, title });
+    }
+    const matches = contents.filter(({ items }) => {
       let same = 0;
-      for (const { item, title } of elements) {
-        const value = items.get(item.external_id)?.[title];
+      for (const [externalId, { item, title }] of elements) {
+        const value = items.get(externalId)?.[title];
         if (typeof value !== 'string') continue;
         const card = item.card_id ? repos.cards.get(item.card_id) : undefined;
         if (item.base_hashes['e:title'] === hashValue(value) || card?.title === value) same += 1;
       }
-      const size = Math.max(elements.length, items.size);
-      return same >= MOVE_MIN_ITEMS && same >= size * MOVE_MIN_SHARE;
+      const size = Math.max(elements.size, items.size);
+      // A small board has to be identical; an empty one says nothing.
+      return (
+        size > 0 && (same === size || (same >= MOVE_MIN_ITEMS && same >= size * MOVE_MIN_SHARE))
+      );
     });
+    return { old, matches };
+  });
+
+  for (const { old, matches } of fits) {
     if (matches.length !== 1) continue;
     const { board } = matches[0]!;
+    // Two vanished boards that fit the same new one: nobody can tell which it was.
+    if (fits.filter((f) => f.matches.some((m) => m.board === board)).length !== 1) continue;
     moveLinks(env, source, old, board);
     moved.add(board.boardId);
   }
   // Cards that just lost their origin key get the one of the new board.
   if (moved.size > 0) backfillOrigins(env.ctx);
-  return moved;
+  return { moved, held };
 }
 
-/** Every item of a board by external ID; `null` if the board cannot be read. */
+/**
+ * Every item of a board by external ID. `missing`: the source says there is no such board. `unreadable`: anything
+ * else that concerns this board only. Errors that concern the whole source are thrown.
+ */
 async function itemsOfBoard(
   env: DiscoverEnv,
   connector: Connector,
   connectorContext: ConnectorContext,
   boardId: string,
-): Promise<Map<string, Record<string, unknown>> | null> {
+): Promise<Map<string, Record<string, unknown>> | 'missing' | 'unreadable'> {
   const items = new Map<string, Record<string, unknown>>();
   let cursor: string | null = null;
   try {
@@ -166,18 +189,18 @@ async function itemsOfBoard(
       if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
       const raw = await connector.pull({ boardId, cursor, since: null }, connectorContext);
       const parsed = pullPageSchema.safeParse(raw);
-      if (!parsed.success) return null;
+      if (!parsed.success) return 'unreadable';
       for (const item of parsed.data.items)
         if (!item.deleted) items.set(item.externalId, item.fields);
       cursor = parsed.data.nextCursor;
       if (cursor === null) return items;
     }
-    return null;
+    return 'unreadable';
   } catch (error) {
-    // Try again with the next discovery rather than creating a second project now.
-    if (error instanceof SyncError && ['transient', 'rate_limit', 'auth'].includes(error.kind))
-      throw error;
-    return null;
+    if (!isSyncError(error)) return 'unreadable';
+    const whole: readonly SyncErrorKind[] = ['transient', 'rate_limited', 'unauthorized'];
+    if (whole.includes(error.kind)) throw error;
+    return error.kind === 'not_found' ? 'missing' : 'unreadable';
   }
 }
 

@@ -132,6 +132,7 @@ const UNSENT_REASONS = [
   'unreachable',
   'import_only',
   'gone',
+  'pending',
 ] as const;
 
 export function unsentReason(reason: string): (typeof UNSENT_REASONS)[number] | 'other' {

@@ -399,6 +399,12 @@ export class LiveSync {
 
   // --- way back --------------------------------------------------------------------------------------------
 
+  /** A person changed what the link may send: all its cards are looked at, after the usual quiet time. */
+  linkChanged(linkId: string): void {
+    // Not running (tests drive the engine themselves): nothing is scheduled.
+    if (this.#unsubscribe) this.#changed(linkId, null);
+  }
+
   #onEvent(event: ServerEvent): void {
     if (!CARD_EVENTS.has(event.type)) return;
     const data = (event.data ?? {}) as CardEventData;

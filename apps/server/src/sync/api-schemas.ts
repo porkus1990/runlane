@@ -177,6 +177,8 @@ export const linkViewSchema = z.object({
   next_run_at: timestampSchema.nullable(),
   last_error_code: z.string().nullable(),
   open_conflicts: z.number().int(),
+  /** Only for links that do not write: cards whose values would be sent after turning that on. */
+  unreported_cards: z.number().int().optional(),
 });
 
 export const runViewSchema = z.object({
@@ -223,6 +225,7 @@ export const cardHintsSchema = z.object({
         'unreachable',
         'gone',
         'import_only',
+        'pending',
       ]),
       url: z.string().nullable(),
       link_id: idSchema,

@@ -49,7 +49,7 @@ The migration changes data only. Links with the former default rule `manual` and
 - New: the sync log is pruned after 30 days by default (`RUNLANE_RETENTION_SYNC_RUNS_DAYS`, `0` = never). New variables: [Sync with other systems](operations.md#sync-with-other-systems).
 - After the update nothing is connected and nothing runs: the owner creates sources ([Sync](sync/README.md)).
 
-Existing links keep their direction. If on a link with direction `import` a status or field differs from the source although the connector could write and the mapping names the field writable, the card shows that this value is not sent (it is not part of the counters and tiles). A button in the card dialog turns on write-back for each such link.
+Existing links keep their direction. If on a link with direction `import` a status or field differs from the source although the connector could write and the mapping names the field writable, the card shows that this value is not sent (it is not part of the counters and tiles). A button in the card dialog turns on write-back for each such link; all differences made so far are then sent to the source.
 
 ### Issue mirroring on the sync engine
 

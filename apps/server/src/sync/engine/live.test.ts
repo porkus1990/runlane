@@ -18,6 +18,8 @@ import { gitFilesConfigSchema } from '../connectors/git-files/config.ts';
 import { createGitFilesConnector } from '../connectors/git-files/connector.ts';
 import { GitFilesTestSystem } from '../connectors/git-files/test-system.ts';
 import { syncActorFor } from '../actor.ts';
+import { syncRegistry } from '../registry.ts';
+import { buildSyncServices } from '../services.ts';
 import { SyncEngine } from './engine.ts';
 import { LiveSync, type LiveDeps } from './live.ts';
 import type { EngineDeps } from './types.ts';
@@ -287,6 +289,18 @@ describe('watcher', () => {
   });
 });
 
+describe('a source set up anew', () => {
+  test('a connector without its own identity finds its cards again once the old source is gone', async () => {
+    setup();
+    const w = await world();
+    await engine.runLink(w.linkId);
+    app.ctx.repos.syncSources.delete(w.sourceId);
+    const link = newLink(newSource().id, w.boardId, w.projectId);
+    await engine.runLink(link.id);
+    expect(titles(w.projectId)).toEqual(['First']);
+  });
+});
+
 describe('way back', () => {
   async function twoWay(probeSeconds = 0) {
     setup({ live: { probeSeconds } });
@@ -317,6 +331,36 @@ describe('way back', () => {
     expect(after).toBeLessThanOrEqual(pulls + 2);
     await advance(120_000);
     expect(runsOf(w.linkId)).toBe(after);
+  });
+
+  test('turning a link to two-way sends what differs, and lists it until then', async () => {
+    setup({ live: { probeSeconds: 0 } });
+    app.ctx.sync = buildSyncServices(app.ctx, engine, () => syncRegistry(app.ctx), live);
+    const w = await world('import');
+    app.ctx.repos.syncLinks.update(w.linkId, { conflict_rule: 'runlane_leads' });
+    await engine.runLink(w.linkId);
+    live.start();
+    await advance(5000);
+    const cardId = app.ctx.repos.cards.search({ project_id: w.projectId })[0]!.id;
+    edit(cardId, 'Ours');
+    await advance(5000);
+    const link = () =>
+      app.inject({ url: `/api/projects/${w.projectId}/sync-links/${w.linkId}`, cookies });
+    expect((await link()).json().link.unreported_cards).toBe(1);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/api/projects/${w.projectId}/sync-links/${w.linkId}`,
+      cookies,
+      payload: { direction: 'two_way' },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    const unsent = async () => (await engine.cardHints(w.projectId, cardId)).unsent;
+    expect(await unsent()).toMatchObject([{ field: 'title', reason: 'pending' }]);
+    expect(external(w)).toBe('First');
+    await advance(3000);
+    expect(external(w)).toBe('Ours');
+    expect(await unsent()).toEqual([]);
   });
 
   test('no run without something to send', async () => {

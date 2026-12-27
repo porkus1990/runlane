@@ -49,7 +49,7 @@ const syncEngine: FastifyPluginAsync = async (app) => {
     now: () => syncNow(ctx),
     log,
   });
-  ctx.sync ??= buildSyncServices(ctx, engine, registry);
+  ctx.sync ??= buildSyncServices(ctx, engine, registry, live);
   app.addHook('onReady', async () => {
     backfillOrigins(ctx);
     // Tests run on an in-memory database and drive the engine themselves.

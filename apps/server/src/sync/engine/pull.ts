@@ -42,7 +42,7 @@ import {
   type Target,
   type TargetValue,
 } from './mapping.ts';
-import { originKey } from './origin.ts';
+import { hasOwnIdentity, originKey } from './origin.ts';
 import { planItem } from './push.ts';
 
 /** Guard against a connector that never ends. */
@@ -542,6 +542,7 @@ export function cardsFromBoard(
     external_board_id: externalBoardId,
     key: source ? originKey(source, externalBoardId) : '',
     connector: source?.connector ?? '',
+    loose: !!source && !hasOwnIdentity(source.connector),
   });
   // The former Cockpit import keyed its cards by board file name and card ID.
   if (source?.connector === 'git-files') {

@@ -20024,7 +20024,8 @@
                               "review_rejected",
                               "unreachable",
                               "gone",
-                              "import_only"
+                              "import_only",
+                              "pending"
                             ]
                           },
                           "url": {
@@ -20582,6 +20583,11 @@
                             ]
                           },
                           "open_conflicts": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "unreported_cards": {
                             "type": "integer",
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
@@ -21178,6 +21184,11 @@
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
+                        },
+                        "unreported_cards": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -21642,6 +21653,11 @@
                           ]
                         },
                         "open_conflicts": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unreported_cards": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
@@ -22236,6 +22252,11 @@
                           ]
                         },
                         "open_conflicts": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unreported_cards": {
                           "type": "integer",
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
@@ -28482,6 +28503,11 @@
                                 ]
                               },
                               "open_conflicts": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "unreported_cards": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991

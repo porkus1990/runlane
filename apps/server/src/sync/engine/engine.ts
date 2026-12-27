@@ -56,6 +56,8 @@ export class SyncEngine {
   readonly #deps: EngineDeps;
   readonly #active = new Set<string>();
   readonly #tasks = new Set<Promise<unknown>>();
+  /** Discoveries under way, by source: a link whose board is missing waits for them. */
+  readonly #discoveries = new Map<string, Promise<unknown>>();
   #timer: NodeJS.Timeout | undefined;
 
   constructor(ctx: AppContext, deps: EngineDeps) {
@@ -210,18 +212,21 @@ export class SyncEngine {
   /** One run of a link, now (scheduled or manual): pull, then push for `two_way`. `busy` if it is already running. */
   async runLink(linkId: string, options: RunOptions = {}): Promise<RunOutcome> {
     const { repos } = this.#ctx;
-    const link = repos.syncLinks.get(linkId);
-    const source = link && repos.syncSources.get(link.source_id);
-    const board = link && repos.syncBoards.get(link.board_id);
-    if (!link || !source || !board) return { status: 'skipped', reason: 'missing' };
-    if (link.status === 'paused' || source.status === 'paused') {
+    const found = repos.syncLinks.get(linkId);
+    const source = found && repos.syncSources.get(found.source_id);
+    const foundBoard = found && repos.syncBoards.get(found.board_id);
+    if (!found || !source || !foundBoard) return { status: 'skipped', reason: 'missing' };
+    if (found.status === 'paused' || source.status === 'paused') {
       return { status: 'skipped', reason: 'paused' };
     }
-    if (this.#deps.isHeld?.(link, source)) return { status: 'skipped', reason: 'held' };
+    if (this.#deps.isHeld?.(found, source)) return { status: 'skipped', reason: 'held' };
     return this.#exclusive(
-      `link:${link.id}`,
-      { kind: 'pull', link_id: link.id },
+      `link:${found.id}`,
+      { kind: 'pull', link_id: found.id },
       async (heartbeat) => {
+        // A renamed board is followed within the run.
+        let link = found;
+        let board = foundBoard;
         const started = this.#now;
         const run = repos.syncRuns.start(
           { source_id: source.id, link_id: link.id, kind: 'pull' },
@@ -237,14 +242,13 @@ export class SyncEngine {
           try {
             connector = await this.#connector(source);
             connectorContext = this.#connectorContext(source, abort.signal, 'sync.pull');
-            const result = await pullLink(
-              pullEnv,
-              link,
-              source,
-              board,
-              connector,
-              connectorContext,
-            );
+            const pull = () => pullLink(pullEnv, link, source, board, connector, connectorContext);
+            const result = await pull().catch(async (error: unknown) => {
+              const moved = await this.#relocated(error, link, source);
+              if (!moved) throw error;
+              ({ link, board } = moved);
+              return pull();
+            });
             const done = this.#now.toISOString();
             repos.syncRuns.finish(run.id, { status: 'succeeded', counts: result.counts }, done);
             repos.syncLinks.recordRun(link.id, {
@@ -617,7 +621,38 @@ export class SyncEngine {
     return this.#discovery(sourceId);
   }
 
-  async #discovery(sourceId: string, onStart?: (runId: string) => void): Promise<RunOutcome> {
+  #discovery(sourceId: string, onStart?: (runId: string) => void): Promise<RunOutcome> {
+    const work = this.#discoverNow(sourceId, onStart);
+    if (!this.#discoveries.has(sourceId)) {
+      const settled = work.catch(() => undefined);
+      this.#discoveries.set(sourceId, settled);
+      void settled.then(() => this.#discoveries.delete(sourceId));
+    }
+    return work;
+  }
+
+  /**
+   * A board that is not found may just have been renamed: the link is looked at again after discovery, before
+   * anything is reported. `null`: nothing moved.
+   */
+  async #relocated(error: unknown, link: SyncLinkRow, source: SyncSourceRow) {
+    if (!isSyncError(error) || error.kind !== 'not_found') return null;
+    const moved = () => {
+      const now = this.#ctx.repos.syncLinks.get(link.id);
+      const board = now && this.#ctx.repos.syncBoards.get(now.board_id);
+      return now && board && now.board_id !== link.board_id ? { link: now, board } : null;
+    };
+    await this.#discoveries.get(source.id);
+    const already = moved();
+    if (already) return already;
+    const outcome = await this.runDiscovery(source.id);
+    // Without the board list nobody knows yet: try again later instead of reporting a lost board.
+    if (outcome.status === 'failed')
+      throw new SyncError('transient', 'The board could not be looked for.');
+    return moved();
+  }
+
+  async #discoverNow(sourceId: string, onStart?: (runId: string) => void): Promise<RunOutcome> {
     const { repos } = this.#ctx;
     const source = repos.syncSources.get(sourceId);
     if (!source) return { status: 'skipped', reason: 'missing' };

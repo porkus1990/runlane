@@ -65,6 +65,8 @@ export interface SyncEngineApi {
   previewLink(linkId: string, options: { limit: number }): Promise<SyncPreview>;
   /** Runs board discovery of a source now. */
   discover(sourceId: string): Promise<{ runId: string }>;
+  /** What the link may send has changed: keep it listed until sent, and send it soon. */
+  linkChanged(linkId: string): void;
   /** Settles an open conflict on the chosen side (executes the write). */
   resolveConflict(conflictId: string, choice: 'external' | 'local', actor: string): Promise<void>;
   /** Both current values of an open conflict, read afresh (the database keeps only hashes). Writes nothing. */
@@ -94,7 +96,8 @@ export interface CardHintsView {
       | 'review_rejected'
       | 'unreachable'
       | 'gone'
-      | 'import_only';
+      | 'import_only'
+      | 'pending';
     url: string | null;
     link_id: string;
   }[];

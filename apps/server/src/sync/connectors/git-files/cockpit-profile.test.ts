@@ -6,7 +6,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { isFieldWritable, syncMappingSchema } from '@runlane/shared';
-import type { Connector, ConnectorContext } from '@runlane/sync-sdk';
+import { SyncError, type Connector, type ConnectorContext } from '@runlane/sync-sdk';
 import { createTestApp, loginOwner } from '../../../testing/app.ts';
 import { SyncEngine } from '../../engine/engine.ts';
 import { profileForSource, syncProfileOf } from '../../profiles.ts';
@@ -344,13 +344,28 @@ describe('through the engine', () => {
     await app.close();
   });
 
-  function engineFor(system: GitFilesTestSystem): SyncEngine {
+  function engineFor(
+    system: GitFilesTestSystem,
+    pullError: () => SyncError | null = () => null,
+  ): SyncEngine {
     return new SyncEngine(app.ctx, {
       resolveConnector: (name) =>
         name === 'git-files'
           ? {
-              create: (config) =>
-                createGitFilesConnector({ remote: (c, cr) => system.remoteFactory(c, cr) }, config),
+              create: (config) => {
+                const inner = createGitFilesConnector(
+                  { remote: (c, cr) => system.remoteFactory(c, cr) },
+                  config,
+                );
+                return {
+                  ...inner,
+                  pull: async (input, context) => {
+                    const error = pullError();
+                    if (error) throw error;
+                    return inner.pull(input, context);
+                  },
+                };
+              },
             }
           : undefined,
       contextFor: (_s, signal) => ({ ...ctx(), now: () => new Date(), signal }),
@@ -403,11 +418,9 @@ describe('through the engine', () => {
     await engine.idle();
   });
 
-  test.each([
-    ['moves the link to the renamed board file', 3, 1],
-    ['makes a new project for a file with other elements', 1, 2],
-  ])('%s', async (_name, kept, projects) => {
-    const cards = ['Eins', 'Zwei', 'Drei'].map((title, i) => ({
+  /** One board file with `count` cards, discovered and pulled once; `rename` moves it to `neu.json`. */
+  async function renameWorld(count: number, pullError: () => SyncError | null = () => null) {
+    const cards = ['Eins', 'Zwei', 'Drei'].slice(0, count).map((title, i) => ({
       id: `r-${i}`,
       column: 'tech',
       title,
@@ -415,7 +428,7 @@ describe('through the engine', () => {
     const system = new GitFilesTestSystem(gitFilesConfigSchema.parse(applyPreset(SOURCE_CONFIG)));
     systems.push(system);
     system.writeFile('board/projects/alt.json', pretty(board('Alt', cards)));
-    const engine = engineFor(system);
+    const engine = engineFor(system, pullError);
     const source = app.ctx.repos.syncSources.create({
       connector: 'git-files',
       name: 'cockpit',
@@ -426,29 +439,40 @@ describe('through the engine', () => {
     await engine.runDiscovery(source.id);
     const [link] = app.ctx.repos.syncLinks.listBySource(source.id);
     await engine.runLink(link!.id);
-    const before = app.ctx.repos.cards.search({}).map((c) => c.id);
-
-    system.sync();
-    system.git(['rm', '--quiet', 'board/projects/alt.json'], system.workDir);
-    system.git(['commit', '--quiet', '-m', 'rename'], system.workDir);
-    system.git(['push', '--quiet', 'origin', 'main'], system.workDir);
-    system.writeFile(
-      'board/projects/neu.json',
-      pretty(
-        board(
-          'Neu',
-          cards.map((c, i) => (i < kept ? c : { ...c, title: `${c.title} anders` })),
+    const rename = (kept = count) => {
+      system.sync();
+      system.git(['rm', '--quiet', 'board/projects/alt.json'], system.workDir);
+      system.git(['commit', '--quiet', '-m', 'rename'], system.workDir);
+      system.git(['push', '--quiet', 'origin', 'main'], system.workDir);
+      system.writeFile(
+        'board/projects/neu.json',
+        pretty(
+          board(
+            'Neu',
+            cards.map((c, i) => (i < kept ? c : { ...c, title: `${c.title} anders` })),
+          ),
         ),
-      ),
-    );
-    const outcome = await engine.runDiscovery(source.id);
-    expect(outcome.status).toBe('succeeded');
-    const links = app.ctx.repos.syncLinks.listBySource(source.id);
-    expect(links).toHaveLength(projects);
+      );
+    };
+    const links = () => app.ctx.repos.syncLinks.listBySource(source.id);
+    const boardOfLink = () => app.ctx.repos.syncBoards.get(links()[0]!.board_id)!.external_board_id;
+    return { engine, source, link: link!, rename, links, boardOfLink };
+  }
+
+  test.each([
+    ['moves the link to the renamed board file', 3, 3, 1],
+    ['moves an identical small board', 2, 2, 1],
+    ['makes a new project for a file with other elements', 3, 1, 2],
+    ['makes a new project for a small board that is not identical', 2, 1, 2],
+  ])('%s', async (_name, count, kept, projects) => {
+    const w = await renameWorld(count);
+    const before = app.ctx.repos.cards.search({}).map((c) => c.id);
+    w.rename(kept);
+    expect((await w.engine.runDiscovery(w.source.id)).status).toBe('succeeded');
+    expect(w.links()).toHaveLength(projects);
     if (projects === 1) {
-      const moved = app.ctx.repos.syncBoards.get(links[0]!.board_id)!;
-      expect(moved.external_board_id).toBe('board/projects/neu.json');
-      expect((await engine.runLink(link!.id)).status).toBe('succeeded');
+      expect(w.boardOfLink()).toBe('board/projects/neu.json');
+      expect((await w.engine.runLink(w.link.id)).status).toBe('succeeded');
       const after = app.ctx.repos.cards.search({});
       expect(after.map((c) => c.id).sort()).toEqual(before.sort());
       expect(after[0]!.external_ref).toMatchObject({
@@ -456,7 +480,34 @@ describe('through the engine', () => {
         origin: expect.any(String),
       });
     }
-    await engine.idle();
+    await w.engine.idle();
+  });
+
+  test.each(['rate_limited', 'unauthorized', 'permanent', 'invalid_config'] as const)(
+    'never makes a second project while the new file cannot be read (%s)',
+    async (kind) => {
+      let broken = false;
+      const w = await renameWorld(3, () => (broken ? new SyncError(kind, 'no') : null));
+      w.rename();
+      broken = true;
+      await w.engine.runDiscovery(w.source.id);
+      expect(w.links()).toHaveLength(1);
+      broken = false;
+      app.ctx.repos.syncSources.update(w.source.id, { status: 'active' });
+      await w.engine.runDiscovery(w.source.id);
+      expect(w.links()).toHaveLength(1);
+      expect(w.boardOfLink()).toBe('board/projects/neu.json');
+      await w.engine.idle();
+    },
+  );
+
+  test('a run of the renamed board follows it instead of reporting it as missing', async () => {
+    const w = await renameWorld(3);
+    w.rename();
+    expect((await w.engine.runLink(w.link.id)).status).toBe('succeeded');
+    expect(w.boardOfLink()).toBe('board/projects/neu.json');
+    expect(w.links()[0]!.last_error_code).toBeNull();
+    await w.engine.idle();
   });
 
   test('a card taken out of the file is archived, never deleted', async () => {

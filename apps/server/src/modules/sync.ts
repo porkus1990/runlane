@@ -195,6 +195,14 @@ const syncModule: FastifyPluginAsync = async (app) => {
       if (patch.status === 'active') values.last_error_code = null;
     }
     const row = repos.syncSources.update(existing.id, values) ?? existing;
+    if (
+      patch.config !== undefined ||
+      patch.connection_id !== undefined ||
+      patch.status === 'active'
+    ) {
+      for (const link of repos.syncLinks.listBySource(row.id))
+        ctx.sync?.engine.linkChanged(link.id);
+    }
     audit(request, 'sync.source_updated', row.id, { fields: Object.keys(patch) });
     return { source: sourceView(ctx, row) };
   });
@@ -480,6 +488,8 @@ const syncModule: FastifyPluginAsync = async (app) => {
     if (approved) {
       audit(request, 'sync.trigger_columns_allowed', link.id, { project_id: project.id });
     }
+    if (patch.direction !== undefined || patch.mapping !== undefined || patch.status === 'active')
+      ctx.sync?.engine.linkChanged(link.id);
     return { link: linkView(ctx, row) };
   });
 

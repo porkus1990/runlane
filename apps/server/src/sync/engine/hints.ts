@@ -169,6 +169,7 @@ function unsentValues(
       if (!key.startsWith(unsentMark(''))) continue;
       const field = key.slice(unsentMark('').length);
       const reason = mark.slice(0, mark.indexOf(':')) as UnsentReason;
+      if (reason === 'pending' && link.direction !== 'two_way') continue;
       const review = reason === 'waiting_review' || reason === 'review_rejected';
       found.set(field, {
         field,

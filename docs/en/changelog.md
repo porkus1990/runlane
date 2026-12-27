@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Turning a link two-way (or changing its mapping or source) sends the differences at once and lists them at the card until then. Renamed boards cause neither a second project nor an error, small ones included; cards of plugin sources are recognised after the source was set up again.
 - Sync follow-up: git board files move a card only if it then reads back with the status sent; unreadable cards no longer stop deleted ones from being noticed; a renamed board file keeps its project and link; pull requests closed without merging are noticed within about a minute; an import reports closed issues of known cards.
 - Runlane now leads the sync (new conflict rule `runlane_leads`, the default): changes of the source to existing cards become hints you take over or dismiss; taking over never starts a run; local changes go back (a field changed on both sides only after your decision, the status belongs to Runlane), and what does not arrive is shown at the card; what you archived in Runlane stays away, also after linking again. Links with the former default `manual` are switched (migration 0013).
 - Issue mirroring now runs on the sync engine (`RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service, deprecated). It checks for news within seconds, for GitHub App connections too; links you paused stay paused.

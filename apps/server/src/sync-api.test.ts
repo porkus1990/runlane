@@ -60,6 +60,7 @@ function fakeServices(app: FastifyInstance): SyncServices {
           : undefined,
     },
     engine: {
+      linkChanged: (linkId) => void calls.push(`changed:${linkId}`),
       runNow: async (linkId) => {
         calls.push(`run:${linkId}`);
         const link = app.ctx.repos.syncLinks.get(linkId)!;

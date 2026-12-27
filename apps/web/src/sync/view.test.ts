@@ -1,3 +1,5 @@
+import de from '../i18n/de/sync.json';
+import en from '../i18n/en/sync.json';
 import { describe, expect, test } from 'vitest';
 import type { ProjectLink, SyncConflict, SyncHint } from './api.ts';
 import {
@@ -223,5 +225,16 @@ describe('way back and what was seen', () => {
   test('the new reasons have their own sentences', () => {
     expect(unsentReason('import_only')).toBe('import_only');
     expect(unsentReason('gone')).toBe('gone');
+  });
+});
+
+describe('a decision that came too late', () => {
+  test('says that the card or the source changed, without claiming which', () => {
+    expect(de.errors.hint_stale).toBe(
+      'Karte oder Quelle haben sich inzwischen geändert. Hier stehen die neuen Werte.',
+    );
+    expect(en.errors.hint_stale).toBe(
+      'The card or the source changed in the meantime. These are the new values.',
+    );
   });
 });

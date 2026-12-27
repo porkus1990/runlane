@@ -274,6 +274,8 @@ export function cardRepository(db: Db) {
         external_board_id: string;
         key: string;
         connector: string;
+        /** The key of this connector dies with its source: cards of a removed source match without it. */
+        loose: boolean;
       },
     ): { id: string; external_id: string }[] {
       return db.all(
@@ -284,8 +286,8 @@ export function cardRepository(db: Db) {
                 OR json_extract(external_ref, '$.origin') = ${origin.key}
                 OR (json_extract(external_ref, '$.source_id') = ${origin.source_id}
                   AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id})
-                -- From before the origin key, and the source is gone: connector and board must do.
-                OR (json_extract(external_ref, '$.origin') IS NULL
+                -- The source is gone and the key is missing or died with it: connector and board must do.
+                OR ((json_extract(external_ref, '$.origin') IS NULL OR ${origin.loose ? 1 : 0} = 1)
                   AND json_extract(external_ref, '$.type') = ${origin.connector}
                   AND json_extract(external_ref, '$.external_board_id') = ${origin.external_board_id}
                   AND NOT EXISTS (SELECT 1 FROM sync_sources s

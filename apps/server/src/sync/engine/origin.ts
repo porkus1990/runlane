@@ -9,6 +9,10 @@ import { hashValue } from './mapping.ts';
 
 type Source = Pick<SyncSourceRow, 'id' | 'connector' | 'config'>;
 
+/** Connectors whose configuration names the source system; all others are known by the source row only. */
+export const hasOwnIdentity = (connector: string): boolean =>
+  connector === 'git-files' || connector === 'git-issues';
+
 function identity(source: Source): unknown {
   const config = (source.config ?? {}) as Record<string, unknown>;
   if (source.connector === 'git-files') {

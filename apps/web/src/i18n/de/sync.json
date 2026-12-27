@@ -25,7 +25,7 @@
     "cannot_resolve": "Der Konflikt lässt sich gerade nicht lösen (Karte archiviert oder Element extern nicht mehr lesbar).",
     "preview_failed": "Der Probelauf konnte das externe System nicht lesen.",
     "webhook_unsupported": "Dieser Konnektor unterstützt keine Webhooks.",
-    "hint_stale": "Die Karte hat sich inzwischen geändert. Die Werte sind neu geladen, bitte prüfe sie noch einmal."
+    "hint_stale": "Karte oder Quelle haben sich inzwischen geändert. Hier stehen die neuen Werte."
   },
   "common": {
     "required": "(Pflichtfeld)",
@@ -196,6 +196,9 @@
     "unsent_one": "1 nicht gemeldet",
     "unsent_other": "{{count}} nicht gemeldet",
     "importOnly": "Diese Verknüpfung holt nur herein: Was du in Runlane änderst, erfährt die Quelle nicht.",
+    "sendsAll": "Beim Einschalten werden alle bisherigen Abweichungen an die Quelle gesendet.",
+    "sendsCards_one": "Beim Einschalten werden alle bisherigen Abweichungen an die Quelle gesendet (1 Karte).",
+    "sendsCards_other": "Beim Einschalten werden alle bisherigen Abweichungen an die Quelle gesendet ({{count}} Karten).",
     "enableReport": "Rückmeldung einschalten"
   },
   "preview": {
@@ -412,7 +415,8 @@
       "unreachable": "Die Quelle ist gerade nicht erreichbar. Runlane versucht es erneut.",
       "other": "Die Änderung ist noch nicht in der Quelle angekommen.",
       "import_only": "Diese Verknüpfung holt nur herein, die Änderung bleibt in Runlane. Die Rückmeldung schaltest du unter „Synchronisierung“ ein.",
-      "gone": "Den Eintrag gibt es in der Quelle nicht mehr. Die Änderung bleibt in Runlane."
+      "gone": "Den Eintrag gibt es in der Quelle nicht mehr. Die Änderung bleibt in Runlane.",
+      "pending": "Die Änderung wird gerade an die Quelle gesendet."
     }
   }
 }

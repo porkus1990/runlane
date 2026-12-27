@@ -3,6 +3,7 @@
  * true at the API border, and the shapes returned to clients.
  */
 import { Cron } from 'croner';
+import { countUnreported } from './engine/write-back.ts';
 import { DEFAULT_COLUMNS, type Column, type SyncMapping } from '@runlane/shared';
 import type {
   SyncBoardRow,
@@ -182,6 +183,7 @@ export function linkView(ctx: AppContext, row: SyncLinkRow) {
     next_run_at: row.next_run_at,
     last_error_code: row.last_error_code,
     open_conflicts: ctx.repos.syncConflicts.countOpenByLink(row.id),
+    ...(row.direction === 'import' ? { unreported_cards: countUnreported(ctx, row.id) } : {}),
   };
 }
 

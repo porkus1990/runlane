@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Wird eine Verknüpfung zweiseitig geschaltet (oder Zuordnung bzw. Quelle geändert), gehen die Abweichungen sofort an die Quelle und stehen bis dahin an der Karte. Umbenannte Boards erzeugen weder ein zweites Projekt noch einen Fehler, auch kleine; Karten von Plugin-Quellen werden nach neuem Anlegen der Quelle wiedererkannt.
 - Abgleich nachgebessert: Git-Board-Dateien verschieben eine Karte nur, wenn sie dort mit dem gesendeten Status gelesen wird; unlesbare Karten verhindern das Erkennen gelöschter nicht mehr; eine umbenannte Board-Datei behält Projekt und Verknüpfung; Pull Requests, die ohne Merge geschlossen werden, fallen nach etwa einer Minute auf; im Import meldet der Issue-Abgleich geschlossene Issues bekannter Karten.
 - Runlane ist beim Abgleich das führende Board (neue Konfliktregel `runlane_leads`, Standard): Änderungen der Quelle an vorhandenen Karten werden zu Hinweisen, die man übernimmt oder verwirft; Übernehmen startet nie einen Lauf; lokale Änderungen gehen zurück (bei beidseitig geändertem Feld erst nach der Entscheidung, der Status gehört Runlane), was nicht ankommt, steht an der Karte; in Runlane Archiviertes bleibt auch nach neuem Verknüpfen weg. Verknüpfungen mit der bisherigen Standardregel `manual` werden umgestellt (Migration 0013).
 - Der Issue-Abgleich läuft jetzt über den Sync-Motor (`RUNLANE_ISSUE_SYNC_ENGINE=0` behält den alten Dienst, veraltet). Er prüft in Sekunden auf Neues, auch bei GitHub-App-Verbindungen; von Hand pausierte Links bleiben pausiert.

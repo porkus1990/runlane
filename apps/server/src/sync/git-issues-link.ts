@@ -303,13 +303,16 @@ export function ensureLink(
     ) {
       holdLocalComments(ctx, current.link.id, now);
     }
+    const updated = moved
+      ? ctx.repos.syncLinks.update(current.link.id, {
+          ...patch,
+          ...(oldRule ? { conflict_rule: 'runlane_leads' as const } : {}),
+        })!
+      : current.link;
+    // Switched to two-way (or changed what it writes): local differences go to the source now.
+    if (moved && mode === 'two_way') ctx.sync?.engine.linkChanged(updated.id);
     return {
-      link: moved
-        ? ctx.repos.syncLinks.update(current.link.id, {
-            ...patch,
-            ...(oldRule ? { conflict_rule: 'runlane_leads' as const } : {}),
-          })!
-        : current.link,
+      link: updated,
       source,
       board,
       created: false,

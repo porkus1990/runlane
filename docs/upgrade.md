@@ -41,7 +41,7 @@ Die Migration ändert nur Daten. Links mit der bisherigen Standardregel `manual`
 - Neu: das Abgleichprotokoll wird standardmäßig nach 30 Tagen bereinigt (`RUNLANE_RETENTION_SYNC_RUNS_DAYS`, `0` = nie). Neue Variablen: [Abgleich mit anderen Systemen](betrieb.md#abgleich-mit-anderen-systemen).
 - Nach dem Update ist nichts verbunden und nichts läuft: Quellen legt der Besitzer an ([Sync](sync/README.md)).
 
-Bestehende Verknüpfungen behalten ihre Richtung. Weicht bei einer Verknüpfung mit Richtung `import` ein Status oder Feld von der Quelle ab, obwohl der Konnektor schreiben könnte und die Zuordnung das Feld als schreibbar nennt, zeigt die Karte, dass dieser Wert nicht gesendet wird (nicht in den Zählern und Kacheln). Im Dialog der Karte schaltet „Rückmeldung einschalten“ die Rückrichtung je Verknüpfung ein.
+Bestehende Verknüpfungen behalten ihre Richtung. Weicht bei einer Verknüpfung mit Richtung `import` ein Status oder Feld von der Quelle ab, obwohl der Konnektor schreiben könnte und die Zuordnung das Feld als schreibbar nennt, zeigt die Karte, dass dieser Wert nicht gesendet wird (nicht in den Zählern und Kacheln). Im Dialog der Karte schaltet „Rückmeldung einschalten“ die Rückrichtung je Verknüpfung ein; dabei werden alle bisherigen Abweichungen an die Quelle gesendet.
 
 ### Issue-Abgleich auf dem Sync-Motor
 
