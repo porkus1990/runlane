@@ -76,7 +76,8 @@ export interface LinkRequest {
   project_id?: string;
   create?: { name: string };
   profile?: string;
-  direction: SyncDirection;
+  /** Left out while the person did not choose: the server picks what the source can do. */
+  direction?: SyncDirection;
   conflict_rule: SyncConflictRule;
 }
 
@@ -154,10 +155,19 @@ export interface SyncHint {
   local: string | null;
   external: string | null;
   external_error: 'unreadable' | 'missing' | null;
+  /** The card value was changed in Runlane too. */
+  local_changed: boolean;
+}
+
+export interface SyncUnsent {
+  field: string;
+  reason: string;
+  url: string | null;
 }
 
 export interface CardHints {
   hints: SyncHint[];
+  unsent: SyncUnsent[];
   source: { id: string; name: string } | null;
 }
 
@@ -175,6 +185,19 @@ export const cardHintsQuery = (project: string, card: string) =>
     queryFn: () => api<CardHints>(hintsPath(project, card)),
     staleTime: 0,
     retry: false,
+  });
+
+export interface HintOverview {
+  card_id: string;
+  hints: number;
+  unsent: number;
+}
+
+export const hintOverviewQuery = (project: string) =>
+  queryOptions({
+    queryKey: ['sync', 'hint-overview', project],
+    queryFn: () =>
+      api<{ cards: HintOverview[] }>(`/projects/${encodeURIComponent(project)}/sync-hints`),
   });
 
 export const RUNS_SHOWN = 5;

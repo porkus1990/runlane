@@ -24,7 +24,8 @@
     "busy": "Der Abgleich läuft gerade schon.",
     "cannot_resolve": "Der Konflikt lässt sich gerade nicht lösen (Karte archiviert oder Element extern nicht mehr lesbar).",
     "preview_failed": "Der Probelauf konnte das externe System nicht lesen.",
-    "webhook_unsupported": "Dieser Konnektor unterstützt keine Webhooks."
+    "webhook_unsupported": "Dieser Konnektor unterstützt keine Webhooks.",
+    "hint_stale": "Die Karte hat sich inzwischen geändert. Die Werte sind neu geladen, bitte prüfe sie noch einmal."
   },
   "common": {
     "required": "(Pflichtfeld)",
@@ -49,7 +50,7 @@
     "latest_wins": "Neuere Änderung gewinnt"
   },
   "conflictRuleHint": {
-    "runlane_leads": "Deine Karten ändern sich nie von selbst; was die Quelle ändert, erscheint als Hinweis an der Karte.",
+    "runlane_leads": "Titel, Text, Status, Priorität, Labels und Art deiner Karten ändern sich nie von selbst: Was die Quelle daran ändert, erscheint als Hinweis. Zusatzfelder aus der Quelle werden still aktualisiert, solange du sie nicht selbst geändert hast.",
     "manual": "Ändern beide Seiten dasselbe Feld, entscheidest du in der Konfliktliste; sonst folgt die Karte der Quelle.",
     "external_wins": "Ändern beide Seiten dasselbe Feld, überschreibt die Quelle deine Karte.",
     "local_wins": "Ändern beide Seiten dasselbe Feld, bleibt deine Karte; alle anderen Änderungen der Quelle werden übernommen.",
@@ -191,7 +192,9 @@
     "stateLabel": "Zustand: {{state}}",
     "errorText": "Letzter Fehler: {{text}}",
     "openHints_one": "1 Hinweis",
-    "openHints_other": "{{count}} Hinweise"
+    "openHints_other": "{{count}} Hinweise",
+    "unsent_one": "1 nicht gemeldet",
+    "unsent_other": "{{count}} nicht gemeldet"
   },
   "preview": {
     "title": "Geplante Änderungen",
@@ -348,7 +351,8 @@
     "openOriginal": "Original öffnen",
     "newTab": "(öffnet in neuem Tab)",
     "conflict": "Konflikt",
-    "hint": "Neues aus der Quelle"
+    "hint": "Neues aus der Quelle",
+    "unsent": "Nicht gemeldet"
   },
   "stale": {
     "title": "Abgleich steht still",
@@ -369,7 +373,7 @@
   "hints": {
     "title": "Neues aus {{source}}",
     "theSource": "der Quelle",
-    "intro": "Deine Karte bleibt, wie sie ist, bis du übernimmst.",
+    "intro": "Diese Angaben bleiben, wie sie sind, bis du übernimmst.",
     "loading": "Hinweise werden gelesen…",
     "loadFailed": "Die Hinweise konnten nicht gelesen werden.",
     "retry": "Erneut versuchen",
@@ -391,6 +395,20 @@
       "left": "Gelassen: {{fields}}.",
       "archived": "Die Karte ist archiviert.",
       "kept": "Die Karte bleibt."
+    },
+    "localChanged": "Du hast das hier auch geändert. Zum Entscheiden anhaken."
+  },
+  "unsent": {
+    "title": "Nicht an {{source}} gemeldet",
+    "open": "In der Quelle ansehen",
+    "openPullRequest": "Pull Request öffnen",
+    "reason": {
+      "unknown_status": "Die Quelle kennt diese Spalte nicht. In Runlane gilt sie trotzdem.",
+      "rejected": "Die Quelle hat die Änderung abgelehnt. In Runlane gilt sie trotzdem.",
+      "waiting_review": "Die Änderung wartet in der Quelle auf die Prüfung eines Pull Requests.",
+      "review_rejected": "Der Pull Request wurde ohne Übernahme geschlossen. In Runlane gilt die Änderung; gesendet wird erst wieder, wenn du erneut etwas änderst.",
+      "unreachable": "Die Quelle ist gerade nicht erreichbar. Runlane versucht es erneut.",
+      "other": "Die Änderung ist noch nicht in der Quelle angekommen."
     }
   }
 }

@@ -24,7 +24,8 @@
     "busy": "The sync is already running.",
     "cannot_resolve": "The conflict cannot be settled right now (card archived or the item can no longer be read externally).",
     "preview_failed": "The dry run could not read the external system.",
-    "webhook_unsupported": "This connector does not support webhooks."
+    "webhook_unsupported": "This connector does not support webhooks.",
+    "hint_stale": "The card changed in the meantime. The values have been read again, please check them once more."
   },
   "common": {
     "required": "(required)",
@@ -49,7 +50,7 @@
     "latest_wins": "Newer change wins"
   },
   "conflictRuleHint": {
-    "runlane_leads": "Your cards never change by themselves; what the source changes appears as a hint on the card.",
+    "runlane_leads": "Title, text, status, priority, labels and kind of your cards never change by themselves: what the source changes there appears as a hint. Additional fields of the source are updated silently unless you changed them yourself.",
     "manual": "If both sides change the same field, you decide in the conflict list; otherwise the card follows the source.",
     "external_wins": "If both sides change the same field, the source overwrites your card.",
     "local_wins": "If both sides change the same field, your card stays; all other changes of the source are applied.",
@@ -191,7 +192,9 @@
     "stateLabel": "State: {{state}}",
     "errorText": "Last error: {{text}}",
     "openHints_one": "1 hint",
-    "openHints_other": "{{count}} hints"
+    "openHints_other": "{{count}} hints",
+    "unsent_one": "1 not reported",
+    "unsent_other": "{{count}} not reported"
   },
   "preview": {
     "title": "Planned changes",
@@ -348,7 +351,8 @@
     "openOriginal": "Open original",
     "newTab": "(opens in a new tab)",
     "conflict": "Conflict",
-    "hint": "New from the source"
+    "hint": "New from the source",
+    "unsent": "Not reported"
   },
   "stale": {
     "title": "Sync has stopped",
@@ -369,7 +373,7 @@
   "hints": {
     "title": "New from {{source}}",
     "theSource": "the source",
-    "intro": "Your card stays as it is until you take something over.",
+    "intro": "These values stay as they are until you take them over.",
     "loading": "Reading the hints…",
     "loadFailed": "The hints could not be read.",
     "retry": "Try again",
@@ -391,6 +395,20 @@
       "left": "Left as it is: {{fields}}.",
       "archived": "The card is archived.",
       "kept": "The card stays."
+    },
+    "localChanged": "You changed this here too. Tick it to decide."
+  },
+  "unsent": {
+    "title": "Not reported to {{source}}",
+    "open": "Open in the source",
+    "openPullRequest": "Open pull request",
+    "reason": {
+      "unknown_status": "The source does not know this column. It still applies in Runlane.",
+      "rejected": "The source rejected the change. It still applies in Runlane.",
+      "waiting_review": "The change waits in the source for the review of a pull request.",
+      "review_rejected": "The pull request was closed without merging. The change applies in Runlane; it is only sent again once you change something.",
+      "unreachable": "The source is unreachable right now. Runlane will try again.",
+      "other": "The change has not reached the source yet."
     }
   }
 }

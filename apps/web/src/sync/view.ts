@@ -1,5 +1,6 @@
 /** Display logic of the sync status, conflicts and card origin (pure, tested in `view.test.ts`). */
-import type { ProjectLink, SyncConflict, SyncHint, SyncRun } from './api.ts';
+import type { SyncDirection } from '@runlane/shared';
+import type { HintOverview, ProjectLink, SyncConflict, SyncHint, SyncRun } from './api.ts';
 
 /** Only plain http(s) URLs become links; anything else (`javascript:`, `data:`, relative) is dropped. */
 export function safeHttpUrl(value: unknown): string | null {
@@ -97,6 +98,46 @@ export function openCounts(links: ProjectLink[] | undefined): {
   return counts;
 }
 
+/**
+ * Counts of the project badges. The overview counts hints per card without naming the link, so it is used for
+ * them only where every link is led by Runlane.
+ */
+export function syncCounts(
+  links: ProjectLink[] | undefined,
+  cards: HintOverview[] | undefined,
+): { hints: number; conflicts: number; unsent: number } {
+  const counts = openCounts(links);
+  const sum = (key: 'hints' | 'unsent') => (cards ?? []).reduce((n, card) => n + card[key], 0);
+  const leadingOnly = !!links?.length && links.every(usesHints);
+  return {
+    ...counts,
+    hints: leadingOnly && cards ? sum('hints') : counts.hints,
+    unsent: sum('unsent'),
+  };
+}
+
+/** A source that can be written to gets two directions once a profile says what may be written. */
+export function suggestedDirection(
+  capabilities: readonly string[] | undefined,
+  profile: string,
+): SyncDirection {
+  return capabilities?.includes('push') && profile !== '' ? 'two_way' : 'import';
+}
+
+const UNSENT_REASONS = [
+  'unknown_status',
+  'rejected',
+  'waiting_review',
+  'review_rejected',
+  'unreachable',
+] as const;
+
+export function unsentReason(reason: string): (typeof UNSENT_REASONS)[number] | 'other' {
+  return (UNSENT_REASONS as readonly string[]).includes(reason)
+    ? (reason as (typeof UNSENT_REASONS)[number])
+    : 'other';
+}
+
 /** Splits the open entries by the rule of their link; an unknown link counts as a conflict. */
 export function splitByRule(
   conflicts: SyncConflict[],
@@ -117,8 +158,16 @@ export function splitHints(hints: SyncHint[]): { deleted: SyncHint | null; field
   };
 }
 
-export function selectedHintIds(hints: SyncHint[], excluded: ReadonlySet<string>): string[] {
-  return hints.filter((h) => !excluded.has(h.id)).map((h) => h.id);
+/** Preselected is everything the person did not change themselves; their own choice goes first. */
+export function isSelected(hint: SyncHint, choices: ReadonlyMap<string, boolean>): boolean {
+  return choices.get(hint.id) ?? !hint.local_changed;
+}
+
+export function selectedHintIds(
+  hints: SyncHint[],
+  choices: ReadonlyMap<string, boolean>,
+): string[] {
+  return hints.filter((h) => isSelected(h, choices)).map((h) => h.id);
 }
 
 /** Taking over needs a selection whose source values could all be read. */
@@ -142,6 +191,21 @@ export function groupConflicts(conflicts: SyncConflict[]): ConflictGroup[] {
     groups.set(key, group);
   }
   return [...groups.values()];
+}
+
+/** Rows of the hint list: cards with open hints, then cards that only have unsent changes. */
+export function hintRows(
+  hints: SyncConflict[],
+  overview: HintOverview[],
+): (ConflictGroup & { unsent: number })[] {
+  const unsent = new Map(overview.filter((c) => c.unsent > 0).map((c) => [c.card_id, c.unsent]));
+  const rows = groupConflicts(hints).map((group) => {
+    const count = (group.cardId && unsent.get(group.cardId)) || 0;
+    if (group.cardId) unsent.delete(group.cardId);
+    return { ...group, unsent: count };
+  });
+  for (const [cardId, count] of unsent) rows.push({ cardId, conflicts: [], unsent: count });
+  return rows;
 }
 
 /** Cards that have at least one open conflict. */

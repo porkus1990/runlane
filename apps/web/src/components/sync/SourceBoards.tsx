@@ -19,6 +19,7 @@ import {
   type Source,
   type SourceBoard,
 } from '../../sync/api.ts';
+import { suggestedDirection } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
 import { Field } from '../Field.tsx';
 import { Select } from '../Select.tsx';
@@ -28,7 +29,8 @@ interface Row {
   name: string;
   project: string;
   profile: string;
-  direction: SyncDirection;
+  /** `null` until the person chooses: then the suggestion for source and profile applies. */
+  direction: SyncDirection | null;
   conflict: SyncConflictRule;
 }
 
@@ -37,7 +39,7 @@ const rowFor = (board: SourceBoard): Row => ({
   name: board.name,
   project: '',
   profile: '',
-  direction: 'import',
+  direction: null,
   conflict: 'runlane_leads',
 });
 
@@ -128,7 +130,7 @@ export function SourceBoards({
           ? { project_id: row.project }
           : { create: { name: row.name.trim() } }),
         ...(row.profile ? { profile: row.profile } : {}),
-        direction: row.direction,
+        ...(row.direction ? { direction: row.direction } : {}),
         conflict_rule: row.conflict,
       });
     }
@@ -254,7 +256,9 @@ export function SourceBoards({
                     )}
                     <Select
                       label={`${t('boards.direction')}: ${board.name}`}
-                      value={row.direction}
+                      value={
+                        row.direction ?? suggestedDirection(connector?.capabilities, row.profile)
+                      }
                       onChange={(e) => patch(board, { direction: e.target.value as SyncDirection })}
                     >
                       {SYNC_DIRECTIONS.map((d) => (

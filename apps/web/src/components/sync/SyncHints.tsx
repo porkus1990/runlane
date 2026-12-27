@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, errorText } from '../../lib/api.ts';
+import { api, ApiRequestError, errorText } from '../../lib/api.ts';
 import {
   cardHintsQuery,
   hintResolvePath,
@@ -10,13 +10,20 @@ import {
   type SyncHint,
 } from '../../sync/api.ts';
 import { useSyncLive } from '../../sync/live.ts';
-import { canTake, cardOrigin, selectedHintIds, splitHints, usesHints } from '../../sync/view.ts';
+import {
+  canTake,
+  cardOrigin,
+  isSelected,
+  selectedHintIds,
+  splitHints,
+  usesHints,
+} from '../../sync/view.ts';
 import type { ApiCard } from '../../board/types.ts';
 import { Button } from '../Button.tsx';
-import { Check } from '../Check.tsx';
 import { fieldLabel } from './fieldLabel.ts';
 import { ResultNotice } from './ResultNotice.tsx';
-import { ValueBox } from './ValueBox.tsx';
+import { HintField } from './HintField.tsx';
+import { UnsentList } from './UnsentList.tsx';
 
 interface Resolution {
   choice: HintChoice;
@@ -31,18 +38,21 @@ interface Resolution {
 export function SyncHints({
   project,
   card,
+  showHints = true,
   onResolved,
 }: {
   project: string;
   card: string;
+  /** Off for links with an older rule: their open entries are conflicts and stay in the sync dialog. */
+  showHints?: boolean;
   /** For a parent that drops this panel once the last hint is gone. */
   onResolved?: (message: string) => void;
 }) {
   const { t } = useTranslation('sync');
   const client = useQueryClient();
   const hints = useQuery(cardHintsQuery(project, card));
-  // Deselected ids are remembered, so a hint that arrives later is preselected too.
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  // Only what the person ticked or unticked; a hint that arrives later gets the default.
+  const [choices, setChoices] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [notice, setNotice] = useState<string | null>(null);
   useSyncLive(project);
 
@@ -55,6 +65,11 @@ export function SyncHints({
     onSuccess: (_data, { done }) => {
       setNotice(done);
       onResolved?.(done);
+    },
+    // The values changed under the hands: start from the defaults of what is read again.
+    onError: (error) => {
+      if (error instanceof ApiRequestError && error.code === 'sync.hint_stale')
+        setChoices(new Map());
     },
     // Also after an error: a hint somebody else settled meanwhile has to disappear.
     onSettled: () =>
@@ -69,18 +84,13 @@ export function SyncHints({
     resolve.mutate({ choice, ids, done });
   };
 
-  const list = hints.data?.hints ?? [];
+  const list = showHints ? (hints.data?.hints ?? []) : [];
+  const unsent = hints.data?.unsent ?? [];
   const { deleted, fields } = splitHints(list);
   const source = hints.data?.source?.name ?? t('hints.theSource');
-  const selected = selectedHintIds(fields, excluded);
+  const selected = selectedHintIds(fields, choices);
   const names = (items: SyncHint[]) => items.map((h) => fieldLabel(t, h.field)).join(', ');
-  const toggle = (id: string, on: boolean) =>
-    setExcluded((current) => {
-      const next = new Set(current);
-      if (on) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = (id: string, on: boolean) => setChoices((current) => new Map(current).set(id, on));
   const chosenNames = () => names(fields.filter((h) => selected.includes(h.id)));
 
   return (
@@ -96,7 +106,7 @@ export function SyncHints({
           </Button>
         </div>
       )}
-      {hints.isPending && (
+      {hints.isPending && showHints && (
         <p role="status" className="text-sm text-muted">
           {t('hints.loading')}
         </p>
@@ -133,41 +143,19 @@ export function SyncHints({
             <>
               <p className="text-sm text-muted">{t('hints.intro')}</p>
               <ul className="flex flex-col gap-2">
-                {fields.map((hint) => {
-                  const field = fieldLabel(t, hint.field);
-                  return (
-                    <li
-                      key={hint.id}
-                      aria-label={field}
-                      className="flex flex-col gap-1 border-t border-border pt-2"
-                    >
-                      <Check
-                        label={field}
-                        checked={!excluded.has(hint.id)}
-                        disabled={resolve.isPending}
-                        onChange={(on) => toggle(hint.id, on)}
-                      />
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <ValueBox
-                          label={t('hints.local')}
-                          value={hint.local}
-                          note={t('conflicts.localMissing')}
-                        />
-                        <ValueBox
-                          label={t('hints.external', { source })}
-                          value={hint.external}
-                          note={t(
-                            hint.external_error === 'missing'
-                              ? 'conflicts.externalMissing'
-                              : 'conflicts.externalUnreadable',
-                          )}
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
+                {fields.map((hint) => (
+                  <HintField
+                    key={hint.id}
+                    hint={hint}
+                    source={source}
+                    checked={isSelected(hint, choices)}
+                    disabled={resolve.isPending}
+                    onChange={(on) => toggle(hint.id, on)}
+                  />
+                ))}
               </ul>
-              <div className="flex flex-wrap gap-2">
+              {/* Stays at the lower edge while the fields scroll, so a phone needs no long way down. */}
+              <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap gap-2 border-t border-border bg-surface px-4 py-2">
                 <Button
                   disabled={resolve.isPending || !canTake(fields, selected)}
                   onClick={() =>
@@ -195,6 +183,7 @@ export function SyncHints({
           )}
         </section>
       )}
+      {unsent.length > 0 && <UnsentList unsent={unsent} source={source} />}
       {resolve.error && (
         <p role="alert" className="text-danger">
           {errorText(t, resolve.error)}
@@ -204,12 +193,12 @@ export function SyncHints({
   );
 }
 
-/** The panel of an opened card: only for synced cards of a leading Runlane board, and only for leads. */
+/** The panel of an opened card: only for synced cards and only for leads. */
 export function CardSyncHints({ card, canManage }: { card: ApiCard; canManage: boolean }) {
   const synced = card.external_ref?.provider === 'sync';
   const links = useQuery({ ...projectLinksQuery(card.project_id), enabled: synced && canManage });
-  if (!synced || !canManage) return null;
+  if (!synced || !canManage || !links.data) return null;
   const linkId = cardOrigin(card.external_ref ?? null, links.data)?.linkId;
-  if (!usesHints(links.data?.find((l) => l.id === linkId))) return null;
-  return <SyncHints key={card.id} project={card.project_id} card={card.id} />;
+  const leading = usesHints(links.data.find((l) => l.id === linkId));
+  return <SyncHints key={card.id} project={card.project_id} card={card.id} showHints={leading} />;
 }

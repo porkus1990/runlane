@@ -17,7 +17,8 @@ import { useProjectPermissions } from '../../lib/permissions.ts';
 import { linkPath, projectLinksQuery, type Preview, type ProjectLink } from '../../sync/api.ts';
 import { useSyncLive } from '../../sync/live.ts';
 import { normalizeMapping } from '../../sync/mapping.ts';
-import { errorKey, openCounts, usesHints } from '../../sync/view.ts';
+import { useSyncCounts } from '../../sync/useSyncCounts.ts';
+import { errorKey, usesHints } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
 import { useConfirm } from '../Confirmation.tsx';
 import { Dialog } from '../Dialog.tsx';
@@ -26,6 +27,7 @@ import { MappingEditor } from './MappingEditor.tsx';
 import { ConflictList } from './ConflictList.tsx';
 import { PreviewTable } from './PreviewTable.tsx';
 import { RunList } from './RunList.tsx';
+import { SyncBadges } from './SyncBadges.tsx';
 
 function LinkItem({
   project,
@@ -278,6 +280,7 @@ function SyncDialog({ project, onClose }: { project: Project; onClose: () => voi
   const board = useQuery(boardQuery(project.slug));
   const links = useQuery(projectLinksQuery(project.id));
   const canManage = rights.manage || rights.admin;
+  const counts = useSyncCounts(project.id, links.data, canManage);
   useSyncLive(project.id);
   return (
     <Dialog title={t('project.title')} onClose={onClose}>
@@ -305,7 +308,12 @@ function SyncDialog({ project, onClose }: { project: Project; onClose: () => voi
         </ul>
       )}
       {canManage && links.data && links.data.length > 0 && (
-        <ConflictList project={project} cards={board.data?.cards ?? []} links={links.data} />
+        <ConflictList
+          project={project}
+          cards={board.data?.cards ?? []}
+          links={links.data}
+          overview={counts.cards}
+        />
       )}
     </Dialog>
   );
@@ -321,25 +329,48 @@ export function ProjectSync({ project }: { project: Project }) {
   const links = useQuery({ ...projectLinksQuery(project.id), enabled: rights.ready });
   const [open, setOpen] = useState(false);
   const canManage = rights.manage || rights.admin;
+  const counts = useSyncCounts(project.id, links.data, rights.ready && canManage);
   useSyncLive(project.id);
   if (!rights.ready) return null;
   if (!canManage && !(links.data && links.data.length > 0)) return null;
-  const counts = openCounts(links.data);
   return (
     <>
       <Button variant="ghost" className="shrink-0" onClick={() => setOpen(true)}>
         {t('project.button')}
-        {counts.hints > 0 && (
-          <span className="ml-2 rounded-full border border-border px-2 text-xs text-muted">
-            {t('project.openHints', { count: counts.hints })}
-          </span>
-        )}
-        {counts.conflicts > 0 && (
-          <span className="ml-2 rounded-full border border-warning px-2 text-xs text-warning">
-            {t('project.openConflicts', { count: counts.conflicts })}
-          </span>
-        )}
+        <span className="ml-2 inline-flex flex-wrap items-center gap-1 empty:hidden">
+          <SyncBadges {...counts} />
+        </span>
       </Button>
+      {open && <SyncDialog project={project} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/**
+ * The counts next to the project name where the button above is folded into the menu (phones and narrow
+ * windows); tapping them opens the same dialog.
+ */
+export function SyncCount({ project }: { project: Project }) {
+  const { t } = useTranslation('sync');
+  const rights = useProjectPermissions(project.slug);
+  const links = useQuery({ ...projectLinksQuery(project.id), enabled: rights.ready });
+  const canManage = rights.ready && (rights.manage || rights.admin);
+  const counts = useSyncCounts(project.id, links.data, canManage);
+  const [open, setOpen] = useState(false);
+  useSyncLive(project.id);
+  const any = counts.hints + counts.conflicts + counts.unsent > 0;
+  return (
+    <>
+      {any && (
+        <button
+          type="button"
+          className="flex min-h-11 shrink-0 flex-wrap items-center gap-1 xl:hidden"
+          onClick={() => setOpen(true)}
+        >
+          <span className="sr-only">{t('project.button')}: </span>
+          <SyncBadges {...counts} />
+        </button>
+      )}
       {open && <SyncDialog project={project} onClose={() => setOpen(false)} />}
     </>
   );

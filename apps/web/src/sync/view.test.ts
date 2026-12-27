@@ -14,6 +14,10 @@ import {
   splitByRule,
   splitHints,
   usesHints,
+  hintRows,
+  suggestedDirection,
+  syncCounts,
+  unsentReason,
 } from './view.ts';
 
 const link = (id: string, open: number): ProjectLink =>
@@ -114,7 +118,14 @@ const hint = (
   id: string,
   field: string,
   external_error: SyncHint['external_error'] = null,
-): SyncHint => ({ id, field, local: 'a', external: external_error ? null : 'b', external_error });
+): SyncHint => ({
+  id,
+  field,
+  local: 'a',
+  external: external_error ? null : 'b',
+  external_error,
+  local_changed: false,
+});
 
 describe('hints', () => {
   test('only links where Runlane leads count as hints', () => {
@@ -132,8 +143,8 @@ describe('hints', () => {
     const list = [hint('1', 'title'), hint('2', 'deleted'), hint('3', 'text')];
     const { deleted, fields } = splitHints(list);
     expect(deleted?.id).toBe('2');
-    expect(selectedHintIds(fields, new Set())).toEqual(['1', '3']);
-    expect(selectedHintIds(fields, new Set(['1']))).toEqual(['3']);
+    expect(selectedHintIds(fields, new Map())).toEqual(['1', '3']);
+    expect(selectedHintIds(fields, new Map([['1', false]]))).toEqual(['3']);
     expect(splitHints([]).deleted).toBeNull();
   });
   test('taking over needs a readable selection', () => {
@@ -141,5 +152,49 @@ describe('hints', () => {
     expect(canTake(list, ['1'])).toBe(true);
     expect(canTake(list, ['1', '2'])).toBe(false);
     expect(canTake(list, [])).toBe(false);
+  });
+});
+
+describe('own changes, unsent changes and directions', () => {
+  test('a field changed here is not preselected until it is ticked', () => {
+    const own = { ...hint('1', 'title'), local_changed: true };
+    expect(selectedHintIds([own, hint('2', 'text')], new Map())).toEqual(['2']);
+    expect(selectedHintIds([own], new Map([['1', true]]))).toEqual(['1']);
+  });
+  test('counts come from the overview where Runlane leads everything', () => {
+    const cards = [
+      { card_id: 'c1', hints: 2, unsent: 0 },
+      { card_id: 'c2', hints: 0, unsent: 1 },
+    ];
+    expect(syncCounts([leading('a', 9)], cards)).toEqual({ hints: 2, conflicts: 0, unsent: 1 });
+    expect(syncCounts([leading('a', 1), link('b', 3)], cards)).toEqual({
+      hints: 1,
+      conflicts: 3,
+      unsent: 1,
+    });
+    expect(syncCounts([leading('a', 4)], undefined)).toEqual({ hints: 4, conflicts: 0, unsent: 0 });
+  });
+  test('cards with only unsent changes are listed too', () => {
+    const rows = hintRows(
+      [conflict('1', 'c1')],
+      [
+        { card_id: 'c1', hints: 1, unsent: 1 },
+        { card_id: 'c2', hints: 0, unsent: 2 },
+      ],
+    );
+    expect(rows.map((r) => [r.cardId, r.conflicts.length, r.unsent])).toEqual([
+      ['c1', 1, 1],
+      ['c2', 0, 2],
+    ]);
+  });
+  test('two directions only where the source can write and a profile is chosen', () => {
+    expect(suggestedDirection(['pull', 'push'], 'personal-cockpit')).toBe('two_way');
+    expect(suggestedDirection(['pull', 'push'], '')).toBe('import');
+    expect(suggestedDirection(['pull'], 'x')).toBe('import');
+    expect(suggestedDirection(undefined, 'x')).toBe('import');
+  });
+  test('unknown reasons get the general sentence', () => {
+    expect(unsentReason('waiting_review')).toBe('waiting_review');
+    expect(unsentReason('<x>')).toBe('other');
   });
 });

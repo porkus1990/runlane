@@ -11,13 +11,16 @@ Runlane holt Boards anderer Systeme in Projekte: Issues von GitHub, Gitea und Gi
 
 ## Wer führt
 
-Runlane ist das führende Board, die Quellen liefern zu. Eine Karte gehört Runlane: Keine Quelle ändert, verschiebt oder archiviert sie von selbst.
+Runlane ist das führende Board, die Quellen liefern zu. Titel, Text, Status, Priorität, Labels und Art einer Karte ändert, verschiebt oder archiviert keine Quelle von selbst.
 
 - **Sofort:** Neue Einträge der Quelle werden als Karte angelegt.
-- **Hinweise:** Ändert die Quelle etwas an einer vorhandenen Karte, steht an der Karte „Neues aus …“. Du siehst beide Werte und wählst je Feld „Übernehmen“ oder „Lassen“. Ein Hinweis blockiert nichts.
+- **Hinweise:** Ändert die Quelle etwas an einer vorhandenen Karte, steht an der Karte „Neues aus …“. Du siehst beide Werte, geänderte Stellen sind markiert, und du wählst je Feld „Übernehmen“ oder „Lassen“. Ein Hinweis blockiert nichts, und Übernehmen startet nie einen Lauf.
+- **Beide Seiten geändert:** Was du selbst geändert hast, ist nicht vorgewählt. Titel, Text, Labels, Priorität und Art werden erst nach deiner Entscheidung gesendet; „Lassen“ sendet dann deinen Wert. Beim Status gewinnt Runlane sofort.
+- **Zusatzfelder:** Eigene Felder und Herkunftsangaben der Quelle werden ohne Hinweis still aktualisiert, solange du sie nicht selbst geändert hast.
 - **Gelöscht:** Verschwindet der Eintrag in der Quelle, bleibt die Karte. Du kannst sie archivieren oder behalten.
 - **Gelöschtes bleibt weg:** Was du in Runlane archivierst, kommt nicht wieder, auch nicht nach dem Trennen und erneuten Verknüpfen desselben Boards.
-- **Rückweg:** „Nur hereinholen“ ist der Standard. „Hereinholen und Erledigtes zurückmelden“ schreibt deine Änderungen an erlaubten Feldern in die Quelle. Dabei gewinnt Runlane.
+- **Rückweg:** „Hereinholen und Erledigtes zurückmelden“ schreibt deine Änderungen an erlaubten Feldern in die Quelle, „Nur hereinholen“ schreibt nichts. Voreingestellt ist der Rückweg, wenn die Quelle schreiben kann und das Profil schreibbare Felder hat.
+- **Nicht gemeldet:** Kommt eine Änderung nicht in der Quelle an, steht an der Karte, warum, zum Beispiel weil die Quelle die Spalte nicht kennt oder ein Pull Request noch geprüft wird.
 
 Es startet nichts von selbst. Pro Verknüpfung kannst du statt „Runlane führt“ eine ältere Konfliktregel wählen; dann folgt die Karte den Änderungen der Quelle, und auch dort gelöschte Einträge archivieren die Karte.
 

@@ -22,7 +22,7 @@ import { PluginSlot } from '../components/plugins/PluginSlot.tsx';
 import { api, ApiRequestError, errorText } from '../lib/api.ts';
 import { resolvePermissions } from '../lib/permissions.ts';
 import { LimitsButton } from '../components/project/ProjectLimits.tsx';
-import { ProjectSync } from '../components/sync/ProjectSync.tsx';
+import { ProjectSync, SyncCount } from '../components/sync/ProjectSync.tsx';
 import { useAutomation, useLiveRuns } from '../runs/api.ts';
 import { meQuery } from '../lib/auth.ts';
 
@@ -176,6 +176,7 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
             >
               {board.data.project.name}
             </h1>
+            <SyncCount project={board.data.project} />
           </>
         }
         options={

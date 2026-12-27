@@ -8,6 +8,7 @@ import {
   conflictValuesPath,
   projectConflictsQuery,
   type ConflictValues,
+  type HintOverview,
   type ProjectLink,
   type SyncConflict,
 } from '../../sync/api.ts';
@@ -120,10 +121,12 @@ export function ConflictList({
   project,
   cards,
   links,
+  overview,
 }: {
   project: Project;
   cards: Pick<ApiCard, 'id' | 'ref' | 'title'>[];
   links: ProjectLink[];
+  overview: HintOverview[];
 }) {
   const { t } = useTranslation('sync');
   const conflicts = useQuery(projectConflictsQuery(project.id));
@@ -177,8 +180,14 @@ export function ConflictList({
   ) : null;
   return (
     <>
-      {leading && conflicts.data && (
-        <HintList project={project} cards={cards} hints={split.hints} />
+      {conflicts.data && (leading || overview.some((c) => c.unsent > 0)) && (
+        <HintList
+          project={project}
+          cards={cards}
+          hints={split.hints}
+          overview={overview}
+          links={links}
+        />
       )}
       {!classic && conflicts.error && (
         <p role="alert" className="text-danger">

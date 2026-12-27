@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Project } from '@runlane/shared';
 import type { ApiCard } from '../../board/types.ts';
-import type { SyncConflict } from '../../sync/api.ts';
-import { groupConflicts } from '../../sync/view.ts';
+import type { HintOverview, ProjectLink, SyncConflict } from '../../sync/api.ts';
+import { hintRows, usesHints } from '../../sync/view.ts';
 import { Button } from '../Button.tsx';
 import { fieldLabel } from './fieldLabel.ts';
 import { ResultNotice } from './ResultNotice.tsx';
@@ -17,22 +17,28 @@ export function HintList({
   project,
   cards,
   hints,
+  overview,
+  links,
 }: {
   project: Project;
   cards: Pick<ApiCard, 'id' | 'ref' | 'title'>[];
   hints: SyncConflict[];
+  overview: HintOverview[];
+  links: ProjectLink[];
 }) {
   const { t } = useTranslation('sync');
   const [open, setOpen] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const groups = groupConflicts(hints);
+  const rows = hintRows(hints, overview);
+  // Without the link of a card the list cannot tell; mixed projects show the hints of an opened card too.
+  const leading = links.some(usesHints);
   return (
     <section aria-label={t('hints.list')} className="flex flex-col gap-2">
       <h4 className="font-semibold">{t('hints.list')}</h4>
       <ResultNotice message={notice} />
-      {groups.length === 0 && <p className="text-sm text-muted">{t('hints.none')}</p>}
+      {rows.length === 0 && <p className="text-sm text-muted">{t('hints.none')}</p>}
       <ul className="flex flex-col gap-3">
-        {groups.map(({ cardId, conflicts }) => {
+        {rows.map(({ cardId, conflicts, unsent }) => {
           const card = cards.find((c) => c.id === cardId);
           const title = card ? `${card.ref} · ${card.title}` : t('conflicts.unknownCard');
           const expanded = cardId !== null && open === cardId;
@@ -40,11 +46,12 @@ export function HintList({
             <li key={cardId ?? 'none'} aria-label={title} className="flex flex-col gap-2">
               <h5 className="break-words font-semibold">{title}</h5>
               <p className="text-sm text-muted">
-                {conflicts
-                  .map((c) =>
+                {[
+                  ...conflicts.map((c) =>
                     c.field === 'deleted' ? t('hints.deletedShort') : fieldLabel(t, c.field),
-                  )
-                  .join(', ')}
+                  ),
+                  ...(unsent > 0 ? [t('project.unsent', { count: unsent })] : []),
+                ].join(', ')}
               </p>
               {cardId && (
                 <div>
@@ -58,7 +65,14 @@ export function HintList({
                   </Button>
                 </div>
               )}
-              {expanded && <SyncHints project={project.id} card={cardId} onResolved={setNotice} />}
+              {expanded && (
+                <SyncHints
+                  project={project.id}
+                  card={cardId}
+                  showHints={leading}
+                  onResolved={setNotice}
+                />
+              )}
             </li>
           );
         })}

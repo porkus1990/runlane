@@ -252,3 +252,136 @@ test('hints where Runlane leads: shown live, partly taken over, the rest left', 
     true,
   );
 });
+
+test('own change next to a hint, leave, unsent column and the count on a phone', async ({
+  page,
+}) => {
+  const connection = await json<{ connection: { id: string } }>(
+    await page.request.post('/api/connections', {
+      data: {
+        type: 'github',
+        name: 'Rueckweg-Zugang',
+        config: {},
+        secret: 'fake-sync-token-5555555555',
+      },
+    }),
+  );
+  const { source } = await json<{ source: { id: string } }>(
+    await page.request.post('/api/sync/sources', {
+      data: {
+        connector: 'fake',
+        name: 'Rueckweg-System',
+        config: { pageSize: 50 },
+        connection_id: connection.connection.id,
+      },
+    }),
+  );
+  await json(await page.request.post(`/api/sync/sources/${source.id}/discover`));
+  let boardId = '';
+  await expect
+    .poll(async () => {
+      const { boards } = await json<{ boards: { id: string; name: string }[] }>(
+        await page.request.get(`/api/sync/sources/${source.id}/boards`),
+      );
+      boardId = boards.find((b) => b.name === 'Fake Gamma')?.id ?? '';
+      return boardId;
+    })
+    .not.toBe('');
+  const linked = await json<{
+    links: { link: { id: string }; project: { id: string; slug: string } }[];
+  }>(
+    await page.request.post(`/api/sync/sources/${source.id}/boards/link`, {
+      data: {
+        boards: [
+          {
+            board_id: boardId,
+            create: { name: 'Rueckwegprojekt' },
+            direction: 'two_way',
+            profile: 'standard',
+          },
+        ],
+      },
+    }),
+  );
+  const { link, project } = linked.links[0]!;
+  // The fake profile writes nothing back; allow title and status for this link.
+  await json(
+    await page.request.patch(`/api/projects/${project.id}/sync-links/${link.id}`, {
+      data: {
+        mapping: {
+          status_field: 'status',
+          statuses: [{ external: 'open', target: { role: 'todo' } }],
+          fields: [{ external: 'title', target: { field: 'title' } }],
+          writable: ['title', 'status'],
+          protected: ['created_by'],
+        },
+      },
+    }),
+  );
+  const run = async () =>
+    json(await page.request.post(`/api/projects/${project.id}/sync-links/${link.id}/run`));
+  const change = async (title: string, next: string) =>
+    json(
+      await page.request.post('/api/test/sync-fake/change', {
+        data: { board: 'Fake Gamma', title, fields: { title: next } },
+      }),
+    );
+  await run();
+  await page.goto(`/projects/${project.slug}`);
+  await expect(page.getByRole('button', { name: /Gamma eins/ })).toBeVisible({ timeout: 30_000 });
+  const { cards } = await json<{ cards: { id: string; title: string }[] }>(
+    await page.request.get(`/api/projects/${project.id}/cards`),
+  );
+  const card = cards.find((c) => c.title === 'Gamma eins')!;
+
+  // Both sides change the title: nothing is preselected, "Lassen" keeps the own value.
+  await json(
+    await page.request.patch(`/api/cards/${card.id}`, { data: { title: 'Gamma eins eigen' } }),
+  );
+  await change('Gamma eins', 'Gamma eins fremd');
+  await run();
+  await page.getByRole('button', { name: /Gamma eins eigen/ }).click();
+  const panel = page.getByRole('dialog').last();
+  const hints = panel.getByRole('region', { name: 'Neues aus Rueckweg-System' });
+  await expect(hints).toContainText('Du hast das hier auch geändert', { timeout: 30_000 });
+  await expect(hints.getByRole('checkbox', { name: 'Titel' })).not.toBeChecked();
+  await expect(hints.getByRole('button', { name: 'Lassen' })).toBeDisabled();
+  await hints.getByRole('checkbox', { name: 'Titel' }).check();
+  await clean(page, 'own change');
+  await hints.getByRole('button', { name: 'Lassen' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: 'Gelassen: Titel.' })).toBeVisible();
+  await expect(hints).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // A column the source does not know: said on the card and on its tile.
+  const board = await json<{ columns: { id: string; role: string }[] }>(
+    await page.request.get(`/api/projects/${project.id}/board`),
+  );
+  await json(
+    await page.request.patch(`/api/cards/${card.id}`, {
+      data: { column_id: board.columns.find((c) => c.role === 'review')!.id },
+    }),
+  );
+  await run();
+  const tile = page.getByRole('button', { name: /Gamma eins eigen/ });
+  await expect(tile).toContainText('Nicht gemeldet', { timeout: 30_000 });
+  await tile.click();
+  await expect(
+    panel.getByRole('region', { name: 'Nicht an Rueckweg-System gemeldet' }),
+  ).toContainText('Die Quelle kennt diese Spalte nicht.');
+  await clean(page, 'unsent change');
+  await page.keyboard.press('Escape');
+
+  // Phone: the count is next to the project name, without opening the menu.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const count = page.getByRole('button', { name: /Synchronisierung:.*nicht gemeldet/ });
+  await expect(count).toBeVisible();
+  await count.click();
+  await expect(page.getByRole('dialog', { name: 'Synchronisierung' })).toBeVisible();
+
+  await change('Gamma eins eigen', 'Gamma eins');
+  expect((await page.request.delete(`/api/sync/sources/${source.id}`)).status()).toBe(204);
+  expect((await page.request.delete(`/api/connections/${connection.connection.id}`)).ok()).toBe(
+    true,
+  );
+});
