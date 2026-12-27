@@ -1,6 +1,6 @@
 import type { SyncErrorKind } from './errors.ts';
 
-export type ContractOp = 'listBoards' | 'pull' | 'push' | 'addComment';
+export type ContractOp = 'listBoards' | 'pull' | 'push' | 'addComment' | 'probe';
 
 export interface InjectedFailure {
   kind: SyncErrorKind;

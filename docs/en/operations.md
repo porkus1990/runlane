@@ -263,6 +263,7 @@ Every notification (approval needed, question, run finished or failed, expiry wa
 | `RUNLANE_NOTIFY_MAX_ATTEMPTS` | `5` | Retries after the first attempt (0 to 10); `0` = no retry, a transient error ends as `dead` at once. Above 5 the last delay repeats. |
 | `RUNLANE_ISSUE_SYNC_ENGINE` | `0` | `1`: issue mirroring runs on the sync engine (connector `git-issues`) instead of the old service; one-time take-over of the state at start, see [git-issues](sync/git-issues.md) |
 | `RUNLANE_SYNC_MAX_PARALLEL` | `2` | Sync runs (pull, board discovery) that run at the same time (1 to 16); at most one per link and per source, see [Sync engine](sync/engine.md) |
+| `RUNLANE_SYNC_PROBE_SECONDS` | `10` | Seconds (5 to 3600) between change checks of the sources; `0` = off (then only schedule, webhooks and runs by hand), see [Immediate sync](sync/engine.md#immediate-sync) |
 | `RUNLANE_SYNC_PUSH_MAX_ATTEMPTS` | `5` | Attempts (1 to 20) to send one outgoing sync change before it stays as a dead letter (diagnostic notice `sync_failing`); retried with backoff, see [Sync engine](sync/engine.md) |
 | `RUNLANE_NOTIFY_RETRY_BASE_SECONDS` | `30` | First delay in seconds (1 to 3600); the later delays are 4, 20, 120 and 720 times that. |
 | `RUNLANE_RETENTION_NOTIFICATIONS_DAYS` | `30` | Retention of the delivery log, see [Retention](#retention). |
@@ -310,6 +311,7 @@ Overview and setup: [Sync](sync/README.md). This is what operations needs.
 | Variable | Default | Effect |
 |---|---|---|
 | `RUNLANE_SYNC_MAX_PARALLEL` | `2` | simultaneous sync runs (1 to 16) |
+| `RUNLANE_SYNC_PROBE_SECONDS` | `10` | Seconds (5 to 3600) between change checks of the sources; `0` = off (then only schedule, webhooks and runs by hand), see [Immediate sync](sync/engine.md#immediate-sync) |
 | `RUNLANE_SYNC_PUSH_MAX_ATTEMPTS` | `5` | attempts per outgoing change before it is a dead letter (1 to 20) |
 | `RUNLANE_RETENTION_SYNC_RUNS_DAYS` | `30` | retention of runs, resolved conflicts three times as long; `0` = never |
 | `RUNLANE_ISSUE_SYNC_ENGINE` | `0` | `1`: issue mirroring runs on the engine, see [Upgrading](upgrade.md#issue-mirroring-on-the-sync-engine-optional) |

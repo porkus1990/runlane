@@ -11,6 +11,7 @@ A connector is a configuration schema (Zod) plus a factory (`ConnectorFactory`).
 | `describe()` | yes | Name, version, capabilities, configuration as JSON Schema (`z.toJSONSchema`, for the form in the UI), external fields with type and writability |
 | `listBoards({ cursor })` | yes | Boards of the source, paged: `{ boards: [{ boardId, name, updatedAt, columns? }], nextCursor, truncated }` |
 | `pull({ boardId, cursor, since })` | yes | Items of a board, paged: `{ items: [{ externalId, version, updatedAt, fields, comments?, deleted? }], nextCursor, truncated }` |
+| `probe()` | no (not a capability) | Cheap, opaque state of the whole source (`string`, at most 1024 characters, or `null`): different as soon as `listBoards` or `pull` may answer differently. One small request without side effects that uses up nothing `pull` relies on (cursor, ETag). Without the method only the schedule applies. Plugin connectors do not have it. |
 | `push({ boardId, changes })` | capability `push` | Write changes, one result per change in the same order |
 | `addComment(...)` | capability `comments` | Create a comment (idempotent) |
 | `verifyWebhook({ headers, body })` | capability `webhook` | Check the signature; invalid means `valid: false`, never an exception |

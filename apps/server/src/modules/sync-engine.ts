@@ -4,6 +4,7 @@ import { warnLog } from '../log.ts';
 import { profileForSource } from '../sync/profiles.ts';
 import { SyncEngine, connectorResolverOf, setConnectorResolver } from '../sync/engine/index.ts';
 import { isLinkHeld } from '../sync/git-issues-link.ts';
+import { LiveSync } from '../sync/engine/live.ts';
 import { syncNow } from '../sync/clock.ts';
 import { syncRegistry } from '../sync/registry.ts';
 import { buildSyncServices } from '../sync/services.ts';
@@ -39,12 +40,26 @@ const syncEngine: FastifyPluginAsync = async (app) => {
     log,
   });
   engines.set(ctx, engine);
+  // Immediate sync next to the schedule: watches the sources and sends local changes back.
+  const live = new LiveSync(ctx, {
+    engine,
+    resolveConnector: connectorResolverOf(ctx),
+    probeSeconds: ctx.config.syncProbeSeconds,
+    now: () => syncNow(ctx),
+    log,
+  });
   ctx.sync ??= buildSyncServices(ctx, engine, registry);
   app.addHook('onReady', async () => {
     // Tests run on an in-memory database and drive the engine themselves.
-    if (!ctx.db.$client.memory) engine.start();
+    if (ctx.db.$client.memory) return;
+    // The engine first: it closes the runs a restart left open.
+    engine.start();
+    live.start();
   });
-  app.addHook('onClose', async () => engine.stop());
+  app.addHook('onClose', async () => {
+    await live.stop();
+    await engine.stop();
+  });
 };
 
 export default syncEngine;

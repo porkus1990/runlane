@@ -49,6 +49,8 @@ export default defineConfig({
       RUNLANE_FAKE_EXECUTOR: '1',
       // Registers the fake sync connector with invented boards (apps/server/src/modules/sync-e2e-fake.ts).
       RUNLANE_E2E_FAKE_SYNC: '1',
+      // The specs start runs themselves: no watcher running them by itself.
+      RUNLANE_SYNC_PROBE_SECONDS: '0',
       // The import spec scans this folder and lets the fake agent analyse it.
       RUNLANE_PROJECTS_ROOT: `${data}-projects`,
     },

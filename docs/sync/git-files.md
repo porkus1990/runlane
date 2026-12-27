@@ -55,4 +55,4 @@ Es gibt nie einen Force-Push. Commits entstehen ohne Arbeitsverzeichnis und ohne
 
 ## Betrieb und Grenzen
 
-Der Server hält einen Bare-Mirror je Repository unter `<Datenordner>/sync/git-files`; das Token geht nur über die Umgebung des einzelnen `git`-Prozesses, nie in URLs oder Logs. Voraussetzung: `git` ist installiert (im Server-Image enthalten). Grenzen: nur JSON, Formatierung wird über die Einrückung der Datei nachgebildet (stark abweichend formatierte Dateien ergeben größere Diffs), kein Webhook.
+Der Server hält einen Bare-Mirror je Repository unter `<Datenordner>/sync/git-files`; das Token geht nur über die Umgebung des einzelnen `git`-Prozesses, nie in URLs oder Logs. Voraussetzung: `git` ist installiert (im Server-Image enthalten). Grenzen: nur JSON, Formatierung wird über die Einrückung der Datei nachgebildet (stark abweichend formatierte Dateien ergeben größere Diffs), kein Webhook. Änderungen sieht der Server trotzdem nach Sekunden: er prüft den Stand des Branches mit `git ls-remote` ([Sofort-Abgleich](motor.md#sofort-abgleich)).

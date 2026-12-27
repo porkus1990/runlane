@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  PROBE_STATE_MAX,
   capabilityMismatches,
   type Connector,
   type ConnectorContext,
@@ -372,6 +373,49 @@ export function runConnectorContract(
       fresh()
         .subject.connector.describe()
         .capabilities.some((c) => c === cap);
+
+    describe.runIf(typeof fresh().subject.connector.probe === 'function')('probe', () => {
+      const probeOf = async (run: Run): Promise<string | null> => {
+        const state = await run.subject.connector.probe!(run.ctx());
+        if (state !== null) {
+          expect(typeof state).toBe('string');
+          expect(state.length).toBeLessThanOrEqual(PROBE_STATE_MAX);
+        }
+        return state;
+      };
+
+      it('answers the same while nothing changes and differently after a change', async () => {
+        const run = fresh();
+        const [boardId] = run.subject.system.seedBoards(1);
+        const [itemId] = run.subject.system.seedItems(boardId!, 2);
+        const first = await probeOf(run);
+        expect(first).not.toBeNull();
+        expect(await probeOf(run)).toBe(first);
+        run.subject.system.updateItem(boardId!, itemId!, { title: 'changed' });
+        const second = await probeOf(run);
+        expect(second).not.toBe(first);
+        run.subject.system.seedItems(boardId!, 1);
+        expect(await probeOf(run)).not.toBe(second);
+      });
+
+      it('fails with a SyncError without secrets, also when aborted', async () => {
+        const run = fresh();
+        run.subject.system.seedBoards(1);
+        run.subject.system.failNext('probe', { kind: 'transient', leak: `token=${SECRET}` });
+        const failed = await captureError(run.subject.connector.probe!(run.ctx()));
+        expect((failed as SyncError).kind).toBe('transient');
+        expect(errorText(failed)).not.toContain(SECRET);
+        const controller = new AbortController();
+        controller.abort();
+        const aborted = await captureError(
+          run.subject.connector.probe!(run.ctx(controller.signal)),
+        );
+        expect(aborted).toBeInstanceOf(SyncError);
+        const bare = makeRun(factory, { ...options, credentials: {} });
+        const refused = await captureError(bare.subject.connector.probe!(bare.ctx()));
+        expect((refused as SyncError).kind).toBe('unauthorized');
+      });
+    });
 
     describe.runIf(declares('push'))('push', () => {
       function writable(run: Run) {

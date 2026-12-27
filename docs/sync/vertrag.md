@@ -11,6 +11,7 @@ Ein Konnektor besteht aus einem Konfigurationsschema (Zod) und einer Fabrik (`Co
 | `describe()` | ja | Name, Version, Fähigkeiten, Konfiguration als JSON Schema (`z.toJSONSchema`, für das Formular in der Oberfläche), externe Felder mit Typ und Schreibbarkeit |
 | `listBoards({ cursor })` | ja | Boards der Quelle, seitenweise: `{ boards: [{ boardId, name, updatedAt, columns? }], nextCursor, truncated }` |
 | `pull({ boardId, cursor, since })` | ja | Elemente eines Boards, seitenweise: `{ items: [{ externalId, version, updatedAt, fields, comments?, deleted? }], nextCursor, truncated }` |
+| `probe()` | nein (keine Fähigkeit) | Billiger, undurchsichtiger Stand der ganzen Quelle (`string`, höchstens 1024 Zeichen, oder `null`): anders, sobald `listBoards` oder `pull` anders antworten könnten. Eine kleine Anfrage ohne Nebenwirkungen, die nichts verbraucht, worauf `pull` baut (Cursor, ETag). Ohne die Methode gilt nur der Zeitplan. Plugin-Konnektoren haben sie nicht. |
 | `push({ boardId, changes })` | Fähigkeit `push` | Änderungen schreiben, ein Ergebnis je Änderung in gleicher Reihenfolge |
 | `addComment(…)` | Fähigkeit `comments` | Kommentar anlegen (idempotent) |
 | `verifyWebhook({ headers, body })` | Fähigkeit `webhook` | Signatur prüfen; ungültig heißt `valid: false`, nie eine Ausnahme |

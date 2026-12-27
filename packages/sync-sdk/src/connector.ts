@@ -15,6 +15,9 @@ import type {
 } from './schemas.ts';
 import { CONNECTOR_CAPABILITIES } from './schemas.ts';
 
+/** Longest state `probe` may return. */
+export const PROBE_STATE_MAX = 1024;
+
 /** Logger without secrets: connectors pass only ids, counts and codes, never credentials or item texts. */
 export interface ConnectorLogger {
   debug(message: string, fields?: Record<string, string | number | boolean>): void;
@@ -47,6 +50,15 @@ export interface Connector {
   describe(): ConnectorDescription;
   listBoards(input: ListBoardsInput, ctx: ConnectorContext): Promise<BoardPage>;
   pull(input: PullInput, ctx: ConnectorContext): Promise<PullPage>;
+  /**
+   * Optional, not a capability: a cheap answer to "did anything change?" for the whole source. Returns an opaque
+   * state (at most `PROBE_STATE_MAX` characters) that is different whenever `listBoards` or `pull` may answer
+   * differently, or `null` if the connector cannot tell right now. The engine only compares it with the previous
+   * one, every few seconds: one small request, no paging, no side effects, and nothing that `pull` relies on
+   * (cursor, ETag) may be used up. Throws `SyncError` like every other method. Connectors without it are read
+   * on their schedule only.
+   */
+  probe?(ctx: ConnectorContext): Promise<string | null>;
   /** Capability `push`. One result per change, same order. */
   push?(input: PushInput, ctx: ConnectorContext): Promise<ChangeResult[]>;
   /** Capability `comments`. */

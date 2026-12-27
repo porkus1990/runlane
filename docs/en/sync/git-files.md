@@ -55,4 +55,4 @@ There is never a force push. Commits are built without a working tree and withou
 
 ## Operation and limits
 
-The server keeps one bare mirror per repository under `<data folder>/sync/git-files`; the token only goes through the environment of the single `git` process, never into URLs or logs. Requires `git` (included in the server image). Limits: JSON only, formatting is reproduced from the file's indentation (files formatted very differently produce larger diffs), no webhook.
+The server keeps one bare mirror per repository under `<data folder>/sync/git-files`; the token only goes through the environment of the single `git` process, never into URLs or logs. Requires `git` (included in the server image). Limits: JSON only, formatting is reproduced from the file's indentation (files formatted very differently produce larger diffs), no webhook. The server still sees changes within seconds: it checks the state of the branch with `git ls-remote` ([Immediate sync](engine.md#immediate-sync)).

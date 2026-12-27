@@ -32,6 +32,10 @@ The database migration adds `users.deleted_at` (anonymisation marker, empty for 
 
 The migration adds the new, initially empty table `notification_deliveries`; it runs automatically at start and changes no existing data. New from this version: notifications are retried after transient errors, and the log is pruned by default after 30 days (sent) or 90 days (failed) (`RUNLANE_RETENTION_NOTIFICATIONS_DAYS`, `0` = never). Retries can be switched off with `RUNLANE_NOTIFY_MAX_ATTEMPTS=0`. Going back to the old version needs the backup from before the update; the table stays unused in the database.
 
+## Immediate sync
+
+After the update the server checks active sources of the connector `git-files` every 10 seconds (`git ls-remote`) and syncs on a change and once after every start, also without a schedule. Local changes of cards in `two_way` links reach the source after a few seconds. To turn the checking off set `RUNLANE_SYNC_PROBE_SECONDS=0` or pause the source; no database migration. See [Immediate sync](sync/engine.md#immediate-sync).
+
 ## Sync with other systems (part of migration `0007`)
 
 **Back up first.** The migrations run automatically at start and change no existing data; still, take and check a database backup before updating (`RUNLANE_BACKUP`, see [Backup and restore](operations.md#backup-and-restore)). Rolling back to the old version needs that backup (the server refuses to start an older version on the migrated database, see [Rollback](#rollback-after-an-update)); the new tables stay unused.

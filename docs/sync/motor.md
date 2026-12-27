@@ -33,9 +33,20 @@ Die Karte gehört Runlane: Die Quelle ändert, verschiebt oder archiviert keine 
 
 - Ein Lauf ist eine Zeile im Job-System (`jobs`, Typ `sync.run`) mit Lease; ein Lauf, der noch eine gültige Lease hat, blockiert einen zweiten für denselben Link (Ergebnis `busy`). Eine abgelaufene Lease (Absturz) wird verworfen.
 - Höchstens `RUNLANE_SYNC_MAX_PARALLEL` Läufe gleichzeitig (Standard 2), je Link und je Quelle einer.
-- Fälligkeit über `next_run_at` an Quelle (Board-Erkennung) und Link (Pull). Der Zeitplan der Quelle ist ein Cron-Ausdruck (Zeitzone aus der Instanzeinstellung) oder ein gespeicherter Cron-Zeitplan als JSON; ohne Zeitplan läuft nichts von selbst (nur der erste Lauf eines automatisch angelegten Links).
+- Fälligkeit über `next_run_at` an Quelle (Board-Erkennung) und Link (Pull). Der Zeitplan der Quelle ist ein Cron-Ausdruck (Zeitzone aus der Instanzeinstellung) oder ein gespeicherter Cron-Zeitplan als JSON; ohne Zeitplan läuft nach Plan nichts von selbst (nur der erste Lauf eines automatisch angelegten Links); siehe aber [Sofort-Abgleich](#sofort-abgleich).
 - Neustart: beim Start schließt `recover()` offene Läufe als `failed` (`interrupted`) und entfernt Job-Zeilen. Fälligkeit und Cursor liegen in der Datenbank, nichts geht verloren.
 - Fehlerklassen: `rate_limited` setzt den nächsten Versuch auf `retryAfterMs` (mindestens eine Sekunde), `transient` wiederholt mit Backoff und Jitter (Basis 30 s, höchstens eine Stunde; nach zehn Fehlern in Folge gilt der Link als ausgefallen), `unauthorized`, `invalid_config`, `not_found` und `permanent` setzen Link oder Quelle auf `error` mit dem Fehlercode, schreiben `sync.run_failed` und `sync.link_failing` ins Audit-Log und senden einmal den festen Alarm `sync_failing` über die Benachrichtigungskanäle. Ein manueller Lauf eines Links im Zustand `error` setzt ihn bei Erfolg zurück auf `active`.
+
+## Sofort-Abgleich
+
+Der Zeitplan bleibt das Sicherheitsnetz. Daneben (`sync/engine/live.ts`):
+
+- **Prüfen.** Alle `RUNLANE_SYNC_PROBE_SECONDS` (Standard 10, 5 bis 3600, `0` = aus) wird jede aktive Quelle, deren Konnektor `probe` kann, nach ihrem Stand gefragt (`git-files`: `git ls-remote` des Branches, ohne etwas zu holen). Je Quelle läuft nie mehr als eine Prüfung, Zeitlimit 30 Sekunden.
+- **Auslösen.** Ein neuer Stand startet die Board-Erkennung und alle aktiven Links der Quelle. Was gerade nicht starten kann (Link läuft, `RUNLANE_SYNC_MAX_PARALLEL` erreicht, der Anbieter bittet zu warten), wird nachgeholt. Ein unveränderter Stand erzeugt keinen Lauf. Nach dem Serverstart wird jede Quelle einmal abgeglichen; neue oder wieder aktivierte Links laufen von selbst, auch ohne Zeitplan.
+- **Fehler** einer Prüfung verlängern nur den Abstand (Backoff mit Jitter, höchstens zehn Minuten, `retryAfterMs` gilt); Quelle und Link behalten ihren Zustand.
+- **Rückweg.** Ändert jemand in Runlane eine verknüpfte Karte eines `two_way`-Links (oder kommentiert sie), läuft der Link nach zwei Sekunden Ruhe (spätestens nach zehn), aber nur, wenn es wirklich etwas zu senden gibt. Änderungen durch den Abgleich selbst (`sync:*`) zählen nicht. Das gilt auch mit `0`.
+- **Zugangsdaten** liest die Prüfung höchstens einmal je Stunde und Verbindung (neu nach jeder Änderung der Verbindung); der Audit-Eintrag `secret.used` mit Zweck `sync.probe` entsteht nur dann.
+- **Ohne `probe`** (`git-issues`, Plugin-Konnektoren) gelten Zeitplan und Webhooks. Für `git-issues` gäbe es keinen billigen Stand je Quelle: die Issue-Listen sind je Repository, bedingte Anfragen nur bei GitHub, und bis zu 500 Repositories würden das Anfragelimit aufbrauchen; GitHub-[Webhooks](webhooks.md) wirken sofort.
 
 ## Betrieb
 

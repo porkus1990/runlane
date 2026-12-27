@@ -119,6 +119,14 @@ const envSchema = z.object({
   RUNLANE_RUNNER_GRACE_MIN: optional(z.coerce.number().int().min(2).max(720)),
   /** Sync runs (pull, discovery) that may run at the same time (SY-3a). */
   RUNLANE_SYNC_MAX_PARALLEL: optional(z.coerce.number().int().min(1).max(16)),
+  /** Seconds between the cheap change checks of the sync sources (5 to 3600); 0 = off. */
+  RUNLANE_SYNC_PROBE_SECONDS: optional(
+    z.coerce
+      .number()
+      .int()
+      .max(3600)
+      .refine((v) => v === 0 || v >= 5, 'must be 0 or 5 to 3600'),
+  ),
   /** Issue mirroring runs on the generic sync engine (connector `git-issues`, SY-6) instead of the old service. */
   RUNLANE_ISSUE_SYNC_ENGINE: optional(z.enum(['0', '1'])),
   /** Attempts to send one outgoing sync change before it becomes a dead letter (SY-3b). */
@@ -248,6 +256,8 @@ export interface Config {
   notifyRetryBaseSeconds: number;
   /** Sync runs that may run at the same time (SY-3a). */
   syncMaxParallel: number;
+  /** Seconds between change checks of the sync sources; 0 = off. */
+  syncProbeSeconds: number;
   /** Issue mirroring on the sync engine (SY-6); off = the old service. */
   issueSyncEngine: boolean;
   /** Attempts per outgoing sync change before it is a dead letter (SY-3b). */
@@ -401,6 +411,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     retryBaseSeconds: e.RUNLANE_RETRY_BASE_SECONDS ?? 30,
     runnerGraceMin: e.RUNLANE_RUNNER_GRACE_MIN ?? 30,
     syncMaxParallel: e.RUNLANE_SYNC_MAX_PARALLEL ?? 2,
+    syncProbeSeconds: e.RUNLANE_SYNC_PROBE_SECONDS ?? 10,
     issueSyncEngine: e.RUNLANE_ISSUE_SYNC_ENGINE === '1',
     syncPushMaxAttempts: e.RUNLANE_SYNC_PUSH_MAX_ATTEMPTS ?? 5,
     notifyMaxAttempts: e.RUNLANE_NOTIFY_MAX_ATTEMPTS ?? 5,

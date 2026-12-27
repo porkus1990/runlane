@@ -183,6 +183,10 @@ export class GitFilesTestSystem implements ContractSystem {
         await this.enter(purpose, signal);
         return inner.fetchBranch(branch, purpose, signal);
       },
+      remoteHead: async (branch, purpose, signal) => {
+        await this.enter(purpose, signal);
+        return inner.remoteHead(branch, purpose, signal);
+      },
       listFiles: (c, p, s) => inner.listFiles(c, p, s),
       readBlobs: (b, m, s) => inner.readBlobs(b, m, s),
       fileCommittedAt: (c, p, s) => inner.fileCommittedAt(c, p, s),

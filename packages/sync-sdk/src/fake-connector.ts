@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { z } from 'zod';
 import type { Connector, ConnectorContext, ConnectorFactory } from './connector.ts';
 import { SyncError, scrubSecrets } from './errors.ts';
@@ -106,6 +106,16 @@ export function createFakeConnector(system: FakeSystem, rawConfig: unknown = {})
         ...(i.deleted ? { deleted: true } : {}),
       }));
       return { items, nextCursor: next, truncated };
+    },
+
+    async probe(ctx) {
+      await enter('probe', ctx);
+      const state = [...system.boards.values()].map((b) => [
+        b.boardId,
+        b.name,
+        [...b.items.values()].map((i) => [i.externalId, i.version, i.comments.length, i.deleted]),
+      ]);
+      return createHash('sha256').update(JSON.stringify(state)).digest('hex');
     },
 
     async push(input, ctx) {

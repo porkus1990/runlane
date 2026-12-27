@@ -95,6 +95,11 @@ export class SyncEngine {
     }
   }
 
+  /** Whether a run with this key (`link:<id>`, `source:<id>`) could start now (for `live.ts`). */
+  canStart(key: string): boolean {
+    return !this.#active.has(key) && !this.#full();
+  }
+
   /** Resolves when all runs started so far are finished. */
   async idle(): Promise<void> {
     while (this.#tasks.size > 0) await Promise.allSettled([...this.#tasks]);

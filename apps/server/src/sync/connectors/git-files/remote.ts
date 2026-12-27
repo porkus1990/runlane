@@ -6,7 +6,7 @@
 import type { GitProvider } from '@runlane/providers';
 
 /** Why a call is made; lets test systems count and fail operations like the contract does. */
-export type RemotePurpose = 'listBoards' | 'pull' | 'push';
+export type RemotePurpose = 'listBoards' | 'pull' | 'push' | 'probe';
 
 export interface TreeFile {
   path: string;
@@ -43,6 +43,8 @@ export interface GitFilesRemote {
     purpose: RemotePurpose,
     signal: AbortSignal,
   ): Promise<BranchTip | null>;
+  /** Commit id of the branch on the host without fetching anything; `null` if the branch does not exist. */
+  remoteHead(branch: string, purpose: RemotePurpose, signal: AbortSignal): Promise<string | null>;
   /** Files below `prefix` (`''` = whole tree) of a commit that was fetched before. */
   listFiles(commit: string, prefix: string, signal: AbortSignal): Promise<TreeFile[]>;
   /** Content of the given blobs (UTF-8); blobs larger than `maxBytes` are not read and missing in the result. */

@@ -12,6 +12,17 @@ Status: packages SY-3a (pull, mapping, board discovery, execution) and SY-3b (pu
 - **Execution:** jobs of type `sync.run` with a lease, at most one run per link and per source, `RUNLANE_SYNC_MAX_PARALLEL` overall (default 2), due times in `next_run_at` (cron schedule of the source), `recover()` closes open runs as `failed` after a restart. `rate_limited` waits `retryAfterMs`, `transient` retries with backoff and jitter, `unauthorized`, `invalid_config`, `not_found` and `permanent` set the link or source to `error` and send the fixed alert `sync_failing` once.
 - **Operations:** variable and metrics in [Operations](../operations.md); diagnostic notices `sync_failing` and `sync_conflicts_open`.
 
+## Immediate sync
+
+The schedule stays as the safety net. Next to it (`sync/engine/live.ts`):
+
+- **Checking.** Every `RUNLANE_SYNC_PROBE_SECONDS` (default 10, 5 to 3600, `0` = off) each active source whose connector has `probe` is asked for its state (`git-files`: `git ls-remote` of the branch, nothing is fetched). Never more than one check per source, time limit 30 seconds.
+- **Triggering.** A new state starts board discovery and every active link of the source. What cannot start now (the link is running, `RUNLANE_SYNC_MAX_PARALLEL` reached, the host asked to wait) is caught up. An unchanged state creates no run. After a server start every source is synced once; new or re-activated links run by themselves, also without a schedule.
+- **Failures** of a check only lengthen the pause (backoff with jitter, at most ten minutes, `retryAfterMs` counts); source and link keep their state.
+- **Way back.** When somebody changes a linked card of a `two_way` link in Runlane (or comments on it), the link runs after two quiet seconds (at most ten), but only if there really is something to send. Changes by the sync itself (`sync:*`) do not count. This also applies with `0`.
+- **Credentials** are read by the check at most once per hour and connection (again after each change of the connection); the audit entry `secret.used` with purpose `sync.probe` is written only then.
+- **Without `probe`** (`git-issues`, plugin connectors) the schedule and webhooks apply. `git-issues` has no cheap state per source: issue lists are per repository, conditional requests exist on GitHub only, and up to 500 repositories would use up the request limit; GitHub [webhooks](webhooks.md) act at once.
+
 ## Push (direction `two_way`, capability `push`)
 
 After the pull of a `two_way` link the engine finds local changes and hands them to `connector.push` (its own run of kind `push`, so errors and counters show apart from the pull).

@@ -395,6 +395,16 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
   return {
     describe: () => describeConnector(config),
 
+    async probe(ctx): Promise<string> {
+      guard(ctx);
+      return guarded(ctx, async () => {
+        // Boards and cards all come from the configured branch: its tip says whether anything changed.
+        const head = await remoteFor(ctx).remoteHead(config.branch, 'probe', ctx.signal);
+        if (!head) throw new SyncError('not_found', 'The branch does not exist.');
+        return head;
+      });
+    },
+
     async listBoards(input, ctx): Promise<BoardPage> {
       guard(ctx);
       return guarded(ctx, async () => {

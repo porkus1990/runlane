@@ -228,6 +228,22 @@ export class GitCliRemote implements GitFilesRemote {
     });
   }
 
+  remoteHead(branch: string, _purpose: RemotePurpose, signal: AbortSignal): Promise<string | null> {
+    // Reads only the host's ref list, nothing is written to the mirror: no lock needed.
+    // https://git-scm.com/docs/git-ls-remote
+    const ref = `refs/heads/${branch}`;
+    return this.#ok(['ls-remote', '--quiet', '--', this.#url, ref], signal, {
+      network: true,
+    }).then((result) => {
+      // The pattern also matches longer names that end in it: only the exact ref counts.
+      for (const line of result.stdout.toString('utf8').split('\n')) {
+        const [commit, name] = line.split('\t');
+        if (name === ref && commit && /^[0-9a-f]{40,64}$/.test(commit)) return commit;
+      }
+      return null;
+    });
+  }
+
   async listFiles(commit: string, prefix: string, signal: AbortSignal): Promise<TreeFile[]> {
     this.#assertCommit(commit);
     const args = ['ls-tree', '-r', '-l', '-z', commit, ...(prefix ? ['--', prefix] : [])];
