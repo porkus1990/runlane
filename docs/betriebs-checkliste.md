@@ -100,7 +100,7 @@ Befehle mit `docker compose` setzen die mitgelieferte `docker-compose.yml` bzw. 
 - [ ] **Webhooks** (falls genutzt): `RUNLANE_PUBLIC_URL` stimmt, Geheimnis je Link, Diagnose ohne `sync_webhook_rejected`. Doku: [Webhooks](sync/webhooks.md).
 - [ ] **Kennzahlen und Alarme:** `runlane_sync_*` werden gescrapt, die Regeln `RunlaneSync*` in `deploy/enterprise/alerts.yml` sind aktiv (`RunlaneSyncStale` nur, wenn alle Links einen Zeitplan haben). Doku: [Abgleich im Betrieb](betrieb.md#abgleich-mit-anderen-systemen). Prüfung: Diagnose ohne `sync_failing` und `sync_conflicts_open`.
 - [ ] **Aufbewahrung** des Abgleichprotokolls (`RUNLANE_RETENTION_SYNC_RUNS_DAYS`, Standard 30) passt zur Richtlinie; Platz für den Mirror unter `<Daten>/sync/git-files` eingeplant. Doku: [Datenfluss](datenfluss.md#externe-systeme-als-quellen-und-empfänger).
-- [ ] **Issue-Abgleich über den Motor** (`RUNLANE_ISSUE_SYNC_ENGINE`) erst nach Sicherung einschalten und die Unterschiede kennen; Rückweg: erst die Quellen löschen, dann die Variable entfernen. Doku: [Aktualisieren](upgrade.md#issue-abgleich-auf-dem-sync-motor-optional).
+- [ ] **Issue-Abgleich** läuft über den Motor: vor dem Update sichern und die Unterschiede kennen; wer den alten Dienst behalten will, setzt vorher `RUNLANE_ISSUE_SYNC_ENGINE=0`. Doku: [Aktualisieren](upgrade.md#issue-abgleich-auf-dem-sync-motor).
 - [ ] **Nie in Produktion:** `RUNLANE_E2E_FAKE_SYNC` und `RUNLANE_LOAD_FAKE_SYNC` ungesetzt. Prüfung: `docker compose exec runlane env | grep FAKE_SYNC` bleibt leer.
 - [ ] **Plugin-Konnektoren:** nur geprüfte Plugins aus der Quellenliste; ohne Container-Isolation haben sie technisch Netzzugang (Host-Liste wird nur über den Abrufer des Servers durchgesetzt). Doku: [PLUGINS](PLUGINS.md#sync-konnektoren).
 

@@ -72,7 +72,14 @@ const files = [
 
 describe('upload alias equals the former import', () => {
   test('boards, cards, roles, kinds, priorities, labels, texts and fields are identical', () => {
-    expect(parseBoards(files)).toEqual(reference(files));
+    // Since the preset keeps every field with a place of its own out of the text, the former text has more lines.
+    const former = reference(files);
+    for (const board of former.boards)
+      for (const card of board.cards)
+        card.body = card.body
+          .replace(/\n- (Gruppe im Cockpit|updated|attention|wer|wann|check|runlane_card): .*/g, '')
+          .replace(/(\n\n)?## Aus dem Cockpit\n(?=\n## |$)/g, '');
+    expect(parseBoards(files)).toEqual(former);
   });
 
   test('a board with no columns still imports', () => {

@@ -40,7 +40,7 @@ POST /api/v1/sync/sources/<quelle>/boards/link
 ] }
 ```
 
-Je Eintrag genau eines von `project_id` (bestehendes Projekt) und `create` (neues Projekt mit den Standardspalten), höchstens ein Wert von `profile` (gespeicherte Zuordnung des Konnektors) und `mapping` (eigene Zuordnung), dazu `direction` (`import` Standard, `two_way`) und `conflict_rule` (`runlane_leads` Standard, `manual`, `external_wins`, `local_wins`, `latest_wins`). Höchstens 50 Einträge. Die Anfrage ist transaktional: alles wird geprüft, dann in einer Transaktion geschrieben; ein Fehler legt nichts an. Antwort 201 mit `links[]` (`link`, `project: { id, slug, created }`). Audit `sync.link_created` je Eintrag, `project.created` je neuem Projekt.
+Je Eintrag genau eines von `project_id` (bestehendes Projekt) und `create` (neues Projekt mit den Standardspalten), höchstens ein Wert von `profile` (gespeicherte Zuordnung des Konnektors) und `mapping` (eigene Zuordnung), dazu `direction` (`import`, `two_way`; ohne Angabe `two_way`, wenn der Konnektor schreiben kann und die Zuordnung schreibbare Felder hat, sonst `import`) und `conflict_rule` (`runlane_leads` Standard, `manual`, `external_wins`, `local_wins`, `latest_wins`). Höchstens 50 Einträge. Die Anfrage ist transaktional: alles wird geprüft, dann in einer Transaktion geschrieben; ein Fehler legt nichts an. Antwort 201 mit `links[]` (`link`, `project: { id, slug, created }`). Audit `sync.link_created` je Eintrag, `project.created` je neuem Projekt.
 
 ## Links eines Projekts
 
@@ -116,7 +116,7 @@ antworten gleich mit `404 common.not_found`. Body höchstens 1 MiB. Einzelheiten
 | `sync.link_exists` | 409 | Board ist mit dem Projekt schon verknüpft |
 | `sync.board_linked` | 409 | Verknüpftes Board kann nicht ignoriert werden |
 | `sync.link_paused` | 409 | Pausierter Link läuft nicht |
-| `sync.link_held` | 409 | `git-issues`-Link wartet auf die Umstellung (`RUNLANE_ISSUE_SYNC_ENGINE=1`), der bisherige Dienst gleicht das Repository ab |
+| `sync.link_held` | 409 | `git-issues`-Link wartet auf die Umstellung (`RUNLANE_ISSUE_SYNC_ENGINE=0`), der bisherige Dienst gleicht das Repository ab |
 | `sync.webhook_unsupported` | 409 | Konnektor hat die Fähigkeit `webhook` nicht |
 | `sync.conflict_resolved` | 409 | Konflikt ist schon gelöst |
 | `board.slug_taken` | 409 | Kürzel des neuen Projekts ist vergeben |

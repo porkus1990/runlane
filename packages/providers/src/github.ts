@@ -445,6 +445,20 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
 
     findPullRequest,
 
+    // https://docs.github.com/en/rest/pulls/pulls#list-pull-requests (`state`, `head=user:ref-name`, `sort`,
+    // `direction`; a merged one has `merged_at`).
+    async latestPullRequest(repo, head) {
+      const query = new URLSearchParams({
+        state: 'all',
+        head: `${repo.owner}:${head}`,
+        sort: 'created',
+        direction: 'desc',
+        per_page: '1',
+      });
+      const found = await call<RawPr[]>('GET', `${repoPath(repo)}/pulls?${query}`);
+      return found[0] ? toPr(found[0]) : null;
+    },
+
     async reviewImage(repo, sha, side) {
       const path =
         repoPath(repo) + '/contents/.runlane/' + side + '.png?ref=' + encodeURIComponent(sha);

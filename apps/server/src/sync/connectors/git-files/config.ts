@@ -278,9 +278,12 @@ export function applyPreset(raw: unknown): unknown {
   };
 }
 
+/** Label of the group line older versions of the preset put into the text. */
+const OLD_GROUP_LABEL = 'Gruppe im Cockpit';
+
 /**
- * A stored source holds the whole derived table, so write options the preset gained later are filled into rules
- * that write to the same path.
+ * A stored source holds the whole derived table, so what the preset gained later is filled in: write options of
+ * rules that write to the same path, and the keys the "rest" list of a text leaves out.
  */
 function withWriteDefaults(
   mapping: Record<string, unknown>,
@@ -291,6 +294,14 @@ function withWriteDefaults(
   const out: Record<string, unknown> = { ...derived };
   for (const [key, rule] of Object.entries(derived)) {
     const base = preset[key];
+    if (isRecord(rule) && isRecord(rule['rest']) && isRecord(base) && isRecord(base['rest'])) {
+      const rest = { ...rule['rest'] };
+      if (Array.isArray(rest['exclude']) && Array.isArray(base['rest']['exclude']))
+        rest['exclude'] = [...new Set([...rest['exclude'], ...base['rest']['exclude']])];
+      if (rest['groupLabel'] === OLD_GROUP_LABEL) delete rest['groupLabel'];
+      out[key] = { ...rule, rest };
+      continue;
+    }
     const write = isRecord(rule) ? rule['write'] : undefined;
     const known = isRecord(base) ? base['write'] : undefined;
     if (!isRecord(rule) || !isRecord(write) || !isRecord(known)) continue;

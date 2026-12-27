@@ -29,6 +29,7 @@ import {
 import { previewLinkNow } from './preview.ts';
 import { pullLink } from './pull.ts';
 import { pushLink, type PushCounts } from './push.ts';
+import { errorWaitMs, lookedAfter, retriesByItself } from './recovery.ts';
 import { recordRun } from './stats.ts';
 import type { SyncPreview } from '../api-ports.ts';
 import type { EngineDeps, RunOptions, RunOutcome } from './types.ts';
@@ -47,6 +48,8 @@ interface Failure {
   retryAfterMs: number;
 }
 
+/** The link was paused while its push phase was running. */
+class LinkPaused extends Error {}
 export class SyncEngine {
   readonly #ctx: AppContext;
   readonly #deps: EngineDeps;
@@ -93,6 +96,50 @@ export class SyncEngine {
       if (this.#held(link)) continue;
       this.#spawn(() => this.runLink(link.id));
     }
+    // Sources and links in state `error` come back on their own, unless a person has to fix something.
+    const due = (row: {
+      status: string;
+      next_run_at: string | null;
+      last_error_code: string | null;
+    }) => row.status === 'error' && lookedAfter(row) && !!row.next_run_at && row.next_run_at <= now;
+    for (const source of repos.syncSources.list().filter(due)) {
+      if (this.#full()) return;
+      this.#spawn(() => this.runDiscovery(source.id));
+    }
+    for (const link of repos.syncLinks.list().filter(due)) {
+      if (this.#full()) return;
+      if (this.#active.has(`link:${link.id}`) || this.#held(link)) continue;
+      this.#spawn(() => this.runLink(link.id));
+    }
+  }
+
+  /** A person paused the link or its source (possibly while a run is under way). */
+  #isPaused(linkId: string): boolean {
+    const link = this.#ctx.repos.syncLinks.get(linkId);
+    if (!link || link.status === 'paused') return true;
+    return this.#ctx.repos.syncSources.get(link.source_id)?.status === 'paused';
+  }
+
+  /** The connector for the push phase: once the link is paused, nothing is sent any more. */
+  #stopWhenPaused(connector: Connector, linkId: string): Connector {
+    const check = () => {
+      if (this.#isPaused(linkId)) throw new LinkPaused();
+    };
+    return {
+      describe: () => connector.describe(),
+      listBoards: (input, context) => connector.listBoards(input, context),
+      pull: (input, context) => connector.pull(input, context),
+      ...(connector.push
+        ? {
+            push: (input, context) => (check(), connector.push!(input, context)),
+          }
+        : {}),
+      ...(connector.addComment
+        ? {
+            addComment: (input, context) => (check(), connector.addComment!(input, context)),
+          }
+        : {}),
+    };
   }
 
   /** Whether a run with this key (`link:<id>`, `source:<id>`) could start now (for `live.ts`). */
@@ -204,7 +251,7 @@ export class SyncEngine {
               next_run_at: this.#nextRunAt(source, this.#now),
               last_error_code: result.truncated ? 'truncated' : null,
               cursor: null,
-              status: 'active',
+              status: repos.syncLinks.get(link.id)?.status === 'paused' ? 'paused' : 'active',
             });
             if (result.truncated)
               this.#audit('sync.run_truncated', link.id, { source_id: source.id });
@@ -219,7 +266,8 @@ export class SyncEngine {
               'pull',
             );
           }
-          if (link.direction !== 'two_way') return pulled;
+          if (link.direction !== 'two_way' || this.#isPaused(link.id)) return pulled;
+          const sender = this.#stopWhenPaused(connector, link.id);
 
           // Push phase: its own run record, so its failures and counters are visible apart from the pull.
           const pushRun = repos.syncRuns.start(
@@ -243,7 +291,7 @@ export class SyncEngine {
               for (const [key, value] of Object.entries(from))
                 counts[key] = (counts[key] ?? 0) + value;
             };
-            let sent = await pushLink(pushEnv, link, source, board, connector, pushContext, {
+            let sent = await pushLink(pushEnv, link, source, board, sender, pushContext, {
               retryDead: options.retryDead === true,
             });
             merge(sent.counts);
@@ -264,7 +312,7 @@ export class SyncEngine {
                   Object.entries(again.counts).map(([k, v]) => [`repull_${k}`, v]),
                 ),
               );
-              sent = await pushLink(pushEnv, link, source, board, connector, pushContext);
+              sent = await pushLink(pushEnv, link, source, board, sender, pushContext);
               merge(sent.counts);
             }
             const rejected = counts['push_rejected'] ?? 0;
@@ -280,8 +328,17 @@ export class SyncEngine {
             const all = pulled.status === 'succeeded' ? { ...pulled.counts, ...counts } : counts;
             return { status: 'succeeded', runId: pushRun.id, counts: all, errorCode: null };
           } catch (error) {
+            if (error instanceof LinkPaused) {
+              // Not a failure: what was not sent stays queued.
+              repos.syncRuns.finish(
+                pushRun.id,
+                { status: 'succeeded', counts: {} },
+                this.#now.toISOString(),
+              );
+              return pulled;
+            }
             return this.#failLink(
-              repos.syncLinks.get(link.id) ?? link,
+              link,
               source,
               pushRun.id,
               this.#classify(error, abort.signal),
@@ -588,7 +645,7 @@ export class SyncEngine {
             last_run_at: started.toISOString(),
             next_run_at: this.#nextRunAt(source, this.#now),
             last_error_code: result.truncated ? 'truncated' : null,
-            status: 'active',
+            status: repos.syncSources.get(source.id)?.status === 'paused' ? 'paused' : 'active',
           });
           recordRun(this.#ctx, source.connector, 'discover', 'succeeded');
           return { status: 'succeeded', runId: run.id, counts: result.counts, errorCode: null };
@@ -759,14 +816,17 @@ export class SyncEngine {
     const attempts = this.#consecutive(repos.syncRuns.latestByLink(link.id, TRANSIENT_LIMIT + 2));
     const retry = this.#retryAt(failure, attempts);
     const failing = retry === null || retry.final;
+    // The link may have been paused while the run was under way: that stays.
+    const before = repos.syncLinks.get(link.id)?.status ?? link.status;
+    const paused = before === 'paused';
     repos.syncLinks.recordRun(link.id, {
       last_run_at: link.last_run_at ?? this.#now.toISOString(),
-      next_run_at: failing ? null : retry.at,
+      next_run_at: failing ? this.#errorRetryAt(source, failure, attempts) : retry.at,
       last_error_code: failure.kind,
-      status: failing ? 'error' : link.status,
+      status: paused ? 'paused' : failing ? 'error' : before,
     });
     this.#audit('sync.run_failed', link.id, { source_id: source.id, code: failure.kind });
-    if (failing && link.status !== 'error') {
+    if (failing && !paused && before !== 'error') {
       this.#audit('sync.link_failing', link.id, { source_id: source.id, code: failure.kind });
       this.#deps.alert?.('sync_failing');
     }
@@ -784,21 +844,30 @@ export class SyncEngine {
     const recent = repos.syncRuns
       .latestBySource(source.id, TRANSIENT_LIMIT + 2)
       .filter((run) => run.kind === 'discover');
-    const retry = this.#retryAt(failure, this.#consecutive(recent));
+    const attempts = this.#consecutive(recent);
+    const retry = this.#retryAt(failure, attempts);
     const failing = retry === null || retry.final;
+    const before = repos.syncSources.get(source.id)?.status ?? source.status;
+    const paused = before === 'paused';
     repos.syncSources.recordRun(source.id, {
       last_run_at: source.last_run_at ?? this.#now.toISOString(),
-      next_run_at: failing ? null : retry.at,
+      next_run_at: failing ? this.#errorRetryAt(source, failure, attempts) : retry.at,
       last_error_code: failure.kind,
-      status: failing ? 'error' : source.status,
+      status: paused ? 'paused' : failing ? 'error' : before,
     });
     this.#audit('sync.run_failed', source.id, { source_id: source.id, code: failure.kind });
-    if (failing && source.status !== 'error') {
+    if (failing && !paused && before !== 'error') {
       this.#audit('sync.source_failing', source.id, { code: failure.kind });
       this.#deps.alert?.('sync_failing');
     }
     recordRun(this.#ctx, source.connector, 'discover', 'failed');
     return { status: 'failed', runId, counts: {}, errorCode: failure.kind };
+  }
+
+  /** When a failing source or link is tried again; `null` without a schedule or if a person has to act. */
+  #errorRetryAt(source: SyncSourceRow, failure: Failure, attempts: number): string | null {
+    if (!source.schedule || !retriesByItself(failure.kind)) return null;
+    return new Date(this.#now.getTime() + errorWaitMs(Math.max(1, attempts))).toISOString();
   }
 
   #audit(action: string, target: string, details: Record<string, string>): void {

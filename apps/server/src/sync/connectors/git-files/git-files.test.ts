@@ -422,3 +422,130 @@ describe('removed cards', () => {
     expect(again.find((i) => i.externalId === a)?.deleted).toBeUndefined();
   });
 });
+
+const COCKPIT = 'board/projects/demo.json';
+const cockpitBoard = (cards: unknown[]) =>
+  `${JSON.stringify(
+    {
+      title: 'Demo',
+      columns: [
+        { id: 'plan', title: 'Strategie' },
+        { id: 'bugs', title: 'Bugs' },
+        { id: 'done', title: 'Erledigt' },
+      ],
+      cards,
+    },
+    null,
+    2,
+  )}\n`;
+
+async function cockpit(extra: Record<string, unknown> = {}) {
+  const { connector, system } = build({
+    repository: REPOSITORY,
+    preset: 'personal-cockpit',
+    writeMode: 'direct',
+    ...extra,
+  });
+  system.writeFile(COCKPIT, cockpitBoard([{ id: 'c1', column: 'bugs', title: 'Eins' }]));
+  const pull = async () =>
+    await connector.pull({ boardId: COCKPIT, cursor: null, since: null }, ctx());
+  const send = async (change: Omit<Change, 'baseVersion' | 'externalId'>) => {
+    const item = (await pull()).items.find((i) => i.externalId === 'c1' && !i.deleted);
+    const [result] = await connector.push!(
+      {
+        boardId: COCKPIT,
+        changes: [{ ...change, externalId: 'c1', baseVersion: item?.version ?? null }],
+      },
+      ctx(),
+    );
+    return result!;
+  };
+  return { connector, system, pull, send };
+}
+
+describe('writing back to where a card came from', () => {
+  it('returns a reopened card to the column it stood in before, not to the first fitting one', async () => {
+    const { system, send } = await cockpit();
+    await send({ idempotencyKey: 'done', op: 'update', fields: { role: 'done' } });
+    expect(system.readDoc(COCKPIT).cards[0]!['column']).toBe('done');
+    await send({ idempotencyKey: 'open', op: 'update', fields: { role: 'todo' } });
+    expect(system.readDoc(COCKPIT).cards[0]!['column']).toBe('bugs');
+  });
+
+  it('takes a card out of the file on a delete, and again without a second commit', async () => {
+    const { connector, system, send } = await cockpit();
+    expect(connector.describe().capabilities).toContain('delete');
+    const result = await send({ idempotencyKey: 'del', op: 'delete', fields: {} });
+    expect(result.status).toBe('applied');
+    expect(system.readDoc(COCKPIT).cards).toEqual([]);
+    const pushes = system.pushLog().length;
+    expect((await send({ idempotencyKey: 'del', op: 'delete', fields: {} })).status).toBe(
+      'applied',
+    );
+    expect(system.pushLog()).toHaveLength(pushes);
+  });
+
+  it('says that a pull lists every card, unless something was skipped', async () => {
+    const { system, pull } = await cockpit();
+    expect((await pull()).complete).toBe(true);
+    system.writeFile(COCKPIT, cockpitBoard([{ column: 'bugs', title: 'ohne Kennung' }]));
+    expect((await pull()).complete).toBeUndefined();
+  });
+
+  it('reports a change that waits in a pull request, and one that was closed without merging', async () => {
+    const { connector, system, pull, send } = await cockpit({ writeMode: 'pull_request' });
+    const reviewOf = async () => (await pull()).items.find((i) => i.externalId === 'c1')?.review;
+    expect(await reviewOf()).toBeUndefined();
+    expect(system.provider.pulls).toHaveLength(0);
+
+    await send({ idempotencyKey: 'a', op: 'update', fields: { role: 'done' } });
+    expect(await reviewOf()).toMatchObject({ state: 'open', url: system.provider.pulls[0]!.url });
+
+    system.provider.close(1);
+    expect(await reviewOf()).toMatchObject({ state: 'closed' });
+
+    // A later change goes to a new branch; what was turned down is not proposed again.
+    system.foreignEdit(COCKPIT, (doc) => {
+      doc.cards.push({ id: 'c2', column: 'bugs', title: 'Zwei' });
+    });
+    const second = (await pull()).items.find((i) => i.externalId === 'c2')!;
+    await connector.push!(
+      {
+        boardId: COCKPIT,
+        changes: [update('b', 'c2', second.version, { role: 'done' })],
+      },
+      ctx(),
+    );
+    expect(system.provider.pulls.map((p) => p.state)).toEqual(['closed', 'open']);
+    const branch = system.provider.pulls[1]!.head;
+    expect(branch).not.toBe(system.provider.pulls[0]!.head);
+    const proposed = JSON.parse(system.git(['show', `${branch}:${COCKPIT}`], system.remoteDir));
+    expect(proposed.cards.map((c: { column: string }) => c.column)).toEqual(['bugs', 'done']);
+    const items = (await pull()).items;
+    expect(items.map((i) => i.review?.state)).toEqual(['closed', 'open']);
+  });
+
+  it('names the state of every board in the probe and marks its own writes', async () => {
+    const { connector, system, send } = await cockpit();
+    system.writeFile('board/projects/other.json', cockpitBoard([]));
+    const probe = async () => {
+      const state = await connector.probe!(ctx());
+      if (!state || typeof state === 'string') throw new Error('expected board states');
+      return state;
+    };
+    const before = await probe();
+    expect(Object.keys(before.boards!)).toEqual([COCKPIT, 'board/projects/other.json']);
+    const sent = await send({ idempotencyKey: 'x', op: 'update', fields: { role: 'done' } });
+    expect(sent.status).toBe('applied');
+    const after = await probe();
+    expect(after.boards!['board/projects/other.json']).toBe(
+      before.boards!['board/projects/other.json'],
+    );
+    expect(after.boards![COCKPIT]).not.toBe(before.boards![COCKPIT]);
+    expect(after.own![COCKPIT]).toContain(before.boards![COCKPIT]);
+    system.foreignEdit(COCKPIT, (doc) => {
+      doc.cards[0]!['title'] = 'Fremd';
+    });
+    expect((await probe()).own![COCKPIT]).toBeUndefined();
+  });
+});

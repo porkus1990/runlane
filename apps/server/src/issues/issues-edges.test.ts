@@ -50,7 +50,8 @@ const page = (over: Partial<IssueSyncPage> = {}): IssueSyncPage => ({
 });
 
 beforeEach(async () => {
-  app = await createTestApp();
+  // These tests are about the old service; the engine (the default) has its own.
+  app = await createTestApp({ RUNLANE_ISSUE_SYNC_ENGINE: '0' });
   cookies = await loginOwner(app);
   provider = createFakeProvider();
   service = issueSyncService(app.ctx);

@@ -262,6 +262,20 @@ export function createGitlabProvider(options: GitlabOptions): GitProvider {
 
     findPullRequest,
 
+    // https://docs.gitlab.com/api/merge_requests/#list-project-merge-requests (`state`, `source_branch`,
+    // `order_by`, `sort`).
+    async latestPullRequest(repo, head) {
+      const query = new URLSearchParams({
+        state: 'all',
+        source_branch: head,
+        order_by: 'created_at',
+        sort: 'desc',
+      });
+      const found = await http.call<RawMr[]>('GET', `${projectPath(repo)}/merge_requests?${query}`);
+      const own = found.find((m) => m.source_project_id === m.target_project_id);
+      return own ? toPr(repo, own) : null;
+    },
+
     async updatePullRequest(repo, number, { title, body }) {
       const patch = issueBody({
         ...(title === undefined ? {} : { title }),

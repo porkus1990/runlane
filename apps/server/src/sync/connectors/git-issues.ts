@@ -7,6 +7,9 @@
  *   asks the provider for the repositories the connection can see.
  * - `pull`: issues (never pull requests) with their comments. A pass is continued through the cursor; nothing is
  *   cut silently. A rate limit becomes `rate_limited` with `retryAfterMs`.
+ * - `probe`: per repository one conditional request (GitHub: a `304` costs nothing against the limit) with its own
+ *   ETag and `since`; nothing that `pull` relies on is touched. Many repositories take turns, other hosts are asked
+ *   at most once a minute.
  * - `push`: title, text and open/closed of an existing issue (and creating one); the engine only sends changes for
  *   `two_way` links.
  * - `verifyWebhook`: GitHub signature with the secret of the link; the delivery id is returned for the replay cache.
@@ -38,6 +41,7 @@ import {
   type ConnectorFactory,
   type ExternalComment,
   type ExternalItem,
+  type ProbeState,
   type PullInput,
   type PullPage,
   type PushInput,
@@ -67,6 +71,14 @@ const HINT_SLACK_MS = 4 * 60_000;
 const MAX_BODY_BYTES = 60_000;
 const MAX_IDEMPOTENT = 2000;
 const TITLE_MAX = 300;
+/** Repositories looked at per probe; with more, they take turns. */
+const PROBE_REPOS = 20;
+/** Hosts without conditional requests are asked about one repository at most this often. */
+const PROBE_SLOW_MS = 60_000;
+/** How long the probe keeps the repository list of a source without one. */
+const PROBE_LIST_MS = 10 * 60_000;
+/** How far the first probe of a repository looks back (also covers a clock that runs ahead of the host). */
+const PROBE_MARGIN_MS = 5 * 60_000;
 
 const NAME = /^[A-Za-z0-9_.-]+$/;
 const OWNER = /^[A-Za-z0-9_./-]+$/;
@@ -306,6 +318,30 @@ class Remembered<T> {
   }
 }
 
+// --- probe -----------------------------------------------------------------------------------------------
+
+/** What the probe remembers about one repository (in memory only, never shared with `pull`). */
+interface ProbeRepo {
+  /** `updated_at` of the newest issue seen; the next request asks from here. */
+  since: string;
+  etag: string | null;
+  state: string;
+  /** Set once the state differed from the first one: only then the board is named in the answer. */
+  changed: boolean;
+  checkedAt: number;
+}
+
+/** What the probe remembers about one source. */
+interface ProbeSource {
+  repos: Map<string, ProbeRepo>;
+  list: { boards: string[]; at: number } | null;
+  /** Where the next round of a long repository list starts. */
+  next: number;
+}
+
+const stateOf = (issues: IssueInfo[]): string =>
+  issues.length === 0 ? '' : sha(JSON.stringify(issues.map((i) => [i.number, versionOf(i)])), 16);
+
 // --- connector -------------------------------------------------------------------------------------------
 
 export function createGitIssuesFactory(
@@ -316,13 +352,14 @@ export function createGitIssuesFactory(
   // Shared by all connectors of the factory: the engine makes a new connector for each run.
   const pushed = new Remembered<ChangeResult>();
   const commented = new Remembered<{ commentId: string }>();
+  const probes = new Map<string, ProbeSource>();
 
   return {
     configSchema: gitIssuesConfigSchema,
     create(rawConfig: unknown): Connector {
       const parsed = gitIssuesConfigSchema.safeParse(rawConfig);
       if (!parsed.success) throw new SyncError('invalid_config', 'The configuration is invalid.');
-      return createConnector(parsed.data, { store, providerFor, pushed, commented });
+      return createConnector(parsed.data, { store, providerFor, pushed, commented, probes });
     },
   };
 }
@@ -332,6 +369,7 @@ interface Shared {
   providerFor: ProviderFor;
   pushed: Remembered<ChangeResult>;
   commented: Remembered<{ commentId: string }>;
+  probes: Map<string, ProbeSource>;
 }
 
 function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
@@ -678,7 +716,98 @@ function createConnector(config: GitIssuesConfig, shared: Shared): Connector {
     };
   }
 
+  /** Looks at one repository; `previous` is what the last look found. */
+  async function probeRepo(
+    provider: GitProvider,
+    repo: RepoRef,
+    previous: ProbeRepo | undefined,
+    ctx: ConnectorContext,
+  ): Promise<ProbeRepo> {
+    const nowMs = ctx.now().getTime();
+    let since = previous?.since ?? new Date(nowMs - PROBE_MARGIN_MS).toISOString();
+    let etag: string | null = null;
+    let state: string;
+    if (provider.syncIssues) {
+      const page = await guarded(
+        ctx,
+        provider.syncIssues(repo, {
+          state: config.scope,
+          since,
+          maxPages: PAGES_PER_CALL,
+          ...(previous?.etag ? { etag: previous.etag } : {}),
+        }),
+      );
+      if (page.notModified) return { ...previous!, checkedAt: nowMs };
+      const newest = page.issues.reduce<string | null>(
+        (acc, i) => newer(acc, i.updated_at ?? null),
+        null,
+      );
+      if (page.truncated) {
+        // Too much at once to follow: note that something happened and start again from now.
+        since = new Date(nowMs - PROBE_MARGIN_MS).toISOString();
+        state = `many:${since}`;
+      } else {
+        // Only the newest issues make the state: it stays the same when `since` moves up to them.
+        state = stateOf(page.issues.filter((i) => i.updated_at === newest));
+        if (newest && newest !== since) since = newest;
+        else etag = page.etag ?? null;
+        if (state === '') state = previous?.state ?? '';
+      }
+    } else {
+      const issues = await guarded(ctx, provider.listIssues(repo, { state: config.scope }));
+      state = stateOf(issues);
+    }
+    return {
+      since,
+      etag,
+      state,
+      changed: previous !== undefined && (previous.changed || state !== previous.state),
+      checkedAt: nowMs,
+    };
+  }
+
+  async function probe(ctx: ConnectorContext): Promise<ProbeState> {
+    const { provider, token } = enter(ctx);
+    const key = repoStateKey(config, sha(JSON.stringify(config.repositories ?? []), 16), token);
+    let source = shared.probes.get(key);
+    if (!source) shared.probes.set(key, (source = { repos: new Map(), list: null, next: 0 }));
+    const nowMs = ctx.now().getTime();
+    let boards: string[];
+    if (config.repositories) boards = config.repositories.map(boardIdOf);
+    else {
+      if (!source.list || nowMs - source.list.at >= PROBE_LIST_MS) {
+        const listed = await guarded(ctx, provider.listRepos());
+        source.list = { boards: listed.map(boardIdOf), at: nowMs };
+      }
+      boards = source.list.boards;
+    }
+    const slow = config.provider === 'github' ? 0 : PROBE_SLOW_MS;
+    let looked = 0;
+    let at = source.next % Math.max(1, boards.length);
+    for (let n = 0; n < boards.length && looked < PROBE_REPOS; n += 1) {
+      const boardId = boards[at]!;
+      at = (at + 1) % boards.length;
+      const previous = source.repos.get(boardId);
+      if (previous && nowMs - previous.checkedAt < slow) continue;
+      looked += 1;
+      try {
+        source.repos.set(boardId, await probeRepo(provider, repoOfBoard(boardId), previous, ctx));
+      } catch (error) {
+        // A repository that is gone says nothing about the others; its own pull reports it.
+        if (!(error instanceof SyncError) || error.kind !== 'not_found') throw error;
+      }
+    }
+    source.next = at;
+    const changed: Record<string, string> = {};
+    for (const boardId of boards) {
+      const seen = source.repos.get(boardId);
+      if (seen?.changed) changed[boardId] = seen.state;
+    }
+    return { revision: sha(JSON.stringify(changed), 32), boards: changed };
+  }
+
   const connector: Connector = {
+    probe,
     describe,
     listBoards,
     pull,

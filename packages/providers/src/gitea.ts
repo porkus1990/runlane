@@ -220,6 +220,17 @@ export function createGiteaProvider(options: GiteaOptions): GitProvider {
 
     findPullRequest,
 
+    // GET /repos/{owner}/{repo}/pulls with `state=all` (https://gitea.com/swagger.v1.json,
+    // `repoListPullRequests`); there is no filter by branch.
+    async latestPullRequest(repo, head) {
+      const all = await http.pages<RawPr>(`${repoPath(repo)}/pulls?state=all`, SIZE);
+      const own = `${repo.owner}/${repo.name}`.toLowerCase();
+      const found = all
+        .filter((p) => p.head.ref === head && p.head.repo?.full_name?.toLowerCase() === own)
+        .sort((a, b) => b.number - a.number)[0];
+      return found ? toPr(repo, found) : null;
+    },
+
     async updatePullRequest(repo, number, patch) {
       const path = `${repoPath(repo)}/pulls/${number}`;
       return toPr(repo, await http.call<RawPr>('PATCH', path, patch));

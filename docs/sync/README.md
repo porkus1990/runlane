@@ -13,7 +13,7 @@ Runlane kann Boards anderer Systeme in Projekte spiegeln, ohne dass es für jede
 | **Board** | Was eine Quelle liefert (Cockpit: eine Datei je Board; GitHub: ein Repository). Die Board-Erkennung findet neue Boards und merkt sich ihren Zustand (`proposed`, `linked`, `ignored`). |
 | **Link** | Verbindet ein Board mit einem Projekt. Ein Projekt kann Links zu mehreren Boards aus mehreren Quellen haben; Karten tragen ihre Herkunft (`external_ref`). Leitung und Besitzer des Projekts legen Links an. |
 | **Zuordnung** | Datenmenge am Link: Statuswert zu Spalte oder Rolle, externe Felder zu Kartenfeldern (Titel, Text, Priorität, Labels, Typ, freie Felder), Liste schreibbarer und geschützter Felder. **Profile** (z. B. `personal-cockpit`) sind nur gespeicherte Zuordnungen. |
-| **Richtung** | `import`: nur lesen, nichts wird zurückgeschrieben (Standard). `two_way`: lokale Änderungen der erlaubten Felder gehen zurück an das System (nur mit Fähigkeit `push`). |
+| **Richtung** | `import`: nur lesen, nichts wird zurückgeschrieben. `two_way`: lokale Änderungen der erlaubten Felder gehen zurück an das System (nur mit Fähigkeit `push`). Ohne Angabe: `two_way`, wenn der Konnektor schreiben kann und die Zuordnung schreibbare Felder hat, sonst `import`. |
 | **Konfliktregel** | `runlane_leads` (Standard): Die Karte gehört Runlane, Änderungen der Quelle werden zu Hinweisen, lokale Änderungen gewinnen auf dem Rückweg; `manual`: Konflikt wird gemerkt und in der Oberfläche aufgelöst; `external_wins`; `local_wins`; `latest_wins` (neuerer Zeitstempel, bei Gleichstand extern). |
 
 ### Regeln, die immer gelten
@@ -42,7 +42,7 @@ Details, Zuordnungstabelle und Rückschreiben: [Cockpit](cockpit.md), Konnektor:
 
 ## Schnelleinstieg: GitHub-Issues über den Motor
 
-Der Issue-Abgleich läuft standardmäßig noch über den alten Dienst. Auf den Motor stellt ihn `RUNLANE_ISSUE_SYNC_ENGINE=1` um (siehe [Aktualisieren](../upgrade.md#issue-abgleich-auf-dem-sync-motor-optional)): beim Start entstehen aus `issue_sync` und den verknüpften Repositories Quellen, Links und Elemente, ohne Karten doppelt anzulegen. Neue Verbindungen legt man danach wie jede andere Quelle an: Konnektor `git-issues`, Konfiguration `{ "provider": "github", "repositories": [{ "owner": "beispiel", "name": "app" }], "scope": "open" }`, Zugangsverbindung mit Token. Unterschiede zum alten Dienst: [git-issues](git-issues.md#umstellung-vom-alten-abgleich).
+Der Issue-Abgleich läuft über den Motor; `RUNLANE_ISSUE_SYNC_ENGINE=0` hält den alten Dienst (veraltet) (siehe [Aktualisieren](../upgrade.md#issue-abgleich-auf-dem-sync-motor)): beim Start entstehen aus `issue_sync` und den verknüpften Repositories Quellen, Links und Elemente, ohne Karten doppelt anzulegen. Neue Verbindungen legt man danach wie jede andere Quelle an: Konnektor `git-issues`, Konfiguration `{ "provider": "github", "repositories": [{ "owner": "beispiel", "name": "app" }], "scope": "open" }`, Zugangsverbindung mit Token. Unterschiede zum alten Dienst: [git-issues](git-issues.md#umstellung-vom-alten-abgleich).
 
 ## Einzelseiten
 

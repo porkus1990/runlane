@@ -4,6 +4,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { findProject } from '../board/common.ts';
 import { gitService } from '../git/service.ts';
 import { issueSyncService, type SyncFilter } from '../issues/service.ts';
+import { isGithubApp } from '../git/github-app.ts';
 
 export const ISSUE_POLL_MS = 5 * 60_000;
 
@@ -18,9 +19,7 @@ const issues: FastifyPluginAsync = async (app) => {
   gitService(ctx).onIssueEvent = (repo) => sync({ repo });
 
   // Deprecated (SY-6): the generic sync (`/api/projects/:id/sync-links/:link/run`) replaces it. With the engine
-  // (`RUNLANE_ISSUE_SYNC_ENGINE=1`) the route runs the project's `git-issues` links and answers in the old form.
-  // Deprecated (SY-6): the generic sync (`/api/projects/:id/sync-links/:link/run`) replaces it. With the engine
-  // (`RUNLANE_ISSUE_SYNC_ENGINE=1`) the service runs the project's `git-issues` links and answers in the old form.
+  // (the default) the service runs the project's `git-issues` links and answers in the old form.
   app.post<{ Params: { id: string } }>('/api/projects/:id/issues/sync', async (request, reply) => {
     const project = findProject(ctx, request.params.id);
     reply.header('Deprecation', 'true');
@@ -40,9 +39,13 @@ const issues: FastifyPluginAsync = async (app) => {
         queueMicrotask(() => sync({ projectId }));
       },
     });
-    // With the engine its own schedule polls (every five minutes per source).
-    if (ctx.config.issueSyncEngine) return;
-    timer = setInterval(() => sync(), ISSUE_POLL_MS);
+    // With the engine its own schedule polls (every five minutes per source); only repositories of a GitHub App,
+    // which the engine cannot read, stay with this timer.
+    timer = setInterval(() => {
+      if (!ctx.config.issueSyncEngine) return sync();
+      if (ctx.repos.connections.list().some((c) => isGithubApp(ctx, c.id)))
+        sync({ legacyOnly: true });
+    }, ISSUE_POLL_MS);
     timer.unref();
   });
   app.addHook('onClose', async () => {

@@ -2,7 +2,7 @@
 
 Status: packages SY-3a (pull, mapping, board discovery, execution) and SY-3b (push, conflict resolution, dry run, wiring). The routes are SY-4, webhooks SY-5. connector contract: [contract](contract.md). Code: `apps/server/src/sync/engine/`.
 
-- **Board discovery** per source (`listBoards`, paged): new boards are stored in `sync_boards` and handled by the source's behavior: `propose` (default), `auto_create` (a project with the standard columns and no triggers, plus a link with conflict rule `runlane_leads`, `two_way` if all existing links of the source are, else `import`) or `ignore`. Audit `sync.board_discovered` carries ids only. A truncated list is reported (`truncated`), never treated as complete.
+- **Board discovery** per source (`listBoards`, paged): new boards are stored in `sync_boards` and handled by the source's behavior: `propose` (default), `auto_create` (a project with the standard columns and no triggers, plus a link with conflict rule `runlane_leads`, the direction of the source's existing links if they all agree, else `two_way` if the connector can `push` and the mapping has writable fields, else `import`) or `ignore`. Audit `sync.board_discovered` carries ids only. A truncated list is reported (`truncated`), never treated as complete.
 - **Pull** per link, paged, cursor stored per page (an interrupted run resumes), `since` = start of the last complete run minus five minutes. Cards are created and changed only through the board functions under the actor `sync:<link id>`.
 - **Nothing starts by itself:** the actor `sync:*` never starts a run (same as the issue sync). A column with `trigger.on_enter = start_run` is replaced by the nearest safe column unless the mapping sets `allow_trigger_columns`; even then nothing starts.
 - **No silent overwrite:** per field two hashes (`e:`, `l:`) in `sync_items.base_hashes`. One side changed: taken over. Both changed (for the default `runlane_leads` see the section below): `manual` records a conflict (hashes only, the card stays), `external_wins` / `local_wins` / `latest_wins` decide at once (tie: external).
@@ -16,12 +16,12 @@ Status: packages SY-3a (pull, mapping, board discovery, execution) and SY-3b (pu
 
 The schedule stays as the safety net. Next to it (`sync/engine/live.ts`):
 
-- **Checking.** Every `RUNLANE_SYNC_PROBE_SECONDS` (default 10, 5 to 3600, `0` = off) each active source whose connector has `probe` is asked for its state (`git-files`: `git ls-remote` of the branch, nothing is fetched). Never more than one check per source, time limit 30 seconds.
+- **Checking.** Every `RUNLANE_SYNC_PROBE_SECONDS` (default 10, 5 to 3600, `0` = off) each active source whose connector has `probe` is asked for its state (`git-files`: `git ls-remote` of the branch; `git-issues`: conditional requests per repository). If the answer names the state per board, only the links of changed boards run, and an own push causes no further run. Sources and links in state `error` stay watched (except for `unauthorized` and `invalid_config`), with a schedule they are also retried without `probe` after a growing pause (5 to 60 minutes), and recover on their own. A run never lifts a pause; after pausing nothing is sent any more. Never more than one check per source, time limit 30 seconds.
 - **Triggering.** A new state starts board discovery and every active link of the source. What cannot start now (the link is running, `RUNLANE_SYNC_MAX_PARALLEL` reached, the host asked to wait) is caught up. An unchanged state creates no run. After a server start every source is synced once; new or re-activated links run by themselves, also without a schedule.
 - **Failures** of a check only lengthen the pause (backoff with jitter, at most ten minutes, `retryAfterMs` counts); source and link keep their state.
 - **Way back.** When somebody changes a linked card of a `two_way` link in Runlane (or comments on it), the link runs after two quiet seconds (at most ten), but only if there really is something to send. Changes by the sync itself (`sync:*`) do not count. This also applies with `0`.
 - **Credentials** are read by the check at most once per hour and connection (again after each change of the connection); the audit entry `secret.used` with purpose `sync.probe` is written only then.
-- **Without `probe`** (`git-issues`, plugin connectors) the schedule and webhooks apply. `git-issues` has no cheap state per source: issue lists are per repository, conditional requests exist on GitHub only, and up to 500 repositories would use up the request limit; GitHub [webhooks](webhooks.md) act at once.
+- **Without `probe`** (plugin connectors) the schedule and webhooks apply.
 
 ## Push (direction `two_way`, capability `push`)
 

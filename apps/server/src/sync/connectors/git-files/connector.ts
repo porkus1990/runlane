@@ -17,8 +17,10 @@ import {
   type ConnectorFactory,
   type ExternalItem,
   type Fields,
+  type ProbeState,
   type PullPage,
 } from '@runlane/sync-sdk';
+import type { PrInfo } from '@runlane/providers';
 import {
   DESCRIBE_CONFIG,
   gitFilesConfigSchema,
@@ -42,6 +44,7 @@ import {
   patchCardField,
   readCards,
   readCardsLenient,
+  removeCard,
   serializeDocument,
   setPath,
   type BoardDocument,
@@ -122,6 +125,20 @@ export function pullRequestBranch(boardId: string): string {
   return `runlane/sync/${slug || 'board'}-${shortHash(boardId)}`;
 }
 
+/** Branches tried per board after rejected pull requests. */
+const MAX_PR_BRANCHES = 20;
+
+/** The n-th pull request branch of a board: a closed (rejected) one is never reused or overwritten. */
+const nthBranch = (boardId: string, n: number) =>
+  n === 1 ? pullRequestBranch(boardId) : `${pullRequestBranch(boardId)}-${n}`;
+
+/**
+ * Board states the connector itself produced: per source and file the present blob and the blobs it replaced by
+ * its own writes. Kept per process; after a restart a probe starts from scratch anyway.
+ */
+type OwnWrites = Map<string, { blob: string; earlier: string[] }>;
+const ownWrites = new WeakMap<GitFilesRemoteFactory, OwnWrites>();
+
 /** Deterministic id of a card created by a change: the same idempotency key finds the card again. */
 function createdCardId(key: string): string {
   return `rl-${createHash('sha256').update(key).digest('hex').slice(0, 12)}`;
@@ -134,7 +151,7 @@ function describeConnector(config: GitFilesConfig): ConnectorDescription {
     name: 'git-files',
     version: GIT_FILES_VERSION,
     title: 'Board files in a Git repository',
-    capabilities: ['pull', 'push'],
+    capabilities: ['pull', 'push', 'delete'],
     configJsonSchema: z.toJSONSchema(gitFilesConfigSchema, { io: 'input' }) as Record<
       string,
       unknown
@@ -176,6 +193,10 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
   const protectedKeys = new Set(config.protected);
 
   const remoteFor = (ctx: ConnectorContext): GitFilesRemote => deps.remote(config, ctx.credentials);
+  const own: OwnWrites = ownWrites.get(deps.remote) ?? new Map();
+  ownWrites.set(deps.remote, own);
+  const sourceKey = JSON.stringify(config);
+  const ownKey = (path: string) => `${sourceKey}\n${path}`;
 
   async function tip(
     remote: GitFilesRemote,
@@ -275,10 +296,114 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
     return parseDocument(text);
   }
 
+  /** Card versions of the board file at a commit; `null` if the file is missing or cannot be read. */
+  async function versionsAt(
+    remote: GitFilesRemote,
+    commit: string,
+    path: string,
+    ctx: ConnectorContext,
+  ): Promise<Map<string, string> | null> {
+    const file = (await remote.listFiles(commit, path, ctx.signal)).find((f) => f.path === path);
+    if (!file || file.size > MAX_FILE_BYTES) return null;
+    try {
+      const cards = readCards(await readDocument(remote, file, ctx), config);
+      return new Map(cards.map((c) => [c.externalId, c.version]));
+    } catch (error) {
+      if (error instanceof SyncError && error.kind === 'transient') throw error;
+      return null;
+    }
+  }
+
+  /**
+   * Which cards wait in a pull request (`open`) or were in one that was closed without merging (`closed`). Only
+   * boards Runlane has pushed for have such a branch; others cost no provider call.
+   */
+  async function reviewStates(
+    remote: GitFilesRemote,
+    base: string,
+    path: string,
+    ctx: ConnectorContext,
+  ): Promise<Map<string, NonNullable<ExternalItem['review']>>> {
+    const states = new Map<string, NonNullable<ExternalItem['review']>>();
+    if (config.writeMode !== 'pull_request' || !remote.pullRequests.latestPullRequest)
+      return states;
+    const current = await versionsAt(remote, base, path, ctx);
+    if (!current) return states;
+    for (let n = 1; n <= MAX_PR_BRANCHES; n += 1) {
+      const branch = nthBranch(path, n);
+      const tipCommit =
+        (await remote.fetchBranch(branch, 'pull', ctx.signal))?.commit ??
+        (await remote.lastTip(branch, ctx.signal));
+      if (!tipCommit) break;
+      const pr = await latestPullRequest(remote, branch);
+      if (!pr || pr.state === 'merged') break;
+      const forked = await remote.mergeBase(base, tipCommit, ctx.signal);
+      const proposed = await versionsAt(remote, tipCommit, path, ctx);
+      const before = forked ? await versionsAt(remote, forked, path, ctx) : null;
+      if (proposed && before) {
+        for (const id of new Set([...proposed.keys(), ...before.keys()])) {
+          const wanted = proposed.get(id);
+          // Changed by the branch and not (yet) what the configured branch holds.
+          if (wanted === before.get(id) || wanted === current.get(id)) continue;
+          states.set(id, { state: pr.state === 'open' ? 'open' : 'closed', url: pr.url });
+        }
+      }
+      if (pr.state === 'open') break;
+    }
+    return states;
+  }
+
+  async function latestPullRequest(remote: GitFilesRemote, branch: string): Promise<PrInfo | null> {
+    try {
+      return (await remote.pullRequests.latestPullRequest?.(remote.repo, branch)) ?? null;
+    } catch (error) {
+      throw providerFailure(error);
+    }
+  }
+
+  /** The branch a pull request goes to: the first whose pull request was not closed without merging. */
+  async function openBranch(remote: GitFilesRemote, boardId: string): Promise<string> {
+    for (let n = 1; n <= MAX_PR_BRANCHES; n += 1) {
+      const branch = nthBranch(boardId, n);
+      if ((await latestPullRequest(remote, branch))?.state !== 'closed') return branch;
+    }
+    throw new SyncError('permanent', 'Too many closed pull requests for this board.');
+  }
+
+  /** Ids of the columns a card stood in, newest first, from the history of the board file. */
+  async function earlierColumns(
+    remote: GitFilesRemote,
+    commit: string,
+    path: string,
+    ids: string[],
+    ctx: ConnectorContext,
+  ): Promise<Map<string, string[]>> {
+    const found = new Map<string, string[]>(ids.map((id) => [id, []]));
+    const blobs = await remote.fileVersions(commit, path, null, 50, ctx.signal);
+    const texts = await remote.readBlobs(blobs, MAX_FILE_BYTES, ctx.signal);
+    for (const blob of blobs) {
+      const text = texts.get(blob);
+      if (text === undefined) continue;
+      try {
+        const doc = parseDocument(text);
+        for (const [id, columns] of found) {
+          const card = findCard(doc, config, id);
+          const column = card ? getPath(card, config.mapping.cardColumn) : undefined;
+          if (typeof column !== 'string' && typeof column !== 'number') continue;
+          if (!columns.includes(String(column))) columns.push(String(column));
+        }
+      } catch {
+        // An old version that cannot be read says nothing about columns.
+      }
+    }
+    return found;
+  }
+
   function applyChange(
     doc: BoardDocument,
     change: Change,
     versions: ReadonlySet<string> | null,
+    history: ReadonlyMap<string, string[]> = new Map(),
   ): { result: ChangeResult | null; changed: boolean } {
     const key = change.idempotencyKey;
     const reject = (
@@ -294,7 +419,9 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
     /** Fields there is no place for: not written, the others of the change are. */
     const skipped: string[] = [];
     const target =
-      change.op === 'update' && change.externalId ? findCard(doc, config, change.externalId) : null;
+      change.op !== 'create' && change.externalId ? findCard(doc, config, change.externalId) : null;
+    const earlier = history.get(change.externalId ?? '') ?? [];
+    if (change.op === 'delete') return applyDelete(doc, change, target, versions);
     const left = () => (skipped.length > 0 ? { skipped } : {});
     for (const [field, value] of Object.entries(change.fields)) {
       const path = config.mapping.fields[field];
@@ -306,7 +433,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
         writes.set(path, value);
       } else if (rule?.kind === 'rules' && rule.write) {
         if (typeof value !== 'string') return reject('invalid_value');
-        const column = columnForDerivedValue(doc, config, field, value, target);
+        const column = columnForDerivedValue(doc, config, field, value, target, earlier);
         if (!column) {
           if (change.op !== 'update') return reject('invalid_value');
           skipped.push(field);
@@ -314,7 +441,6 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
         else writes.set(rule.write.path, column.id);
       } else return reject('field_not_writable');
     }
-    if (change.op === 'delete') return reject('not_supported');
     if (change.op === 'create') {
       const id = createdCardId(key);
       const existing = findCard(doc, config, id);
@@ -392,16 +518,72 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
     };
   }
 
+  /** Takes the card out of the file (the engine asks only where deletions are passed on). */
+  function applyDelete(
+    doc: BoardDocument,
+    change: Change,
+    card: Record<string, unknown> | null,
+    versions: ReadonlySet<string> | null,
+  ): { result: ChangeResult; changed: boolean } {
+    const key = change.idempotencyKey;
+    if (!change.externalId)
+      return {
+        result: { status: 'rejected', idempotencyKey: key, code: 'not_found' },
+        changed: false,
+      };
+    const applied: ChangeResult = {
+      status: 'applied',
+      idempotencyKey: key,
+      externalId: change.externalId,
+      version: 'removed',
+    };
+    if (!card) return { result: applied, changed: false };
+    const current = cardVersion(card);
+    if (
+      change.baseVersion &&
+      current !== change.baseVersion &&
+      !versions?.has(change.baseVersion)
+    ) {
+      return {
+        result: {
+          status: 'conflict',
+          idempotencyKey: key,
+          code: 'version_mismatch',
+          currentVersion: current,
+        },
+        changed: false,
+      };
+    }
+    removeCard(doc, config, card);
+    return { result: applied, changed: true };
+  }
+
   return {
     describe: () => describeConnector(config),
 
-    async probe(ctx): Promise<string> {
+    async probe(ctx): Promise<ProbeState> {
       guard(ctx);
       return guarded(ctx, async () => {
+        const remote = remoteFor(ctx);
         // Boards and cards all come from the configured branch: its tip says whether anything changed.
-        const head = await remoteFor(ctx).remoteHead(config.branch, 'probe', ctx.signal);
+        let head = await remote.remoteHead(config.branch, 'probe', ctx.signal);
         if (!head) throw new SyncError('not_found', 'The branch does not exist.');
-        return head;
+        let files: TreeFile[];
+        try {
+          files = await matching(remote, head, ctx);
+        } catch {
+          // The mirror does not have this commit yet.
+          head = (await tip(remote, 'probe', ctx)).commit;
+          files = await matching(remote, head, ctx);
+        }
+        const boards: Record<string, string> = {};
+        const written: Record<string, string[]> = {};
+        for (const file of files.slice(0, 5000)) {
+          boards[file.path] = file.blob;
+          const mine = own.get(ownKey(file.path));
+          if (mine?.blob === file.blob) written[file.path] = mine.earlier;
+        }
+        return { revision: head, boards, own: written };
       });
     },
 
@@ -494,6 +676,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
           new Set(read.cards.map((c) => c.externalId)),
           ctx,
         );
+        const review = await reviewStates(remote, commit, file.path, ctx);
         const total = cards.length + gone.length;
         const offset = cursor?.offset ?? 0;
         const items: ExternalItem[] = [];
@@ -505,6 +688,7 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
               version: card.version,
               updatedAt,
               fields: card.fields,
+              ...(review.has(card.externalId) ? { review: review.get(card.externalId)! } : {}),
             });
           } else {
             items.push({
@@ -521,6 +705,8 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
           items,
           nextCursor: end < total ? `${commit}:${end}` : null,
           truncated: false,
+          // Every card of the file is listed: a known one that is missing no longer exists.
+          ...(skipped === 0 ? { complete: true } : {}),
           // Reported once per pull (first page), so the run counts every skipped card exactly once.
           ...(offset === 0 && skipped > 0 ? { skipped } : {}),
         };
@@ -532,7 +718,9 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
       return guarded(ctx, async () => {
         const remote = remoteFor(ctx);
         const inPr = config.writeMode === 'pull_request';
-        const prBranch = pullRequestBranch(input.boardId);
+        const prBranch = inPr
+          ? await openBranch(remote, input.boardId)
+          : pullRequestBranch(input.boardId);
         const targetBranch = inPr ? prBranch : config.branch;
         let results: ChangeResult[] = [];
 
@@ -560,16 +748,33 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
             for (const c of readCards(await readDocument(remote, baseFile, ctx), config))
               baseVersions.add(c.version);
           }
+          // Where cards stood before: needed only when a change writes a field that decides the column.
+          const moved = input.changes.filter(
+            (c) =>
+              c.op === 'update' &&
+              c.externalId &&
+              Object.keys(c.fields).some((f) => config.mapping.derived[f]?.kind === 'rules'),
+          );
+          const history = moved.length
+            ? await earlierColumns(
+                remote,
+                effective.commit,
+                file.path,
+                moved.map((c) => c.externalId!),
+                ctx,
+              )
+            : undefined;
           results = [];
           let changed = false;
           const touched = { cards: 0, fields: new Set<string>() };
           for (const change of input.changes) {
-            const outcome = applyChange(doc, change, prTip ? baseVersions : null);
+            const outcome = applyChange(doc, change, prTip ? baseVersions : null, history);
             results.push(outcome.result!);
             changed ||= outcome.changed;
             if (outcome.changed) {
               touched.cards += 1;
               const skipped = outcome.result?.status === 'applied' ? outcome.result.skipped : [];
+              if (change.op === 'delete') touched.fields.add('entfernt');
               for (const field of Object.keys(change.fields))
                 if (!skipped?.includes(field)) touched.fields.add(field);
             }
@@ -603,6 +808,20 @@ export function createGitFilesConnector(deps: GitFilesDeps, rawConfig: unknown):
                   : r,
               );
               return results;
+            }
+            if (!inPr) {
+              const written = (await remote.listFiles(commit, file.path, ctx.signal)).find(
+                (f) => f.path === file.path,
+              );
+              const before = own.get(ownKey(file.path));
+              if (written && written.blob !== file.blob)
+                own.set(ownKey(file.path), {
+                  blob: written.blob,
+                  earlier: [file.blob, ...(before?.blob === file.blob ? before.earlier : [])].slice(
+                    0,
+                    20,
+                  ),
+                });
             }
           }
           if (inPr && changed) await ensurePullRequest(remote, prBranch, input.boardId, doc);

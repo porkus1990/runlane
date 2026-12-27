@@ -13,7 +13,7 @@ Runlane can mirror boards of other systems into projects without a separate inte
 | **Board** | What a source delivers (Cockpit: one file per board; GitHub: one repository). Board discovery finds new boards and remembers their state (`proposed`, `linked`, `ignored`). |
 | **Link** | Connects a board with a project. A project can have links to several boards from several sources; cards carry their origin (`external_ref`). Leads and owners of the project create links. |
 | **Mapping** | Data on the link: status value to column or role, external fields to card fields (title, text, priority, labels, type, free fields), lists of writable and protected fields. **Profiles** (e.g. `personal-cockpit`) are just stored mappings. |
-| **Direction** | `import`: read only, nothing is written back (default). `two_way`: local changes of the allowed fields go back to the system (only with capability `push`). |
+| **Direction** | `import`: read only, nothing is written back. `two_way`: local changes of the allowed fields go back to the system (only with capability `push`). Without a choice: `two_way` if the connector can write and the mapping has writable fields, else `import`. |
 | **Conflict rule** | `runlane_leads` (default): the card belongs to Runlane, changes of the source become hints, local changes win on the way back; `manual`: the conflict is recorded and resolved in the UI; `external_wins`; `local_wins`; `latest_wins` (newer timestamp, tie: external). |
 
 ### Rules that always apply
@@ -42,7 +42,7 @@ Details, mapping table and writing back: [Cockpit](cockpit.md), connector: [git-
 
 ## Quick start: GitHub issues on the engine
 
-Issue mirroring still runs on the old service by default. `RUNLANE_ISSUE_SYNC_ENGINE=1` switches it to the engine (see [Upgrading](../upgrade.md#issue-mirroring-on-the-sync-engine-optional)): at start, sources, links and elements are created from `issue_sync` and the linked repositories without creating cards twice. Afterwards, new connections are created like any other source: connector `git-issues`, configuration `{ "provider": "github", "repositories": [{ "owner": "beispiel", "name": "app" }], "scope": "open" }`, access connection with a token. Differences from the old service: [git-issues](git-issues.md#switching-over-from-the-old-mirroring).
+Issue mirroring runs on the engine; `RUNLANE_ISSUE_SYNC_ENGINE=0` keeps the old service (deprecated) (see [Upgrading](../upgrade.md#issue-mirroring-on-the-sync-engine)): at start, sources, links and elements are created from `issue_sync` and the linked repositories without creating cards twice. Afterwards, new connections are created like any other source: connector `git-issues`, configuration `{ "provider": "github", "repositories": [{ "owner": "beispiel", "name": "app" }], "scope": "open" }`, access connection with a token. Differences from the old service: [git-issues](git-issues.md#switching-over-from-the-old-mirroring).
 
 ## Single pages
 

@@ -23,7 +23,7 @@ export async function createTestApp(
     RUNLANE_WEB_DIST: 'does-not-exist',
     // Keeps tests from writing a master.key into the data directory.
     RUNLANE_MASTER_KEY: randomBytes(32).toString('base64'),
-    // Lets the issue tests run once with the sync engine (`RUNLANE_ISSUE_SYNC_ENGINE=1 pnpm exec vitest ...`).
+    // Lets the issue tests run once with the sync engine (`RUNLANE_ISSUE_SYNC_ENGINE=0 pnpm exec vitest ...`: the old service).
     ...(process.env['RUNLANE_ISSUE_SYNC_ENGINE']
       ? { RUNLANE_ISSUE_SYNC_ENGINE: process.env['RUNLANE_ISSUE_SYNC_ENGINE'] }
       : {}),

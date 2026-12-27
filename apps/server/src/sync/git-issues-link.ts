@@ -17,6 +17,7 @@ import type { SyncBoardRow, SyncLinkRow, SyncSourceRow } from '@runlane/db';
 import type { Card, Column, Project, ProjectRepo, SyncMapping } from '@runlane/shared';
 import { syncMappingSchema } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
+import { isGithubApp } from '../git/github-app.ts';
 import {
   GIT_ISSUES_CONNECTOR,
   createGitIssuesFactory,
@@ -33,6 +34,8 @@ import {
 import { hashValue, resolveStatusColumn } from './engine/mapping.ts';
 
 export const MIGRATION_KEY = 'sync.migrated_issue_sync';
+/** Set once per link when its old conflict rule was replaced; a later choice of a person stays. */
+const ruleKey = (linkId: string) => `sync.issue_rule.${linkId}`;
 /** Which path synced at the last start: `{ active: true }` = the engine, `{ active: false }` = the old service. */
 export const ENGINE_ACTIVE_KEY = 'sync.issue_engine_active';
 /** The old service polled every five minutes. */
@@ -258,7 +261,8 @@ export function ensureLink(
   now = new Date().toISOString(),
 ): EnsureResult | null {
   const connectionId = connectionIdOf(ctx, repo);
-  if (!connectionId) return null;
+  // A GitHub App has no stored token the connector could use: the old service keeps these repositories.
+  if (!connectionId || isGithubApp(ctx, connectionId)) return null;
   const scope = scopeOf(mode);
   const source = ensureSource(ctx, connectionId, scope, repo);
   const board = ensureBoard(ctx, source, repo, now);
@@ -276,7 +280,13 @@ export function ensureLink(
       mapping: { ...current.link.mapping, statuses: mapping.statuses, writable: mapping.writable },
       status: 'active' as const,
     };
+    // Links made before "Runlane leads" became the rule are changed once.
+    const oldRule =
+      current.link.conflict_rule === 'latest_wins' &&
+      !ctx.repos.settings.findByKey(ruleKey(current.link.id));
+    if (oldRule) ctx.repos.settings.setValue(ruleKey(current.link.id), true);
     const moved =
+      oldRule ||
       current.link.board_id !== board.id ||
       current.link.direction !== mode ||
       current.link.status !== 'active' ||
@@ -289,7 +299,12 @@ export function ensureLink(
       holdLocalComments(ctx, current.link.id, now);
     }
     return {
-      link: moved ? ctx.repos.syncLinks.update(current.link.id, patch)! : current.link,
+      link: moved
+        ? ctx.repos.syncLinks.update(current.link.id, {
+            ...patch,
+            ...(oldRule ? { conflict_rule: 'runlane_leads' as const } : {}),
+          })!
+        : current.link,
       source,
       board,
       created: false,
@@ -304,6 +319,7 @@ export function ensureLink(
     conflict_rule: 'runlane_leads',
     status: 'active',
   });
+  ctx.repos.settings.setValue(ruleKey(link.id), true);
   ctx.repos.auditLog.create({
     actor: 'system',
     action: 'sync.link_created',

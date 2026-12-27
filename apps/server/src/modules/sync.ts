@@ -44,6 +44,7 @@ import {
   slugFor,
   sourceView,
 } from '../sync/api-rules.ts';
+import { defaultDirection } from '../sync/engine/mapping.ts';
 
 const owner = { ownerOnly: true };
 const busy = { rateLimit: { max: 30, timeWindow: '1 minute' } };
@@ -130,6 +131,9 @@ const syncModule: FastifyPluginAsync = async (app) => {
   app.get('/api/sync/sources', { config: owner }, async () => ({
     sources: repos.syncSources.list().map((row) => sourceView(ctx, row)),
   }));
+
+  const directionFor = (connector: string, mapping: Parameters<typeof defaultDirection>[1]) =>
+    defaultDirection(services(ctx).registry.get(connector)?.capabilities ?? [], mapping);
 
   function checkedConfig(connector: string, config: unknown): Record<string, unknown> {
     const info = services(ctx).registry.get(connector);
@@ -341,7 +345,7 @@ const syncModule: FastifyPluginAsync = async (app) => {
             source_id: existing.id,
             board_id: step.board.id,
             project_id: projectId,
-            direction: step.entry.direction ?? 'import',
+            direction: step.entry.direction ?? directionFor(existing.connector, step.mapping),
             mapping: step.mapping,
             conflict_rule: step.entry.conflict_rule ?? 'runlane_leads',
           });
@@ -419,7 +423,7 @@ const syncModule: FastifyPluginAsync = async (app) => {
         source_id: src.id,
         board_id: board.id,
         project_id: project.id,
-        direction: input.direction ?? 'import',
+        direction: input.direction ?? directionFor(src.connector, mapping),
         mapping,
         conflict_rule: input.conflict_rule ?? 'runlane_leads',
       });

@@ -149,6 +149,8 @@ export interface GitProvider {
   openPullRequest(repo: RepoRef, pr: NewPullRequest): Promise<PrInfo>;
   /** The open pull request of a branch, if there is one. */
   findPullRequest(repo: RepoRef, head: string): Promise<PrInfo | null>;
+  /** Optional: the newest pull request of a branch in any state (open, merged or closed). */
+  latestPullRequest?(repo: RepoRef, head: string): Promise<PrInfo | null>;
   updatePullRequest(
     repo: RepoRef,
     number: number,

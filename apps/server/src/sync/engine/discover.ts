@@ -17,7 +17,7 @@ import {
   type ConnectorContext,
 } from '@runlane/sync-sdk';
 import type { AppContext } from '../../context.ts';
-import { deriveMapping } from './mapping.ts';
+import { defaultDirection, deriveMapping } from './mapping.ts';
 import type { EngineDeps, ExternalColumn } from './types.ts';
 
 const MAX_PAGES = 1000;
@@ -57,7 +57,7 @@ export async function discoverBoards(
     if (page.truncated) truncated = true;
     for (const board of page.boards) {
       bump('seen');
-      const outcome = registerBoard(env, source, board);
+      const outcome = registerBoard(env, source, board, connector.describe().capabilities);
       if (outcome === 'new') bump('discovered');
       if (outcome === 'linked') bump('auto_created');
     }
@@ -76,6 +76,7 @@ function registerBoard(
   env: DiscoverEnv,
   source: SyncSourceRow,
   board: { boardId: string; name: string; columns?: ExternalColumn[] | undefined },
+  capabilities: readonly string[],
 ): 'known' | 'new' | 'linked' {
   const { ctx } = env;
   const now = env.now().toISOString();
@@ -101,15 +102,17 @@ function registerBoard(
     const project = createProjectFor(repos, board.name, row);
     const columns = board.columns ?? [];
     const profile = env.profileFor ? env.profileFor(source, row, columns) : deriveMapping(columns);
-    // A source that is mirrored both ways everywhere stays so for new boards.
+    // Where all links of the source have the same direction, new boards follow it.
     const links = repos.syncLinks.listBySource(source.id);
-    const bothWays = links.length > 0 && links.every((l) => l.direction === 'two_way');
+    const shared = links.every((l) => l.direction === links[0]?.direction)
+      ? links[0]?.direction
+      : undefined;
     // Explicit rule: automatic connection never maps into trigger columns, whatever the profile says.
     repos.syncLinks.create({
       source_id: source.id,
       board_id: row.id,
       project_id: project.id,
-      direction: bothWays ? 'two_way' : 'import',
+      direction: shared ?? defaultDirection(capabilities, profile),
       mapping: { ...profile, allow_trigger_columns: false },
       conflict_rule: 'runlane_leads',
       status: 'active',

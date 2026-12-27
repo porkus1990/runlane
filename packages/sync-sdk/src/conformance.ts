@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  PROBE_STATE_MAX,
   capabilityMismatches,
   type Connector,
   type ConnectorContext,
@@ -15,7 +14,9 @@ import { SYNC_ERROR_KINDS, SyncError, type SyncErrorKind } from './errors.ts';
 import { SYNC_LIMITS } from './limits.ts';
 import {
   boardPageSchema,
+  PROBE_STATE_MAX,
   connectorDescriptionSchema,
+  probeStateSchema,
   pullPageSchema,
   pushResultSchema,
   type ExternalItem,
@@ -377,11 +378,12 @@ export function runConnectorContract(
     describe.runIf(typeof fresh().subject.connector.probe === 'function')('probe', () => {
       const probeOf = async (run: Run): Promise<string | null> => {
         const state = await run.subject.connector.probe!(run.ctx());
-        if (state !== null) {
-          expect(typeof state).toBe('string');
+        if (state === null) return null;
+        if (typeof state === 'string') {
           expect(state.length).toBeLessThanOrEqual(PROBE_STATE_MAX);
+          return state;
         }
-        return state;
+        return probeStateSchema.parse(state).revision;
       };
 
       it('answers the same while nothing changes and differently after a change', async () => {

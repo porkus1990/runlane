@@ -100,7 +100,7 @@ Commands with `docker compose` assume the shipped `docker-compose.yml` or `docke
 - [ ] **Webhooks** (if used): `RUNLANE_PUBLIC_URL` is right, one secret per link, diagnostics without `sync_webhook_rejected`. Docs: [Webhooks](sync/webhooks.md).
 - [ ] **Metrics and alerts:** `runlane_sync_*` are scraped, the `RunlaneSync*` rules in `deploy/enterprise/alerts.yml` are active (`RunlaneSyncStale` only if every link has a schedule). Docs: [Sync in operations](operations.md#sync-with-other-systems). Check: diagnostics without `sync_failing` and `sync_conflicts_open`.
 - [ ] **Retention** of the sync log (`RUNLANE_RETENTION_SYNC_RUNS_DAYS`, default 30) fits the policy; space for the mirror under `<data>/sync/git-files` is planned. Docs: [Data flow](data-flow.md#external-systems-as-sources-and-recipients).
-- [ ] **Issue mirroring on the engine** (`RUNLANE_ISSUE_SYNC_ENGINE`) only after a backup and knowing the differences; rollback: delete the sources first, then remove the variable. Docs: [Upgrading](upgrade.md#issue-mirroring-on-the-sync-engine-optional).
+- [ ] **Issue mirroring** runs on the engine: back up before the update and know the differences; to keep the old service set `RUNLANE_ISSUE_SYNC_ENGINE=0` beforehand. Docs: [Upgrading](upgrade.md#issue-mirroring-on-the-sync-engine).
 - [ ] **Never in production:** `RUNLANE_E2E_FAKE_SYNC` and `RUNLANE_LOAD_FAKE_SYNC` unset. Check: `docker compose exec runlane env | grep FAKE_SYNC` stays empty.
 - [ ] **Plugin connectors:** only reviewed plugins from the source list; without container isolation they technically have network access (the host list is enforced only through the server's fetcher). Docs: [Plugins](plugins.md#sync-connectors).
 

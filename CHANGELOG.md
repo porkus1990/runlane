@@ -5,6 +5,10 @@
 ## Unveröffentlicht
 
 - Runlane ist beim Abgleich das führende Board (neue Konfliktregel `runlane_leads`, Standard): Änderungen der Quelle an vorhandenen Karten werden zu Hinweisen, die man übernimmt oder verwirft; Übernehmen startet nie einen Lauf; lokale Änderungen gehen zurück (bei beidseitig geändertem Feld erst nach der Entscheidung, der Status gehört Runlane), was nicht ankommt, steht an der Karte; in Runlane Archiviertes bleibt auch nach neuem Verknüpfen weg. Verknüpfungen mit der bisherigen Standardregel `manual` werden umgestellt (Migration 0013).
+- Der Issue-Abgleich läuft jetzt über den Sync-Motor (`RUNLANE_ISSUE_SYNC_ENGINE=0` behält den alten Dienst, veraltet). Er prüft in Sekunden auf Neues.
+- Neue Verknüpfungen sind zweiseitig, wenn der Konnektor schreiben kann und die Zuordnung schreibbare Felder hat.
+- Git-Board-Dateien: eine wieder geöffnete Karte kommt in ihre frühere Spalte; Löschen lässt sich ausdrücklich weitergeben; wartende und ohne Merge geschlossene Pull Requests werden erkannt, ein abgelehnter Branch wird nicht wiederverwendet.
+- Abgleich: nur geänderte Boards laufen, eine Pause bleibt auch während eines Laufs bestehen, Quellen und Links mit Fehler erholen sich von selbst.
 - Abgleich in Sekunden: Neues aus Git-Board-Dateien erscheint ohne Warten auf den Zeitplan, lokale Änderungen an zweiseitig verknüpften Karten gehen nach kurzer Ruhe zurück. `RUNLANE_SYNC_PROBE_SECONDS` (Standard 10, `0` = aus) stellt das Prüfen ein.
 - Ohne Netz zeigt Runlane sofort einen Hinweis mit den wartenden Änderungen und warnt vor dem Schließen. Ein noch nicht gesendeter Kommentar bleibt auch nach dem Schließen des Tabs erhalten und wird beim Senden nicht doppelt gespeichert.
 - „Alle Projekte“ zeigt am Handy die vier Zustände als Reiter; jede Spalte lädt zuerst 50 Karten.

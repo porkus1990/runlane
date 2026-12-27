@@ -261,7 +261,7 @@ Every notification (approval needed, question, run finished or failed, expiry wa
 | Variable | Default | Effect |
 |---|---|---|
 | `RUNLANE_NOTIFY_MAX_ATTEMPTS` | `5` | Retries after the first attempt (0 to 10); `0` = no retry, a transient error ends as `dead` at once. Above 5 the last delay repeats. |
-| `RUNLANE_ISSUE_SYNC_ENGINE` | `0` | `1`: issue mirroring runs on the sync engine (connector `git-issues`) instead of the old service; one-time take-over of the state at start, see [git-issues](sync/git-issues.md) |
+| `RUNLANE_ISSUE_SYNC_ENGINE` | `1` | Issue mirroring runs on the sync engine (connector `git-issues`); one-time take-over of the state at first start. `0`: old service (deprecated), see [git-issues](sync/git-issues.md) |
 | `RUNLANE_SYNC_MAX_PARALLEL` | `2` | Sync runs (pull, board discovery) that run at the same time (1 to 16); at most one per link and per source, see [Sync engine](sync/engine.md) |
 | `RUNLANE_SYNC_PROBE_SECONDS` | `10` | Seconds (5 to 3600) between change checks of the sources; `0` = off (then only schedule, webhooks and runs by hand), see [Immediate sync](sync/engine.md#immediate-sync) |
 | `RUNLANE_SYNC_PUSH_MAX_ATTEMPTS` | `5` | Attempts (1 to 20) to send one outgoing sync change before it stays as a dead letter (diagnostic notice `sync_failing`); retried with backoff, see [Sync engine](sync/engine.md) |
@@ -314,7 +314,7 @@ Overview and setup: [Sync](sync/README.md). This is what operations needs.
 | `RUNLANE_SYNC_PROBE_SECONDS` | `10` | Seconds (5 to 3600) between change checks of the sources; `0` = off (then only schedule, webhooks and runs by hand), see [Immediate sync](sync/engine.md#immediate-sync) |
 | `RUNLANE_SYNC_PUSH_MAX_ATTEMPTS` | `5` | attempts per outgoing change before it is a dead letter (1 to 20) |
 | `RUNLANE_RETENTION_SYNC_RUNS_DAYS` | `30` | retention of runs, resolved conflicts three times as long; `0` = never |
-| `RUNLANE_ISSUE_SYNC_ENGINE` | `0` | `1`: issue mirroring runs on the engine, see [Upgrading](upgrade.md#issue-mirroring-on-the-sync-engine-optional) |
+| `RUNLANE_ISSUE_SYNC_ENGINE` | `1` | `0`: issue mirroring on the old service (deprecated), see [Upgrading](upgrade.md#issue-mirroring-on-the-sync-engine) |
 | `RUNLANE_E2E_FAKE_SYNC` | unset | **tests only:** registers the test connector `fake` and a test route (only `playwright.config.ts` sets it); never set it in production |
 | `RUNLANE_LOAD_FAKE_SYNC` | unset | **load test only** (`pnpm load:test --sync`): registers invented connectors `load-a`, ...; never set it in production |
 

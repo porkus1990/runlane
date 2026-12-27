@@ -395,3 +395,96 @@ describe('git-files source', () => {
     expect(runsOf(link.id)).toBe(2);
   });
 });
+
+describe('what a run must respect', () => {
+  test('pausing during a run stays, and nothing is sent afterwards', async () => {
+    setup();
+    const w = await world('two_way');
+    await engine.runLink(w.linkId);
+    const card = app.ctx.repos.cards.search({ project_id: w.projectId })[0]!;
+    updateCard(app.ctx, card.id, { title: 'Local' }, 'user:test');
+    let open!: () => void;
+    gate = new Promise((done) => (open = done));
+    const run = engine.runLink(w.linkId);
+    app.ctx.repos.syncLinks.update(w.linkId, { status: 'paused' });
+    open();
+    await run;
+    expect(app.ctx.repos.syncLinks.get(w.linkId)!.status).toBe('paused');
+    expect(external(w)).toBe('First');
+  });
+
+  test('a failing source and link are probed and come back on their own', async () => {
+    setup();
+    const w = await world();
+    app.ctx.repos.syncSources.update(w.sourceId, {
+      status: 'error',
+      last_error_code: 'transient',
+    });
+    app.ctx.repos.syncLinks.update(w.linkId, { status: 'error', last_error_code: 'not_found' });
+    live.start();
+    await advance(0);
+    expect(app.ctx.repos.syncSources.get(w.sourceId)!.status).toBe('active');
+    expect(app.ctx.repos.syncLinks.get(w.linkId)!.status).toBe('active');
+    expect(titles(w.projectId)).toEqual(['First']);
+  });
+
+  test('what a person has to fix is left alone', async () => {
+    setup();
+    const w = await world();
+    app.ctx.repos.syncSources.update(w.sourceId, {
+      status: 'error',
+      last_error_code: 'unauthorized',
+    });
+    live.start();
+    await advance(30_000);
+    expect(system.callCount('probe')).toBe(0);
+  });
+
+  test('a failed link with a schedule is tried again by the engine after a pause', async () => {
+    setup();
+    const w = await world();
+    app.ctx.repos.syncSources.update(w.sourceId, { schedule: '0 0 1 1 *' });
+    system.failNext('pull', { kind: 'permanent' });
+    await engine.runLink(w.linkId);
+    expect(app.ctx.repos.syncLinks.get(w.linkId)!.status).toBe('error');
+    engine.tick();
+    await engine.idle();
+    expect(app.ctx.repos.syncLinks.get(w.linkId)!.status).toBe('error');
+    clock += 60 * 60_000;
+    engine.tick();
+    await engine.idle();
+    expect(app.ctx.repos.syncLinks.get(w.linkId)!.status).toBe('active');
+  });
+
+  test('only links of changed boards run, and none for the own writes of the connector', async () => {
+    const own: Record<string, string[]> = {};
+    const states: Record<string, string> = {};
+    setup({}, () => ({
+      create: (config) => ({
+        ...fakeConnector(config),
+        probe: async () => ({ revision: JSON.stringify(states), boards: { ...states }, own }),
+      }),
+    }));
+    const [one, two] = system.seedBoards(2) as [string, string];
+    states[one] = 'a1';
+    states[two] = 'b1';
+    const source = newSource();
+    const first = newLink(source.id, one, await newProject('one'));
+    const second = newLink(source.id, two, await newProject('two'));
+    live.start();
+    await advance(0);
+    expect([runsOf(first.id), runsOf(second.id)]).toEqual([1, 1]);
+    const discoveries = () => app.ctx.repos.syncRuns.latestBySource(source.id, 100).length;
+
+    states[two] = 'b2';
+    await advance(10_000);
+    expect([runsOf(first.id), runsOf(second.id)]).toEqual([1, 2]);
+
+    const before = discoveries();
+    states[one] = 'a2';
+    own[one] = ['a1'];
+    await advance(10_000);
+    expect([runsOf(first.id), runsOf(second.id)]).toEqual([1, 2]);
+    expect(discoveries()).toBe(before);
+  });
+});

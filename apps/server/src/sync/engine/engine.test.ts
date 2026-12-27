@@ -673,7 +673,9 @@ describe('error classes', () => {
       expect(outcome).toMatchObject({ status: 'failed', errorCode: kind });
       expect(link.status).toBe('error');
       expect(link.last_error_code).toBe(kind);
-      expect(link.next_run_at).toBeNull();
+      // What a person has to fix is not tried again; the rest comes back on its own.
+      const waits = kind === 'unauthorized' || kind === 'invalid_config';
+      expect(link.next_run_at === null).toBe(waits);
       expect(alerts).toEqual(['sync_failing']);
       await engine.runLink(link.id);
       expect(alerts).toEqual(['sync_failing']);

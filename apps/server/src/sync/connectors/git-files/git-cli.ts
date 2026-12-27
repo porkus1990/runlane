@@ -244,6 +244,21 @@ export class GitCliRemote implements GitFilesRemote {
     });
   }
 
+  async lastTip(branch: string, signal: AbortSignal): Promise<string | null> {
+    const found = await this.#git(
+      ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}^{commit}`],
+      signal,
+    );
+    return found.code === 0 ? found.stdout.toString('utf8').trim() : null;
+  }
+
+  async mergeBase(a: string, b: string, signal: AbortSignal): Promise<string | null> {
+    this.#assertCommit(a);
+    this.#assertCommit(b);
+    const found = await this.#git(['merge-base', a, b], signal);
+    return found.code === 0 ? found.stdout.toString('utf8').trim() : null;
+  }
+
   async listFiles(commit: string, prefix: string, signal: AbortSignal): Promise<TreeFile[]> {
     this.#assertCommit(commit);
     const args = ['ls-tree', '-r', '-l', '-z', commit, ...(prefix ? ['--', prefix] : [])];

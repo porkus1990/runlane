@@ -358,7 +358,7 @@ Jede Benachrichtigung (Freigabe nötig, Rückfrage, Lauf fertig oder fehlgeschla
 | Variable | Standard | Wirkung |
 |---|---|---|
 | `RUNLANE_NOTIFY_MAX_ATTEMPTS` | `5` | Wiederholungen nach dem ersten Versuch (0 bis 10); `0` = keine Wiederholung, ein vorübergehender Fehler endet sofort als `dead`. Über 5 wiederholt sich der letzte Abstand. |
-| `RUNLANE_ISSUE_SYNC_ENGINE` | `0` | `1`: der Issue-Abgleich läuft über den Sync-Motor (Konnektor `git-issues`) statt über den alten Dienst; beim Start einmalige Übernahme des Zustands, siehe [git-issues](sync/git-issues.md) |
+| `RUNLANE_ISSUE_SYNC_ENGINE` | `1` | Der Issue-Abgleich läuft über den Sync-Motor (Konnektor `git-issues`); beim ersten Start einmalige Übernahme des Zustands. `0`: alter Dienst (veraltet), siehe [git-issues](sync/git-issues.md) |
 | `RUNLANE_SYNC_MAX_PARALLEL` | `2` | Abgleichläufe (Pull, Board-Erkennung), die gleichzeitig laufen (1 bis 16); je Link und je Quelle höchstens einer, siehe [Abgleich-Motor](sync/motor.md) |
 | `RUNLANE_SYNC_PROBE_SECONDS` | `10` | Abstand in Sekunden (5 bis 3600), in dem Quellen auf Änderungen geprüft werden; `0` = aus (dann nur Zeitplan, Webhooks und von Hand), siehe [Sofort-Abgleich](sync/motor.md#sofort-abgleich) |
 | `RUNLANE_SYNC_PUSH_MAX_ATTEMPTS` | `5` | Versuche (1 bis 20), eine ausgehende Abgleichänderung zu senden, bevor sie als Dead-Letter liegen bleibt (Diagnosehinweis `sync_failing`); Wiederholung mit Backoff, siehe [Abgleich-Motor](sync/motor.md) |
@@ -411,7 +411,7 @@ rule_files: [alerts.yml]
 | `RUNLANE_SYNC_PROBE_SECONDS` | `10` | Abstand in Sekunden (5 bis 3600), in dem Quellen auf Änderungen geprüft werden; `0` = aus (dann nur Zeitplan, Webhooks und von Hand), siehe [Sofort-Abgleich](sync/motor.md#sofort-abgleich) |
 | `RUNLANE_SYNC_PUSH_MAX_ATTEMPTS` | `5` | Versuche je ausgehender Änderung bis zum Dead-Letter (1 bis 20) |
 | `RUNLANE_RETENTION_SYNC_RUNS_DAYS` | `30` | Aufbewahrung der Läufe, gelöste Konflikte dreifach; `0` = nie |
-| `RUNLANE_ISSUE_SYNC_ENGINE` | `0` | `1`: Issue-Abgleich über den Motor, siehe [Aktualisieren](upgrade.md#issue-abgleich-auf-dem-sync-motor-optional) |
+| `RUNLANE_ISSUE_SYNC_ENGINE` | `1` | `0`: Issue-Abgleich über den alten Dienst (veraltet), siehe [Aktualisieren](upgrade.md#issue-abgleich-auf-dem-sync-motor) |
 | `RUNLANE_E2E_FAKE_SYNC` | ungesetzt | **nur Tests:** registriert den Test-Konnektor `fake` und eine Testroute (setzt nur `playwright.config.ts`); im Betrieb nie setzen |
 | `RUNLANE_LOAD_FAKE_SYNC` | ungesetzt | **nur Lasttest** (`pnpm load:test --sync`): registriert erfundene Konnektoren `load-a`, …; im Betrieb nie setzen |
 

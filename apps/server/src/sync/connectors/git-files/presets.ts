@@ -15,8 +15,24 @@ const personal = [
   { path: 'wer', notMatches: AGENT_NAMES },
 ];
 
-/** Keys of a card that have a fixed place and therefore do not appear in the "rest" list of the text. */
-const PLACED = ['id', 'column', 'title', 'priority', 'evidence', 'source'];
+/**
+ * Keys of a card that have a fixed place (a field or a section of its own) and therefore do not appear in the
+ * "rest" list of the text: a change of one of them must not look like a change of the text.
+ */
+const PLACED = [
+  'id',
+  'column',
+  'title',
+  'priority',
+  'evidence',
+  'source',
+  'updated',
+  'attention',
+  'wer',
+  'wann',
+  'check',
+  'runlane_card',
+];
 
 export const PERSONAL_COCKPIT_PRESET = {
   pathPattern: 'board/projects/*.json',
@@ -70,7 +86,8 @@ export const PERSONAL_COCKPIT_PRESET = {
           { title: 'Woran erkannt', path: 'evidence' },
           { title: 'Quelle', path: 'source' },
         ],
-        rest: { title: 'Aus dem Cockpit', exclude: PLACED, groupLabel: 'Gruppe im Cockpit' },
+        // The column title is not repeated here: moving a card in the source must not change its text.
+        rest: { title: 'Aus dem Cockpit', exclude: PLACED },
       },
     },
   },

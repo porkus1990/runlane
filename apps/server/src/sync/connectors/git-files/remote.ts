@@ -34,7 +34,10 @@ export interface CommitInput {
   author: { name: string; email: string };
 }
 
-export type PullRequestPort = Pick<GitProvider, 'findPullRequest' | 'openPullRequest'>;
+export type PullRequestPort = Pick<
+  GitProvider,
+  'findPullRequest' | 'openPullRequest' | 'latestPullRequest'
+>;
 
 export interface GitFilesRemote {
   /** Fetches the branch and returns its tip; `null` if the branch does not exist. */
@@ -45,6 +48,10 @@ export interface GitFilesRemote {
   ): Promise<BranchTip | null>;
   /** Commit id of the branch on the host without fetching anything; `null` if the branch does not exist. */
   remoteHead(branch: string, purpose: RemotePurpose, signal: AbortSignal): Promise<string | null>;
+  /** Tip of the branch as last fetched into the mirror; it stays when the host deletes the branch. */
+  lastTip(branch: string, signal: AbortSignal): Promise<string | null>;
+  /** Common ancestor of two fetched commits, `null` if there is none. */
+  mergeBase(a: string, b: string, signal: AbortSignal): Promise<string | null>;
   /** Files below `prefix` (`''` = whole tree) of a commit that was fetched before. */
   listFiles(commit: string, prefix: string, signal: AbortSignal): Promise<TreeFile[]>;
   /** Content of the given blobs (UTF-8); blobs larger than `maxBytes` are not read and missing in the result. */

@@ -1,8 +1,10 @@
 /**
  * The "at once" half of the sync, next to the schedule of `engine.ts` (which stays as the safety net).
  *
- * - **Watcher:** every `RUNLANE_SYNC_PROBE_SECONDS` each active source whose connector has `probe` is asked for its
- *   state. A new state runs board discovery and every active link of the source. What cannot start now (the link is
+ * - **Watcher:** every `RUNLANE_SYNC_PROBE_SECONDS` each source whose connector has `probe` is asked for its
+ *   state. A new state runs board discovery and the links of the source; if the answer names the states of the
+ *   boards, only the links of changed boards, and nothing at all for the connector's own writes. Sources and links
+ *   in state `error` stay watched (unless a person has to act) and run again once the source answers. What cannot start now (the link is
  *   running, the parallel limit is reached, the host asked to wait) stays wanted until it has started. A failing
  *   probe only backs off; it never changes the state of a source or link.
  * - **Way back:** a local change of a linked card in a `two_way` link runs that link after a short quiet time, and
@@ -17,14 +19,17 @@ import type { ServerEvent } from '@runlane/shared';
 import {
   isSyncError,
   PROBE_STATE_MAX,
+  probeStateSchema,
   SyncError,
   type Connector,
   type ConnectorContext,
+  type ProbeState,
 } from '@runlane/sync-sdk';
 import type { AppContext } from '../../context.ts';
 import { isSyncActor } from '../actor.ts';
 import type { SyncEngine } from './engine.ts';
 import { planItem, type PlanEnv } from './push.ts';
+import { lookedAfter } from './recovery.ts';
 import type { ResolveConnector, RunOutcome } from './types.ts';
 
 const PROBE_TIMEOUT_MS = 30_000;
@@ -63,10 +68,11 @@ export interface LiveDeps {
 
 interface Watched {
   state: string | null;
+  boards: Record<string, string>;
   failures: number;
   nextAt: number;
   probing: boolean;
-  /** Active links already taken note of; a new or resumed one runs once. */
+  /** Links already taken note of; a new or resumed one runs once. */
   links: Set<string>;
   discovery: boolean;
   pending: Set<string>;
@@ -87,6 +93,15 @@ interface CardEventData {
 }
 
 const CARD_EVENTS = new Set(['card.updated', 'card.moved', 'card.commented', 'card.bulk_changed']);
+
+/** The answer of `probe` in one shape; `null` if the connector cannot tell. */
+function probeAnswer(value: unknown): ProbeState | null {
+  if (value === null) return null;
+  if (typeof value === 'string' && value.length <= PROBE_STATE_MAX) return { revision: value };
+  const parsed = probeStateSchema.safeParse(value);
+  if (!parsed.success) throw new SyncError('permanent', 'The connector returned an invalid state.');
+  return parsed.data;
+}
 
 export class LiveSync {
   readonly #ctx: AppContext;
@@ -168,7 +183,7 @@ export class LiveSync {
   }
 
   #round(): void {
-    const sources = this.#ctx.repos.syncSources.list().filter((s) => s.status === 'active');
+    const sources = this.#ctx.repos.syncSources.list().filter(lookedAfter);
     const active = new Set(sources.map((s) => s.id));
     // A paused or removed source starts afresh when it comes back.
     for (const id of this.#sources.keys()) if (!active.has(id)) this.#sources.delete(id);
@@ -177,6 +192,7 @@ export class LiveSync {
       if (!watched) {
         watched = {
           state: null,
+          boards: {},
           failures: 0,
           nextAt: 0,
           probing: false,
@@ -197,7 +213,7 @@ export class LiveSync {
   #activeLinks(sourceId: string): SyncLinkRow[] {
     return this.#ctx.repos.syncLinks
       .list()
-      .filter((link) => link.source_id === sourceId && link.status === 'active');
+      .filter((link) => link.source_id === sourceId && lookedAfter(link));
   }
 
   #noteLinks(sourceId: string, watched: Watched): void {
@@ -215,19 +231,14 @@ export class LiveSync {
       if (!factory) return;
       const connector = await factory.create(source.config);
       if (!connector.probe) return;
-      const state = await connector.probe(this.#context(source, signal));
-      if (state !== null && (typeof state !== 'string' || state.length > PROBE_STATE_MAX))
-        throw new SyncError('permanent', 'The connector returned an invalid state.');
+      const answer = probeAnswer(await connector.probe(this.#context(source, signal)));
+      const recovered = watched.failures > 0;
       watched.failures = 0;
       watched.nextAt = 0;
-      if (this.#stopped || state === null || state === watched.state) return;
-      // The first answer counts as a change. Everything is wanted before the state counts as seen; a run that
-      // is under way may have read the old state, so it is run again afterwards.
-      watched.discovery = true;
-      const links = this.#activeLinks(source.id).map((link) => link.id);
-      watched.links = new Set(links);
-      for (const id of links) watched.pending.add(id);
-      watched.state = state;
+      if (this.#stopped || !answer) return;
+      // Back after failures: whatever gave up in the meantime gets another try.
+      if (recovered) this.#wantFailed(source.id, watched);
+      if (answer.revision !== watched.state) this.#take(source.id, watched, answer);
       this.#pump();
     } catch (error) {
       if (this.#stopped) return;
@@ -247,6 +258,46 @@ export class LiveSync {
       cancel();
       watched.probing = false;
     }
+  }
+
+  #wantFailed(sourceId: string, watched: Watched): void {
+    if (this.#ctx.repos.syncSources.get(sourceId)?.status === 'error') watched.discovery = true;
+    for (const link of this.#activeLinks(sourceId))
+      if (link.status === 'error') watched.pending.add(link.id);
+  }
+
+  /**
+   * Takes over a new state: what has to run is wanted before the state counts as seen; a run that is under way may
+   * have read the old one, so it is run again afterwards. The first answer counts as a change of everything.
+   */
+  #take(sourceId: string, watched: Watched, answer: ProbeState): void {
+    const links = this.#activeLinks(sourceId);
+    const boardOf = (link: SyncLinkRow) =>
+      this.#ctx.repos.syncBoards.get(link.board_id)?.external_board_id ?? '';
+    const now = answer.boards ?? {};
+    const changed = new Set(
+      [...Object.keys(watched.boards), ...Object.keys(now)].filter(
+        (id) => watched.boards[id] !== now[id],
+      ),
+    );
+    const first = watched.state === null;
+    // Only our own writes: nothing to read. A board with several links is read by all of them.
+    const own =
+      !first &&
+      changed.size > 0 &&
+      [...changed].every(
+        (id) =>
+          (answer.own?.[id] ?? []).includes(watched.boards[id] ?? '') &&
+          links.filter((link) => boardOf(link) === id).length <= 1,
+      );
+    if (!own) watched.discovery = true;
+    for (const link of links) {
+      const wanted = first || !answer.boards || (!own && changed.has(boardOf(link)));
+      if (wanted || !watched.links.has(link.id)) watched.pending.add(link.id);
+    }
+    watched.links = new Set(links.map((link) => link.id));
+    watched.boards = now;
+    watched.state = answer.revision;
   }
 
   #context(source: SyncSourceRow, signal: AbortSignal): ConnectorContext {

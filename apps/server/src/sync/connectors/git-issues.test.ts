@@ -64,8 +64,11 @@ function contractSystem(provider: FakeGitProvider): ContractSystem & { wrap(): v
   return {
     wrap() {
       const { listRepos, listIssues, createIssue, updateIssue, commentIssue } = provider;
-      provider.listRepos = async (o) => (await gate('listBoards'), listRepos(o));
-      provider.listIssues = async (r, o) => (await gate('pull'), listIssues(r, o));
+      // The probe reads through the same calls: an injected probe failure takes the next one.
+      const op = (other: ContractOp): ContractOp =>
+        failures.get('probe')?.length ? 'probe' : other;
+      provider.listRepos = async (o) => (await gate(op('listBoards')), listRepos(o));
+      provider.listIssues = async (r, o) => (await gate(op('pull')), listIssues(r, o));
       provider.createIssue = async (r, i) => (await gate('push'), createIssue(r, i));
       provider.updateIssue = async (r, n, p) => (await gate('push'), updateIssue(r, n, p));
       provider.commentIssue = async (r, n, b) => (await gate('addComment'), commentIssue(r, n, b));
@@ -245,6 +248,46 @@ describe('git-issues connector', () => {
     );
     expect(s.calls[3]).toMatchObject({ since: '2026-12-17T10:02:00Z', etag: '"b"' });
     expect(result).toEqual({ items: [], nextCursor: null, truncated: false });
+  });
+
+  it('probes with its own conditional request and leaves the state of pull alone', async () => {
+    const store = memoryStateStore();
+    const provider = createFakeProvider();
+    const calls: IssueSyncOptions[] = [];
+    let answer = page({ etag: '"e1"' });
+    provider.syncIssues = async (_r, o = {}) => {
+      calls.push(o);
+      return o.etag && o.etag === answer.etag ? page({ notModified: true }) : answer;
+    };
+    const connector = createGitIssuesFactory({ providerFor: () => provider, store }).create({
+      repositories: [REPO],
+    });
+    const probe = async () => {
+      const state = await connector.probe!(ctxOf());
+      if (!state || typeof state === 'string') throw new Error('expected board states');
+      return state;
+    };
+    const first = await probe();
+    expect(first.boards).toEqual({});
+    expect(await probe()).toEqual(first);
+    expect(calls[1]).toMatchObject({ etag: '"e1"', since: calls[0]!.since });
+
+    answer = page({ issues: [info(1, '2026-12-17T10:05:00Z')], etag: '"e2"' });
+    const changed = await probe();
+    expect(changed.revision).not.toBe(first.revision);
+    expect(Object.keys(changed.boards!)).toEqual([BOARD]);
+    // Asked from the newest change on, the same answer is no change.
+    expect((await probe()).revision).toBe(changed.revision);
+    expect(calls.at(-1)).toMatchObject({ since: '2026-12-17T10:05:00Z' });
+    expect(
+      store.load(
+        repoStateKey(
+          gitIssuesConfigSchema.parse({ repositories: [REPO] }),
+          BOARD,
+          'ghp_example_token_value',
+        ),
+      ),
+    ).toBeNull();
   });
 
   it('a full pass is repeated after a day', async () => {

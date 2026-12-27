@@ -412,7 +412,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     runnerGraceMin: e.RUNLANE_RUNNER_GRACE_MIN ?? 30,
     syncMaxParallel: e.RUNLANE_SYNC_MAX_PARALLEL ?? 2,
     syncProbeSeconds: e.RUNLANE_SYNC_PROBE_SECONDS ?? 10,
-    issueSyncEngine: e.RUNLANE_ISSUE_SYNC_ENGINE === '1',
+    issueSyncEngine: e.RUNLANE_ISSUE_SYNC_ENGINE !== '0',
     syncPushMaxAttempts: e.RUNLANE_SYNC_PUSH_MAX_ATTEMPTS ?? 5,
     notifyMaxAttempts: e.RUNLANE_NOTIFY_MAX_ATTEMPTS ?? 5,
     notifyRetryBaseSeconds: e.RUNLANE_NOTIFY_RETRY_BASE_SECONDS ?? 30,

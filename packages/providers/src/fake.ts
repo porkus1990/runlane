@@ -140,6 +140,10 @@ export function createFakeProvider({
       );
       return found ? info(found) : null;
     },
+    async latestPullRequest(repo, head) {
+      const found = pulls.findLast((p) => p.repo === key(repo) && p.head === head);
+      return found ? info(found) : null;
+    },
     async updatePullRequest(repo, number, patch) {
       return info(Object.assign(pull(repo, number), patch));
     },

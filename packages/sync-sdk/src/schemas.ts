@@ -108,9 +108,12 @@ export const externalItemSchema = z.strictObject({
   comments: z.array(commentSchema).max(L.maxCommentsPerItem).optional(),
   /** True if the item no longer exists (or is archived) in the external system. */
   deleted: z.boolean().optional(),
-  /** A change of this item waits in a review (for example a pull request) or was closed without being merged. */
+  /**
+   * The source holds a proposed change of this item for review (a pull request): `open` while it waits, `closed`
+   * if it was closed without being taken over.
+   */
   review: z
-    .strictObject({ state: z.enum(['open', 'closed']), url: z.url().max(2000).optional() })
+    .strictObject({ state: z.enum(['open', 'closed']), url: z.string().max(2000).optional() })
     .optional(),
 });
 export type ExternalItem = z.infer<typeof externalItemSchema>;
@@ -121,10 +124,35 @@ export const pullPageSchema = z.strictObject({
   truncated: z.boolean(),
   /** Entries of the external board that were not usable (for example without an id) and left out; counted by the run. */
   skipped: z.number().int().min(0).max(1_000_000).optional(),
-  /** A pull from cursor `null` lists every item, nothing skipped or truncated: a known item not listed is gone. */
-  complete: z.literal(true).optional(),
+  /**
+   * The pull from cursor `null` lists every item of the board, nothing skipped or cut: a known item that is missing
+   * no longer exists.
+   */
+  complete: z.boolean().optional(),
 });
 export type PullPage = z.infer<typeof pullPageSchema>;
+
+/** Longest state (revision or board state) `probe` may return. */
+export const PROBE_STATE_MAX = 1024;
+const PROBE_BOARDS_MAX = 5000;
+const probeValue = z.string().max(PROBE_STATE_MAX);
+
+/** Answer of `probe` that says which boards changed, so only their links run. */
+export const probeStateSchema = z.strictObject({
+  /** Different whenever anything changed. */
+  revision: probeValue,
+  /** State per board id; a board whose state differs from the last answer changed. */
+  boards: z
+    .record(id, probeValue)
+    .refine((r) => Object.keys(r).length <= PROBE_BOARDS_MAX, { message: 'too many boards' })
+    .optional(),
+  /**
+   * Per board: earlier states that differ from the present one only by the connector's own writes. Somebody who
+   * saw one of them has nothing to read.
+   */
+  own: z.record(id, z.array(probeValue).max(20)).optional(),
+});
+export type ProbeState = z.infer<typeof probeStateSchema>;
 
 export const listBoardsInputSchema = z.strictObject({ cursor: cursor.nullable() });
 export type ListBoardsInput = z.infer<typeof listBoardsInputSchema>;

@@ -141,7 +141,7 @@ describe('boards of one source', () => {
     ]);
   });
 
-  test('pull gives roles, kind, labels and the text of the former import', async () => {
+  test('pull gives roles, kind, labels; the column is not repeated in the text', async () => {
     const system = seed();
     const page = await connectorFor(system).pull(
       { boardId: 'board/projects/alpha.json', cursor: null, since: null },
@@ -150,7 +150,8 @@ describe('boards of one source', () => {
     const byId = Object.fromEntries(page.items.map((i) => [i.externalId, i.fields]));
     expect(byId['a-1']).toMatchObject({ role: 'todo', kind: 'code', labels: ['cockpit'] });
     expect(byId['a-2']).toMatchObject({ role: 'waiting', kind: 'action' });
-    expect(String(byId['a-1']?.['text'])).toContain('- Gruppe im Cockpit: Technik');
+    // A card that moves in the source must not look like a changed text.
+    expect(String(byId['a-1']?.['text'])).not.toContain('Gruppe im');
   });
 });
 
@@ -371,7 +372,8 @@ describe('through the engine', () => {
     expect((await engine.runDiscovery(source.id)).status).toBe('succeeded');
     const links = app.ctx.repos.syncLinks.listBySource(source.id);
     expect(links).toHaveLength(3);
-    expect(links.every((l) => l.direction === 'import')).toBe(true);
+    // The connector can write and the profile has writable fields: both ways by default.
+    expect(links.every((l) => l.direction === 'two_way')).toBe(true);
     for (const link of links) {
       expect(link.mapping.status_field).toBe('role');
       expect(link.mapping.protected).toContain('wer');

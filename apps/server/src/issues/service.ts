@@ -102,6 +102,8 @@ const freshRepoState = (scope: RepoSyncState['scope']): RepoSyncState => ({
 export interface SyncFilter {
   projectId?: string;
   repo?: RepoRef;
+  /** Only the repositories of the old service, without running the engine's links. */
+  legacyOnly?: boolean;
 }
 
 export interface SyncResult {
@@ -191,7 +193,12 @@ export class IssueSyncService {
 
   /** Passes run one after the other, so a card is never created or written twice at once. */
   sync(filter: SyncFilter = {}): Promise<SyncResult> {
-    const key = JSON.stringify([filter.projectId, filter.repo?.owner, filter.repo?.name]);
+    const key = JSON.stringify([
+      filter.projectId,
+      filter.repo?.owner,
+      filter.repo?.name,
+      filter.legacyOnly,
+    ]);
     const waiting = this.#waiting.get(key);
     if (waiting) return waiting;
     const pass = this.#queue.then(() => {
@@ -205,7 +212,7 @@ export class IssueSyncService {
 
   async #sync(filter: SyncFilter): Promise<SyncResult> {
     const result: SyncResult = { imported: 0, errors: [], truncated: [], paused_until: null };
-    if (this.engineSync) {
+    if (this.engineSync && !filter.legacyOnly) {
       const fresh = await this.engineSync(filter, this.now());
       result.imported += fresh.imported;
       result.errors.push(...fresh.errors);

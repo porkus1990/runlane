@@ -59,3 +59,34 @@ describe('the column for a written status', () => {
     expect(role?.kind === 'rules' && role.write?.create).toEqual({ done: 'Erledigt' });
   });
 });
+
+describe('a stored source with the older text settings', () => {
+  test('leaves out every key that has a place of its own and drops the group line', () => {
+    const stored = gitFilesInputSchema.parse({
+      ...DESCRIBE_CONFIG,
+      preset: 'personal-cockpit',
+      mapping: {
+        ...config.mapping,
+        derived: {
+          ...config.mapping.derived,
+          text: {
+            kind: 'text',
+            sections: [],
+            rest: {
+              title: 'Aus dem Cockpit',
+              exclude: ['id', 'column', 'title', 'priority', 'evidence', 'source'],
+              groupLabel: 'Gruppe im Cockpit',
+            },
+          },
+        },
+      },
+    }) as GitFilesConfig;
+    const rule = stored.mapping.derived['text'];
+    expect(rule?.kind).toBe('text');
+    if (rule?.kind !== 'text') return;
+    expect(rule.rest?.groupLabel).toBeUndefined();
+    expect(rule.rest?.exclude).toEqual(
+      expect.arrayContaining(['updated', 'attention', 'wer', 'wann', 'check', 'runlane_card']),
+    );
+  });
+});

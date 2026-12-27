@@ -238,6 +238,17 @@ export function defaultColumn(columns: Column[]): Column | null {
 }
 
 /**
+ * Direction of a new link nobody chose one for: both ways if the connector can write and the mapping has fields it
+ * may write, else import only.
+ */
+export function defaultDirection(
+  capabilities: readonly string[],
+  mapping: Pick<SyncMapping, 'writable'>,
+): 'import' | 'two_way' {
+  return capabilities.includes('push') && mapping.writable.length > 0 ? 'two_way' : 'import';
+}
+
+/**
  * Mapping for an automatically connected board: title and text by name, the board's columns as statuses
  * (heuristic by title). Replaced by a profile (SY-8) via `EngineDeps.profileFor`.
  */

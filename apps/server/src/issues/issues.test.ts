@@ -35,7 +35,7 @@ async function call(method: 'POST' | 'PATCH', url: string, payload: object = {})
 }
 
 beforeEach(async () => {
-  app = await createTestApp();
+  app = await createTestApp({ RUNLANE_ISSUE_SYNC_ENGINE: ENGINE ? '1' : '0' });
   cookies = await loginOwner(app);
   provider = createFakeProvider();
   service = issueSyncService(app.ctx);

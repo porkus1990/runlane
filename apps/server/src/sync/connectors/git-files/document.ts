@@ -243,8 +243,8 @@ function derivedValue(
 
 /**
  * Where a derived `rules` field with `write` puts a card for `value`, judged by the column titles alone (`$group`
- * rules): the column the card stands in if it already gives the value, else the first one that does, else a new
- * column (`create`) if the configuration names a title. `null`: there is no place for the value.
+ * rules): the column the card stands in if it already gives the value, else the one it stood in last that does
+ * (`earlier`, newest first), else the first one that does, else a new column (`create`) if the configuration names a title. `null`: there is no place for the value.
  */
 export function columnForDerivedValue(
   doc: BoardDocument,
@@ -252,6 +252,7 @@ export function columnForDerivedValue(
   key: string,
   value: unknown,
   card: Json | null = null,
+  earlier: string[] = [],
 ): { id: string; title: string } | { create: string } | null {
   const rule = config.mapping.derived[key];
   if (!rule || rule.kind !== 'rules' || !rule.write || typeof value !== 'string') return null;
@@ -265,8 +266,9 @@ export function columnForDerivedValue(
   const columns = boardColumns(doc, config) ?? [];
   const currentId = card ? textOf(getPath(card, config.mapping.cardColumn)) : '';
   const found =
-    columns.find((c) => c.id === currentId && gives(c.title)) ??
-    columns.find((c) => gives(c.title));
+    [currentId, ...earlier]
+      .map((id) => columns.find((c) => c.id === id && gives(c.title)))
+      .find((c) => c !== undefined) ?? columns.find((c) => gives(c.title));
   if (found) return found;
   const title = rule.write.create?.[value];
   return title !== undefined && columns.length < 100 && gives(title) ? { create: title } : null;
@@ -355,6 +357,13 @@ export function findCard(
   externalId: string,
 ): Json | null {
   return cardList(doc, config).find((card) => cardIdOf(card, config) === externalId) ?? null;
+}
+
+/** Takes one card (as returned by `findCard`) out of the card list. */
+export function removeCard(doc: BoardDocument, config: GitFilesConfig, card: Json): void {
+  const list = rawCardList(doc, config);
+  const at = list.indexOf(card);
+  if (at >= 0) list.splice(at, 1);
 }
 
 /** Appends a card (new id, given fields); the list must exist. */
