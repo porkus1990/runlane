@@ -37,6 +37,7 @@ import { StartCost, costBlocksStart } from '../run/CostPreview.tsx';
 import { Recovery } from '../Recovery.tsx';
 import { resolvePermissions } from '../../lib/permissions.ts';
 import { CardOriginNote } from '../sync/CardOrigin.tsx';
+import { ImportedText } from '../sync/ImportedText.tsx';
 import { CardSyncHints } from '../sync/SyncHints.tsx';
 import '../../styles/ticket.css';
 
@@ -55,6 +56,7 @@ export function TaskEditor({
 }) {
   const { t } = useTranslation('card');
   const { card } = detail;
+  const BodyView = card.external_ref?.provider === 'sync' ? ImportedText : MarkdownView;
   const returning = useReviewReturn();
   const [tab, setTab] = useState(returning ? 1 : 0);
   const { waiting, question } = useQuestion(detail);
@@ -166,7 +168,7 @@ export function TaskEditor({
                   {readOnly ? (
                     <>
                       <h2>{t('body')}</h2>
-                      <MarkdownView text={card.body} />
+                      <BodyView text={card.body} />
                       {card.acceptance && (
                         <>
                           <h2>{t('acceptance')}</h2>
@@ -180,6 +182,7 @@ export function TaskEditor({
                         label={t('body')}
                         draftKey={card.id + ':body'}
                         value={card.body}
+                        view={BodyView}
                         onSave={(body, base) => save({ body }, { body: base })}
                         compact
                       />

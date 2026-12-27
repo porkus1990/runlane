@@ -359,6 +359,10 @@
     "hint": "New from the source",
     "unsent": "Not reported"
   },
+  "text": {
+    "steps": "To do",
+    "full": "Full text from the source"
+  },
   "stale": {
     "title": "Sync has stopped",
     "lastSuccess": "Last success: {{date}}.",

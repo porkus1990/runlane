@@ -1,5 +1,13 @@
 import { Glyph } from './Glyph.tsx';
-import { createContext, useContext, useId, useRef, useState, type ComponentProps } from 'react';
+import {
+  createContext,
+  useContext,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import Markdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -117,9 +125,12 @@ export function MarkdownEditor({
   compact = false,
   checklist = false,
   draftKey,
+  view: View = MarkdownView,
 }: {
   /** Keeps unsaved text across reloads. */
   draftKey?: string;
+  /** Shows the text while it is not edited. */
+  view?: ComponentType<{ text: string; onCheck?: ((value: string) => void) | undefined }>;
   compact?: boolean;
   checklist?: boolean;
   label: string;
@@ -212,7 +223,7 @@ export function MarkdownEditor({
         </div>
       ) : draft.value ? (
         <div id={id} className="rounded-control border border-border p-3">
-          <MarkdownView
+          <View
             text={draft.value}
             onCheck={
               checklist

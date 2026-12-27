@@ -359,6 +359,10 @@
     "hint": "Neues aus der Quelle",
     "unsent": "Nicht gemeldet"
   },
+  "text": {
+    "steps": "Zu tun",
+    "full": "Ausführlicher Text aus der Quelle"
+  },
   "stale": {
     "title": "Abgleich steht still",
     "lastSuccess": "Letzter Erfolg: {{date}}.",

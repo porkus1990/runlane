@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Imported cards first show what to do or what they are about; the full text of the source is folded.
 - Git board files: writing back keeps the file character for character, only the real change is touched.
 - Turning a link two-way (or changing its mapping or source) sends the differences at once and lists them at the card until then. Renamed boards cause neither a second project nor an error, small ones included; cards of plugin sources are recognised after the source was set up again.
 - Sync follow-up: git board files move a card only if it then reads back with the status sent; unreadable cards no longer stop deleted ones from being noticed; a renamed board file keeps its project and link; pull requests closed without merging are noticed within about a minute; an import reports closed issues of known cards.
