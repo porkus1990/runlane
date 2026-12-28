@@ -4,7 +4,7 @@ import { RESTRICTABLE, LEASE_MS, type EnqueueOptions } from './common.ts';
 import { runRepository, fallbackExecutor, buildRunPrompt } from './content.ts';
 import { runnerMatches, chooseRunModel } from './capacity.ts';
 import type { RunJournal } from './journal.ts';
-import { ensureReconciled } from './external.ts';
+import { confirmByStart, ensureReconciled } from './external.ts';
 import { createRepositories } from '@runlane/db';
 import {
   assertRunKnowledgeCurrent,
@@ -104,7 +104,9 @@ export class RunQueue {
     }
     const parentId = options.parent?.id;
     const stopping = parentId && runnerHub(ctx).hasAssignedRun(parentId) ? parentId : undefined;
-    ensureReconciled(ctx, card.id, stopping);
+    // "Jetzt umsteuern" settles its own marker (`messages.ts`).
+    const byStart = !options.hints;
+    ensureReconciled(ctx, card.id, stopping, byStart ? options.actor : undefined);
     const earlier = ctx.repos.runs.listByCard(card.id);
     if (earlier.some(({ id }) => ctx.repos.costs.hold(id)?.state === 'uncertain')) {
       throw new AppError(
@@ -212,6 +214,7 @@ export class RunQueue {
             'models.ineligible',
             'Für diesen Auftrag ist kein passendes Modell verfügbar.',
           );
+        if (byStart) confirmByStart({ ...ctx, repos }, card.id, options.actor);
         const notBefore =
           options.limitedModel === undefined || options.limitedModel === selection.model
             ? (options.notBefore ?? null)

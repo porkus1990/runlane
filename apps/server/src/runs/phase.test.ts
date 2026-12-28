@@ -1,5 +1,7 @@
 /** P4-3: what may be repeated on its own depends on how far the run got. */
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { runnerHub } from '../runners/hub.ts';
+import { reserveExternal } from './external.ts';
 import { createRunHarness, type RunHarness } from '../testing/runs.ts';
 import type { RunFinishedMessage } from '../runners/dispatcher.ts';
 
@@ -128,5 +130,49 @@ describe('usage limit', () => {
     const retry_at = inDays();
     const { run: first } = await run({ ...refused, retry_at });
     expect(h.service.retry(first.id, 'system').not_before).toBe(retry_at);
+  });
+});
+
+describe('starting again by hand', () => {
+  const start = (card: { id: string }) => h.api('POST', `/api/cards/${card.id}/runs`, {}, 201);
+
+  test('the owner cancels, changes the card and starts: it just runs', async () => {
+    const host = h.host(['claude-code'], 'host-cancel');
+    const card = await h.card({ agent_config: { executor: 'claude-code' } });
+    const { run: first } = await h.claim(host, card.id);
+    await h.api('POST', `/api/runs/${first.id}/cancel`);
+    await h.finish(host, first, { status: 'cancelled', exit_reason: 'cancelled', result: null });
+    expect(await pending(card.id)).toBe(1);
+
+    const next = (await start(card)).run;
+    expect(await pending(card.id)).toBe(0);
+    expect((await h.service.claim(host))!.run.id).toBe(next.id);
+    const audit = h.app.ctx.repos.auditLog.list().filter((e) => e.action === 'external.resolved');
+    expect(audit).toHaveLength(1);
+    expect(audit[0]!.actor).toMatch(/^user:/);
+  });
+
+  test('while the runner still stops, the new run waits for the end of the old one', async () => {
+    const host = h.host(['claude-code'], 'host-stop');
+    const card = await h.card({ agent_config: { executor: 'claude-code' } });
+    const { run: first } = await h.claim(host, card.id);
+    await h.api('POST', `/api/runs/${first.id}/cancel`);
+    const assigned = vi.spyOn(runnerHub(h.app.ctx), 'hasAssignedRun').mockReturnValue(true);
+    const next = (await start(card)).run;
+    expect(await h.service.claim(host)).toBeNull();
+    assigned.mockRestore();
+    await h.finish(host, first, { status: 'cancelled', exit_reason: 'cancelled', result: null });
+    expect(await pending(card.id)).toBe(0);
+    expect((await h.service.claim(host))!.run.id).toBe(next.id);
+  });
+
+  test('a plugin call with an unknown outcome still needs its answer', async () => {
+    const host = h.host(['claude-code'], 'host-mail');
+    const card = await h.card({ agent_config: { executor: 'claude-code' } });
+    const { run: first } = await h.claim(host, card.id);
+    reserveExternal(h.app.ctx, first.id, 'gmail.send', 'mail-1');
+    await h.finish(host, first, { status: 'failed', exit_reason: 'executor_error', result: null });
+    await h.api('POST', `/api/cards/${card.id}/runs`, {}, 409);
+    expect(h.runsOf(card.id)).toHaveLength(1);
   });
 });

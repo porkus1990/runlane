@@ -6,6 +6,7 @@
   "runner": "The runner is offline.",
   "limit": "The card has reached its daily limit.",
   "card": "Check the card description, repository and dependencies.",
+  "external": "An earlier run may already have done something outside Runlane. The owner decides that at the top of the task, then the start works.",
   "unknown": "The action could not be confirmed. Check the current state.",
   "retry": "Reload",
   "details": "Technical details",

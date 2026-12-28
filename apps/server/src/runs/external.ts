@@ -17,11 +17,41 @@ export function unresolved(events: CardEvent[]) {
 const needsReview = () =>
   new AppError(409, 'runs.external_unknown', 'Externe Aktion vor einem neuen Versuch prüfen.');
 
-export function ensureReconciled(ctx: AppContext, cardId: string, stoppingRunId?: string) {
+/** What a run of an agent with a shell may have done; plugin calls carry the name of their tool. */
+export const SHELL_TOOL = 'runner.shell-or-git';
+
+/** A signed-in owner decides about open actions; members, tokens and the system do not. */
+const isOwner = (ctx: AppContext, actor: Actor) =>
+  actor.startsWith('user:') && ctx.repos.users.get(actor.slice('user:'.length))?.role === 'owner';
+
+/**
+ * The owner starts the card again by hand: that is the decision about what earlier runs may have left behind. Nothing
+ * is released for a repeat; a run its runner still holds is only settled once that runner reports the end of it.
+ */
+export function confirmByStart(ctx: AppContext, cardId: string, actor: Actor): void {
+  if (!isOwner(ctx, actor)) return;
+  for (const event of unresolved(ctx.repos.cardEvents.listByCard(cardId))) {
+    if (event.payload.tool !== SHELL_TOOL) continue;
+    const runId = String(event.payload.run_id);
+    if (runnerHub(ctx).hasAssignedRun(runId))
+      preconfirmExternal(ctx, cardId, runId, event.id, actor);
+    else recordResolution(ctx, cardId, runId, event.id, true, 'durch neuen Start bestätigt', actor);
+  }
+}
+
+export function ensureReconciled(
+  ctx: AppContext,
+  cardId: string,
+  stoppingRunId?: string,
+  startedBy?: Actor,
+) {
+  const owner = startedBy !== undefined && isOwner(ctx, startedBy);
   const pending = unresolved(ctx.repos.cardEvents.listByCard(cardId));
   if (
     pending.some(
-      (event) => event.payload.awaiting_receipt !== true || event.payload.run_id !== stoppingRunId,
+      (event) =>
+        !(owner && event.payload.tool === SHELL_TOOL) &&
+        (event.payload.awaiting_receipt !== true || event.payload.run_id !== stoppingRunId),
     )
   ) {
     throw needsReview();

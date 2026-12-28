@@ -11,6 +11,7 @@ export function recoveryFor(error: unknown) {
     return { code, kind: 'runner', target: '/agents', canRetry: false };
   if (code === 'runs.daily_limit')
     return { code, kind: 'limit', target: '/agents', canRetry: false };
+  if (code === 'runs.external_unknown') return { code, kind: 'external', canRetry: false };
   if (code === 'runs.not_ready') return { code, kind: 'card', canRetry: false };
   return { code, kind: 'unknown', target: '/system', canRetry: true };
 }

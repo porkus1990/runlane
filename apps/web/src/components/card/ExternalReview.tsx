@@ -23,6 +23,9 @@ export function ExternalReview({ detail, owner }: { detail: CardDetail; owner: b
       {detail.external_pending?.map((op) => {
         const run = runs.data?.runs.find((r) => r.id === op.run_id);
         if (!run || !isFinalStatus(run.status)) return null;
+        // The owner's next start settles this one; it only matters while a run waits for the answer.
+        const waiting = runs.data?.runs.some((r) => r.status === 'queued');
+        if (owner && op.tool === 'runner.shell-or-git' && !waiting) return null;
         return (
           <div key={op.id} className="notice amber" role="alert">
             <div>

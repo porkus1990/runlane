@@ -1,7 +1,7 @@
 /** Whether a run may have had an effect outside this server. */
 import type { AppContext } from '../context.ts';
 import { isParked } from './state.ts';
-import { unresolved } from './external.ts';
+import { SHELL_TOOL, unresolved } from './external.ts';
 import { type Run } from '@runlane/shared';
 import { approvalsOfChain } from '../approvals/store.ts';
 import { lossFingerprint } from './lost.ts';
@@ -20,7 +20,7 @@ export function recordRunnerEffects(ctx: AppContext, run: Run, awaitingReceipt =
     type: 'external_started',
     payload: {
       run_id: run.id,
-      tool: 'runner.shell-or-git',
+      tool: SHELL_TOOL,
       fingerprint: lossFingerprint(run.id),
       ...(awaitingReceipt && { awaiting_receipt: true }),
     },
@@ -45,7 +45,7 @@ export function markUncertain(ctx: AppContext, run: Run): boolean {
         (event) =>
           event.type === 'external_started' &&
           event.payload.run_id === run.id &&
-          event.payload.tool === 'runner.shell-or-git',
+          event.payload.tool === SHELL_TOOL,
       )
   ) {
     recordRunnerEffects(ctx, run);

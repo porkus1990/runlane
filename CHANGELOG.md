@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Startet der Besitzer eine Karte nach einem abgebrochenen oder fehlgeschlagenen Lauf von Hand neu, läuft sie sofort; die Prüfung „Externe Aktion“ gilt nur noch für automatische Wiederholungen, andere Mitglieder und Plugin-Aufrufe wie E-Mails.
 - Modellwahl „Automatisch“ nimmt für Claude ohne passende Regel Sonnet statt des ersten Modells der Liste. Nach einem sofort abgelehnten Nutzungslimit muss nichts mehr geprüft werden, und mit einem anderen Modell startet der neue Lauf sofort.
 - Importierte Karten zeigen zuerst, was zu tun ist oder worum es geht; der ausführliche Text der Quelle ist eingeklappt.
 - Git-Board-Dateien: Beim Zurückschreiben bleibt die Datei Zeichen für Zeichen erhalten, nur die wirklich geänderte Stelle wird angefasst.

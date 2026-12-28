@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- When the owner starts a card again by hand after a cancelled or failed run, it starts at once; the "external action" check only remains for automatic repeats, other members and plugin calls such as e-mails.
 - Model choice "Automatic" takes Sonnet for Claude when no rule matches, not the first model of the list. After a usage limit that refused the first request there is nothing to check, and with another model the new run starts at once.
 - Imported cards first show what to do or what they are about; the full text of the source is folded.
 - Git board files: writing back keeps the file character for character, only the real change is touched.
