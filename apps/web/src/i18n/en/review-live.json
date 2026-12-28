@@ -1,9 +1,14 @@
 {
-  "accept": "The card will be closed. The pull request stays open.",
   "tools": "Tools for {{pull}}",
   "openPull": "Open pull request on GitHub",
   "matchingRunRequired": "Rework requires a completed run for the reviewed commit.",
   "refresh": "Reload changes",
-  "notRun": "GitHub did not start the checks, usually because of a payment or the spending limit. The agent's tests were green, so you can accept.",
-  "notRunNoTests": "GitHub did not start the checks, usually because of a payment or the spending limit. Without green tests of the agent you cannot accept yet."
+  "notRun": "GitHub did not start the checks, usually because of a payment or the spending limit. The agent's tests were green.",
+  "notRunNoTests": "GitHub did not start the checks, usually because of a payment or the spending limit. Without green tests of the agent you cannot accept yet.",
+  "acceptMerge": "Accept and merge",
+  "merge": "{{pull}} is merged into {{base}} and the card is completed.",
+  "mergeHint": "Merges the pull request into {{base}} and completes the card.",
+  "merged": "The pull request is merged.",
+  "cardOnly": "Only complete the card, do not merge",
+  "waitForChecks": "You can accept once the checks on GitHub are green."
 }

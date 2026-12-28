@@ -44,7 +44,9 @@ Ein neues Projekt hat die Spalten „Ideen“, „Bereit“, „Umsetzung“, �
 
 Bei einem Code-Lauf arbeitet der Agent in einem eigenen Git-Worktree auf einem eigenen Branch. Danach führt der Runner den Testbefehl des Projekts aus (falls einer hinterlegt ist), pusht den Branch und öffnet einen Pull Request. Die Karte geht nach „Review“, nach dem Merge nach „Erledigt“. Mergen musst du selbst.
 
-Als Besitzer kannst du offene GitHub-PRs direkt in der Karte unter „Läufe“ zusammenführen. Klicke neben „PR-Status aktualisieren“ auf **„Mergen“**, prüfe Zielbranch, Commit und Checks und wähle die Merge-Methode. Erst **„Jetzt mergen“** löst den Merge aus. Bei laufenden oder fehlgeschlagenen Checks kannst du erneut prüfen. Sind keine Checks sichtbar, kann auch die Leseberechtigung fehlen.
+Am einfachsten geht es über **„Änderungen prüfen“** in der Karte: Dort mergt **„Abnehmen und mergen“** den Pull Request und schließt die Karte, nach einer Rückfrage. Hat GitHub die Checks gar nicht gestartet (Zahlung, Ausgabenlimit), genügen die grünen Tests des Agenten für genau diesen Commit.
+
+Als Besitzer kannst du offene GitHub-PRs auch in der Karte unter „Läufe“ zusammenführen. Klicke neben „PR-Status aktualisieren“ auf **„Mergen“**, prüfe Zielbranch, Commit und Checks und wähle die Merge-Methode. Erst **„Jetzt mergen“** löst den Merge aus. Bei laufenden oder fehlgeschlagenen Checks kannst du erneut prüfen. Sind keine Checks sichtbar, kann auch die Leseberechtigung fehlen.
 
 Unter **Änderungen prüfen** siehst du die von GitHub gelieferten Dateivergleiche. GitHub kann große Änderungen kürzen. „Auf GitHub kommentieren“ veröffentlicht einen allgemeinen PR-Kommentar.
 

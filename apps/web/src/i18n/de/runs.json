@@ -80,7 +80,8 @@
     "cancel": "Abbrechen",
     "recheck": "Erneut prüfen",
     "merging": "Merge läuft …",
-    "notRun": "GitHub hat die Checks nicht gestartet, meist wegen Zahlung oder Ausgabenlimit (GitHub: Settings → Billing). Gemergt werden kann erst nach grünen Checks."
+    "notRun": "GitHub hat die Checks nicht gestartet, meist wegen Zahlung oder Ausgabenlimit (GitHub: Settings → Billing). Ohne grüne Tests des Agenten für diesen Commit geht der Merge erst nach grünen Checks.",
+    "notRunTested": "GitHub hat die Checks nicht gestartet, meist wegen Zahlung oder Ausgabenlimit. Die Tests des Agenten waren grün, du kannst trotzdem mergen."
   },
   "view": {
     "back": "Zurück zu {{ref}}",

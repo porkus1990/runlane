@@ -99,7 +99,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const { path, posted, url } = await openReview(page, `live-review-${width}`);
     const approvals: unknown[] = [];
-    await page.route(`**${path}accept`, (route) => {
+    await page.route(`**${path}merge`, (route) => {
       expect(route.request().method()).toBe('POST');
       approvals.push(route.request().postDataJSON());
       return route.fulfill({ status: 204 });
@@ -134,17 +134,17 @@ for (const width of [1440, 390]) {
     await page.keyboard.press('Escape');
     await expect(toolDialog).toBeHidden();
     await expect(tools).toBeFocused();
-    await main.getByRole('button', { name: 'Ergebnis abnehmen', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Ergebnis abnehmen?' });
+    await main.getByRole('button', { name: 'Abnehmen und mergen', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Abnehmen und mergen?' });
     await expect(dialog).toContainText(`Offene Punkte: ${openPoint}.`);
     await expect(dialog).toContainText(
-      'Die Karte wird abgeschlossen. Der Pull Request bleibt offen.',
+      `PR #42 wird in ${base} gemergt und die Karte abgeschlossen.`,
     );
-    await dialog.getByRole('button', { name: 'Karte abschließen' }).click();
+    await dialog.getByRole('button', { name: 'Jetzt mergen' }).click();
     await expect(dialog).toBeHidden();
-    await expect(main.getByRole('status')).toContainText('Abgenommen');
+    await expect(main.getByRole('status')).toContainText('Der Pull Request ist gemergt.');
     expect(approvals).toEqual([
-      { url, sha: initialSha, base, checks: 'success', acceptance: criterion },
+      { url, sha: initialSha, base, checks: 'success', method: 'squash', acceptance: criterion },
     ]);
   });
 }

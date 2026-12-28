@@ -302,7 +302,7 @@ test('review switches independent PNGs, falls back on decode errors and blocks m
   await expect(image).toHaveJSProperty('naturalWidth', 300);
   await expect(main.getByText('stale test result')).toHaveCount(0);
   await expect(main.getByText(/nicht eindeutig zugeordnet/)).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Ergebnis abnehmen' })).toBeDisabled();
+  await expect(main.getByRole('button', { name: 'Abnehmen und mergen' })).toBeDisabled();
   await main.getByRole('button', { name: 'Vorher', exact: true }).click();
   await expect(image).toHaveAttribute('src', screenshots.before);
   await main.getByRole('button', { name: 'Diff', exact: true }).click();

@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isFinalStatus } from '@runlane/shared';
 import type { ApiCard } from '../../board/types.ts';
-import { api, ApiRequestError } from '../../lib/api.ts';
+import { api, ApiRequestError, errorText } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { isPractice } from '../../lib/practice.ts';
 import { cardRunsQuery } from '../../runs/api.ts';
 import { AgentIcon, Glyph } from '../Glyph.tsx';
 import { Dialog } from '../Dialog.tsx';
+import { Select } from '../Select.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
 import { Recovery } from '../Recovery.tsx';
 import { PracticeReviewPreview } from './PracticeReviewPreview.tsx';
@@ -18,6 +19,9 @@ import { ScreenshotCompare } from './ScreenshotCompare.tsx';
 import type { Changes } from './Review.tsx';
 
 const DiffView = lazy(() => import('../diff/DiffView.tsx'));
+
+/** The merge method chosen last, for the next card. */
+const METHOD_KEY = 'runlane.merge-method';
 
 type Side = 'before' | 'after';
 type Revision = Pick<Changes, 'sha' | 'url' | 'base' | 'checks'>;
@@ -62,7 +66,10 @@ export function ReviewPage({
   const [feedback, setFeedback] = useState<{ text: string; target: Revision }>();
   const [comment, setComment] = useState('');
   const [failed, setFailed] = useState<Side>();
-  const [decision, setDecision] = useState<{ type: 'accept' | 'revise'; feedback?: string }>();
+  const [decision, setDecision] = useState<{
+    type: 'accept' | 'merge' | 'revise';
+    feedback?: string;
+  }>();
   const owner = useQuery(meQuery).data?.role === 'owner';
   const client = useQueryClient();
   const history = useQuery(cardRunsQuery(card.ref));
@@ -75,6 +82,26 @@ export function ReviewPage({
     gcTime: 0,
     refetchOnWindowFocus: false,
     retry: false,
+  });
+  const [method, setMethod] = useState(() => localStorage.getItem(METHOD_KEY) ?? 'squash');
+  const merge = useMutation({
+    mutationFn: ({
+      target: { sha, url, base, checks },
+      acceptance,
+    }: {
+      target: Revision;
+      acceptance: string;
+    }) =>
+      api(path + 'merge', { method: 'POST', body: { sha, url, base, checks, method, acceptance } }),
+    onSuccess: async () => {
+      localStorage.setItem(METHOD_KEY, method);
+      setDecision({ type: 'merge' });
+      onDecision('accept');
+      setDialog(undefined);
+      await Promise.all(
+        ['board', 'projects', 'card'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      );
+    },
   });
   const send = useMutation({
     mutationFn: ({ sha, url }: Changes) =>
@@ -153,12 +180,13 @@ export function ReviewPage({
       : t('review-practice:accept')
     : [
         openPoints.length ? t('reviewOpenPoints', { points: openPoints.join(' · ') }) + '.' : '',
-        t('review-live:accept'),
+        t('review-live:merge', { pull: 'PR #' + card.pr?.number, base: data.base }),
+        data.checks === 'not_run' ? t('review-live:notRun') : '',
       ]
         .filter(Boolean)
         .join(' ');
   const needsChecks = data.checks === 'none' && data.requireChecks !== false;
-  const pending = send.isPending || accept.isPending || revise.isPending;
+  const pending = merge.isPending || send.isPending || accept.isPending || revise.isPending;
   const canChange = owner && (!latest || isFinalStatus(latest.status));
   // Checks GitHub never started say nothing; then the agent's own green tests for this commit count.
   const notRun = data.checks === 'not_run';
@@ -391,15 +419,21 @@ export function ReviewPage({
             <div role="status">
               <div className="flex">
                 <Glyph name="CircleCheck" />
-                {t(decision.type === 'accept' ? 'accepted' : 'reworkRequested')}
+                {t(decision.type === 'revise' ? 'reworkRequested' : 'accepted')}
               </div>
-              <p>{decision.feedback ?? t('pullRemainsOpen')}</p>
+              <p>
+                {decision.feedback ??
+                  t(decision.type === 'merge' ? 'review-live:merged' : 'pullRemainsOpen')}
+              </p>
             </div>
           ) : (
             canChange && (
               <>
+                {!canAccept && ['failure', 'pending'].includes(data.checks) && (
+                  <p className="tiny !mb-3">{t('review-live:waitForChecks')}</p>
+                )}
                 {notRun && (
-                  <p className="tiny mb-3">
+                  <p className="tiny !mb-3">
                     {t(canAccept ? 'review-live:notRun' : 'review-live:notRunNoTests')}
                   </p>
                 )}
@@ -409,11 +443,12 @@ export function ReviewPage({
                     disabled={pending || !canAccept}
                     onClick={() => {
                       accept.reset();
+                      merge.reset();
                       setDialog({ type: 'accept', target: data, acceptance: card.acceptance });
                     }}
                   >
                     <Glyph name="Check" size={16} />
-                    {t('accept')}
+                    {t(isPractice ? 'accept' : 'review-live:acceptMerge')}
                   </button>
                   <button
                     className="btn"
@@ -438,7 +473,9 @@ export function ReviewPage({
                     {t('revise')}
                   </button>
                 </div>
-                <p className="tiny">{t('noMerge')}</p>
+                <p className="tiny">
+                  {isPractice ? t('noMerge') : t('review-live:mergeHint', { base: data.base })}
+                </p>
               </>
             )
           )}
@@ -479,10 +516,40 @@ export function ReviewPage({
         </Dialog>
       )}
       {dialog?.type === 'accept' && (
-        <Dialog workspace title={t('accept') + '?'} onClose={closeDialog}>
+        <Dialog
+          workspace
+          title={t(isPractice ? 'accept' : 'review-live:acceptMerge') + '?'}
+          onClose={closeDialog}
+        >
           <p>{confirmation}</p>
+          {!isPractice && (
+            <details className="tiny">
+              <summary>
+                {t('runs:pr.method')}: {t('runs:pr.methods.' + method)}
+              </summary>
+              <Select
+                label={t('runs:pr.method')}
+                disabled={pending}
+                value={method}
+                onChange={(e) => setMethod(e.target.value)}
+              >
+                {['squash', 'merge', 'rebase'].map((id) => (
+                  <option key={id} value={id}>
+                    {t('runs:pr.methods.' + id)}
+                  </option>
+                ))}
+              </Select>
+            </details>
+          )}
           {accept.error && <Recovery error={accept.error} />}
-          {accept.error instanceof ApiRequestError && accept.error.code === 'git.pr_changed' && (
+          {merge.error && (
+            <p role="alert" className="text-danger">
+              {errorText(t, merge.error)}
+            </p>
+          )}
+          {[accept.error, merge.error].some(
+            (e) => e instanceof ApiRequestError && e.code === 'git.pr_changed',
+          ) && (
             <button className="btn" onClick={refreshReview}>
               {t('review-live:refresh')}
             </button>
@@ -498,11 +565,30 @@ export function ReviewPage({
             }
             onClick={() => {
               onDecisionStart();
-              accept.mutate(dialog);
+              if (isPractice) accept.mutate(dialog);
+              else merge.mutate(dialog);
             }}
           >
-            {t('finish')}
+            {t(isPractice ? 'finish' : merge.isPending ? 'runs:pr.merging' : 'runs:pr.submit')}
           </button>
+          {!isPractice && (
+            <button
+              className="btn"
+              disabled={
+                pending ||
+                !canAccept ||
+                !sameRevision(dialog.target, data) ||
+                dialog.target.checks !== data.checks ||
+                dialog.acceptance !== card.acceptance
+              }
+              onClick={() => {
+                onDecisionStart();
+                accept.mutate(dialog);
+              }}
+            >
+              {t('review-live:cardOnly')}
+            </button>
+          )}
         </Dialog>
       )}
       {dialog?.type === 'revise' && (

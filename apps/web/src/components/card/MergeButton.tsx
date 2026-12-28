@@ -7,6 +7,7 @@ import { Button } from '../Button.tsx';
 import { Select } from '../Select.tsx';
 
 interface Preview {
+  tested?: boolean;
   requireChecks?: boolean;
   url: string;
   title: string;
@@ -63,7 +64,9 @@ export function MergeButton({ cardId, pr }: { cardId: string; pr: NonNullable<Ap
               ? t(info.requireChecks !== false ? 'git:errors.checks_required' : 'pr.noChecks')
               : t(`board:checks.${info.checks}`)}
           </p>
-          {info.checks === 'not_run' && <p className="text-sm">{t('pr.notRun')}</p>}
+          {info.checks === 'not_run' && (
+            <p className="text-sm">{t(info.tested ? 'pr.notRunTested' : 'pr.notRun')}</p>
+          )}
           {info.url !== pr.url ? (
             <p role="alert">{t('git:errors.pr_changed')}</p>
           ) : (
@@ -83,7 +86,7 @@ export function MergeButton({ cardId, pr }: { cardId: string; pr: NonNullable<Ap
               {merge.isError ||
               (info.requireChecks !== false && info.checks === 'none') ||
               info.checks === 'failure' ||
-              info.checks === 'not_run' ||
+              (info.checks === 'not_run' && !info.tested) ||
               info.checks === 'pending' ? (
                 <Button onClick={start} variant="secondary">
                   {t('pr.recheck')}

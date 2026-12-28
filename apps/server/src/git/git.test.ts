@@ -197,6 +197,25 @@ describe('pull requests', () => {
         cookies,
         payload: { url, sha: pr.head_sha, base: 'main', checks: 'not_run' },
       });
+    let merges = 0;
+    provider.mergePullRequest = async () => {
+      merges++;
+      provider.merge(pr.number);
+    };
+    const merge = (acceptance = '') =>
+      app.inject({
+        method: 'POST',
+        url: `/api/cards/${id}/pull-request/merge`,
+        cookies,
+        payload: {
+          url,
+          sha: pr.head_sha,
+          base: 'main',
+          checks: 'not_run',
+          method: 'squash',
+          acceptance,
+        },
+      });
     const run = app.ctx.repos.runs.create({
       card_id: id,
       status: 'succeeded',
@@ -210,11 +229,26 @@ describe('pull requests', () => {
       });
     tested(false);
     expect((await accept()).json().error.code).toBe('git.checks_required');
+    expect((await merge()).json().error.code).toBe('git.checks_required');
     tested(true, 'f'.repeat(40));
     expect((await accept()).statusCode).toBe(409);
+    expect((await merge()).statusCode).toBe(409);
     tested(true);
+    // Other criteria than the ones that were reviewed.
+    expect((await merge('anders')).statusCode).toBe(409);
+    expect(merges).toBe(0);
     expect((await accept()).statusCode).toBe(204);
     expect(role(id)).toBe('done');
+    expect(stored(id).pr?.state).toBe('open');
+    const merged = await merge();
+    expect(merged.statusCode, merged.body).toBe(204);
+    expect(merges).toBe(1);
+    expect(stored(id).pr?.state).toBe('merged');
+    expect(
+      app.ctx.repos.cardEvents
+        .listByCard(id)
+        .some((e) => e.type === 'accepted' && e.payload.merged === true),
+    ).toBe(true);
   });
   test('no checks blocks both writes by default and only an explicit project exception permits them', async () => {
     const { newCard } = await setup();

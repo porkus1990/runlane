@@ -44,7 +44,9 @@ A new project has the columns "Ideen" (ideas), "Bereit" (ready), "Umsetzung" (in
 
 In a Code run the agent works in its own Git worktree on its own branch. Then the runner runs the test command of the project (if there is one), pushes the branch and opens a pull request. The card moves to "Review", after the merge to "Erledigt". You merge yourself.
 
-As the owner you can merge open GitHub pull requests in the card under "Runs". Choose **"Merge"** next to "Refresh PR status", check target branch, commit and checks and pick the merge method. Only **"Merge now"** performs the merge. With running or failed checks you can check again. If no checks are visible, the read permission may be missing.
+The easiest way is **"Review changes"** in the card: there **"Accept and merge"** merges the pull request and completes the card, after a confirmation. If GitHub did not start the checks at all (payment, spending limit), the agent's green tests for exactly this commit are enough.
+
+As the owner you can also merge open GitHub pull requests in the card under "Runs". Choose **"Merge"** next to "Refresh PR status", check target branch, commit and checks and pick the merge method. Only **"Merge now"** performs the merge. With running or failed checks you can check again. If no checks are visible, the read permission may be missing.
 
 **Review changes** shows the file comparisons delivered by GitHub. GitHub may shorten large changes. "Comment on GitHub" publishes a general PR comment.
 

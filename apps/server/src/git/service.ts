@@ -215,6 +215,12 @@ export class GitService {
   }
 
   /** A preview is read-only. Revalidate the exact target and checks before the owner's merge. */
+  /** The latest run made exactly this commit and its tests were green. */
+  testedByRun(cardId: string, sha: string): boolean {
+    const result = this.#ctx.repos.runs.listByCard(cardId).at(-1)?.result;
+    return result?.revision === sha && result.tests?.passed === true;
+  }
+
   async mergeCardPr(
     id: string,
     actor: string,
@@ -222,7 +228,9 @@ export class GitService {
       url: string;
       sha: string;
       base: string;
-      checks: 'success' | 'none';
+      checks: 'success' | 'none' | 'not_run';
+      /** Given: the reviewed result is accepted with the merge. */
+      acceptance?: string | undefined;
       method: 'merge' | 'squash' | 'rebase';
     },
     review?:
@@ -325,6 +333,7 @@ export class GitService {
         head: found.head,
         title: found.title,
         checks,
+        tested: this.testedByRun(card.id, found.head_sha),
       };
       if (review?.action === 'read') {
         if (!provider.pullFiles) throw stale();
@@ -390,6 +399,11 @@ export class GitService {
         throw stale();
       if (checks === 'none' && requireChecks)
         throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
+      // GitHub never started the checks: the green tests of the run for this commit take their place.
+      if (checks === 'not_run' && !preview.tested)
+        throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
+      if (confirmation.acceptance !== undefined && confirmation.acceptance !== current.acceptance)
+        throw stale();
       if (managed) appSelection(this.#ctx, connection.id, repo);
       await provider.mergePullRequest(repo, pr.number, found.head_sha, confirmation.method);
       this.#ctx.repos.auditLog.create({
@@ -398,6 +412,15 @@ export class GitService {
         target: card.id,
         details: { ...confirmation },
       });
+      if (confirmation.acceptance !== undefined) {
+        const { sha, base, acceptance } = confirmation;
+        this.#ctx.repos.cardEvents.create({
+          card_id: card.id,
+          actor,
+          type: 'accepted',
+          payload: { sha, number: pr.number, base, checks, acceptance, merged: true },
+        });
+      }
       this.#applyPr(project, card, 'merged', checks);
       return preview;
     } catch (error) {

@@ -1,5 +1,5 @@
 /** In every state of a card the main button does what a person expects next. */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
 
 test.use({ storageState: signedIn });
@@ -73,6 +73,17 @@ const states: State[] = [
   },
 ];
 
+/** The server's answer; `null` when the page moved on meanwhile and nobody waits for it. */
+async function answer(route: Route) {
+  try {
+    const response = await route.fetch();
+    return { response, data: await response.json() };
+  } catch {
+    await route.abort().catch(() => undefined);
+    return null;
+  }
+}
+
 async function board(page: Page, slug: string) {
   const created = await page.request.post('/api/projects', { data: { name: slug, slug } });
   const { columns } = await created.json();
@@ -84,15 +95,17 @@ async function board(page: Page, slug: string) {
     const { card } = await result.json();
     await page.route(`**/api/cards/${card.ref}`, async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
-      const response = await route.fetch();
-      const detail = await response.json();
+      const got = await answer(route);
+      if (!got) return;
+      const { response, data: detail } = got;
       if (state.pr) detail.card.pr = { number: 7, url, ...state.pr };
-      await route.fulfill({ response, json: detail });
+      await route.fulfill({ response, json: detail }).catch(() => undefined);
     });
     await page.route(`**/api/cards/${card.ref}/runs`, async (route) => {
       if (route.request().method() !== 'GET') return route.continue();
-      const response = await route.fetch();
-      const data = await response.json();
+      const got = await answer(route);
+      if (!got) return;
+      const { response, data } = got;
       const now = new Date().toISOString();
       if (state.run)
         data.runs = [
@@ -115,7 +128,7 @@ async function board(page: Page, slug: string) {
             ...state.run,
           },
         ];
-      await route.fulfill({ response, json: data });
+      await route.fulfill({ response, json: data }).catch(() => undefined);
     });
     return card as { id: string; ref: string };
   };
@@ -186,8 +199,28 @@ test('review: checks that never ran do not block accepting, an agent can be aske
   await page.locator('.tk-footer').getByRole('button', { name: 'Änderungen prüfen' }).click();
   const main = page.getByRole('main');
   await expect(main.getByText('Die Tests des Agenten waren grün')).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Ergebnis abnehmen' })).toBeEnabled();
   if (shots) await page.screenshot({ path: `${shots}/pruefseite.png`, fullPage: true });
+  // Merging and closing the card alone are both behind the one confirmation.
+  let accepted = 0;
+  await page.route(`**/api/cards/${card.id}/pull-request/accept`, (route) => {
+    accepted++;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route(`**/api/cards/${card.id}/pull-request/merge`, (route) =>
+    route.fulfill({
+      status: 409,
+      json: { error: { code: 'git.merge_rejected', message: 'abgelehnt' } },
+    }),
+  );
+  await main.getByRole('button', { name: 'Abnehmen und mergen' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Abnehmen und mergen?' });
+  await expect(dialog).toContainText('GitHub hat die Checks nicht gestartet');
+  if (shots) await page.screenshot({ path: `${shots}/mergen.png` });
+  await dialog.getByRole('button', { name: 'Jetzt mergen' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('GitHub lehnt den Merge ab');
+  await dialog.getByRole('button', { name: 'Nur Karte abschließen, nicht mergen' }).click();
+  await expect(main.getByRole('status')).toContainText('Der Pull Request bleibt offen.');
+  expect(accepted).toBe(1);
 });
 
 test('a card that waits for a person is ticked off with one click', async ({ page }) => {

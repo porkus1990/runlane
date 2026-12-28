@@ -100,16 +100,19 @@ describe('github', () => {
         message: 'The job was not started because recent account payments failed',
       },
     ];
-    const checks = async (runs: object[], second: object[] = []) =>
+    const checks = async (runs: object[], second: object[] = [], steps: object[] = []) =>
       rollupChecks(
         await fake({
           'GET /repos/octo/demo/commits/abc/check-runs': [200, { check_runs: runs }],
           'GET /repos/octo/demo/check-runs/1/annotations': [200, refused],
+          'GET /repos/octo/demo/actions/jobs/1': [200, { steps }],
           'GET /repos/octo/demo/check-runs/2/annotations': [200, second],
           'GET /repos/octo/demo/commits/abc/status': [200, { statuses: [] }],
         }).provider.listChecks(repo, 'abc'),
       );
     expect(await checks([run(1), run(3, 'skipped')])).toBe('not_run');
+    // An annotation of the same words from a job that did run changes nothing.
+    expect(await checks([run(1)], [], [{ name: 'Test' }])).toBe('failure');
     expect(await checks([run(1), run(2)], [{ path: 'a.ts', message: 'Test failed' }])).toBe(
       'failure',
     );

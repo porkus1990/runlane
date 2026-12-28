@@ -5,6 +5,7 @@
 ## Unveröffentlicht
 
 - Der Hauptknopf einer Karte folgt ihrem Stand: „Änderungen prüfen“ nach einem fertigen Lauf, „Als erledigt markieren“ für Ergebnisse ohne Code und Karten, die auf dich warten, „Erneut starten“ nach einem Abbruch. Von vorne beginnt eine fertige Karte nur noch unter „Weitere Optionen“ mit Rückfrage. Neu: „Von Agent prüfen lassen“. Von GitHub nicht gestartete Checks (Zahlung, Ausgabenlimit) heißen „nicht gelaufen“ statt „rot“, lösen keine Nacharbeit aus und hindern bei grünen Tests des Agenten nicht am Abnehmen.
+- „Abnehmen und mergen“ auf der Prüfseite mergt den Pull Request und schließt die Karte in einem Schritt, mit Rückfrage. Hat GitHub die Checks nicht gestartet, genügen die grünen Tests des Agenten für genau diesen Commit. „Nur Karte abschließen“ gibt es weiter in der Rückfrage.
 - Startet der Besitzer eine Karte nach einem abgebrochenen oder fehlgeschlagenen Lauf von Hand neu, läuft sie sofort; die Prüfung „Externe Aktion“ gilt nur noch für automatische Wiederholungen, andere Mitglieder und Plugin-Aufrufe wie E-Mails.
 - Modellwahl „Automatisch“ nimmt für Claude ohne passende Regel Sonnet statt des ersten Modells der Liste. Nach einem sofort abgelehnten Nutzungslimit muss nichts mehr geprüft werden, und mit einem anderen Modell startet der neue Lauf sofort.
 - Importierte Karten zeigen zuerst, was zu tun ist oder worum es geht; der ausführliche Text der Quelle ist eingeklappt.

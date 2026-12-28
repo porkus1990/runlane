@@ -152,11 +152,7 @@ const git: FastifyPluginAsync = async (app) => {
     if (reviewed.checks === 'none' && project.defaults.require_pr_checks !== false)
       throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
     // GitHub never started the checks: then the tests of the run that made this commit have to be green.
-    const last = app.ctx.repos.runs.listByCard(card.id).at(-1);
-    if (
-      reviewed.checks === 'not_run' &&
-      !(last?.result?.revision === reviewed.sha && last.result.tests?.passed)
-    )
+    if (reviewed.checks === 'not_run' && !reviewed.tested)
       throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
     if (runService(app.ctx).openRun(card.id))
       throw new AppError(409, 'runs.active', 'Ein Lauf ist noch aktiv.');
@@ -201,11 +197,15 @@ const git: FastifyPluginAsync = async (app) => {
         url: z.string().url(),
         sha: z.string().min(1),
         base: z.string().min(1),
-        checks: z.enum(['success', 'none']),
+        checks: z.enum(['success', 'none', 'not_run']),
         method: z.enum(['merge', 'squash', 'rebase']),
+        acceptance: z.string().optional(),
       }),
       body,
     );
+    const { card } = findCard(app.ctx, request.params.id);
+    if (confirmation.acceptance !== undefined && runService(app.ctx).openRun(card.id))
+      throw new AppError(409, 'runs.active', 'Ein Lauf ist noch aktiv.');
     await service.mergeCardPr(request.params.id, actorOf(request), confirmation);
     return reply.status(204).send();
   });

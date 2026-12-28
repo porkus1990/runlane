@@ -557,7 +557,10 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
         const refused = notes?.some(
           (n) => n.path === '.github' && n.message?.startsWith('The job was not started because'),
         );
-        return refused ? { ...check, state: 'not_run' } : check;
+        if (!refused) return check;
+        // A workflow can write any annotation, but only a job that never started has no steps.
+        const job = await optional<{ steps?: unknown[] }>(`${base}/actions/jobs/${run.id}`);
+        return job?.steps?.length === 0 ? { ...check, state: 'not_run' } : check;
       };
       if (runs) checks.push(...(await Promise.all(runs.check_runs.map(fromCheck))));
       else {
