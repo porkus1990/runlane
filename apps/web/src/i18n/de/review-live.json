@@ -3,5 +3,7 @@
   "tools": "Werkzeuge für {{pull}}",
   "openPull": "Pull Request auf GitHub öffnen",
   "matchingRunRequired": "Für die Nachbesserung ist ein abgeschlossener Lauf zum geprüften Commit erforderlich.",
-  "refresh": "Änderungen neu laden"
+  "refresh": "Änderungen neu laden",
+  "notRun": "GitHub hat die Checks nicht gestartet, meist wegen Zahlung oder Ausgabenlimit. Die Tests des Agenten waren grün, du kannst abnehmen.",
+  "notRunNoTests": "GitHub hat die Checks nicht gestartet, meist wegen Zahlung oder Ausgabenlimit. Ohne grüne Tests des Agenten kannst du noch nicht abnehmen."
 }

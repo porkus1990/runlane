@@ -20,6 +20,7 @@ const CHECK_STYLES = {
   pending: 'text-warning',
   success: 'text-success',
   failure: 'text-danger',
+  not_run: 'text-muted',
 } as const;
 
 /** The content of a card; also used as the copy that follows the pointer while dragging. */

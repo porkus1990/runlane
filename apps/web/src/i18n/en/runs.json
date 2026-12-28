@@ -79,7 +79,8 @@
     "submit": "Merge now",
     "cancel": "Cancel",
     "recheck": "Recheck",
-    "merging": "Merging…"
+    "merging": "Merging…",
+    "notRun": "GitHub did not start the checks, usually because of a payment or the spending limit (GitHub: Settings → Billing). Merging needs green checks."
   },
   "view": {
     "back": "Back to {{ref}}",
@@ -170,7 +171,9 @@
     "no_backlog": "There is no backlog column.",
     "budget_exhausted": "The daily budget is used up.",
     "too_many_hints": "Too many hints are waiting already. Withdraw one first.",
-    "hint_used": "A run already has this hint."
+    "hint_used": "A run already has this hint.",
+    "nothing_to_review": "There is no finished result to review.",
+    "review_running": "An agent is already reviewing the result."
   },
   "control": {
     "interrupt": "Interrupt",
@@ -199,5 +202,18 @@
     },
     "youConfirm": "With “now” you also confirm that a command already begun may have taken effect (a push, for example). The continuation starts once the runner has confirmed that the run ended.",
     "ownerReleases": "With “now”, the continuation starts only after the owner has released it: a command already begun may have taken effect."
+  },
+  "next": {
+    "restart": "Start again",
+    "finish": "Mark as done",
+    "agent": "Let an agent do it",
+    "openPr": "Open pull request",
+    "agentReview": "Have an agent review it",
+    "reviewHint": "A second agent reads the result, changes nothing and writes its findings on this card.",
+    "reviewing": "An agent is reviewing the result ({{ref}}). Its findings will appear on this card.",
+    "openReview": "View review",
+    "startOver": "Start over from scratch",
+    "startOverConfirm": "The agent gets the whole task again. Its changes so far stay on the branch, and the run costs again. For small corrections use “Rework”.",
+    "result": "Result"
   }
 }

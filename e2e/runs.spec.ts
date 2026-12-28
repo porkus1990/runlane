@@ -137,7 +137,16 @@ test('rework, answer through the comments and cancel', async ({ page }) => {
   await panel.getByRole('tab', { name: /Läufe/ }).click();
   await expect(runs.getByRole('link', { name: /Lauf 2.*Erfolgreich/ })).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Lauf starten' }).click();
+  // Finished work is never restarted by the main button, only on purpose.
+  await expect(panel.getByRole('button', { name: 'Lauf starten' })).toHaveCount(0);
+  await panel.getByRole('tab', { name: 'Übersicht' }).click();
+  await panel.locator('summary').filter({ hasText: 'Weitere Optionen' }).click();
+  await panel.getByRole('button', { name: 'Noch einmal von vorne starten' }).click();
+  await page
+    .getByRole('dialog', { name: 'Aktion bestätigen' })
+    .getByRole('button', { name: 'Bestätigen', exact: true })
+    .click();
+  await panel.getByRole('tab', { name: /Läufe/ }).click();
   await expect(runs.getByRole('link', { name: /Lauf 3.*Wartet auf Antwort/ })).toBeVisible();
   const cancel = async () => {
     await runs.getByRole('button', { name: 'Lauf abbrechen' }).click();

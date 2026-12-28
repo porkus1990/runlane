@@ -89,8 +89,8 @@ test('read the changes, comment two lines and send them into one follow-up run',
   // The card offers the same view.
   await page.goto('/projects/aend/AEND-1');
   const panel = page.locator('dialog.tk-drawer');
-  await panel.getByRole('tab', { name: /Läufe/ }).click();
-  await panel.getByRole('button', { name: 'Änderungen' }).click();
+  // One click on the main button shows them.
+  await panel.getByRole('button', { name: 'Änderungen prüfen' }).click();
   await expect(panel.getByRole('list', { name: 'Dateiliste' })).toBeVisible();
 
   // A run from a runner that does not upload changes says so.

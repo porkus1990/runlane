@@ -82,3 +82,28 @@ test('minor findings start nothing and a missing report is said', async () => {
   expect(h.comments(card.id).join('\n')).toContain('ohne strukturierte Befunde');
   expect(h.runsOf(card.id)).toHaveLength(1);
 });
+
+test('the owner asks for a review by hand; it reports back and leaves nothing to do', async () => {
+  const host = h.host(['fake']);
+  const card = await h.card({ agent_config: { executor: 'fake' } });
+  const url = `/api/cards/${card.id}/agent-review`;
+  await h.api('POST', url, {}, 409);
+  const { run } = await h.claim(host, card.id);
+  await h.finish(host, run, { result: { summary: 'Umgesetzt.', revision: HEAD } });
+
+  const { ref } = await h.api('POST', url, {}, 201);
+  expect(h.comments(card.id).join('\n')).toContain(ref);
+  // One at a time.
+  await h.api('POST', url, {}, 409);
+  const review = (await h.service.claim(host))!;
+  h.service.report(review.run.id, { summary: 'geprüft', findings: [finding] });
+  await h.finish(host, review.run, { result: { summary: 'geprüft' } });
+  expect(h.comments(card.id).join('\n')).toContain('Fehlende Prüfung');
+  // The reviewed card was not started again, and the review is done instead of waiting for a person.
+  expect(h.runsOf(card.id)).toHaveLength(1);
+  const { columns } = h.app.ctx.repos;
+  const roleOf = (id: string) => columns.get(h.app.ctx.repos.cards.get(id)!.column_id)?.role;
+  expect(roleOf(review.card.id)).toBe('done');
+  expect(roleOf(card.id)).toBe('review');
+  await h.api('POST', url, {}, 201);
+});

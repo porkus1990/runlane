@@ -3,5 +3,7 @@
   "tools": "Tools for {{pull}}",
   "openPull": "Open pull request on GitHub",
   "matchingRunRequired": "Rework requires a completed run for the reviewed commit.",
-  "refresh": "Reload changes"
+  "refresh": "Reload changes",
+  "notRun": "GitHub did not start the checks, usually because of a payment or the spending limit. The agent's tests were green, so you can accept.",
+  "notRunNoTests": "GitHub did not start the checks, usually because of a payment or the spending limit. Without green tests of the agent you cannot accept yet."
 }

@@ -1,7 +1,9 @@
 import { useConfirm } from '../Confirmation.tsx';
 import { Recovery } from '../Recovery.tsx';
-import { Review } from './Review.tsx';
+import { canReview, Review } from './Review.tsx';
 /** Runs of a card in the side panel: newest first, with the actions for the latest one. */
+import { useMoveCard } from '../../board/api.ts';
+import { nextStep } from './nextStep.ts';
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { workspaceQuery } from '../../board/workspace.ts';
@@ -28,17 +30,7 @@ import { ProjectLimitLink } from '../project/ProjectLimitLink.tsx';
 import { queueText } from '../run/queueText.ts';
 
 /** Pull request of the card (AP 2.5); the server also asks the provider every few minutes. */
-function PullRequest({
-  pr,
-  slug,
-  card,
-  review,
-}: {
-  slug: string;
-  pr: NonNullable<ApiCard['pr']>;
-  card: ApiCard;
-  review?: boolean;
-}) {
+function PullRequest({ pr, card }: { pr: NonNullable<ApiCard['pr']>; card: ApiCard }) {
   const { t } = useTranslation('runs');
   const owner = useQuery(meQuery).data?.role === 'owner';
   // A change arrives as `card.updated`.
@@ -57,15 +49,7 @@ function PullRequest({
           {t('pr.refresh')}
         </Button>
       )}
-      {(owner || review) &&
-        !card.archived &&
-        pr.state === 'open' &&
-        /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(pr.url) && (
-          <>
-            <Review card={card} slug={slug} />
-            {owner && <MergeButton key={pr.url} cardId={card.id} pr={pr} />}
-          </>
-        )}
+      {owner && canReview(card) && <MergeButton key={pr.url} cardId={card.id} pr={pr} />}
       {sync.error && <Recovery error={sync.error} />}
     </div>
   );
@@ -75,12 +59,10 @@ export function CardRuns({
   card,
   board,
   readOnly = false,
-  review,
 }: {
   card: ApiCard;
   board: BoardData;
   readOnly?: boolean;
-  review?: boolean;
 }) {
   const { t } = useTranslation('runs');
   const data = useQuery({
@@ -139,9 +121,7 @@ export function CardRuns({
             {t('retryAt', { time: formatDateTime(latest.not_before) })}
           </p>
         )}
-      {card.pr && (
-        <PullRequest slug={board.project.slug} card={card} pr={card.pr} review={review} />
-      )}
+      {card.pr && <PullRequest card={card} pr={card.pr} />}
       {data.data && runs.length === 0 && <p className="text-sm text-muted">{t('list.empty')}</p>}
       <ul className="flex flex-col gap-2">
         {runs.map((run) => (
@@ -167,12 +147,14 @@ export function CardRuns({
       </ul>
       {latest && <MissingWork run={latest} />}
       {changed && (
-        <RunChanges
-          key={'changes:' + changed.id}
-          runId={changed.id}
-          status={changed.status}
-          canComment={!readOnly && !card.archived && changed === latest}
-        />
+        <div id="card-changes" tabIndex={-1}>
+          <RunChanges
+            key={'changes:' + changed.id}
+            runId={changed.id}
+            status={changed.status}
+            canComment={!readOnly && !card.archived && changed === latest}
+          />
+        </div>
       )}
       {!readOnly && latest?.status === 'needs_input' && (
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
@@ -189,10 +171,13 @@ export function RunFooter({
   card,
   board,
   close,
+  onChanges,
 }: {
   card: ApiCard;
   board: BoardData;
   close?: () => void;
+  /** Shows the changes of a run without a pull request. */
+  onChanges: () => void;
 }) {
   const { t } = useTranslation('runs');
   const data = useQuery(cardRunsQuery(card.ref));
@@ -215,10 +200,23 @@ export function RunFooter({
     ...workspaceQuery,
     enabled: latest?.status === 'queued',
   }).data?.byId.get(card.id);
+  const move = useMoveCard(board.project.slug);
+  const doneColumn = board.columns.find(
+    (c) => c.role === 'done' && c.trigger?.on_enter !== 'start_run',
+  );
+  const step = nextStep({
+    role: board.columns.find((c) => c.id === card.column_id)?.role,
+    run: latest,
+    pr: card.pr,
+  });
+  const reviewable = canReview(card) && (rights.admin || rights.review);
+  const finishable = step === 'finish' && !!doneColumn;
+  // What only a person can do may still be handed to an agent, but not as the main button.
+  const startable = step === 'start' || step === 'restart' || (step === 'finish' && !latest);
   const waitsFor = latest?.status === 'queued' && work?.queueReason ? work : undefined;
   return (
     <footer className="tk-footer">
-      {start.error && <Recovery error={start.error} />}
+      {(start.error ?? move.error) && <Recovery error={start.error ?? move.error} />}
       <div className="tk-actions">
         <span className="tk-cap" role="status">
           {waitsFor ? (
@@ -240,8 +238,22 @@ export function RunFooter({
             {t('common:close')}
           </button>
         )}
+        {reviewable && step !== 'done' && (
+          <Review card={card} slug={board.project.slug} primary={step === 'review'} />
+        )}
+        {step === 'review' && !reviewable && card.pr && (
+          <a className="btn primary" href={card.pr.url} target="_blank" rel="noreferrer">
+            {t('next.openPr')}
+          </a>
+        )}
+        {step === 'changes' && (
+          <Button className="brand" onClick={onChanges}>
+            {t('card:review.title')}
+          </Button>
+        )}
         {open && !readOnly && (
           <Button
+            variant="secondary"
             disabled={start.isPending}
             onClick={async () => {
               if (await ask(t('actions.confirmCancel')))
@@ -258,10 +270,10 @@ export function RunFooter({
             {t('card:drawer.showRun')}
           </Link>
         )}
-        {!readOnly && !open && !card.archived && data.data && (
+        {!readOnly && startable && !card.archived && data.data && (
           <Button
-            variant="primary"
-            className="brand"
+            variant={finishable ? 'secondary' : 'primary'}
+            className={finishable ? '' : 'brand'}
             disabled={
               changingAgent > 0 ||
               changingCard > 0 ||
@@ -276,7 +288,30 @@ export function RunFooter({
             onClick={() => start.mutate({ type: 'start', cardRef: card.ref })}
           >
             <Glyph name="Play" size={16} />
-            {t(queue ? 'workspace:enqueue' : 'list.start')}
+            {t(
+              queue
+                ? 'workspace:enqueue'
+                : step === 'restart'
+                  ? 'next.restart'
+                  : finishable
+                    ? 'next.agent'
+                    : 'list.start',
+            )}
+          </Button>
+        )}
+        {!readOnly && finishable && !card.archived && data.data && (
+          <Button
+            className="brand"
+            disabled={move.isPending}
+            onClick={() =>
+              move.mutate({
+                card,
+                target: { column_id: doneColumn.id, before_id: null, after_id: null },
+              })
+            }
+          >
+            <Glyph name="Check" size={16} />
+            {t('next.finish')}
           </Button>
         )}
       </div>

@@ -525,16 +525,41 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
         conclusion: string | null;
         html_url: string | null;
       }
+      interface CheckRun extends Run {
+        id: number;
+        app?: { slug?: string } | null;
+        output?: { annotations_count?: number } | null;
+      }
       const fromRun = (run: Run): CheckInfo => ({
         name: run.name ?? 'Check',
         state: runState(run.status, run.conclusion),
         url: run.html_url,
       });
       const checks: CheckInfo[] = [];
-      const runs = await optional<{ check_runs: Run[] }>(
+      const runs = await optional<{ check_runs: CheckRun[] }>(
         `${base}/commits/${sha}/check-runs?per_page=100`,
       );
-      if (runs) checks.push(...runs.check_runs.map(fromRun));
+      /**
+       * GitHub reports a job it refused to start (failed payment, spending limit) as a failure; only
+       * the annotation tells. https://docs.github.com/en/rest/checks/runs#list-check-run-annotations
+       */
+      const fromCheck = async (run: CheckRun): Promise<CheckInfo> => {
+        const check = fromRun(run);
+        if (
+          check.state !== 'failure' ||
+          run.app?.slug !== 'github-actions' ||
+          run.output?.annotations_count !== 1
+        )
+          return check;
+        const notes = await optional<{ path: string; message: string | null }[]>(
+          `${base}/check-runs/${run.id}/annotations`,
+        );
+        const refused = notes?.some(
+          (n) => n.path === '.github' && n.message?.startsWith('The job was not started because'),
+        );
+        return refused ? { ...check, state: 'not_run' } : check;
+      };
+      if (runs) checks.push(...(await Promise.all(runs.check_runs.map(fromCheck))));
       else {
         const workflows = await optional<{ workflow_runs: Run[] }>(
           `${base}/actions/runs?head_sha=${sha}&per_page=100`,

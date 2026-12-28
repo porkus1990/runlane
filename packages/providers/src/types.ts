@@ -100,7 +100,8 @@ export interface NewPullRequest {
   body: string;
 }
 
-export type CheckState = 'pending' | 'success' | 'failure';
+/** `not_run`: the host refused to start the check (e.g. billing), so it says nothing about the code. */
+export type CheckState = 'pending' | 'success' | 'failure' | 'not_run';
 
 export interface CheckInfo {
   name: string;
@@ -114,7 +115,8 @@ export type CheckRollup = 'none' | CheckState;
 export function rollupChecks(checks: readonly CheckInfo[]): CheckRollup {
   if (checks.length === 0) return 'none';
   if (checks.some((c) => c.state === 'failure')) return 'failure';
-  return checks.some((c) => c.state === 'pending') ? 'pending' : 'success';
+  if (checks.some((c) => c.state === 'pending')) return 'pending';
+  return checks.some((c) => c.state === 'not_run') ? 'not_run' : 'success';
 }
 
 export interface WebhookRequest {

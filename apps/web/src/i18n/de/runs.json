@@ -79,7 +79,8 @@
     "submit": "Jetzt mergen",
     "cancel": "Abbrechen",
     "recheck": "Erneut prüfen",
-    "merging": "Merge läuft …"
+    "merging": "Merge läuft …",
+    "notRun": "GitHub hat die Checks nicht gestartet, meist wegen Zahlung oder Ausgabenlimit (GitHub: Settings → Billing). Gemergt werden kann erst nach grünen Checks."
   },
   "view": {
     "back": "Zurück zu {{ref}}",
@@ -170,7 +171,9 @@
     "no_backlog": "Es fehlt eine Backlog-Spalte.",
     "budget_exhausted": "Das Tagesbudget ist verbraucht.",
     "too_many_hints": "Es warten schon zu viele Hinweise. Ziehe zuerst einen zurück.",
-    "hint_used": "Dieser Hinweis ist schon bei einem Lauf."
+    "hint_used": "Dieser Hinweis ist schon bei einem Lauf.",
+    "nothing_to_review": "Es gibt kein fertiges Ergebnis zum Prüfen.",
+    "review_running": "Ein Agent prüft das Ergebnis schon."
   },
   "control": {
     "interrupt": "Unterbrechen",
@@ -199,5 +202,18 @@
     },
     "youConfirm": "Mit „Jetzt“ bestätigst du zugleich, dass ein begonnener Befehl schon gewirkt haben kann (zum Beispiel ein Push). Die Fortsetzung startet, sobald der Runner das Ende des Laufs bestätigt hat.",
     "ownerReleases": "Bei „Jetzt“ startet die Fortsetzung erst, wenn der Besitzer sie freigegeben hat: Ein begonnener Befehl kann schon gewirkt haben."
+  },
+  "next": {
+    "restart": "Erneut starten",
+    "finish": "Als erledigt markieren",
+    "agent": "Agent machen lassen",
+    "openPr": "Pull Request öffnen",
+    "agentReview": "Von Agent prüfen lassen",
+    "reviewHint": "Ein zweiter Agent liest das Ergebnis, ändert nichts und schreibt seine Befunde an diese Karte.",
+    "reviewing": "Ein Agent prüft das Ergebnis ({{ref}}). Seine Befunde erscheinen hier an der Karte.",
+    "openReview": "Prüfung ansehen",
+    "startOver": "Noch einmal von vorne starten",
+    "startOverConfirm": "Der Agent bekommt die ganze Aufgabe noch einmal. Seine bisherigen Änderungen bleiben auf dem Branch, der Lauf kostet erneut. Für kleine Korrekturen nimm „Nachbessern“.",
+    "result": "Ergebnis"
   }
 }

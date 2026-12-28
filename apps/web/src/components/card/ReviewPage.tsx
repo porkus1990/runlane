@@ -160,7 +160,12 @@ export function ReviewPage({
   const needsChecks = data.checks === 'none' && data.requireChecks !== false;
   const pending = send.isPending || accept.isPending || revise.isPending;
   const canChange = owner && (!latest || isFinalStatus(latest.status));
-  const canAccept = canChange && !needsChecks && ['success', 'none'].includes(data.checks);
+  // Checks GitHub never started say nothing; then the agent's own green tests for this commit count.
+  const notRun = data.checks === 'not_run';
+  const canAccept =
+    canChange &&
+    !needsChecks &&
+    (['success', 'none'].includes(data.checks) || (notRun && !!reviewedRun?.result?.tests?.passed));
   const canRevise = canChange && !!reviewedRun && !decision;
   const pullLabel = 'PR #' + card.pr?.number;
   const toolsLabel = t('review-live:tools', { pull: pullLabel });
@@ -393,6 +398,11 @@ export function ReviewPage({
           ) : (
             canChange && (
               <>
+                {notRun && (
+                  <p className="tiny mb-3">
+                    {t(canAccept ? 'review-live:notRun' : 'review-live:notRunNoTests')}
+                  </p>
+                )}
                 <div className="decide">
                   <button
                     className="btn primary"

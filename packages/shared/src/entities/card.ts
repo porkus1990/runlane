@@ -72,7 +72,7 @@ export const pullRequestSchema = z.object({
   url: z.url(),
   number: z.number().int().positive(),
   state: z.enum(['open', 'merged', 'closed']),
-  checks: z.enum(['none', 'pending', 'success', 'failure']),
+  checks: z.enum(['none', 'pending', 'success', 'failure', 'not_run']),
 });
 export type PullRequestState = z.infer<typeof pullRequestSchema>;
 

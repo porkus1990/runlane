@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- The main button of a card follows its state: "Review changes" after a finished run, "Mark as done" for results without code and cards waiting for you, "Start again" after a cancelled run. A finished card only starts over under "More options", after a confirmation. New: "Have an agent review it". Checks GitHub did not start (payment, spending limit) are shown as "did not run" instead of failed, start no rework and do not block accepting when the agent's tests were green.
 - When the owner starts a card again by hand after a cancelled or failed run, it starts at once; the "external action" check only remains for automatic repeats, other members and plugin calls such as e-mails.
 - Model choice "Automatic" takes Sonnet for Claude when no rule matches, not the first model of the list. After a usage limit that refused the first request there is nothing to check, and with another model the new run starts at once.
 - Imported cards first show what to do or what they are about; the full text of the source is folded.

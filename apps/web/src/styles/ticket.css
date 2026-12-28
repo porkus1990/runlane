@@ -722,6 +722,7 @@ body:has(.tk-drawer[open]) {
   min-height: 76px;
   gap: 10px;
   flex-wrap: wrap;
+  justify-content: flex-end;
   padding: 10px var(--pad, 0px);
   border-top: 1px solid var(--line);
 }

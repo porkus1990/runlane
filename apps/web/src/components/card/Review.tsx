@@ -7,7 +7,7 @@ export interface Changes {
   sha: string;
   url: string;
   base: string;
-  checks: 'success' | 'pending' | 'failure' | 'none';
+  checks: 'success' | 'pending' | 'failure' | 'none' | 'not_run';
   files: { filename: string; additions: number; deletions: number; patch?: string }[];
 }
 
@@ -20,7 +20,21 @@ export function useReviewReturn() {
   return !!entry && entry === reviewOrigin;
 }
 
-export function Review({ card, slug }: { card: ApiCard; slug: string }) {
+/** Whether Runlane can show the pull request itself (only GitHub has the API for it). */
+export const canReview = (card: Pick<ApiCard, 'pr' | 'archived'>) =>
+  !card.archived &&
+  card.pr?.state === 'open' &&
+  /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(card.pr.url);
+
+export function Review({
+  card,
+  slug,
+  primary = false,
+}: {
+  card: ApiCard;
+  slug: string;
+  primary?: boolean;
+}) {
   const { t } = useTranslation('card');
   const navigate = useNavigate();
   const entry = useLocation({ select: (l) => l.state.__TSR_key });
@@ -34,7 +48,8 @@ export function Review({ card, slug }: { card: ApiCard; slug: string }) {
   }, [restore]);
   return (
     <Button
-      variant="secondary"
+      variant={primary ? 'primary' : 'secondary'}
+      className={primary ? 'brand' : ''}
       id="task-review"
       onClick={() => {
         reviewOrigin = entry;

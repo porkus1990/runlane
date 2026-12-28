@@ -70,7 +70,8 @@
     "none": "ohne Checks",
     "pending": "Checks laufen",
     "success": "Checks grün",
-    "failure": "Checks rot"
+    "failure": "Checks rot",
+    "not_run": "Checks nicht gelaufen"
   },
   "card": {
     "agent": "Agent",

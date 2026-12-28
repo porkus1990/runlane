@@ -199,6 +199,7 @@
     "checks_failed": "tests or CI red, not a clean result",
     "ci_repair": "rework started because of red CI",
     "review_of": "created as the review of another card",
+    "review_requested": "Agent review requested",
     "review_result": "review result recorded",
     "criteria_result": "criteria assessed by the agent",
     "criteria_for": "created to suggest criteria",

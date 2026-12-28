@@ -127,7 +127,7 @@ const git: FastifyPluginAsync = async (app) => {
         sha: z.string().min(1),
         base: z.string().min(1),
         url: z.string().url(),
-        checks: z.enum(['success', 'none']),
+        checks: z.enum(['success', 'none', 'not_run']),
         acceptance: z.string().default(''),
       }),
       Buffer.isBuffer(request.body) ? json(request.body.toString()) : null,
@@ -150,6 +150,13 @@ const git: FastifyPluginAsync = async (app) => {
     )
       throw new AppError(409, 'git.pr_changed', 'PR geändert. Bitte erneut prüfen.');
     if (reviewed.checks === 'none' && project.defaults.require_pr_checks !== false)
+      throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
+    // GitHub never started the checks: then the tests of the run that made this commit have to be green.
+    const last = app.ctx.repos.runs.listByCard(card.id).at(-1);
+    if (
+      reviewed.checks === 'not_run' &&
+      !(last?.result?.revision === reviewed.sha && last.result.tests?.passed)
+    )
       throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
     if (runService(app.ctx).openRun(card.id))
       throw new AppError(409, 'runs.active', 'Ein Lauf ist noch aktiv.');

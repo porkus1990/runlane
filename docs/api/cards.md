@@ -22,6 +22,7 @@ Alle Pfade gelten auch mit Präfix `/api/v1` (empfohlen); `/api/...` ist ein ver
 | `DELETE /api/attachments/:id` | Entwicklung, Leitung | Anhang löschen (204), mit Eintrag im Verlauf |
 | `GET /api/cards/:id/runs` | Projektmitglied | Läufe der Karte |
 | `POST /api/cards/:id/runs` | Entwicklung, Leitung | Lauf starten (201) |
+| `POST /api/cards/:id/agent-review` | Besitzer | Das letzte Ergebnis von einem zweiten Agenten nur lesend prüfen lassen (201 `{ ref }`); 409 `runs.nothing_to_review`, `runs.review_running` |
 | `POST /api/cards/:id/criteria/suggest` | Entwicklung, Leitung | Akzeptanzkriterien vorschlagen lassen (201 `{ card_id, run_id }`; 409 `runs.criteria_pending`, `runs.no_backlog`) |
 | `GET /api/projects/:id/columns` | Projektmitglied | Spalten eines Projekts |
 | `POST /api/projects/:id/columns` | Leitung | Spalte anlegen (201) |

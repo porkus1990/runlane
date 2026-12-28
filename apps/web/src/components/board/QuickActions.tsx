@@ -1,7 +1,7 @@
 import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { isFinalStatus } from '@runlane/shared';
+import { nextStep } from '../card/nextStep.ts';
 import { boardQuery, useMoveCard } from '../../board/api.ts';
 import type { BoardCard } from '../../board/types.ts';
 import { cardRunsQuery, useRunAction } from '../../runs/api.ts';
@@ -27,6 +27,10 @@ export function QuickActions({
   const runs = useQuery(cardRunsQuery(card.ref));
   const latest = runs.data?.runs.at(-1);
   const start = useRunAction();
+  const step = nextStep({
+    role: board.data?.columns.find((c) => c.id === card.column_id)?.role,
+    run: latest,
+  });
   const error = move.error ?? start.error ?? runs.error ?? board.error;
   return (
     <Dialog title={card.title} onClose={close}>
@@ -56,7 +60,7 @@ export function QuickActions({
         ))}
       </Select>
       {latest && <RunActions key={latest.id} run={latest} onStarted={close} />}
-      {runs.data && (!latest || isFinalStatus(latest.status)) && (
+      {runs.data && step === 'start' && (
         <Button
           variant="secondary"
           disabled={start.isPending}

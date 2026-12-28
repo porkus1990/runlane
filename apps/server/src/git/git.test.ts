@@ -182,6 +182,40 @@ describe('pull requests', () => {
     expect(role(id)).toBe('done');
     expect(stored(id).pr?.state).toBe('open');
   });
+  test('checks the host never started need green tests of the run for the same commit', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const url = pr.url.replace('example.org', 'github.com');
+    provider.pulls[0]!.url = url;
+    app.ctx.repos.cards.update(id, { pr: { ...stored(id).pr!, url } });
+    Object.assign(provider, { pullFiles: async () => [] });
+    provider.setChecks(pr.head_sha, [{ name: 'CI', state: 'not_run', url: null }]);
+    const accept = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/cards/${id}/pull-request/accept`,
+        cookies,
+        payload: { url, sha: pr.head_sha, base: 'main', checks: 'not_run' },
+      });
+    const run = app.ctx.repos.runs.create({
+      card_id: id,
+      status: 'succeeded',
+      attempt: 1,
+      executor: 'fake',
+      prompt: '',
+    });
+    const tested = (passed: boolean, revision = pr.head_sha) =>
+      app.ctx.repos.runs.update(run.id, {
+        result: { summary: '', revision, tests: { command: 't', passed } },
+      });
+    tested(false);
+    expect((await accept()).json().error.code).toBe('git.checks_required');
+    tested(true, 'f'.repeat(40));
+    expect((await accept()).statusCode).toBe(409);
+    tested(true);
+    expect((await accept()).statusCode).toBe(204);
+    expect(role(id)).toBe('done');
+  });
   test('no checks blocks both writes by default and only an explicit project exception permits them', async () => {
     const { newCard } = await setup();
     const { id, pr } = await newCard();

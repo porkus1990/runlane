@@ -29,6 +29,8 @@ import { ScheduleFields } from './ScheduleFields.tsx';
 import { Section } from './Section.tsx';
 import { useState } from 'react';
 import { ExternalReview } from './ExternalReview.tsx';
+import { Result, StartOver } from './AfterRun.tsx';
+import { nextStep } from './nextStep.ts';
 import { StartCheck } from './StartCheck.tsx';
 import { StartProblem } from './StartProblem.tsx';
 import { TaskProperties } from './TaskProperties.tsx';
@@ -65,6 +67,12 @@ export function TaskEditor({
   const runs = useQuery(cardRunsQuery(card.ref));
   const latest = runs.data?.runs.at(-1);
   const running = latest && !isFinalStatus(latest.status);
+  const step = nextStep({
+    role: board.columns.find((c) => c.id === card.column_id)?.role,
+    run: latest,
+    pr: card.pr,
+  });
+  const finished = latest?.status === 'succeeded' && step !== 'restart';
   const rights = resolvePermissions(board.permissions);
   const archive = useArchive(card, save, onArchived);
   const readOnly = !rights.edit;
@@ -164,6 +172,14 @@ export function TaskEditor({
               <CardApprovals cardRef={card.ref} />
               {!card.archived && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-0" role="tabpanel" aria-labelledby="tk-tab-0" hidden={tab !== 0}>
+                {finished && latest && step !== 'done' && !card.archived && (
+                  <Result
+                    card={card}
+                    run={latest}
+                    events={detail.events}
+                    mayReview={rights.admin}
+                  />
+                )}
                 <div id="ws-description">
                   {readOnly ? (
                     <>
@@ -241,29 +257,32 @@ export function TaskEditor({
                 )}
               </div>
               <div id="tk-panel-1" role="tabpanel" aria-labelledby="tk-tab-1" hidden={tab !== 1}>
-                <CardRuns card={card} board={board} review={rights.review} readOnly={readOnly} />
+                <CardRuns card={card} board={board} readOnly={readOnly} />
               </div>
               <div id="tk-panel-2" role="tabpanel" aria-labelledby="tk-tab-2" hidden={tab !== 2}>
                 {tab === 2 && <History events={detail.events} />}
               </div>
               {!readOnly && (
                 <>
-                  {!card.archived && runs.data && (!running || latest?.status === 'queued') && (
-                    <div className="tk-prep">
-                      <StartCheck
-                        board={board}
-                        card={card}
-                        capacity={runs.data.capacity}
-                        runsToday={runs.data.runs_today}
-                        waitingFor={runs.data.waiting_for}
-                        queued={latest?.status === 'queued'}
-                      />
-                    </div>
-                  )}
+                  {!card.archived &&
+                    runs.data &&
+                    !finished &&
+                    (!running || latest?.status === 'queued') && (
+                      <div className="tk-prep">
+                        <StartCheck
+                          board={board}
+                          card={card}
+                          capacity={runs.data.capacity}
+                          runsToday={runs.data.runs_today}
+                          waitingFor={runs.data.waiting_for}
+                          queued={latest?.status === 'queued'}
+                        />
+                      </div>
+                    )}
                   {runs.data?.cost_error && (
                     <p role="alert">{t('planning:errors.' + runs.data.cost_error)}</p>
                   )}
-                  {!running && !card.archived && cost && (
+                  {!running && !finished && !card.archived && cost && (
                     <Section
                       title={t('drawer.costs')}
                       open={!!costBlocksStart(cost) || cost.strict}
@@ -308,6 +327,7 @@ export function TaskEditor({
                         />
                       </Section>
 
+                      {finished && !running && !card.archived && <StartOver card={card} />}
                       <Button variant="secondary" onClick={archive}>
                         {card.archived ? t('restore') : t('archive')}
                       </Button>
@@ -320,7 +340,20 @@ export function TaskEditor({
           </div>
         </div>
       </div>
-      <RunFooter card={card} board={board} close={onClose} />
+      <RunFooter
+        card={card}
+        board={board}
+        close={onClose}
+        onChanges={() => {
+          setTab(1);
+          requestAnimationFrame(() => {
+            const changes = document.getElementById('card-changes');
+            changes?.querySelector<HTMLElement>('button[aria-expanded="false"]')?.click();
+            changes?.scrollIntoView({ block: 'start' });
+            changes?.focus({ preventScroll: true });
+          });
+        }}
+      />
     </section>
   );
 }

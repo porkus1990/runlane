@@ -1,16 +1,22 @@
 /** Automatic review (P4-5): what the review card is told, and where its findings go. */
-import type { Card, ReviewFinding, Run } from '@runlane/shared';
+import type { Actor, Card, ReviewFinding, Run } from '@runlane/shared';
 import { REVIEW_FIELD } from '@runlane/runner-core/review';
 import { renderSystemText, type SystemText } from '@runlane/shared';
 import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
+import { createCard } from '../board/cards.ts';
+import { cardRef } from '../board/common.ts';
+import { runRepo } from '../new-project/state.ts';
+import { RESTRICTABLE } from './common.ts';
+import { atomically } from './transitions.ts';
 import { followRun } from './movement.ts';
 import { reviewReworkAllowed } from './repair.ts';
 import type { RunService } from './service.ts';
 
 /** Card event of the review card: which run it looks at. Written only by the server. */
 export const REVIEW_OF = 'review_of';
+export const REVIEW_REQUESTED = 'review_requested';
 export const REVIEW_RESULT = 'review_result';
 /** Executors that can read the code with read-only tools. */
 export const CODE_REVIEWERS = ['claude-code', 'fake'];
@@ -40,6 +46,98 @@ const item = (f: ReviewFinding): SystemText => ({
     detail: f.detail.replace(/\n/g, '\n  '),
   },
 });
+
+export const isReview = (ctx: AppContext, cardId: string) =>
+  ctx.repos.cardEvents.listByCard(cardId).some((e) => e.type === REVIEW_OF);
+
+/** Queues a second, read-only agent for the result of `run`; its findings come back to the card. */
+export function requestReview(
+  ctx: AppContext,
+  runs: RunService,
+  card: Card,
+  run: Run,
+  actor: Actor = 'system',
+): string | null {
+  const project = ctx.repos.projects.get(card.project_id)!;
+  if (project.archived) return null;
+  const ref = cardRef(project, card);
+  const target = ctx.repos.columns
+    .listByProject(project.id)
+    .find((c) => c.role === 'backlog' && c.trigger?.on_enter !== 'start_run');
+  if (!target) throw new Error('No backlog');
+  const { review_after_success, model, ...settings } = card.agent_config;
+  const wanted = review_after_success ?? 'same';
+  let executor = wanted === 'same' ? run.executor : wanted;
+  // Asked for by hand there is no setting to correct: take the reviewer that can.
+  if (!review_after_success && !RESTRICTABLE.includes(executor ?? '')) executor = 'claude-code';
+  if (!executor || !RESTRICTABLE.includes(executor)) {
+    addSystemComment(ctx, card.id, 'review.needs_restricted_executor');
+    return null;
+  }
+  const code = runRepo(ctx, card) ? reviewRequest(run, executor) : null;
+  const report = createCard(
+    ctx,
+    project,
+    {
+      title: ('Review · ' + card.title).slice(0, 300),
+      kind: 'research',
+      column_id: target.id,
+      labels: [ref, 'Review'],
+      body: [
+        code?.text ??
+          'Prüfe den Ergebnisbericht zu ' +
+            ref +
+            ' anhand der Aufgabe. Den Code kannst du nicht einsehen: Nenne fehlende Nachweise und offene Punkte und stelle das klar.',
+        card.body,
+        card.acceptance,
+        run.result?.summary,
+        run.result?.pr_url,
+        run.branch,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
+      ...(code && { fields: code.fields }),
+      agent_config: {
+        ...settings,
+        model: executor === run.executor && model ? model : 'auto',
+        tools: [],
+        profile: 'reviewer',
+        executor,
+      },
+    },
+    'system',
+  );
+  ctx.repos.cardEvents.create({
+    card_id: report.id,
+    actor: 'system',
+    type: REVIEW_OF,
+    payload: { card_id: card.id, run_id: run.id },
+  });
+  ctx.repos.cardEvents.create({
+    card_id: card.id,
+    actor,
+    type: REVIEW_REQUESTED,
+    payload: { run_id: run.id, review_card_id: report.id, ref: report.ref },
+  });
+  addSystemComment(ctx, card.id, 'review.requested', { ref: report.ref });
+  runs.enqueue(report.id, { actor });
+  return report.ref;
+}
+
+/** "Von Agent prüfen lassen": a person asks for the review of the latest result. */
+export function reviewNow(ctx: AppContext, runs: RunService, card: Card, actor: Actor): string {
+  const run = ctx.repos.runs.listByCard(card.id).at(-1);
+  if (card.archived || run?.status !== 'succeeded' || isReview(ctx, card.id))
+    throw new AppError(409, 'runs.nothing_to_review', 'Es gibt kein fertiges Ergebnis.');
+  const asked = ctx.repos.cardEvents
+    .listByCard(card.id)
+    .findLast((e) => e.type === REVIEW_REQUESTED);
+  if (asked && runs.openRun(String(asked.payload.review_card_id)))
+    throw new AppError(409, 'runs.review_running', 'Ein Agent prüft das Ergebnis schon.');
+  const ref = atomically(ctx, () => requestReview(ctx, runs, card, run, actor));
+  if (!ref) throw new AppError(409, 'runs.nothing_to_review', 'Es gibt kein fertiges Ergebnis.');
+  return ref;
+}
 
 /** A finished review reports into the card it reviewed. */
 export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run: Run): void {

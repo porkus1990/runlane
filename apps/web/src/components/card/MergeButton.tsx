@@ -13,7 +13,7 @@ interface Preview {
   base: string;
   head: string;
   sha: string;
-  checks: 'success' | 'pending' | 'failure' | 'none';
+  checks: 'success' | 'pending' | 'failure' | 'none' | 'not_run';
 }
 
 export function MergeButton({ cardId, pr }: { cardId: string; pr: NonNullable<ApiCard['pr']> }) {
@@ -63,6 +63,7 @@ export function MergeButton({ cardId, pr }: { cardId: string; pr: NonNullable<Ap
               ? t(info.requireChecks !== false ? 'git:errors.checks_required' : 'pr.noChecks')
               : t(`board:checks.${info.checks}`)}
           </p>
+          {info.checks === 'not_run' && <p className="text-sm">{t('pr.notRun')}</p>}
           {info.url !== pr.url ? (
             <p role="alert">{t('git:errors.pr_changed')}</p>
           ) : (
@@ -82,6 +83,7 @@ export function MergeButton({ cardId, pr }: { cardId: string; pr: NonNullable<Ap
               {merge.isError ||
               (info.requireChecks !== false && info.checks === 'none') ||
               info.checks === 'failure' ||
+              info.checks === 'not_run' ||
               info.checks === 'pending' ? (
                 <Button onClick={start} variant="secondary">
                   {t('pr.recheck')}

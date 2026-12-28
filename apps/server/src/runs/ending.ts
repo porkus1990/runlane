@@ -1,6 +1,6 @@
 import type { AppContext } from '../context.ts';
 import type { RunService } from './service.ts';
-import { RESTRICTABLE, CONFIRMED_KINDS, NOT_COMPLETED } from './common.ts';
+import { CONFIRMED_KINDS, NOT_COMPLETED } from './common.ts';
 import { closeCost } from './run-costs.ts';
 import type { RunJournal } from './journal.ts';
 import {
@@ -9,22 +9,19 @@ import {
   type Actor,
   type ApprovalLevel,
   parseSystemText,
-  type Card,
   type Run,
   type RunStatus,
 } from '@runlane/shared';
 import { approvalsOfChain } from '../approvals/store.ts';
-import { addComment, createCard } from '../board/cards.ts';
+import { addComment } from '../board/cards.ts';
 import { addSystemComment } from '../board/system-comments.ts';
-import { cardRef } from '../board/common.ts';
 import { resourceLocks } from '../mcp/resources.ts';
 import { pluginHost } from '../plugins/host.ts';
 import { runnerHub } from '../runners/hub.ts';
 import { finishProject } from '../new-project/service.ts';
-import { runRepo } from '../new-project/state.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
 import { checkCriteria, deliverSuggestion } from './criteria.ts';
-import { deliverReview, REVIEW_OF, reviewRequest } from './review.ts';
+import { deliverReview, isReview, requestReview } from './review.ts';
 import { markRed, repairTests, testStop } from './repair.ts';
 import { dispatchHints, holdHints, pendingHints } from './messages.ts';
 import { atomically } from './transitions.ts';
@@ -160,9 +157,13 @@ export class RunEnding {
       const needsNoReview = [...CONFIRMED_KINDS, 'new_project'].includes(card.kind);
       let movement: Movement =
         run.result?.pr_url || !needsNoReview ? 'pr_opened' : ('done' as const);
+      // Its findings are on the reviewed card; the review itself needs nobody.
+      const review = isReview(this.#ctx, card.id);
+      if (review) movement = 'done';
       if (movement === 'done' && this.#planRefused(run.id)) movement = 'waiting';
       if (
         movement === 'done' &&
+        !review &&
         CONFIRMED_KINDS.includes(card.kind) &&
         run.result?.completed !== true
       ) {
@@ -175,7 +176,7 @@ export class RunEnding {
       deliverSuggestion(this.#ctx, card, run);
       if (card.kind === 'code' && card.agent_config.review_after_success && !card.archived) {
         try {
-          this.#requestReview(card, run);
+          requestReview(this.#ctx, this.#service, card, run);
         } catch {
           addSystemComment(this.#ctx, card.id, 'review.not_started');
         }
@@ -224,64 +225,6 @@ export class RunEnding {
     const options = { kind: 'summary', actor } as const;
     if (own) addSystemComment(this.#ctx, cardId, own.code, own.params, options);
     else addComment(this.#ctx, cardId, { body: summary, kind: 'summary' }, actor);
-  }
-
-  #requestReview(card: Card, run: Run) {
-    const ctx = this.#ctx;
-    const project = ctx.repos.projects.get(card.project_id)!;
-    if (project.archived) return;
-    const ref = cardRef(project, card);
-    const target = ctx.repos.columns
-      .listByProject(project.id)
-      .find((c) => c.role === 'backlog' && c.trigger?.on_enter !== 'start_run');
-    if (!target) throw new Error('No backlog');
-    const { review_after_success, model, ...settings } = card.agent_config;
-    const executor = review_after_success === 'same' ? run.executor : review_after_success;
-    if (!executor || !RESTRICTABLE.includes(executor)) {
-      addSystemComment(ctx, card.id, 'review.needs_restricted_executor');
-      return;
-    }
-    const code = runRepo(ctx, card) ? reviewRequest(run, executor) : null;
-    const report = createCard(
-      ctx,
-      project,
-      {
-        title: ('Review · ' + card.title).slice(0, 300),
-        kind: 'research',
-        column_id: target.id,
-        labels: [ref, 'Review'],
-        body: [
-          code?.text ??
-            'Prüfe den Ergebnisbericht zu ' +
-              ref +
-              ' anhand der Aufgabe. Den Code kannst du nicht einsehen: Nenne fehlende Nachweise und offene Punkte und stelle das klar.',
-          card.body,
-          card.acceptance,
-          run.result?.summary,
-          run.result?.pr_url,
-          run.branch,
-        ]
-          .filter(Boolean)
-          .join('\n\n'),
-        ...(code && { fields: code.fields }),
-        agent_config: {
-          ...settings,
-          model: executor === run.executor && model ? model : 'auto',
-          tools: [],
-          profile: 'reviewer',
-          executor,
-        },
-      },
-      'system',
-    );
-    ctx.repos.cardEvents.create({
-      card_id: report.id,
-      actor: 'system',
-      type: REVIEW_OF,
-      payload: { card_id: card.id, run_id: run.id },
-    });
-    addSystemComment(ctx, card.id, 'review.requested', { ref: report.ref });
-    this.#service.enqueue(report.id, { actor: 'system' });
   }
 
   /** The last plan of the run was not approved, so its action did not happen (PLAN 6.6). */

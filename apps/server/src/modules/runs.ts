@@ -23,6 +23,7 @@ import {
   RUNS_PER_CARD_KEY,
 } from '../runs/settings.ts';
 import { resolveExternal } from '../runs/external.ts';
+import { reviewNow } from '../runs/review.ts';
 import { lineRework } from '../runs/line-comments.ts';
 import { countedToday } from '../runs/daily.ts';
 import { lastFailure } from '../runs/last-failure.ts';
@@ -236,6 +237,16 @@ const runs: FastifyPluginAsync = async (app) => {
     const created = service.suggestCriteria(card.id, actorOf(request));
     return reply.status(201).send(created);
   });
+
+  /** A second agent reads the latest result; commands on a runner are the owner's. */
+  app.post<Id>(
+    '/api/cards/:id/agent-review',
+    { config: { ownerOnly: true } },
+    async (request, reply) => {
+      const { card } = findCard(ctx, request.params.id);
+      return reply.status(201).send({ ref: reviewNow(ctx, service, card, actorOf(request)) });
+    },
+  );
 
   app.post<Id>('/api/cards/:id/runs', async (request, reply) => {
     const { card } = findCard(ctx, request.params.id);

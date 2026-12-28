@@ -84,6 +84,37 @@ describe('github', () => {
     expect(await provider.openPullRequest(repo, pr)).toMatchObject({ number: 7, state: 'open' });
   });
 
+  test('a job GitHub refused to start is "not run", a real failure stays red', async () => {
+    const run = (id: number, conclusion = 'failure') => ({
+      id,
+      name: 'CI',
+      status: 'completed',
+      conclusion,
+      html_url: null,
+      app: { slug: 'github-actions' },
+      output: { annotations_count: 1 },
+    });
+    const refused = [
+      {
+        path: '.github',
+        message: 'The job was not started because recent account payments failed',
+      },
+    ];
+    const checks = async (runs: object[], second: object[] = []) =>
+      rollupChecks(
+        await fake({
+          'GET /repos/octo/demo/commits/abc/check-runs': [200, { check_runs: runs }],
+          'GET /repos/octo/demo/check-runs/1/annotations': [200, refused],
+          'GET /repos/octo/demo/check-runs/2/annotations': [200, second],
+          'GET /repos/octo/demo/commits/abc/status': [200, { statuses: [] }],
+        }).provider.listChecks(repo, 'abc'),
+      );
+    expect(await checks([run(1), run(3, 'skipped')])).toBe('not_run');
+    expect(await checks([run(1), run(2)], [{ path: 'a.ts', message: 'Test failed' }])).toBe(
+      'failure',
+    );
+  });
+
   test('falls back to workflow runs when check runs are refused', async () => {
     const run = { name: 'CI', status: 'completed', conclusion: 'failure', html_url: null };
     const { provider } = fake({
