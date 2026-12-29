@@ -285,6 +285,37 @@ test('the tools work on the own card and project, the report becomes the result'
   expect(published).toBe(1);
 });
 
+test('a card whose work moved to other cards is done only when they are', async () => {
+  scripts.push(async (agent) => {
+    await agent.json('create_card', { title: 'Teil 1' });
+    await agent.json('create_card', { title: 'Teil 2' });
+    await agent.json('create_card', { title: 'Nebenbei', part_of_task: false });
+    await agent.json('create_card', { title: 'Danach', depends_on: ['DEMO-1'] });
+    await agent.call('report_result', { completed: true, summary: 'Zwei Karten angelegt.' });
+  });
+  const c = await card({
+    kind: 'action',
+    agent_config: { executor: 'fake', approval_level: 'none' },
+  });
+  await start(c.id);
+  await statusIs(c.id, 'succeeded');
+  expect(columnOf(c.id)).toBe('Wartet auf dich');
+  expect(commentsOf(c.id).at(-1)!.body).toContain('Folgekarten verteilt: DEMO-2, DEMO-3.');
+
+  const detail = await api('GET', `/api/cards/${c.id}`);
+  expect(detail.follow_ups.map((f: { title: string }) => f.title)).toEqual(['Teil 1', 'Teil 2']);
+  const [first, second] = detail.follow_ups;
+  expect((await api('GET', `/api/cards/${first.id}`)).origin).toMatchObject({ ref: 'DEMO-1' });
+
+  const done = app.ctx.repos.columns.listByProject(c.project_id).find((x) => x.role === 'done')!;
+  const finish = (id: string) => api('POST', `/api/cards/${id}/move`, { column_id: done.id });
+  await finish(first.id);
+  await new Promise((resolve) => setImmediate(resolve));
+  expect(columnOf(c.id)).toBe('Wartet auf dich');
+  await finish(second.id);
+  await expect.poll(() => columnOf(c.id)).toBe('Erledigt');
+});
+
 test('plugin tools of the card come along, behind the gateway', async () => {
   const location = fileURLToPath(new URL('../../../plugins/_template', import.meta.url));
   const origin = { source: 'local-path', location };

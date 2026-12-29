@@ -215,6 +215,24 @@
     "openReview": "Prüfung ansehen",
     "startOver": "Noch einmal von vorne starten",
     "startOverConfirm": "Der Agent bekommt die ganze Aufgabe noch einmal. Seine bisherigen Änderungen bleiben auf dem Branch, der Lauf kostet erneut. Für kleine Korrekturen nimm „Nachbessern“.",
-    "result": "Ergebnis"
+    "result": "Ergebnis",
+    "follow": "Weiter mit {{ref}}",
+    "noCode": "Am Code wurde nichts geändert.",
+    "toCode": "Auf „Code“ umstellen, damit er Code ändern darf",
+    "what": {
+      "code": "Nach dem Start ändert der Agent Code auf einem eigenen Branch und legt dir das Ergebnis zur Prüfung vor. Gemergt wird erst, wenn du es sagst.",
+      "action": "Nach dem Start ändert der Agent keinen Code. Er kann nur die freigegebenen Werkzeuge nutzen (z. B. Mail, Termin) und Karten anlegen.",
+      "research": "Nach dem Start liest der Agent nur und schreibt einen Bericht. Geändert wird nichts.",
+      "new_project": "Nach dem Start legt dir der Agent zuerst einen Plan vor. Erst nach deiner Freigabe entsteht das Projekt.",
+      "plugin_build": "Nach dem Start baut der Agent das Plugin und legt dir das Ergebnis zur Prüfung vor."
+    }
+  },
+  "followUps": {
+    "title": "So geht es weiter",
+    "open": "Der Agent hat die Arbeit auf diese Karten verteilt. Starte sie dort. Sind alle fertig, wird diese Karte von selbst erledigt.",
+    "tooEarly": "Diese Karte steht auf „Erledigt“, aber die eigentliche Arbeit steckt in Karten, die noch offen sind.",
+    "done": "Die Arbeit lief über diese Karten, alle sind fertig.",
+    "reopen": "Karte wieder öffnen, bis alles fertig ist",
+    "origin": "Entstanden aus"
   }
 }

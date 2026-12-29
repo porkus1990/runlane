@@ -7,6 +7,7 @@
  * and moves calls of more than two minutes to the background
  * (https://code.claude.com/docs/en/mcp), so the window stays below that.
  */
+import { FOLLOW_UP } from '../runs/follow-ups.ts';
 import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { callHash } from '@runlane/mcp-gateway';
@@ -303,7 +304,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
     'create_card',
     {
       description:
-        'Folgekarte im selben Projekt anlegen. Sie landet in einer Spalte ohne Automatik; ein Mensch startet sie. `kind`: code für alles, was Dateien, Tests oder Befehle braucht; action nur für Außenwirkung über Plugins (Mail, Termin); research nur für reine Recherche ohne Änderung am Repository.',
+        'Folgekarte im selben Projekt anlegen. `part_of_task`: true, wenn sie einen Teil dieser Aufgabe übernimmt (diese Karte gilt dann erst als erledigt, wenn die Folgekarte fertig ist), false für eine Nebenbeobachtung. Sie landet in einer Spalte ohne Automatik; ein Mensch startet sie. `kind`: code für alles, was Dateien, Tests oder Befehle braucht; action nur für Außenwirkung über Plugins (Mail, Termin); research nur für reine Recherche ohne Änderung am Repository.',
       inputSchema: z.object({
         title,
         body: z.string().max(20_000).default(''),
@@ -313,6 +314,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
         labels: z.array(z.string().max(50)).max(20).default([]),
         column: z.string().optional(),
         depends_on: z.array(z.string()).max(20).default([]),
+        part_of_task: z.boolean().default(true),
       }),
     },
     guarded((input) => {
@@ -334,7 +336,7 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
           `Keine solche Spalte ohne Automatik. Möglich: ${columns.map((c) => c.name).join(', ')}`,
         );
       }
-      const { column: _column, depends_on, ...values } = input;
+      const { column: _column, depends_on, part_of_task, ...values } = input;
       const clean = ctx.redactor.redactDeep(values);
       const added = createCard(
         ctx,
@@ -342,6 +344,12 @@ export function createRunServer(ctx: AppContext, run: Run): McpServer {
         { ...clean, column_id: column.id, depends_on: depends_on.map((ref) => card(ref).id) },
         actor,
       );
+      ctx.repos.cardEvents.create({
+        card_id: run.card_id,
+        actor,
+        type: FOLLOW_UP,
+        payload: { card_id: added.id, ref: added.ref, part_of_task },
+      });
       ctx.repos.jobs.update(job.id, { payload: { ...job.payload, created_cards: created + 1 } });
       return reply({ ref: added.ref, column: column.name });
     }),

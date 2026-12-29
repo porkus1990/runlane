@@ -17,15 +17,20 @@ export type NextStep =
   | 'changes'
   /** Finished without code, or waiting for something only a person can do: tick it off. */
   | 'finish'
+  /** The agent moved the work to other cards that are still open: go there. */
+  | 'follow'
   | 'done';
 
 export function nextStep(input: {
   role: ColumnRole | undefined;
   run?: { status: RunStatus; branch?: string | null } | undefined;
   pr?: { state?: string } | null | undefined;
+  /** Cards of this task that are not done yet. */
+  openFollowUps?: number;
 }): NextStep {
-  const { role, run, pr } = input;
+  const { role, run, pr, openFollowUps = 0 } = input;
   if (run && !isFinalStatus(run.status)) return 'running';
+  if (openFollowUps > 0 && run?.status === 'succeeded' && pr?.state !== 'open') return 'follow';
   if (role === 'done' || pr?.state === 'merged') return 'done';
   // Put back by a person: the card is planned again.
   const planned = role === 'backlog' || role === 'todo' || role === 'ready';

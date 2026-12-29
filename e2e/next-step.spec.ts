@@ -13,6 +13,7 @@ interface State {
   column: string;
   run?: { status: string; branch?: string | null; exit_reason?: string };
   pr?: { state: string; checks: string };
+  followUps?: boolean;
   main: string | null;
   starts: boolean;
 }
@@ -64,6 +65,22 @@ const states: State[] = [
     starts: false,
   },
   {
+    key: 'aufgeteilt',
+    column: 'Wartet auf dich',
+    run: { status: 'succeeded', branch: null },
+    followUps: true,
+    main: 'Weiter mit TEIL-1',
+    starts: false,
+  },
+  {
+    key: 'zu-frueh-erledigt',
+    column: 'Erledigt',
+    run: { status: 'succeeded', branch: null },
+    followUps: true,
+    main: 'Weiter mit TEIL-1',
+    starts: false,
+  },
+  {
     key: 'erledigt',
     column: 'Erledigt',
     run: { status: 'succeeded', branch: 'runlane/x' },
@@ -98,6 +115,15 @@ async function board(page: Page, slug: string) {
       const got = await answer(route);
       if (!got) return;
       const { response, data: detail } = got;
+      if (state.followUps)
+        detail.follow_ups = ['Auszahlung absichern', 'Rückbuchung erfassen'].map((title, i) => ({
+          id: 'teil-' + i,
+          ref: 'TEIL-' + (i + 1),
+          title,
+          column_id: columns[0].id,
+          archived: false,
+          done: false,
+        }));
       if (state.pr) detail.card.pr = { number: 7, url, ...state.pr };
       await route.fulfill({ response, json: detail }).catch(() => undefined);
     });
@@ -160,7 +186,16 @@ for (const width of [1280, 390]) {
         );
         // Finished work opens with its result, the agent review is offered next to it.
         const result = page.getByRole('region', { name: 'Ergebnis', exact: true });
-        await expect(result).toHaveCount(state.column === 'Review' ? 1 : 0);
+        await expect(result).toHaveCount(state.run?.status === 'succeeded' ? 1 : 0);
+        if (state.followUps)
+          await expect(result.getByRole('link', { name: /TEIL-/ })).toHaveCount(2);
+        await expect(
+          page.getByRole('button', { name: 'Karte wieder öffnen, bis alles fertig ist' }),
+        ).toHaveCount(state.key === 'zu-frueh-erledigt' ? 1 : 0);
+        // One sentence says what a start does.
+        await expect(footer.getByText('Nach dem Start')).toHaveCount(
+          state.starts || state.key === 'wartet' ? 1 : 0,
+        );
         if (state.column === 'Review')
           await expect(
             result.getByRole('button', { name: 'Von Agent prüfen lassen' }),
@@ -232,4 +267,27 @@ test('a card that waits for a person is ticked off with one click', async ({ pag
   const { columns, cards } = await (await page.request.get('/api/projects/haken/board')).json();
   const done = columns.find((c: { role: string }) => c.role === 'done');
   expect(cards.find((c: { ref: string }) => c.ref === card.ref).column_id).toBe(done.id);
+});
+
+test('an action says that it changes no code and can be switched before the start', async ({
+  page,
+}) => {
+  await board(page, 'umstellen');
+  await page.request.post('/api/projects/umstellen/repos', {
+    data: { provider: 'local', owner: 'o', name: 'demo', local_path: '/srv/demo' },
+  });
+  const { columns } = await (await page.request.get('/api/projects/umstellen/board')).json();
+  const created = await page.request.post('/api/projects/umstellen/cards', {
+    data: { title: 'Fehler beheben', body: 'x', kind: 'action', column_id: columns[1].id },
+  });
+  const { card } = await created.json();
+  await page.goto('/projects/umstellen/' + card.ref);
+  const footer = page.locator('.tk-footer');
+  await expect(footer.getByText('ändert der Agent keinen Code')).toBeVisible();
+  if (shots) await page.waitForTimeout(400);
+  if (shots) await page.screenshot({ path: `${shots}/umstellen.png` });
+  await footer.getByRole('button', { name: /Auf „Code“ umstellen/ }).click();
+  await expect(footer.getByText('ändert der Agent Code auf einem eigenen Branch')).toBeVisible();
+  const after = await (await page.request.get('/api/cards/' + card.ref)).json();
+  expect(after.card.kind).toBe('code');
 });

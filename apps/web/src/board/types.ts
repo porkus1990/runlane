@@ -64,6 +64,10 @@ export interface CardDetail {
   external_pending?: { id: string; tool: string; run_id: string }[];
   dependencies: CardLink[];
   dependents: CardLink[];
+  /** Parts of this task that a run turned into cards. */
+  follow_ups?: CardLink[];
+  /** The card whose run created this one. */
+  origin?: { ref: string; title: string } | null;
 }
 
 export type { Actor };

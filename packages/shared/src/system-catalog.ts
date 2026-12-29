@@ -47,6 +47,16 @@ export const SYSTEM_CATALOG = {
     en: 'Run {{attempt}}: The agent did not confirm that the task is done. Please check.',
     params: { attempt: 'number' },
   },
+  'run.follow_ups': {
+    de: 'Der Agent hat die Arbeit auf Folgekarten verteilt: {{refs}}. Diese Karte ist erledigt, sobald sie fertig sind.',
+    en: 'The agent split the work into follow-up cards: {{refs}}. This card is done as soon as they are.',
+    params: { refs: 'line' },
+  },
+  'run.follow_ups_done': {
+    de: 'Alle Folgekarten sind fertig ({{refs}}), damit ist auch diese Karte erledigt.',
+    en: 'All follow-up cards are done ({{refs}}), so this card is done as well.',
+    params: { refs: 'line' },
+  },
   'run.not_completed': {
     de: 'Lauf {{attempt}}: Aufgabe nicht erledigt.',
     en: 'Run {{attempt}}: Task not completed.',

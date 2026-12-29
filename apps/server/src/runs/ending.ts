@@ -21,6 +21,8 @@ import { runnerHub } from '../runners/hub.ts';
 import { finishProject } from '../new-project/service.ts';
 import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts';
 import { checkCriteria, deliverSuggestion } from './criteria.ts';
+import { cardRef } from '../board/common.ts';
+import { openFollowUps } from './follow-ups.ts';
 import { deliverReview, isReview, requestReview } from './review.ts';
 import { markRed, repairTests, testStop } from './repair.ts';
 import { dispatchHints, holdHints, pendingHints } from './messages.ts';
@@ -169,6 +171,15 @@ export class RunEnding {
       ) {
         movement = 'waiting';
         addSystemComment(this.#ctx, card.id, 'run.unconfirmed', { attempt: run.attempt });
+      }
+      if (movement === 'done' && !review) {
+        const open = openFollowUps(this.#ctx, card.id);
+        if (open.length > 0) {
+          movement = 'waiting';
+          const project = this.#ctx.repos.projects.get(card.project_id)!;
+          const refs = open.map((c) => cardRef(project, c)).join(', ');
+          addSystemComment(this.#ctx, card.id, 'run.follow_ups', { refs });
+        }
       }
       followRun(this.#ctx, card.id, run.id, movement);
       deliverReview(this.#ctx, this.#service, card, run);

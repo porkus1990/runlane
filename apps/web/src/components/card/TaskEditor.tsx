@@ -30,6 +30,7 @@ import { Section } from './Section.tsx';
 import { useState } from 'react';
 import { ExternalReview } from './ExternalReview.tsx';
 import { Result, StartOver } from './AfterRun.tsx';
+import { openLinks } from './FollowUps.tsx';
 import { nextStep } from './nextStep.ts';
 import { StartCheck } from './StartCheck.tsx';
 import { StartProblem } from './StartProblem.tsx';
@@ -71,6 +72,7 @@ export function TaskEditor({
     role: board.columns.find((c) => c.id === card.column_id)?.role,
     run: latest,
     pr: card.pr,
+    openFollowUps: openLinks(detail.follow_ups).length,
   });
   const finished = latest?.status === 'succeeded' && step !== 'restart';
   const rights = resolvePermissions(board.permissions);
@@ -128,6 +130,17 @@ export function TaskEditor({
           {card.archived && <p className="p-3">{t('archived')}</p>}
           <RunWarnings events={detail.events} />
           <NoChanges run={latest} />
+          {detail.origin && (
+            <p className="text-sm text-muted">
+              {t('runs:followUps.origin')}{' '}
+              <Link
+                className="text-accent underline"
+                to={'/projects/' + board.project.slug + '/' + detail.origin.ref}
+              >
+                {detail.origin.ref} · {detail.origin.title}
+              </Link>
+            </p>
+          )}
           <CardOriginNote card={card} canManage={rights.manage} />
           <CardSyncHints card={card} canManage={rights.manage || rights.admin} />
           {error && (
@@ -172,12 +185,15 @@ export function TaskEditor({
               <CardApprovals cardRef={card.ref} />
               {!card.archived && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-0" role="tabpanel" aria-labelledby="tk-tab-0" hidden={tab !== 0}>
-                {finished && latest && step !== 'done' && !card.archived && (
+                {finished && latest && !card.archived && (
                   <Result
                     card={card}
                     run={latest}
                     events={detail.events}
-                    mayReview={rights.admin}
+                    mayReview={rights.admin && step !== 'done' && step !== 'follow'}
+                    board={board}
+                    followUps={detail.follow_ups ?? []}
+                    readOnly={readOnly}
                   />
                 )}
                 <div id="ws-description">
@@ -219,7 +235,7 @@ export function TaskEditor({
                   events={detail.events}
                   acceptance={card.acceptance}
                   onTake={
-                    readOnly || card.archived
+                    readOnly || card.archived || step === 'done' || step === 'follow'
                       ? undefined
                       : (acceptance) =>
                           void save({ acceptance }, { acceptance: card.acceptance }).catch(
@@ -344,6 +360,8 @@ export function TaskEditor({
         card={card}
         board={board}
         close={onClose}
+        followUps={detail.follow_ups}
+        onKind={() => void save({ kind: 'code' }).catch(() => undefined)}
         onChanges={() => {
           setTab(1);
           requestAnimationFrame(() => {

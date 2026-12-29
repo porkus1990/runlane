@@ -1,4 +1,5 @@
 /** Cards, comments and history (PLAN 5.2). The logic lives in `board/cards.ts`. */
+import { followUps, originOf } from '../runs/follow-ups.ts';
 import { unresolved } from '../runs/external.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -138,7 +139,10 @@ const cards: FastifyPluginAsync = async (app) => {
     const needed = new Map(
       repos.cards.related(project.id, { ids: card.depends_on }).map((c) => [c.id, c]),
     );
+    const origin = originOf(ctx, card.id);
     return {
+      follow_ups: followUps(ctx, card.id).map(summary),
+      origin: origin ? { ref: cardRef(project, origin), title: origin.title } : null,
       card: apiCard(project, card),
       comments: repos.cardComments.listByCard(card.id),
       events,

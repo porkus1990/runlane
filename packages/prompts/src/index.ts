@@ -192,6 +192,7 @@ function decision({ approval }: PromptInput): string {
 
 function actionRules({ planRequired, web }: NonNullable<PromptInput['action']>): string {
   const steps = [
+    'Braucht die Aufgabe Änderungen am Code oder an Dateien, plane nichts und lege dafür keine Folgekarten an. Melde sie als nicht erledigt (`completed: false`) mit `missing`: „Diese Karte braucht den Typ Code.“ Der Mensch stellt sie um und startet sie neu.',
     ...(planRequired
       ? [
           'Erstelle zuerst einen Plan und rufe `mcp__werkbank__request_approval` mit `kind: "plan"`, einem kurzen `title` und dem Plan als `text` auf (konkret: Empfänger, Betreff, Text, Termin). Führe vorher nichts aus.',

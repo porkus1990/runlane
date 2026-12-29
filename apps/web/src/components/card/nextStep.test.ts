@@ -32,6 +32,16 @@ test.each([
   ],
   ['a failed action starts again', { role: 'waiting', run: { status: 'failed' } }, 'restart'],
   ['put back to be done again', { role: 'todo', run: ok, pr: open }, 'restart'],
+  [
+    'work moved to other cards goes on there',
+    { role: 'waiting', run: { status: 'succeeded' }, openFollowUps: 2 },
+    'follow',
+  ],
+  [
+    'even if the card says it is done',
+    { role: 'done', run: { status: 'succeeded' }, openFollowUps: 1 },
+    'follow',
+  ],
   ['done is done', { role: 'done', run: ok, pr: open }, 'done'],
   ['merged is done', { role: 'review', run: ok, pr: { ...open, state: 'merged' } }, 'done'],
 ] as const)('%s', (_name, input, step) => {

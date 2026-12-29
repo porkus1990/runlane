@@ -215,6 +215,24 @@
     "openReview": "View review",
     "startOver": "Start over from scratch",
     "startOverConfirm": "The agent gets the whole task again. Its changes so far stay on the branch, and the run costs again. For small corrections use “Rework”.",
-    "result": "Result"
+    "result": "Result",
+    "follow": "Continue with {{ref}}",
+    "noCode": "The code was not changed.",
+    "toCode": "Switch to \"Code\" so that it may change code",
+    "what": {
+      "code": "After the start the agent changes code on its own branch and hands you the result for review. Nothing is merged until you say so.",
+      "action": "After the start the agent changes no code. It can only use the released tools (e.g. mail, calendar) and create cards.",
+      "research": "After the start the agent only reads and writes a report. Nothing is changed.",
+      "new_project": "After the start the agent first shows you a plan. The project is only created after your approval.",
+      "plugin_build": "After the start the agent builds the plugin and hands you the result for review."
+    }
+  },
+  "followUps": {
+    "title": "What comes next",
+    "open": "The agent split the work into these cards. Start them there. Once all are done, this card is completed by itself.",
+    "tooEarly": "This card is marked as done, but the actual work is in cards that are still open.",
+    "done": "The work was done in these cards, all are finished.",
+    "reopen": "Reopen the card until everything is done",
+    "origin": "Created from"
   }
 }

@@ -199,6 +199,7 @@
     "checks_failed": "Tests oder CI rot, kein sauberes Ergebnis",
     "ci_repair": "Nacharbeit wegen roter CI gestartet",
     "review_of": "als Prüfung einer anderen Karte angelegt",
+    "follow_up_created": "Folgekarte angelegt",
     "review_requested": "Prüfung durch einen Agenten angefordert",
     "review_result": "Prüfergebnis eingetragen",
     "criteria_result": "Kriterien vom Agenten bewertet",

@@ -23,6 +23,7 @@ import {
   RUNS_PER_CARD_KEY,
 } from '../runs/settings.ts';
 import { resolveExternal } from '../runs/external.ts';
+import { settleOrigin } from '../runs/follow-ups.ts';
 import { reviewNow } from '../runs/review.ts';
 import { lineRework } from '../runs/line-comments.ts';
 import { countedToday } from '../runs/daily.ts';
@@ -74,7 +75,10 @@ const runs: FastifyPluginAsync = async (app) => {
   service.log = triggers.log = warnLog(app.log);
   runnerHub(ctx).setDispatcher(service);
 
-  onCardEntered(app, (entered) => triggers.entered(entered));
+  onCardEntered(app, (entered) => {
+    triggers.entered(entered);
+    settleOrigin(ctx, entered.card.id, entered.to_column_id);
+  });
   // A finished dependency may release waiting cards.
   service.onRunEnded = () => queueMicrotask(() => triggers.process());
 

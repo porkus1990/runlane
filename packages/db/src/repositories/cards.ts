@@ -412,6 +412,23 @@ export function cardRepository(db: Db) {
         .orderBy(asc(cards.sort), asc(cards.id))
         .all();
     },
+    /** Ids of the cards of a project that one of `actors` created. */
+    createdBy: (projectId: string, actors: readonly string[]) =>
+      actors.length === 0
+        ? []
+        : db
+            .select({ id: cards.id })
+            .from(cards)
+            .innerJoin(cardEvents, eq(cardEvents.card_id, cards.id))
+            .where(
+              and(
+                eq(cards.project_id, projectId),
+                eq(cardEvents.type, 'created'),
+                inArray(cardEvents.actor, [...actors]),
+              ),
+            )
+            .all()
+            .map((row) => row.id),
     findByNumber: (projectId: string, number: number) =>
       base.findOne(and(eq(cards.project_id, projectId), eq(cards.number, number))),
     /** Number of active cards per project and column role. */

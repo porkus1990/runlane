@@ -12,7 +12,8 @@ import { formatDateTime } from '../../i18n/format.ts';
 import { isFinalStatus } from '@runlane/shared';
 import { RunChanges } from '../diff/RunChanges.tsx';
 import { Glyph } from '../Glyph.tsx';
-import type { ApiCard, BoardData } from '../../board/types.ts';
+import { openLinks } from './FollowUps.tsx';
+import type { ApiCard, BoardData, CardLink } from '../../board/types.ts';
 import { api } from '../../lib/api.ts';
 import { meQuery } from '../../lib/auth.ts';
 import { cardRunsQuery, useAutomation, useLiveRuns, useRunAction } from '../../runs/api.ts';
@@ -172,12 +173,17 @@ export function RunFooter({
   board,
   close,
   onChanges,
+  followUps = [],
+  onKind,
 }: {
   card: ApiCard;
   board: BoardData;
   close?: () => void;
   /** Shows the changes of a run without a pull request. */
   onChanges: () => void;
+  followUps?: CardLink[] | undefined;
+  /** Turns the card into one whose agent may change the code. */
+  onKind?: (() => void) | undefined;
 }) {
   const { t } = useTranslation('runs');
   const data = useQuery(cardRunsQuery(card.ref));
@@ -208,7 +214,9 @@ export function RunFooter({
     role: board.columns.find((c) => c.id === card.column_id)?.role,
     run: latest,
     pr: card.pr,
+    openFollowUps: openLinks(followUps).length,
   });
+  const nextCard = openLinks(followUps)[0];
   const reviewable = canReview(card) && (rights.admin || rights.review);
   const finishable = step === 'finish' && !!doneColumn;
   // What only a person can do may still be handed to an agent, but not as the main button.
@@ -217,6 +225,16 @@ export function RunFooter({
   return (
     <footer className="tk-footer">
       {(start.error ?? move.error) && <Recovery error={start.error ?? move.error} />}
+      {!readOnly && startable && !card.archived && data.data && (
+        <p className="tk-what">
+          {t('next.what.' + card.kind, { defaultValue: '' })}{' '}
+          {card.kind === 'action' && board.repos.length > 0 && onKind && (
+            <button type="button" onClick={onKind}>
+              {t('next.toCode')}
+            </button>
+          )}
+        </p>
+      )}
       <div className="tk-actions">
         <span className="tk-cap" role="status">
           {waitsFor ? (
@@ -245,6 +263,11 @@ export function RunFooter({
           <a className="btn primary" href={card.pr.url} target="_blank" rel="noreferrer">
             {t('next.openPr')}
           </a>
+        )}
+        {step === 'follow' && nextCard && (
+          <Link className="btn primary" to={'/projects/' + board.project.slug + '/' + nextCard.ref}>
+            {t('next.follow', { ref: nextCard.ref })}
+          </Link>
         )}
         {step === 'changes' && (
           <Button className="brand" onClick={onChanges}>

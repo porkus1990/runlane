@@ -726,6 +726,20 @@ body:has(.tk-drawer[open]) {
   padding: 10px var(--pad, 0px);
   border-top: 1px solid var(--line);
 }
+.tk-what {
+  margin: 0;
+  padding: 10px var(--pad, 0px) 0;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tk-what + .tk-actions {
+  border-top: 0;
+}
+.tk-what button {
+  text-decoration: underline;
+  font-weight: 590;
+}
 .tk-cap {
   margin-right: auto;
   gap: 8px;

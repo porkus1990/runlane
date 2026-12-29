@@ -6,7 +6,8 @@ import type { CardEvent } from '@runlane/shared';
 import { api } from '../../lib/api.ts';
 import { isPractice } from '../../lib/practice.ts';
 import { useRunAction, type RunSummary } from '../../runs/api.ts';
-import type { ApiCard } from '../../board/types.ts';
+import { FollowUps } from './FollowUps.tsx';
+import type { ApiCard, BoardData, CardLink } from '../../board/types.ts';
 import { Button } from '../Button.tsx';
 import { useConfirm } from '../Confirmation.tsx';
 import { MarkdownView } from '../MarkdownEditor.tsx';
@@ -19,7 +20,13 @@ export function Result({
   run,
   events,
   mayReview,
+  board,
+  followUps,
+  readOnly,
 }: {
+  board: BoardData;
+  followUps: readonly CardLink[];
+  readOnly: boolean;
   card: ApiCard;
   run: RunSummary;
   events: readonly CardEvent[];
@@ -29,13 +36,19 @@ export function Result({
   const words = useResultText();
   const summary = run.result?.summary;
   const reviewable = mayReview && !events.some((e) => e.type === 'review_of');
-  if (!summary && !reviewable) return null;
+  if (!summary && !reviewable && followUps.length === 0) return null;
   return (
     <section
       aria-label={t('next.result')}
       className="mb-5 flex flex-col gap-3 rounded-panel border border-border p-4"
     >
       <h2 className="font-semibold">{t('next.result')}</h2>
+      {card.kind === 'action' && board.repos.length > 0 && (
+        <p className="text-sm">{t('next.noCode')}</p>
+      )}
+      {followUps.length > 0 && (
+        <FollowUps card={card} board={board} cards={followUps} readOnly={readOnly} />
+      )}
       {summary && <MarkdownView text={words(run.result!, summary)} />}
       {reviewable && <AgentReview card={card} events={events} />}
     </section>
