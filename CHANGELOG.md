@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Nennt eine Karte ihr Repository in einer Zeile wie „Repository: app“, arbeitet der Agent dort. Folgekarten, die im falschen Repository gestartet sind, laufen von selbst im richtigen weiter.
 - Während einer Pause der Automatik lassen sich Fragen beantworten und Freigaben erteilen; der Agent macht danach weiter. Ergebnisse, die während der Pause eintreffen, werden danach geprüft und nachgebessert.
 - Verlangt ein Projekt die Freigabe durch eine zweite Person, merged Runlane auch die in einer Karte genannten Pull Requests nicht mehr selbst.
 - Der Runner löscht die Arbeitsordner einer Karte, sobald sie gemergt oder erledigt ist, statt erst nach einem Tag ohne Änderung. Offene Änderungen werden vorher auf dem Branch gesichert.

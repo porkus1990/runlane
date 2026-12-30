@@ -1,6 +1,6 @@
 /** Pause, putting aside, switching off and changes by others must not lose or block a card. */
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { updateCard } from '../board/cards.ts';
+import { createCard, updateCard } from '../board/cards.ts';
 import { settleEndedReviews } from './place.ts';
 import { automationProject, sha, tests, toMerge, upToPr } from '../testing/automation.ts';
 import { createRunHarness, type RunHarness } from '../testing/runs.ts';
@@ -364,4 +364,53 @@ test('a repository the agent named wrongly starts no new runs', async () => {
   for (let i = 0; i < 3; i++) await p.sweep();
   expect(h.runsOf(card.id)).toHaveLength(1);
   expect(await p.state(card.id)).toMatchObject({ code: 'repository' });
+});
+
+test('a follow-up card works in the repository it names, also after a wrong start', async () => {
+  const p = await automationProject(h);
+  const [main] = p.repos.projectRepos.listByProject(p.id);
+  const { id: _i, created_at: _c, updated_at: _u, ...rest } = main!;
+  const app = p.repos.projectRepos.create({ ...rest, name: 'demo-app', primary: false });
+  const origin = await h.card({ kind: 'research' });
+  const run = await p.start();
+  const project = p.repos.projects.get(p.id)!;
+  const follow = (repo_id?: string) =>
+    createCard(
+      p.ctx,
+      project,
+      {
+        title: 'Teil',
+        body: `Repository: test/demo-app.\n\nPasst zu ${main!.name}.`,
+        column_id: h.column('Ideen'),
+        ...(repo_id && { agent_config: { executor: 'fake', repo_id } }),
+      },
+      `agent:${run.id}`,
+    );
+  await p.end(run, { result: { summary: 'F', completed: true, no_changes: true } });
+  const fresh = follow();
+  const first = await p.start();
+  expect(first.card_id).toBe(fresh.id);
+  expect(p.repos.cards.get(fresh.id)!.agent_config.repo_id).toBe(app.id);
+  // As if it had been started in the main repository before.
+  p.repos.cards.update(fresh.id, { agent_config: { executor: 'fake', repo_id: main!.id } });
+  await p.end(first, { result: { summary: 'F', completed: false, missing: 'falsches Repo' } });
+  const second = await p.start();
+  expect(second.card_id).toBe(fresh.id);
+  expect(p.repos.cards.get(fresh.id)!.agent_config.repo_id).toBe(app.id);
+  await p.end(second, { result: { summary: 'F', completed: false, missing: 'x' } });
+  for (let i = 0; i < 3; i++) await p.sweep();
+  expect(h.runsOf(fresh.id)).toHaveLength(2);
+  expect(h.runsOf(origin.id)).toHaveLength(1);
+});
+
+test('a card put aside stays aside, whatever its last run said', async () => {
+  const p = await automationProject(h);
+  const card = await h.card({ kind: 'action' });
+  const run = await p.start();
+  await p.move(card.id, 'Wartet auf dich');
+  await p.end(run, {
+    result: { summary: 'F', completed: false, missing: 'Diese Karte braucht den Typ Code.' },
+  });
+  for (let i = 0; i < 3; i++) await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(1);
 });

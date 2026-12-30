@@ -71,12 +71,36 @@ function mayMergeNow(ctx: AppContext, card: Card, intent: AutomationIntent | und
   );
 }
 
+const NAMED = /^[\s>*-]*(?:ziel-)?repo(?:sitory)?[\s*]*:[\s*`]*(?:[\w.-]+\/)?([\w.-]*\w)/im;
+
+/** The repository a line such as "Repository: app" of the card names. */
+function namedRepository(ctx: AppContext, card: Card) {
+  const name = NAMED.exec(card.body)?.[1]?.toLowerCase();
+  if (!name) return undefined;
+  return ctx.repos.projectRepos
+    .listByProject(card.project_id)
+    .find((r) => r.name.toLowerCase() === name);
+}
+
+/** The card of an agent that says where it belongs, but was given another repository. */
+function misplaced(ctx: AppContext, card: Card): boolean {
+  const { repo_id } = card.agent_config;
+  if (card.kind !== 'code' || card.pr || !repo_id || !originOf(ctx, card.id)) return false;
+  // The rules of the project allow one repository only.
+  if (getPolicy(ctx, card.project_id).repo_id) return false;
+  const named = namedRepository(ctx, card);
+  if (!named || named.id === repo_id) return false;
+  const last = ctx.repos.runs.listByCard(card.id).at(-1);
+  return !last || (isFinalStatus(last.status) && last.status !== 'succeeded');
+}
+
 /**
  * A project with several repositories: a code card without one gets the repository its labels or
  * its text name, otherwise the main one of the project.
  */
 function repository(ctx: AppContext, card: Card, only: string | null) {
-  if ((card.kind !== 'code' && !needsCode(ctx, card)) || card.agent_config.repo_id) return {};
+  if (card.kind !== 'code' && !needsCode(ctx, card)) return {};
+  if (card.agent_config.repo_id && !misplaced(ctx, card)) return {};
   const repos = ctx.repos.projectRepos.listByProject(card.project_id);
   if (repos.length < 2) return {};
   const labels = card.labels.map((label) => label.toLowerCase());
@@ -89,6 +113,7 @@ function repository(ctx: AppContext, card: Card, only: string | null) {
   };
   const repo =
     repos.find((r) => r.id === only) ??
+    namedRepository(ctx, card) ??
     one((name) => labels.includes(name)) ??
     one((name) => words.has(name)) ??
     cardRepository({ ...card, kind: 'code' }, repos) ??
@@ -109,6 +134,7 @@ function wanted(
   intent: AutomationIntent | undefined,
 ): boolean {
   if (needsCode(ctx, card) || mayMergeNow(ctx, card, intent)) return true;
+  if (misplaced(ctx, card)) return trusted(ctx, card);
   const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
   // Which repository is meant is decided here, also for a card that ran before without code.
   if (
@@ -189,6 +215,7 @@ function* upcoming(
     if (!card || card.agent_config.profile === 'reviewer' || ctx.repos.plans.stepForCard(id))
       continue;
     const order = orders.get(id);
+    if (order?.held) continue;
     if ((!order || order.state === 'observed') && putAside(ctx, id)) continue;
     const role = roles.get(column_id)!;
     if (wanted(ctx, card, role, order) && sourceGuard(ctx, card)) yield { card };

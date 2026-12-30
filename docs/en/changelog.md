@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- If a card names its repository in a line such as “Repository: app”, the agent works there. Follow-up cards that started in the wrong repository go on in the right one by themselves.
 - While the automation is paused, questions can be answered and approvals given; the agent goes on afterwards. Results that come in during the pause are reviewed and reworked after it.
 - If a project requires the approval of a second person, Runlane no longer merges the pull requests named in a card by itself either.
 - The runner removes the worktrees of a card as soon as it is merged or done instead of after a day without changes. Open changes are saved to the branch first.
