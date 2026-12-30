@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- With the automation the agent also fixes the findings of the review when the goal is the pull request. The card then shows “Ready to merge”. Follow-up cards of agents are worked off as well.
 - With the automation, work goes on by itself after a usage limit, a failed upload or a run that broke off. If a card names several repositories, the agent starts in the main one.
 - In projects with the automation agents decide by themselves and only ask about money, legal matters, deleting data, effects outside and what cannot be undone.
 - The automation goes on when project settings change, uses the allowed parallel runs and picks the matching repository itself in projects with several.

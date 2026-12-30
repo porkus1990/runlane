@@ -197,15 +197,27 @@ export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run
     },
   });
 
-  const serious = findings?.filter((f) => f.severity !== 'minor') ?? [];
   if (!inspected && isManaged(ctx, target.id)) return;
+  reworkFindings(ctx, runs, target, reviewed, findings ?? []);
+}
+
+/** Sends the serious findings of a review back to the agent. Returns whether a run was queued. */
+function reworkFindings(
+  ctx: AppContext,
+  runs: RunService,
+  target: Card,
+  reviewed: Run,
+  findings: readonly ReviewFinding[],
+): boolean {
+  const serious = findings.filter((f) => f.severity !== 'minor');
   const project = ctx.repos.projects.get(target.project_id)!;
   const rework = project.defaults.review_rework === true || reworksAlone(ctx, target);
-  if (!serious.length || !rework || project.archived) return;
-  if (ctx.repos.columns.get(target.column_id)?.role === 'done' || runs.openRun(target.id)) return;
+  if (!serious.length || !rework || project.archived) return false;
+  if (ctx.repos.columns.get(target.column_id)?.role === 'done' || runs.openRun(target.id))
+    return false;
   // Only the state that was reviewed; a newer run has its own review.
-  if (ctx.repos.runs.listByCard(target.id).at(-1)?.id !== reviewed.id) return;
-  if (!reviewReworkAllowed(ctx, target, reviewed)) return;
+  if (ctx.repos.runs.listByCard(target.id).at(-1)?.id !== reviewed.id) return false;
+  if (!reviewReworkAllowed(ctx, target, reviewed)) return false;
   try {
     runs.enqueue(target.id, {
       actor: 'system',
@@ -214,7 +226,28 @@ export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run
       feedback: `Eine Prüfung hat Befunde ergeben. Behebe sie oder begründe im Bericht, warum nicht.\n\n${serious.map((f) => renderSystemText('de', item(f))).join('\n')}`,
     });
     followRun(ctx, target.id, reviewed.id, 'started');
+    return true;
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
+    return false;
   }
+}
+
+/** Findings that were left on the card, e.g. because the automation was switched on later. */
+export function reworkOpenFindings(
+  ctx: AppContext,
+  runs: RunService,
+  card: Card,
+  run: Run,
+): boolean {
+  if (card.kind !== 'code' || card.pr?.state !== 'open' || run.status !== 'succeeded') return false;
+  const review = ctx.repos.cardEvents
+    .listByCard(card.id)
+    .findLast((e) => e.type === REVIEW_RESULT && e.payload.run_id === run.id);
+  if (!review?.payload.head || review.payload.head !== run.result?.revision) return false;
+  const findings = review.payload.findings;
+  return (
+    Array.isArray(findings) &&
+    reworkFindings(ctx, runs, card, run, findings as readonly ReviewFinding[])
+  );
 }

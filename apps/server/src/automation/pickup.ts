@@ -36,7 +36,7 @@ function needsCode(ctx: AppContext, card: Card): boolean {
 
 /**
  * Whether the card is the owner's own work. Issues of strangers need a person who moves them, and
- * agents cannot feed the automation for ever: only cards from the run of a card of a person count.
+ * agents cannot feed the automation for ever: a chain of follow-up cards ends after a few links.
  */
 function trusted(ctx: AppContext, card: Card): boolean {
   const events = ctx.repos.cardEvents.listByCard(card.id);
@@ -44,9 +44,12 @@ function trusted(ctx: AppContext, card: Card): boolean {
     return true;
   const creator = events.find((e) => e.type === 'created')?.actor;
   if (creator?.startsWith('sync:')) return card.external_ref?.type === 'git-files';
-  const origin = originOf(ctx, card.id);
-  return !!origin && !originOf(ctx, origin.id);
+  let origin = originOf(ctx, card.id);
+  if (!origin) return false;
+  for (let link = 1; origin && link < MAX_LINKS; link++) origin = originOf(ctx, origin.id);
+  return !origin;
 }
+const MAX_LINKS = 4;
 const byUser = (actor: string) => actor.startsWith('user:');
 
 /** A card about pull requests that gave up before the owner let Runlane merge gets another try. */
@@ -108,6 +111,9 @@ function wanted(
     intent.state === 'observed' ||
     (intent.state === 'decision' && intent.reason === 'policy_changed');
   if (!lastRun && open) return trusted(ctx, card);
+  // It failed before the automation knew the card: it gets one turn like all the others.
+  if (!intent && lastRun && ['failed', 'timed_out'].includes(lastRun.status))
+    return trusted(ctx, card);
   // A card that had its turn runs again only if a person puts it back into the ready column.
   if (role !== 'todo' && role !== 'ready') return false;
   const placed = ctx.repos.cardEvents

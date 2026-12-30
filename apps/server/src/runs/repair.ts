@@ -11,8 +11,7 @@ import { projectBudgetSpent } from './limits.ts';
 import { followRun } from './movement.ts';
 import type { RunService } from './service.ts';
 import { automationState } from './settings.ts';
-import { getPolicy, isManaged } from '../automation/store.ts';
-import { handsFree } from '../automation/hands-free.ts';
+import { getPolicy, isManaged, standing } from '../automation/store.ts';
 import { isTransientFailure } from './retry.ts';
 
 export const DEFAULT_REPAIR_ROUNDS = 2;
@@ -25,7 +24,7 @@ export type RepairSource = 'tests' | 'ci' | 'review' | 'conflict';
 
 /** Nobody is asked in between, so the agent gets its result back by itself. */
 export const reworksAlone = (ctx: AppContext, card: Card) =>
-  isManaged(ctx, card.id) && handsFree(getPolicy(ctx, card.project_id));
+  isManaged(ctx, card.id) && standing(getPolicy(ctx, card.project_id));
 export type RepairStop = 'off' | 'limit' | 'budget' | 'refused';
 
 /** The automatic runs up to `run` since the last one a person or a column started. */

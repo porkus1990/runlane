@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Mit Automatik behebt der Agent die Befunde des Reviews auch dann selbst, wenn das Ziel der Pull Request ist. Danach zeigt die Karte „Bereit zum Mergen“. Folgekarten von Agenten werden ebenfalls abgearbeitet.
 - Mit Automatik geht es nach einem Nutzungslimit, einem fehlgeschlagenen Hochladen oder einem abgebrochenen Lauf von selbst weiter. Nennt eine Karte mehrere Repositories, beginnt der Agent im Hauptrepository.
 - In Projekten mit Automatik entscheiden Agenten selbst und fragen nur noch bei Geld, Recht, Datenlöschung, Außenwirkung und Unumkehrbarem.
 - Die Automatik läuft weiter, wenn Projekteinstellungen geändert werden, nutzt die erlaubten parallelen Läufe und wählt bei mehreren Repositories das passende selbst.

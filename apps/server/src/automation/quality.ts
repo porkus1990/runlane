@@ -98,6 +98,27 @@ export function evaluateQuality(
   run: Run,
   policy: AutomationPolicy,
 ): QualityDecision {
+  const quality = evaluate(ctx, card, run, policy);
+  // The standing order up to the pull request: checks that never start or a note of the agent
+  // must not hide that only the merge is left.
+  if (
+    ['open_points', 'checks_pending'].includes(quality.reason) &&
+    card.kind === 'code' &&
+    card.pr &&
+    policy.goal === 'pr' &&
+    standing(policy) &&
+    !ctx.repos.plans.stepForCard(card.id)
+  )
+    return evaluateHandsFree(ctx, card, run, false);
+  return quality;
+}
+
+function evaluate(
+  ctx: AppContext,
+  card: Card,
+  run: Run,
+  policy: AutomationPolicy,
+): QualityDecision {
   const project = ctx.repos.projects.get(card.project_id);
   if (
     !project ||

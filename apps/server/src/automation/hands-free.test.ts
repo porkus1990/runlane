@@ -271,6 +271,24 @@ test('a failed upload goes back to the agent twice, then it is for the owner', a
   expect(p.intent(card.id)).toMatchObject({ state: 'decision', reason: 'failed' });
 });
 
+test('up to the pull request: findings go back to the agent, then only the merge is left', async () => {
+  const p = await project({ mode: 'pr', review: true, executor: 'fake' });
+  const card = await h.card();
+  const url = await p.open('runlane/x');
+  const result = { pr_url: url, revision: sha, tests, open_points: ['Notiz'] };
+  await p.work(result);
+  const finding = { severity: 'major', file: 'a.ts', title: 'Fehler', detail: 'x' } as const;
+  await p.work({ findings: [finding] });
+  await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(2);
+  expect(h.runsOf(card.id)[1]!.prompt).toContain('Eine Prüfung hat Befunde ergeben');
+  await p.work(result);
+  await p.work({ findings: [] });
+  await p.sweep();
+  expect(p.merged).toEqual([]);
+  expect(p.intent(card.id)).toMatchObject({ state: 'decision', reason: 'merge_yours' });
+});
+
 test('new rules apply to a finished pull request without another run', async () => {
   const p = await project({ mode: 'pr', executor: 'fake' });
   const card = await h.card();

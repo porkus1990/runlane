@@ -45,6 +45,7 @@ import {
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
 import { nextPickup } from './pickup.ts';
 import { resume } from './resume.ts';
+import { reworkOpenFindings } from '../runs/review.ts';
 import { decide, type Step } from './decision.ts';
 import { gitService } from '../git/service.ts';
 import { handsFree, pullStepsDecision } from './hands-free.ts';
@@ -654,6 +655,16 @@ function advance(ctx: AppContext, id: string) {
   if (step.reason === 'question' && m.intent.run_id) {
     const run = ctx.repos.runs.get(m.intent.run_id);
     if (run && (answerConvention(ctx, m, c, run) || letAgentDecide(ctx, m, c, run))) return;
+  }
+  if (
+    ['decision', 'review'].includes(step.state) &&
+    m.origin !== 'plan' &&
+    m.intent.run_id &&
+    standing(p) &&
+    !guard(ctx, m, c, p)
+  ) {
+    const run = ctx.repos.runs.get(m.intent.run_id);
+    if (run && reworkOpenFindings(ctx, runService(ctx), c, run)) return;
   }
   if (
     step.state === 'decision' &&

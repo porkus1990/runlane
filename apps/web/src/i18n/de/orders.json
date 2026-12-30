@@ -92,6 +92,7 @@
   },
   "takeSchedule": "Der Auftrag übernimmt den einmaligen Termin. Bei Widerruf entfällt auch der Termin.",
   "badge": {
+    "merge_yours": "Bereit zum Mergen",
     "usage_limit": "Wartet aufs Limit",
     "scheduled": "Geplant",
     "missed": "Termin verpasst",
@@ -119,6 +120,7 @@
     "question": "Frage an dich"
   },
   "reason": {
+    "merge_yours": "Der Pull Request ist fertig. Mit „Mergen“ schließt du die Karte ab.",
     "usage_limit": "Das Nutzungslimit ist erreicht. Der Auftrag läuft nach dem Zurücksetzen von selbst weiter.",
     "scheduled": "Der Auftrag wartet auf den vorgesehenen Termin.",
     "missed": "Der Termin ist verstrichen. Prüfe, ob die Aufgabe noch aktuell ist.",

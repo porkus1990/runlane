@@ -68,7 +68,16 @@ export function pullStepsDecision(ctx: AppContext, card: Card, run: Run): Qualit
   return attempt(ctx.repos.cardEvents.listByCard(card.id), run);
 }
 
-export function evaluateHandsFree(ctx: AppContext, card: Card, run: Run): QualityDecision {
+/**
+ * `merge`: whether Runlane may merge itself. Otherwise a finished pull request is handed to the
+ * owner, whose merge closes the card.
+ */
+export function evaluateHandsFree(
+  ctx: AppContext,
+  card: Card,
+  run: Run,
+  merge = true,
+): QualityDecision {
   const result = run.result;
   if (run.status !== 'succeeded' || !result) return decide('result_missing');
   if (result.completed === false || result.missing) return decide('open_points');
@@ -85,7 +94,8 @@ export function evaluateHandsFree(ctx: AppContext, card: Card, run: Run): Qualit
   if (pr.state === 'merged') return { action: 'done', reason: 'merged' };
   if (pr.state === 'closed' || !result.revision) return decide('pr_changed');
   const defaults = ctx.repos.projects.get(card.project_id)!.defaults;
-  if (defaults.four_eyes || defaults.independent_approval) return decide('merge_forbidden');
+  if (merge && (defaults.four_eyes || defaults.independent_approval))
+    return decide('merge_forbidden');
   if (result.tests?.passed === false) return decide('tests_failed');
   if (pr.checks === 'failure') return decide('checks_failed');
   if (pr.checks === 'pending') return wait('checks_pending');
@@ -104,5 +114,6 @@ export function evaluateHandsFree(ctx: AppContext, card: Card, run: Run): Qualit
   // Findings went back to the agent as often as allowed; what is left is noted on the card.
   if (review?.result?.findings?.some((f) => f.severity === 'blocker'))
     return decide('review_findings');
+  if (!merge) return decide('merge_yours');
   return attempt(events, run);
 }

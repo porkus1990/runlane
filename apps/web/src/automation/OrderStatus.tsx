@@ -86,7 +86,7 @@ export function OrderStatus({
         <Glyph name="Activity" size={16} />
         <strong>
           {t(
-            intent.state === 'decision' && ['open_points', 'question'].includes(intent.reason)
+            ['open_points', 'question', 'merge_yours', 'usage_limit'].includes(intent.reason)
               ? 'badge.' + intent.reason
               : 'state.' + intent.state,
           )}

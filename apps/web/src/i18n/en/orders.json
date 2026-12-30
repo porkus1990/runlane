@@ -92,6 +92,7 @@
   },
   "takeSchedule": "The order takes over the one-time schedule. Revoking the order also cancels this appointment.",
   "badge": {
+    "merge_yours": "Ready to merge",
     "usage_limit": "Waiting for the limit",
     "scheduled": "Scheduled",
     "missed": "Missed",
@@ -119,6 +120,7 @@
     "question": "Question for you"
   },
   "reason": {
+    "merge_yours": "The pull request is finished. “Merge” completes the card.",
     "usage_limit": "The usage limit is reached. The order goes on by itself after the reset.",
     "scheduled": "The order is waiting for its scheduled time.",
     "missed": "The scheduled time has passed. Check whether the task is still relevant.",
