@@ -87,6 +87,7 @@ import {
 } from './storage.ts';
 import { selfFenceMs } from './self-fence.ts';
 import { exists, reapOrphans, removeAgentPid, writeAgentPid } from './orphans.ts';
+import { createRunTemp, removeRunTemp, removeStaleTemp, tempEnv } from './temp.ts';
 import type { TerminalSink } from './terminal/control.ts';
 import { createTerminalStream, type TerminalStream } from './terminal/stream.ts';
 import { AuthError, type Connection } from './transport.ts';
@@ -367,6 +368,10 @@ export class RunnerAgent {
         this.#log('warn', `Wartung nicht möglich: ${path}: ${error.message}`),
       )
       .catch(() => {});
+    await removeStaleTemp(this.#dataDir, (id) => {
+      const run = this.#runs.get(id);
+      return !!run && (!run.done || !!run.cancelFailed);
+    });
     await removeEmptyRunDirs(this.#dataDir, (name) =>
       [...this.#runs.values()].some(
         (run) => !run.done && (name === run.id || name === `card-${run.cardId}`),
@@ -872,6 +877,7 @@ export class RunnerAgent {
       await mkdir(runDir, { recursive: true, mode: 0o700 });
       this.#emit(run, { type: 'status', payload: { status: 'preparing' } });
       await this.#ensureRoom();
+      const temp = tempEnv(await createRunTemp(this.#dataDir, run.id));
       const executor = this.#options.executors.find((e) => e.id === record.executor);
       if (!executor)
         throw new ConfigError('runner_configuration', {
@@ -980,7 +986,7 @@ export class RunnerAgent {
       if (workspace && setup && !readOnly && !restriction) {
         // From here on project code may have reached the outside world.
         run.phase = 'agent';
-        await this.#setup(run, setup, workdir);
+        await this.#setup(run, setup, workdir, temp);
       }
       if (checksTools) assertRequiredTools(assignment.project.defaults.required_tools);
 
@@ -1013,7 +1019,7 @@ export class RunnerAgent {
         readOnly,
         ...(reportOnly ? { reportOnly } : {}),
         mcpConfigPath,
-        env: agentEnv(process.env, assignment.secrets, noShell),
+        env: { ...agentEnv(process.env, assignment.secrets, noShell), ...temp },
         model: record.model,
         maxRuntimeMin: limits.max_runtime_min,
         maxCostUsd: limits.max_cost_usd,
@@ -1163,6 +1169,11 @@ export class RunnerAgent {
       };
     } finally {
       clearTimeout(timeout);
+      // Before the resource goes to the next run: test databases and builds still use the machine.
+      if (!run.cancelFailed)
+        await removeRunTemp(this.#dataDir, run.id).catch((error: Error) =>
+          this.#log('warn', `Temporärer Ordner nicht aufgeräumt: ${error.message}`),
+        );
       this.resources.releaseHolder(run.id);
       // Also after a failure or a cancel: nothing of the attachments stays behind.
       if (workspace) {
@@ -1363,11 +1374,16 @@ export class RunnerAgent {
   }
 
   /** `setup_command` of the project (PLAN 6.5 step 2), without the run's secrets. */
-  async #setup(run: ActiveRun, command: string, cwd: string): Promise<void> {
+  async #setup(
+    run: ActiveRun,
+    command: string,
+    cwd: string,
+    temp: Record<string, string>,
+  ): Promise<void> {
     this.#emit(run, systemLog('info', 'log.setup', { command }));
     const result = await exec(command, [], {
       cwd,
-      env: agentEnv(process.env),
+      env: { ...agentEnv(process.env), ...temp },
       shell: true,
       signal: run.abort.signal,
       timeoutMs: SETUP_TIMEOUT_MS,

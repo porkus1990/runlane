@@ -5,6 +5,7 @@
 ## Unveröffentlicht
 
 - Der Runner löscht die Arbeitsordner einer Karte, sobald sie gemergt oder erledigt ist, statt erst nach einem Tag ohne Änderung. Offene Änderungen werden vorher auf dem Branch gesichert.
+- Jeder Lauf hat einen eigenen temporären Ordner. Nach dem Lauf beendet der Runner übrig gebliebene Prozesse wie Testdatenbanken und löscht den Ordner.
 - Eine Karte mit Auftrag hat überall genau einen Zustand: auf der Kachel, in der Karte, unter „Braucht dich“, bei den Agenten und in der Planung. Er sagt in einem Satz, was los ist, und hebt genau einen nächsten Schritt hervor: „Mergen“, „Antworten“, „Entscheiden“, „Erledigt“ oder „Lauf ansehen“. Neu sind „Agent weitermachen lassen“ mit freiwilligem Hinweis und die Rückfrage, wenn „Erledigt“ einen laufenden Agenten abbricht oder ein Pull Request offen bleibt, auch beim Ziehen und bei mehreren Karten. Hilfe: „Automatik und Zustände“.
 - Mit Automatik behebt der Agent die Befunde des Reviews auch dann selbst, wenn das Ziel der Pull Request ist. Danach zeigt die Karte „Bereit zum Mergen“. Folgekarten von Agenten werden ebenfalls abgearbeitet.
 - Mit Automatik geht es nach einem Nutzungslimit, einem fehlgeschlagenen Hochladen oder einem abgebrochenen Lauf von selbst weiter. Nennt eine Karte mehrere Repositories, beginnt der Agent im Hauptrepository.
