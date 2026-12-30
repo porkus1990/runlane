@@ -173,8 +173,18 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
                   value={draft.executor ?? ''}
                   model={undefined}
                   inherited={project.defaults.executor}
-                  onChange={(id) => change({ executor: id || null })}
+                  onChange={(id) => change({ executor: id || null, dual_cli: false })}
                 />
+                {['claude-code', 'codex-cli'].includes(
+                  draft.executor ?? project.defaults.executor ?? '',
+                ) && (
+                  <Check
+                    checked={draft.dual_cli ?? false}
+                    label={t('dualCLI')}
+                    onChange={(dual_cli) => change({ dual_cli })}
+                  />
+                )}
+
                 <Field
                   label={t('valid')}
                   type="datetime-local"

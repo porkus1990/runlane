@@ -33,6 +33,7 @@
   "parts": "Maximum subtasks",
   "budgetHint": "The budget includes subtasks and rework. Paid runs need a budget. Final provider costs may only be known afterwards.",
   "paths": "Allowed paths, one per line",
+  "dualCLI": "Allow both providers for new code tasks without a pinned agent. In automatic model mode, Runlane picks Claude Code or Codex CLI before starting based on availability, price and load.",
   "handoffCI": "Automatically hand off reviewed code after merge when all required CI checks are verified",
   "review": "Request an additional agent review of the result",
   "sources": "Allow individually authorised sources",

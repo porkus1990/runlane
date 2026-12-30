@@ -10,6 +10,7 @@ export const automationPolicySchema = z.strictObject({
   executor: z.string().trim().min(1).max(100).nullable(),
   review: z.boolean(),
   handoff_ci: z.boolean().optional(),
+  dual_cli: z.boolean().optional(),
   allow_sources: z.boolean(),
   repo_id: z.string().min(1).max(100).nullable(),
   branch: z

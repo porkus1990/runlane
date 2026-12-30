@@ -199,3 +199,22 @@ test('the owner sees the shared reservation in the project overlay and can revok
     (await (await page.request.get('/api/cards/' + scheduled.id + '/runs')).json()).runs,
   ).toEqual([]);
 });
+
+test('two providers require explicit permission in the project policy', async ({ page }) => {
+  const slug = 'anbieterauswahl';
+  const { policyUrl } = await project(page, slug);
+  await page.goto('/projects/' + slug);
+  await page.getByRole('button', { name: 'Einstellungen', exact: true }).nth(1).click();
+  const dialog = page.getByRole('dialog', { name: 'Projekt-Einstellungen' });
+  await dialog.getByText('Auftragsautomatik', { exact: true }).click();
+  await dialog.getByLabel('Automatik für dieses Projekt').selectOption('pr');
+  await dialog.getByLabel('Agent für neue Aufträge').selectOption('claude-code');
+  const allowed = dialog.getByRole('checkbox', { name: /beide Anbieter erlauben/ });
+  await expect(allowed).not.toBeChecked();
+  await allowed.check();
+  await dialog.getByRole('button', { name: 'Auswirkungen prüfen' }).click();
+  await dialog.getByRole('button', { name: 'Regel bestätigen und speichern' }).click();
+  await expect(dialog.getByText('Auftragsautomatik gespeichert.')).toBeVisible();
+  const { policy } = await (await page.request.get(policyUrl)).json();
+  expect(policy).toMatchObject({ dual_cli: true, executor: 'claude-code' });
+});

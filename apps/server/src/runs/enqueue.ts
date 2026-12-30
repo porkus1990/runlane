@@ -1,3 +1,4 @@
+import { routeCode } from '../automation/routing.ts';
 import { fundRun, isManaged } from '../automation/store.ts';
 import { runLimits } from './limits.ts';
 import type { AppContext } from '../context.ts';
@@ -141,8 +142,11 @@ export class RunQueue {
       trigger?.model ??
       project.defaults.model ??
       ctx.repos.settings.getValue('default_model');
-    const executor =
+    const continuation =
+      parent && ctx.repos.automation.operation('run:' + parent.id) ? parent.executor : undefined;
+    let executor =
       config.executor ??
+      continuation ??
       trigger?.executor ??
       project.defaults.executor ??
       fallbackExecutor(this.#ctx, parent, card);
@@ -159,6 +163,17 @@ export class RunQueue {
       approval,
     );
     if (hints.length && !options.hints) prompt += '\n\n' + ctx.redactor.redact(hintSection(hints));
+    if (
+      options.mandate &&
+      !assignment &&
+      !parent &&
+      model === 'auto' &&
+      level !== 'plan' &&
+      level !== 'every_step' &&
+      executionProfile === 'trusted'
+    ) {
+      executor = routeCode(ctx, card, project, executor, prompt);
+    }
     if (executionProfile === 'no_shell' && !RESTRICTABLE.includes(executor)) {
       throw executionBlocked('no_shell_executor');
     }

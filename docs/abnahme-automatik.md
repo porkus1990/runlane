@@ -33,7 +33,7 @@ Ausgangsstand auf GitHub war `961a829`. Die Ausführung erfolgt im regulären Ar
 | RA15 | Lokal | Sentry-Überwachung mit Gruppen- und Versionsbindung. Der Besitzer bestätigt die Auslieferung. |
 | RA16 | Teilweise | [38 Anbindungen](automation-sources.md) mit Grenzen und bisherigen Rückkanälen. Es gibt keinen universellen Rückschreibdienst für alle Anbieter. |
 | RA17 | Teilweise | Feste Vorgaben, Aufgabentyp und verbindliches Wissen steuern die Prüfung. Freie Eingänge werden nicht per Modell selbstständig ergänzt und klassifiziert. |
-| RA18 | Teilweise | Kartenwahl, Projektvorgabe, Modell- und Fähigkeitsprüfung greifen. Keine selbstständige kostenbasierte Auswahl zwischen freigegebenen Ersatzanbietern. |
+| RA18 | Lokal | Kartenwahl hat Vorrang. Nur bei ausdrücklicher Freigabe für beide CLI-Anbieter werden für neue Code-Aufträge verfügbare, befugte Ausführer nach Modellpreis und Last ausgewählt. |
 | RA19 | Lokal | Gemeinsame Reservierungen und Sperre bei unklarer Abrechnung. Der 70-plus-70-Fall bei einem Budget von 100 ist abgedeckt. Strikte Ausführung erfordert eine durchsetzbare Grenze. |
 | RA20 | Teilweise | Eng begrenzte Konventionen und einmalige Fortsetzung. Andere Sachfragen und persönliche Entscheidungen bleiben offen. |
 | RA21 | Lokal | Pflichtteile, unabhängige Ideen, Tiefe, Herkunft und Budget werden getrennt geprüft. |

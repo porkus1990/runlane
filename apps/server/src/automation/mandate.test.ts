@@ -279,3 +279,22 @@ test('a pinned agent cannot be replaced by an idle provider and a 70 + 70 alloca
   expect(db.spending(root.root_id).reduce((s, v) => s + v.reserved, 0)).toBe(70000000);
   expect((await h.api('GET', endpoint(first.id))).cost.reserved).toBe(70000000);
 });
+test('a project may allow both CLIs, while fixed choices and model restrictions take precedence', async () => {
+  const host = h.host(['codex-cli']);
+  const ctx = h.app.ctx;
+  await policy({ executor: 'claude-code', dual_cli: true, budget_usd: 2 });
+  const order = async (id: string, agent_config: object) => {
+    const c = await h.card({ agent_config: { model: 'auto', ...agent_config } });
+    const { intent } = await h.api('POST', endpoint(c.id), start(c, id));
+    return { intent, executor: h.runsOf(c.id)[0]?.executor };
+  };
+  const automatic = await order('auto', {});
+  expect(automatic.executor, automatic.intent.reason).toBe('codex-cli');
+  expect((await order('fixed', { executor: 'claude-code' })).executor).toBe('claude-code');
+  h.defaults({ limits: { allowed_executors: ['claude-code'] } });
+  expect((await order('limited', {})).executor).toBe('claude-code');
+  expect((await order('forbidden', { executor: 'codex-cli' })).executor).toBeUndefined();
+  ctx.repos.runners.update(host.id, { status: 'offline' });
+  h.defaults({});
+  expect((await order('offline', {})).executor).toBe('claude-code');
+});

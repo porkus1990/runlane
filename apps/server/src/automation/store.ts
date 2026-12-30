@@ -151,6 +151,12 @@ export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commiss
   const p = getPolicy(ctx, c.project_id);
   const bound = ctx.repos.cards.get(m.card_id);
   if (!bound || guard(ctx, m, bound, p)) throw scopeError();
+  const limits = ctx.repos.projects.get(m.project_id)?.defaults.limits;
+  if (
+    (limits?.allowed_executors && !limits.allowed_executors.includes(r.executor)) ||
+    (limits?.allowed_models && (!r.model || !limits.allowed_models.includes(r.model)))
+  )
+    throw scopeError();
   if (
     c.id === m.card_id &&
     !commissioned &&

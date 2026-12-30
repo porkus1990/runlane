@@ -15814,6 +15814,9 @@
                   "handoff_ci": {
                     "type": "boolean"
                   },
+                  "dual_cli": {
+                    "type": "boolean"
+                  },
                   "allow_sources": {
                     "type": "boolean"
                   },
@@ -16016,6 +16019,9 @@
                     "type": "boolean"
                   },
                   "handoff_ci": {
+                    "type": "boolean"
+                  },
+                  "dual_cli": {
                     "type": "boolean"
                   },
                   "allow_sources": {

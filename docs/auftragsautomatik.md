@@ -10,6 +10,12 @@
 4. Eine zweite Aufgabe anlegen und die erste als Vorgänger wählen. Im zweiten Ticket **Umsetzen lassen** wählen. Ohne Freigabe der ersten Karte bleibt die zweite vorgemerkt. Den ersten Auftrag erteilen. Nach erfüllter Abhängigkeit vergibt Runlane die Folgearbeit. Bei zwei Code-Aufträgen muss eine Vorarbeit mit PR integriert sein. Ein lokales Ja ersetzt diesen Nachweis nicht.
 5. In **Braucht dich** echte Fragen und Freigaben bearbeiten. Für Wartezeit, Auftragshistorie, Teilaufgaben und Kosten das Ticket öffnen. Ein explizit gewählter Agent bleibt gebunden. Ist Claude Code ausgewählt und nur Codex verfügbar, wartet der Auftrag. Die Projektvorgabe greift bei fehlender Kartenwahl.
 
+## Claude Code und Codex im selben Projekt
+
+Wähle in der Auftragsautomatik einen der beiden CLI-Agenten und aktiviere bei Bedarf **beide Anbieter erlauben**. Das Standardverhalten belässt den Auftrag beim vorgegebenen Agenten. Die zusätzliche Freigabe gilt für den ersten Lauf eines neuen, direkt beauftragten Code-Tickets ohne Agentenbindung, mit automatischer Modellwahl und vertrauenswürdigem Ausführungsprofil. Bei festen Modellen, zusätzlicher Planung, Einzelfreigabe jedes Schritts, Reviews und Planaufgaben bleibt die automatische Anbieterwahl aus.
+
+Vor der Vergabe berücksichtigt Runlane nur zugeordnete, verfügbare Runner mit passenden Ausführungsrechten, Datenklassen und Fähigkeiten. Für den Preisvergleich werden jeweils 1.000 Eingabe- und 1.000 Ausgabeeinheiten zum hinterlegten Modellpreis angesetzt. Das ist eine Vergleichsgröße. Der tatsächliche Verbrauch hängt vom Auftrag ab. Bei gleichen oder beidseitig unbekannten Preisen zählt die Warteschlange pro freiem Platz im Projekt. Die Voreinstellung entscheidet bei Gleichstand. Ein bereits gestarteter Lauf wechselt den Anbieter bei einer Rückfrage nicht.
+
 ## Welche Auslöser zählen?
 
 | Auslöser | Auswirkung |
