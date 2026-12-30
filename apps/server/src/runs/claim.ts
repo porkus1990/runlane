@@ -426,7 +426,7 @@ export class RunClaims {
           ...(hold
             ? {
                 max_cost_usd: hold.ceiling_micros
-                  ? Math.min(limits.max_cost_usd, hold.ceiling_micros / USD_MICROS)
+                  ? Math.min(limits.max_cost_usd ?? Infinity, hold.ceiling_micros / USD_MICROS)
                   : null,
                 strict_cost_micros: hold.ceiling_micros,
               }

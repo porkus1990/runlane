@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- No budget entered means no cost limit everywhere: task automation starts without a budget, and runs with Claude Code or Codex no longer stop at 5 USD. The Agent SDK, which is billed per use, keeps that limit.
 - Above the start button one sentence says what the agent will do; an "Action" can be switched to "Code" there. If an agent splits the work into follow-up cards, the card stays open, shows them at the top and is completed by itself once all are done. The result is at the top of completed cards too. If an "Action" needs code changes, the agent says so instead of creating cards.
 - The main button of a card follows its state: "Review changes" after a finished run, "Mark as done" for results without code and cards waiting for you, "Start again" after a cancelled run. A finished card only starts over under "More options", after a confirmation. New: "Have an agent review it". Checks GitHub did not start (payment, spending limit) are shown as "did not run" instead of failed, start no rework and do not block accepting when the agent's tests were green.
 - "Accept and merge" on the review page merges the pull request and completes the card in one step, after a confirmation. If GitHub did not start the checks, the agent's green tests for exactly this commit are enough. "Only complete the card" remains in the confirmation.

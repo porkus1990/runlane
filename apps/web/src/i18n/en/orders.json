@@ -31,7 +31,7 @@
   "uncertain": "Unsettled costs. Further paid runs are on hold.",
   "budget": "Budget per parent task (USD)",
   "parts": "Maximum subtasks",
-  "budgetHint": "The budget includes subtasks and rework. Paid runs need a budget. Final provider costs may only be known afterwards.",
+  "budgetHint": "The budget includes subtasks and rework. Empty: no limit, for example if you use Claude or Codex with a subscription.",
   "paths": "Allowed paths, one per line",
   "dualCLI": "Allow both providers for new code tasks without a pinned agent. In automatic model mode, Runlane picks Claude Code or Codex CLI before starting based on availability, price and load.",
   "handoffCI": "Automatically hand off reviewed code after merge when all required CI checks are verified",

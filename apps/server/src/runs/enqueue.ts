@@ -251,7 +251,7 @@ export class RunQueue {
           card,
           created,
           Math.min(
-            runLimits(ctx, card, project).max_cost_usd,
+            runLimits(ctx, card, project).max_cost_usd ?? Infinity,
             dispatch?.costCard.agent_config.max_cost_usd ?? Infinity,
           ),
           !!options.mandate,

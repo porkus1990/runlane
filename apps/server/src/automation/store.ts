@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_COST_USD } from '../runs/costs.ts';
 import { runHandoffsCurrent } from '../planning/handoffs.ts';
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
 import { createHash } from 'node:crypto';
@@ -171,10 +172,16 @@ export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commiss
   )
     throw scopeError();
   const fake = r.executor === 'fake' && process.env.NODE_ENV === 'test';
-  const left = Math.floor((p.budget_usd ?? 0) * 1e6) - reservedMicros(ctx, m.root_id);
-  const reserved = fake ? 0 : Math.min(Math.ceil(limit * 1e6), left);
+  // No budget means no limit: a subscription has no bill that could run away.
+  const unlimited = p.budget_usd === null;
+  const left = unlimited
+    ? Infinity
+    : Math.floor(p.budget_usd! * 1e6) - reservedMicros(ctx, m.root_id);
+  // A run without its own limit takes a fixed share, so that a budget can still be divided.
+  const share = Number.isFinite(limit) ? limit : unlimited ? 0 : DEFAULT_MAX_COST_USD;
+  const reserved = fake ? 0 : Math.min(Math.ceil(share * 1e6), left);
   const minimum = Math.ceil(Math.min(c.agent_config.max_cost_usd ?? 0, limit) * 1e6);
-  if (!fake && (!(reserved > 0) || reserved < minimum))
+  if (!fake && !unlimited && (!(reserved > 0) || reserved < minimum))
     throw new AppError(
       409,
       'automation.budget',
@@ -194,7 +201,7 @@ export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commiss
       intent: { ...m.intent, run_id: r.id, state: 'queued', reason: 'queued' },
       due: new Date().toISOString(),
     });
-  return fake ? undefined : reserved / 1e6;
+  return fake || reserved === 0 ? undefined : reserved / 1e6;
 }
 export function dependencies(ctx: AppContext, c: Card) {
   for (const id of c.depends_on) {
@@ -225,6 +232,6 @@ export function claimAllowed(ctx: AppContext, c: Card, r: Run) {
     !!bound &&
     (m.origin === 'plan' || !dependencies(ctx, bound)) &&
     !guard(ctx, m, bound, p) &&
-    reservedMicros(ctx, m.root_id) <= Math.floor((p.budget_usd ?? 0) * 1e6)
+    (p.budget_usd === null || reservedMicros(ctx, m.root_id) <= Math.floor(p.budget_usd * 1e6))
   );
 }

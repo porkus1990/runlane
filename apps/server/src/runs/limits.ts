@@ -15,7 +15,8 @@ import { costBalance } from './costs.ts';
 
 export interface RunLimits {
   max_runtime_min: number;
-  max_cost_usd: number;
+  /** `null`: no limit. */
+  max_cost_usd: number | null;
   max_turns: number | null;
   max_tokens: number | null;
 }
@@ -44,6 +45,9 @@ export function runLimits(
   /** The run, to apply the soft limit of its plan assignment (P4-8). */
   runId?: string,
 ): RunLimits {
+  const executor = runId
+    ? ctx.repos.runs.get(runId)?.executor
+    : (card.agent_config.executor ?? project.defaults.executor);
   const soft = runId ? ctx.repos.jobs.findByRun(runId)?.payload.soft_max_cost_usd : undefined;
   const config = card.agent_config;
   const caps = project.defaults;
@@ -55,11 +59,13 @@ export function runLimits(
       bounds?.max_runtime_min,
     )!,
     max_cost_usd: smallest(
-      config.max_cost_usd ?? DEFAULT_MAX_COST_USD,
+      // The CLIs run on a subscription: their cost is a notional figure and nothing entered means
+      // no limit. The SDK is always billed per use.
+      config.max_cost_usd ?? (executor === 'agent-sdk' ? DEFAULT_MAX_COST_USD : undefined),
       caps.max_cost_usd,
       bounds?.max_cost_usd,
       typeof soft === 'number' ? soft : undefined,
-    )!,
+    ),
     max_turns: smallest(config.max_turns, caps.max_turns, maxTurnsCap(ctx)),
     max_tokens: smallest(config.max_tokens, caps.max_tokens, maxTokensCap(ctx)),
   };
@@ -111,7 +117,7 @@ export function exceededLimit(
   const usage = run.usage ?? {};
   const limits = runLimits(ctx, card, project, run.id);
   const cost = usage.cost_usd ?? 0;
-  if (cost > limits.max_cost_usd) {
+  if (limits.max_cost_usd !== null && cost > limits.max_cost_usd) {
     return {
       reason: 'budget_exceeded',
       scope: 'run',

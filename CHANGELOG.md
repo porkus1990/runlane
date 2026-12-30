@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Kein eingetragenes Budget bedeutet überall keine Kostengrenze: Die Auftragsautomatik startet auch ohne Budget, und Läufe mit Claude Code oder Codex halten nicht mehr bei 5 USD an. Beim Agent SDK, das nach Verbrauch abrechnet, bleibt diese Grenze.
 - Über dem Startknopf steht in einem Satz, was der Agent nach dem Start tut; eine „Aktion“ lässt sich dort auf „Code“ umstellen. Verteilt ein Agent die Arbeit auf Folgekarten, bleibt die Karte offen, zeigt die Folgekarten oben und wird von selbst erledigt, sobald alle fertig sind. Das Ergebnis steht auch auf erledigten Karten oben. Braucht eine „Aktion“ Codeänderungen, sagt der Agent das, statt Karten anzulegen.
 - Der Hauptknopf einer Karte folgt ihrem Stand: „Änderungen prüfen“ nach einem fertigen Lauf, „Als erledigt markieren“ für Ergebnisse ohne Code und Karten, die auf dich warten, „Erneut starten“ nach einem Abbruch. Von vorne beginnt eine fertige Karte nur noch unter „Weitere Optionen“ mit Rückfrage. Neu: „Von Agent prüfen lassen“. Von GitHub nicht gestartete Checks (Zahlung, Ausgabenlimit) heißen „nicht gelaufen“ statt „rot“, lösen keine Nacharbeit aus und hindern bei grünen Tests des Agenten nicht am Abnehmen.
 - „Abnehmen und mergen“ auf der Prüfseite mergt den Pull Request und schließt die Karte in einem Schritt, mit Rückfrage. Hat GitHub die Checks nicht gestartet, genügen die grünen Tests des Agenten für genau diesen Commit. „Nur Karte abschließen“ gibt es weiter in der Rückfrage.

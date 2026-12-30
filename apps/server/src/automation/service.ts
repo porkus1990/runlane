@@ -257,7 +257,9 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
             .some(
               (op) =>
                 ['pending', 'reconcile'].includes(op.state) ||
-                (!!op.run_id && ctx.repos.costs.hold(op.run_id)?.state === 'uncertain'),
+                (p.budget_usd !== null &&
+                  !!op.run_id &&
+                  ctx.repos.costs.hold(op.run_id)?.state === 'uncertain'),
             )
         )
           throw scopeError();

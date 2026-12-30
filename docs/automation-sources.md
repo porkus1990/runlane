@@ -5,7 +5,7 @@ Der Import eines Tickets erzeugt keinen Auftrag. Ein Konto, eine Projektzuordnun
 ## Eine behobene Sentry-Gruppe beobachten
 
 1. Unter **Integrationen** eine Sentry-Verbindung für die erlaubte Organisation und das Sentry-Projekt anlegen und genau diesem Runlane-Projekt zuordnen. Der bestehende [Einzelimport](sentry.md) bleibt verfügbar.
-2. In der Automatisierung des Projekts eine Regel mit Repository, positivem Budget, zugelassenen Quellen und Modus PR oder Auto speichern. Das Projekt braucht eine Backlog-Spalte ohne Startauslöser.
+2. In der Automatisierung des Projekts eine Regel mit Repository, leerem oder positivem Budget, zugelassenen Quellen und Modus PR oder Auto speichern. Das Projekt braucht eine Backlog-Spalte ohne Startauslöser.
 3. Unter **Sentry-Regressionen** die Verbindung und numerische Gruppen-ID wählen. Die genaue Version mit der ausgelieferten Korrektur und den Zeitpunkt der Auslieferung bestätigen. Diese Angabe kommt vom Eigentümer. Runlane vergleicht Sentrys letzte Release-Version damit. Die Auslieferung selbst wird hier nicht unabhängig geprüft.
 4. Bei Bedarf den genauen Namen einer CI-Prüfung angeben. Ohne diese Angabe erfordert die Abnahme der erzeugten Kriterien eine Person. Bestätigen, dass ein Auftrag Kosten verursachen kann.
 5. Die erste Abfrage setzt nur den Ausgangsstand. Pro Projekt sind bis zu 20 Gruppen möglich. Frühestens alle fünf Minuten liest der Server die aktuellen Metadaten einer aktiven Gruppe mit ihrem gebundenen Zugang. Er beachtet Wartezeiten des Anbieters.

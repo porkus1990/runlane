@@ -98,7 +98,9 @@ export function OrderStatus({
             spent: formatUsd(order.cost.spent / 1e6),
             reserved: formatUsd(order.cost.reserved / 1e6),
           })}
-          {order.cost.uncertain && <span className="text-warning"> {t('uncertain')}</span>}
+          {order.cost.uncertain && policy.budget_usd !== null && (
+            <span className="text-warning"> {t('uncertain')}</span>
+          )}
         </p>
       )}
       {intent.next_at && (

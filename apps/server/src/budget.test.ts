@@ -161,7 +161,7 @@ describe('limits of one run', () => {
     const { assignment, c, usage } = await running();
     expect(assignment.limits).toEqual({
       max_runtime_min: 60,
-      max_cost_usd: 5,
+      max_cost_usd: null,
       max_turns: null,
       max_tokens: null,
     });

@@ -1,4 +1,4 @@
-/** Check the twelve currently linked workspace PNGs; visual and hosted checks remain manual. */
+/** Check the currently linked workspace PNGs; visual and hosted checks remain manual. */
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const result = [];
@@ -8,7 +8,10 @@ for (const [file, language] of [
 ]) {
   const text = readFileSync(file, 'utf8');
   const pictures = [...text.matchAll(/<picture>([\s\S]*?)<\/picture>/g)];
-  if (pictures.length !== 4) throw new Error(`${file}: expected four pictures`);
+  // The task order picture so far only exists in German.
+  const names = ['home', 'board', 'review', 'apps', ...(language === 'de' ? ['order'] : [])];
+  if (pictures.length !== names.length)
+    throw new Error(`${file}: expected ${names.length} pictures`);
   for (const [i, picture] of pictures.entries()) {
     const mobile = picture[1].match(/srcset="([^"]+)"/),
       desktop = picture[1].match(/<img\s+src="([^"]+)"\s+alt="([^"]+)"/);
@@ -18,7 +21,7 @@ for (const [file, language] of [
       [390, mobile[1]],
       [1440, desktop[1]],
     ]) {
-      const expected = `docs/media/workspace/${language}/${['home', 'board', 'review', 'apps'][i]}-${width}.png`;
+      const expected = `docs/media/workspace/${language}/${names[i]}-${width}.png`;
       if (path !== expected)
         throw new Error(`${file}: expected exact path ${expected}, got ${path}`);
       const bytes = readFileSync(path);

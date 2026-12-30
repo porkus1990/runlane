@@ -88,7 +88,7 @@ function allowed(ctx: AppContext, project: string, owner: Actor, version: number
     policy.allow_sources &&
     (policy.mode === 'auto' || policy.mode === 'pr') &&
     !policy.paused &&
-    (policy.budget_usd ?? 0) > 0 &&
+    policy.budget_usd !== 0 &&
     (!policy.valid_until || Date.parse(policy.valid_until) > Date.now()) &&
     !!policy.repo_id &&
     ctx.repos.projectRepos.get(policy.repo_id)?.project_id === project

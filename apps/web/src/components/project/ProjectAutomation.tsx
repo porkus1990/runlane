@@ -82,7 +82,7 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
     !policyExpired(data.policy) &&
     data.policy.allow_sources &&
     !!data.policy.repo_id &&
-    (data.policy.budget_usd ?? 0) > 0;
+    data.policy.budget_usd !== 0;
   return (
     <>
       <form

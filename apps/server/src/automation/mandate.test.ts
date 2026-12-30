@@ -1,3 +1,4 @@
+import { exceededLimit, runLimits } from '../runs/limits.ts';
 import { automationMetrics } from './metrics.ts';
 import { scheduler } from '../schedule/scheduler.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -136,9 +137,9 @@ test('an archive and a newer policy cannot silently release a waiting run', asyn
   expect(ctx.repos.automation.byCard(b.id)?.intent.reason).toBe('policy_changed');
   expect(ctx.repos.runs.listByCard(b.id)).toHaveLength(0);
 });
-test('no provider can start without an order budget or when the policy has been withdrawn', async () => {
+test('no provider can start with an order budget of 0 or when the policy has been withdrawn', async () => {
   const c = await h.card({ agent_config: { executor: 'claude-code' } });
-  await policy();
+  await policy({ budget_usd: 0 });
   await h.api('POST', endpoint(c.id), start(c));
   const ctx = h.app.ctx;
   expect(ctx.repos.automation.byCard(c.id)?.intent.reason).toBe('budget');
@@ -278,6 +279,25 @@ test('a pinned agent cannot be replaced by an idle provider and a 70 + 70 alloca
   expect(h.runsOf(second.id)).toHaveLength(0);
   expect(db.spending(root.root_id).reduce((s, v) => s + v.reserved, 0)).toBe(70000000);
   expect((await h.api('GET', endpoint(first.id))).cost.reserved).toBe(70000000);
+});
+test('no budget means no limit, a budget of 0 stops paid runs', async () => {
+  const { ctx } = h.app;
+  const config = { executor: 'claude-code' };
+  const { policy: saved } = await policy({ executor: 'claude-code', budget_usd: null });
+  const free = await h.card({ agent_config: config });
+  await h.api('POST', endpoint(free.id), start(free, 'free'));
+  const run = h.runsOf(free.id)[0]!;
+  expect(ctx.repos.jobs.findByRun(run.id)?.payload.soft_max_cost_usd).toBeUndefined();
+  const project = ctx.repos.projects.get(free.project_id)!;
+  expect(runLimits(ctx, free, project, run.id).max_cost_usd).toBeNull();
+  expect((await h.service.claim(h.host(['claude-code'])))?.run.id).toBe(run.id);
+  ctx.repos.runs.update(run.id, { usage: { cost_usd: 500 } });
+  expect(exceededLimit(ctx, ctx.repos.runs.get(run.id)!, free, project, 500, 500)).toBeNull();
+
+  await policy({ ...saved, budget_usd: 0 });
+  const none = await h.card({ agent_config: config });
+  await h.api('POST', endpoint(none.id), start(none, 'none', 2));
+  expect(ctx.repos.automation.byCard(none.id)?.intent.reason).toBe('budget');
 });
 test('a project may allow both CLIs, while fixed choices and model restrictions take precedence', async () => {
   const host = h.host(['codex-cli']);

@@ -31,7 +31,7 @@
   "uncertain": "Abrechnung offen. Weitere bezahlte Läufe warten.",
   "budget": "Budget je Gesamtauftrag (USD)",
   "parts": "Maximale Teilaufgaben",
-  "budgetHint": "Das Budget umfasst Teilaufgaben und Nacharbeit. Ohne Budget startet kein kostenpflichtiger Lauf. Anbieterkosten können erst nachträglich feststehen.",
+  "budgetHint": "Das Budget umfasst Teilaufgaben und Nacharbeit. Leer: keine Grenze, zum Beispiel wenn du Claude oder Codex im Abo nutzt.",
   "paths": "Freigegebene Pfade, einer pro Zeile",
   "dualCLI": "Bei neuen Code-Aufträgen ohne feste Agentenwahl beide Anbieter erlauben. Im automatischen Modellmodus entscheidet Runlane vor dem Start nach Verfügbarkeit, Preis und Auslastung zwischen Claude Code und Codex CLI.",
   "handoffCI": "Geprüfte Code-Schritte nach dem Merge mit eindeutigen CI-Belegen automatisch übergeben",
