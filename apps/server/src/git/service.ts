@@ -435,8 +435,9 @@ export class GitService {
         target: card.id,
         details: { ...confirmation },
       });
-      if (confirmation.acceptance !== undefined) {
-        const { sha, base, acceptance } = confirmation;
+      {
+        // Merging is accepting, also with the plain button.
+        const { sha, base, acceptance = current.acceptance } = confirmation;
         this.#ctx.repos.cardEvents.create({
           card_id: card.id,
           actor,
@@ -737,6 +738,12 @@ export class GitService {
       addSystemComment(this.#ctx, card.id, 'pr.merged', { number: current.pr.number });
       if (allowsClosure(this.#ctx, card.id))
         followRun(this.#ctx, card.id, this.#lastRun(card.id), 'done');
+      else {
+        // The automation closes the card itself; without this it would look only seconds later.
+        const { automation } = this.#ctx.repos;
+        const order = automation.byCard(card.id);
+        if (order) automation.update(order.id, { due: new Date().toISOString() });
+      }
     } else if (state === 'closed') {
       addSystemComment(this.#ctx, card.id, 'pr.closed', { number: current.pr.number });
       this.#backToTodo(project, card.id);

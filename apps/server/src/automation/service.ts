@@ -443,6 +443,26 @@ function parts(ctx: AppContext, m: Mandate, card: Card, p: AutomationPolicy, pre
   return 'children';
 }
 
+/**
+ * The merge is the owner's word that the work is accepted, whatever the last run left open. Up to
+ * the pull request nobody else merges; beyond it only the merge button of the owner counts.
+ */
+function mergedByPerson(ctx: AppContext, c: Card, p: AutomationPolicy): boolean {
+  if (c.pr?.state !== 'merged' || p.goal === 'release') return false;
+  return (
+    p.goal === 'pr' ||
+    ctx.repos.cardEvents
+      .listByCard(c.id)
+      .some(
+        (e) =>
+          e.type === 'accepted' &&
+          e.payload.merged === true &&
+          e.payload.number === c.pr?.number &&
+          e.actor.startsWith('user:'),
+      )
+  );
+}
+
 export function next(
   ctx: AppContext,
   m: Mandate,
@@ -460,6 +480,8 @@ export function next(
     if (delta > LATE_MS && !catchUp(ctx)) return { state: 'decision', reason: 'missed' };
   }
   if (m.intent.series && !stop) return { state: 'waiting', reason: 'scheduled' };
+  if (r && isFinalStatus(r.status) && m.origin !== 'plan' && mergedByPerson(ctx, c, p))
+    return { state: 'done', reason: 'merged', effect: 'close' };
   const missing = !c.title.trim() || !c.body.trim() ? 'missing_fields' : scopedRepo(ctx, c, p);
   const pending = unresolved(ctx.repos.cardEvents.listByCard(c.id));
   const external = pending.length > 0;
@@ -656,6 +678,7 @@ function advance(ctx: AppContext, id: string) {
   }
   const i = record(ctx, m, step);
   if (step.effect === 'close' && i.run_id) {
+    if (step.reason === 'merged') confirmByStart(ctx, c.id, m.owner, 'durch Merge bestätigt');
     followRun(ctx, c.id, i.run_id, 'done');
     scheduleFeedback(ctx, c, i.run_id);
   }

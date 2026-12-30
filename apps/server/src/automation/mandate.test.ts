@@ -4,6 +4,7 @@ import { scheduler } from '../schedule/scheduler.ts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { defaultAutomationPolicy, type AutomationPolicy } from '@runlane/shared/automation';
 import { createRunHarness, type RunHarness } from '../testing/runs.ts';
+import { unresolved } from '../runs/external.ts';
 import { runService } from '../runs/service.ts';
 import { tick } from './service.ts';
 import { createCard, moveCard, updateCard } from '../board/cards.ts';
@@ -349,6 +350,31 @@ test('a runner for all projects works on orders like on runs started by hand', a
   expect((await h.service.claim(ctx.repos.runners.get(host.id)!))?.run.executor).toBe(
     'claude-code',
   );
+});
+test('a merge completes the card of an order, whatever its last run left open', async () => {
+  const { ctx } = h.app;
+  await policy({ executor: 'claude-code', pickup: undefined });
+  const c = await h.card({ agent_config: { executor: 'claude-code' } });
+  const host = provision('claude-code');
+  refresh();
+  const run = (await h.service.claim(host))!.run;
+  await h.running(host, run);
+  const result = { summary: 'Fast fertig', completed: false, missing: 'Tests' };
+  await h.finish(host, run, { status: 'succeeded', result });
+  refresh();
+  const state = () => ctx.repos.automation.byCard(c.id)!.intent;
+  expect(state()).toMatchObject({ state: 'decision', reason: 'open_points' });
+  const pr = { url: 'https://github.com/a/b/pull/1', number: 1, checks: 'not_run' } as const;
+  ctx.repos.cards.update(c.id, { pr: { ...pr, state: 'open' } });
+  refresh();
+  expect(state().state).toBe('decision');
+  ctx.repos.cards.update(c.id, { pr: { ...pr, state: 'merged' } });
+  refresh();
+  expect(state()).toMatchObject({ state: 'done', reason: 'merged' });
+  expect(ctx.repos.columns.get(ctx.repos.cards.get(c.id)!.column_id)?.role).toBe('done');
+  expect(unresolved(h.events(c.id))).toEqual([]);
+  refresh();
+  expect(h.runsOf(c.id)).toHaveLength(1);
 });
 test('no budget means no limit, a budget of 0 stops paid runs', async () => {
   const { ctx } = h.app;

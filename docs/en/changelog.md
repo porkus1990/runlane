@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- A merged pull request completes the card in the automation too: it goes to "Done" at once.
 - Every card with an open pull request has a "Merge" button, on the board and at the bottom of the card. If GitHub did not start the checks, the owner can merge anyway after a notice.
 - Automation on means: Runlane works off all open cards of the project by itself, whatever their column and type. If an "Action" needs code changes, Runlane switches it and goes on. Missing criteria no longer stop a card when no suggestion can be made.
 - With the task automation of a project switched on, Runlane takes the code cards of the ready column by itself, one after the other. Above the board it says what it works on or why nothing runs.

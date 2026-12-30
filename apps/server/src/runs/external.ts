@@ -28,14 +28,19 @@ const isOwner = (ctx: AppContext, actor: Actor) =>
  * The owner starts the card again by hand: that is the decision about what earlier runs may have left behind. Nothing
  * is released for a repeat; a run its runner still holds is only settled once that runner reports the end of it.
  */
-export function confirmByStart(ctx: AppContext, cardId: string, actor: Actor): void {
+export function confirmByStart(
+  ctx: AppContext,
+  cardId: string,
+  actor: Actor,
+  reason = 'durch neuen Start bestätigt',
+): void {
   if (!isOwner(ctx, actor)) return;
   for (const event of unresolved(ctx.repos.cardEvents.listByCard(cardId))) {
     if (event.payload.tool !== SHELL_TOOL) continue;
     const runId = String(event.payload.run_id);
     if (runnerHub(ctx).hasAssignedRun(runId))
       preconfirmExternal(ctx, cardId, runId, event.id, actor);
-    else recordResolution(ctx, cardId, runId, event.id, true, 'durch neuen Start bestätigt', actor);
+    else recordResolution(ctx, cardId, runId, event.id, true, reason, actor);
   }
 }
 
