@@ -143,7 +143,7 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
                   ))}
                 </Select>
               )}
-              {draft.mode === 'auto' && draft.goal !== 'pr' && (
+              {draft.mode === 'auto' && draft.goal !== 'pr' && !draft.trust_tests && (
                 <p className="text-sm text-warning">{t('goalWarning')}</p>
               )}
               {draft.mode === 'auto' && draft.goal === 'merge' && (

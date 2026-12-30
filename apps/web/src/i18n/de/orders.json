@@ -113,7 +113,9 @@
     "merged": "Gemergt",
     "released": "Ausgeliefert",
     "revoked": "Widerrufen",
-    "result_confirmed": "Erledigt"
+    "result_confirmed": "Erledigt",
+    "open_points": "Du bist dran",
+    "question": "Frage an dich"
   },
   "reason": {
     "scheduled": "Der Auftrag wartet auf den vorgesehenen Termin.",
@@ -146,7 +148,7 @@
     "result_missing": "Ein bestätigtes Ergebnis fehlt.",
     "tests_missing": "Es fehlt ein Testnachweis für diesen Stand.",
     "tests_failed": "Die Tests sind fehlgeschlagen.",
-    "open_points": "Der Agent hat offene Punkte genannt. Bitte im Ergebnis ansehen.",
+    "open_points": "Hier kommt der Agent allein nicht weiter. Was noch zu tun ist, steht im Ergebnis.",
     "criteria_open": "Es sind noch Akzeptanzkriterien offen.",
     "checks_pending": "Die Prüfungen des Pull Requests laufen noch.",
     "checks_failed": "Prüfungen des Pull Requests sind fehlgeschlagen.",

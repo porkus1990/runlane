@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Die Automatik läuft weiter, wenn Projekteinstellungen geändert werden, nutzt die erlaubten parallelen Läufe und wählt bei mehreren Repositories das passende selbst.
+- Karten, bei denen nur ein Mensch weiterkommt, zeigen „Du bist dran“ statt „Entscheidung nötig“.
 - Neue Projektregel „Selbst mergen, sobald die Tests des Agenten grün sind“: Die Automatik läuft damit bis auf den Zielbranch durch, bessert bei Befunden und Konflikten selbst nach und schließt die Karte ab. Sie merged und schließt auch Pull Requests, die in einer Karte genannt sind.
 - Eine geänderte Projektregel hält beauftragte Karten nicht mehr an, wenn die Automatik das ganze Projekt abarbeitet.
 - Ein gemergter Pull Request schließt die Karte auch in der Automatik ab: Sie geht sofort nach „Erledigt“.

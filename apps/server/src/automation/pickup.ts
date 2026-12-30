@@ -2,13 +2,13 @@
  * With the automation of a project switched on, the whole project is worked off: every open card,
  * whatever its column and type, one after the other and without a step by a person.
  */
-import { isFinalStatus, type Card, type ColumnRole } from '@runlane/shared';
+import { cardRepository, isFinalStatus, type Card, type ColumnRole } from '@runlane/shared';
 import type { AutomationIntent } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
 import { handsFree } from './hands-free.ts';
-import { getPolicy, isOwner } from './store.ts';
+import { getPolicy, isOwner, standing } from './store.ts';
 
 const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
 /** Open columns in the order they are worked off; what is running, in review or done is not open. */
@@ -65,6 +65,30 @@ function mayMergeNow(ctx: AppContext, card: Card, intent: AutomationIntent | und
   );
 }
 
+/**
+ * A project with several repositories: a code card without one gets the repository its labels or
+ * its text name, otherwise the main one of the project.
+ */
+function repository(ctx: AppContext, card: Card, only: string | null) {
+  if ((card.kind !== 'code' && !needsCode(ctx, card)) || card.agent_config.repo_id) return {};
+  const repos = ctx.repos.projectRepos.listByProject(card.project_id);
+  if (repos.length < 2) return {};
+  const labels = card.labels.map((label) => label.toLowerCase());
+  const words = new Set(
+    (card.title + ' ' + card.body).toLowerCase().match(/[a-z0-9][a-z0-9._-]*[a-z0-9]/g),
+  );
+  const one = (test: (name: string) => boolean) => {
+    const found = repos.filter((r) => test(r.name.toLowerCase()));
+    return found.length === 1 ? found[0] : undefined;
+  };
+  const repo =
+    repos.find((r) => r.id === only) ??
+    one((name) => labels.includes(name)) ??
+    one((name) => words.has(name)) ??
+    cardRepository({ ...card, kind: 'code' }, repos);
+  return repo ? { agent_config: { ...card.agent_config, repo_id: repo.id } } : {};
+}
+
 function wanted(
   ctx: AppContext,
   card: Card,
@@ -77,7 +101,7 @@ function wanted(
   const open =
     !intent ||
     intent.state === 'observed' ||
-    (intent.state === 'decision' && intent.reason === 'policy_changed');
+    (intent.state === 'decision' && ['policy_changed', 'repository'].includes(intent.reason));
   if (!lastRun && open) return trusted(ctx, card);
   // A card that had its turn runs again only if a person puts it back into the ready column.
   if (role !== 'todo' && role !== 'ready') return false;
@@ -96,20 +120,23 @@ function wanted(
 export function nextPickup(ctx: AppContext, projectId: string) {
   const row = ctx.repos.automation.policies.get(projectId);
   const p = getPolicy(ctx, projectId);
-  if (!row || p.pickup === false || p.paused || (p.mode !== 'pr' && p.mode !== 'auto')) return null;
+  if (!row || p.paused || !standing(p)) return null;
   if (p.valid_until && Date.parse(p.valid_until) <= Date.now()) return null;
   if (ctx.repos.settings.getValue('automation_paused')) return null;
   if (ctx.repos.projects.get(projectId)?.archived !== false) return null;
   if (!isOwner(ctx, row.activated_by)) return null;
   const orders = new Map(ctx.repos.automation.inProject(projectId).map((m) => [m.card_id, m]));
+  let busy = 0;
   for (const { intent } of orders.values()) {
-    if (['queued', 'running'].includes(intent.state)) return null;
+    if (['queued', 'running'].includes(intent.state)) busy++;
     // Checks of a pull request may take for ever; only a review by an agent occupies a runner.
-    if (intent.state === 'review' && intent.reason === 'review_pending') return null;
+    if (intent.state === 'review' && intent.reason === 'review_pending') busy++;
     // A card that waits for another one or for its time must not keep the others waiting.
-    if (intent.state === 'waiting' && !['dependency', 'scheduled'].includes(intent.reason))
-      return null;
+    if (intent.state === 'waiting' && !['dependency', 'scheduled'].includes(intent.reason)) busy++;
   }
+  // As many at once as the project allows.
+  const limit = ctx.repos.projects.get(projectId)!.defaults.max_parallel_runs ?? 1;
+  if (busy >= limit) return null;
   const roles = new Map(
     ctx.repos.columns
       .listByProject(projectId)
@@ -137,6 +164,7 @@ export function nextPickup(ctx: AppContext, projectId: string) {
         policy: p,
         patch: {
           ...(needsCode(ctx, card) ? { kind: 'code' as const } : {}),
+          ...repository(ctx, card, p.repo_id),
           ...(card.body.trim() ? {} : { body: card.title }),
         },
       };

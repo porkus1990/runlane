@@ -40,6 +40,7 @@ import {
   stale,
   scopeError,
   type Mandate,
+  standing,
 } from './store.ts';
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
 import { nextPickup } from './pickup.ts';
@@ -128,8 +129,7 @@ export function savePolicy(
       if (!active(row.intent)) continue;
       // The standing order covers the whole project: the owner's new rules apply to its cards too.
       const keeps =
-        input.pickup !== false &&
-        ['pr', 'auto'].includes(input.mode) &&
+        standing(input) &&
         row.origin === 'user' &&
         row.policy_hash === before &&
         isOwner(ctx, actor);
@@ -584,13 +584,32 @@ function record(ctx: AppContext, m: Mandate, s: Step) {
   return intent;
 }
 
+/**
+ * The owner changed the settings of the project, not the task: a standing order goes on under the
+ * new settings. Any edit of the card itself still stops its order.
+ */
+function followSettings(ctx: AppContext, m: Mandate, c: Card, p: AutomationPolicy): Mandate {
+  if (m.origin !== 'user' || !standing(p) || guard(ctx, m, c, p) !== 'changed') return m;
+  const events = ctx.repos.cardEvents.listByCard(c.id);
+  const start = events.findLastIndex((e) => e.type === 'automation.commissioned');
+  // The system only adds the criteria the task already names (`classification.ts`).
+  if (start < 0 || events.slice(start).some((e) => e.type === 'updated' && e.actor !== 'system'))
+    return m;
+  const scope_hash = scopeHash(ctx, c, ctx.repos.projects.get(c.project_id)!);
+  const a = ctx.repos.automation;
+  const op = m.intent.run_id && a.operation('run:' + m.intent.run_id);
+  if (op) a.operations.update(op.id, { fingerprint: scope_hash });
+  return a.update(m.id, { scope_hash })!;
+}
+
 function advance(ctx: AppContext, id: string) {
   const a = ctx.repos.automation;
-  const m = a.get(id);
+  let m = a.get(id);
   if (!m || !active(m.intent) || m.intent.state === 'paused') return;
   const c = ctx.repos.cards.get(m.card_id);
   if (!c) return;
   const p = getPolicy(ctx, c.project_id);
+  m = followSettings(ctx, m, c, p);
   const step = next(ctx, m, c, p);
   if (c.pr?.state === 'merged' && m.intent.run_id && !guard(ctx, m, c, p)) {
     const run = ctx.repos.runs.get(m.intent.run_id);

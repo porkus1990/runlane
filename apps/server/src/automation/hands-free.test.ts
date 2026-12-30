@@ -177,6 +177,32 @@ test('pull requests named in a card are merged and closed, others are not touche
   expect(h.columnOf(card.id)).toBe('Erledigt');
 });
 
+test('new project settings do not stop the cards, and as many run at once as allowed', async () => {
+  const p = await project({ mode: 'pr', executor: 'fake' });
+  const [a, b, c] = [await h.card({ kind: 'research' }), await h.card(), await h.card()];
+  await p.sweep();
+  expect(h.runsOf(a.id)).toHaveLength(1);
+  expect(h.runsOf(b.id)).toHaveLength(0);
+  h.defaults({ max_parallel_runs: 2 });
+  await p.sweep();
+  expect(h.runsOf(b.id)).toHaveLength(1);
+  expect(h.runsOf(c.id)).toHaveLength(0);
+  const run = (await h.service.claim(h.host()))!.run;
+  expect(run.card_id).toBe(a.id);
+});
+
+test('a code card gets the repository its labels name', async () => {
+  const p = await project({ mode: 'pr', executor: 'fake' });
+  const id = p.repos.projects.findBySlug('demo')!.id;
+  const [main] = p.repos.projectRepos.listByProject(id);
+  const { id: _id, created_at: _c, updated_at: _u, ...rest } = main!;
+  const app = p.repos.projectRepos.create({ ...rest, name: 'demo-app', primary: false });
+  const named = await h.card({ labels: ['ci', 'demo-app'] });
+  await p.sweep();
+  expect(p.repos.cards.get(named.id)!.agent_config.repo_id).toBe(app.id);
+  expect(h.runsOf(named.id)).toHaveLength(1);
+});
+
 test('new rules apply to a finished pull request without another run', async () => {
   const p = await project({ mode: 'pr', executor: 'fake' });
   const card = await h.card();

@@ -84,7 +84,13 @@ export function OrderStatus({
     >
       <div className="flex flex-wrap items-center gap-2">
         <Glyph name="Activity" size={16} />
-        <strong>{t('state.' + intent.state)}</strong>
+        <strong>
+          {t(
+            intent.state === 'decision' && ['open_points', 'question'].includes(intent.reason)
+              ? 'badge.' + intent.reason
+              : 'state.' + intent.state,
+          )}
+        </strong>
         <span className="text-muted">{code ? t('goal.' + intent.goal) : t('researchGoal')}</span>
       </div>
       <p role="status">

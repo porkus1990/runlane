@@ -113,7 +113,9 @@
     "merged": "Merged",
     "released": "Released",
     "revoked": "Revoked",
-    "result_confirmed": "Done"
+    "result_confirmed": "Done",
+    "open_points": "Your turn",
+    "question": "Question for you"
   },
   "reason": {
     "scheduled": "The order is waiting for its scheduled time.",
@@ -146,7 +148,7 @@
     "result_missing": "A verified result is missing.",
     "tests_missing": "Test evidence for this revision is missing.",
     "tests_failed": "Tests failed.",
-    "open_points": "The agent named open points. Please see the result.",
+    "open_points": "The agent cannot get further alone. What is left to do is in the result.",
     "criteria_open": "Some acceptance criteria remain open.",
     "checks_pending": "Pull request checks are still running.",
     "checks_failed": "Pull request checks failed.",

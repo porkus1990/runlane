@@ -55,6 +55,10 @@ export function isOwner(ctx: AppContext, actor: Actor) {
     !ctx.repos.access.identity(user.id)?.disabled
   );
 }
+/** The owner's order for the whole project (`pickup.ts`), as opposed to one for a single card. */
+export const standing = (p: AutomationPolicy) =>
+  p.pickup !== false && (p.mode === 'pr' || p.mode === 'auto');
+
 export function scopeHash(ctx: AppContext, c: Card, project: Project) {
   const repo = c.kind === 'action' ? null : runRepo(ctx, c);
   return hash([

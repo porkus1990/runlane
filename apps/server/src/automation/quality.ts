@@ -9,7 +9,7 @@ import { unresolved } from '../runs/external.ts';
 import { evaluateHandsFree, handsFree } from './hands-free.ts';
 import { criteriaDigest, evidenceFor, type Evidence } from './quality-evidence.ts';
 import { releaseBlocked, releaseStatus } from './release.ts';
-import { dependencies, getPolicy, guard, isManaged, reservedMicros } from './store.ts';
+import { dependencies, getPolicy, guard, isManaged, reservedMicros, standing } from './store.ts';
 
 export type QualityDecision = { action: 'done' | 'wait' | 'decision' | 'merge'; reason: string };
 const decide = (reason: string): QualityDecision => ({ action: 'decision', reason });
@@ -111,7 +111,10 @@ export function evaluateQuality(
     return decide('result_missing');
   const events = ctx.repos.cardEvents.listByCard(card.id);
   if (unresolved(events).length) return decide('external_unknown');
-  if (handsFree(policy) && !ctx.repos.plans.stepForCard(card.id))
+  if (
+    (handsFree(policy) || (card.kind !== 'code' && standing(policy))) &&
+    !ctx.repos.plans.stepForCard(card.id)
+  )
     return evaluateHandsFree(ctx, card, run);
   if (run.result.missing || run.result.open_points?.length) return decide('open_points');
   if (run.result.completed === false) return decide('criteria_open');
