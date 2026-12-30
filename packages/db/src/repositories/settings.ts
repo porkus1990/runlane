@@ -1,17 +1,17 @@
-import { eq } from 'drizzle-orm';
 import { DEFAULT_SETTINGS, SETTING_SCHEMAS, type SettingKey } from '@runlane/shared';
 import type { Db } from '../database.ts';
 import { settings } from '../schema/settings.ts';
-import { crud } from './crud.ts';
+import { crud, lookup } from './crud.ts';
 
 export function settingRepository(db: Db) {
   const base = crud(db, settings);
+  const findByKey = lookup(db, settings, settings.key);
   return {
     ...base,
-    findByKey: (key: string) => base.findOne(eq(settings.key, key)),
+    findByKey,
     /** Stored value of a well-known key, or its default. */
     getValue<K extends SettingKey>(key: K): (typeof DEFAULT_SETTINGS)[K] {
-      const row = base.findOne(eq(settings.key, key));
+      const row = findByKey(key);
       const parsed = row && SETTING_SCHEMAS[key].safeParse(row.value);
       return (
         parsed?.success ? parsed.data : DEFAULT_SETTINGS[key]

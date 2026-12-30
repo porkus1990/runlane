@@ -122,5 +122,8 @@ function restore(
   if (result.previous) cliOut(`Die bisherigen Daten liegen in ${result.previous}.`);
   if (result.keyRestored) cliOut('master.key wurde aus der Sicherung übernommen.');
   cliOut(KEY_MESSAGES[result.keyStatus]);
+  cliOut(
+    'Dienst gesperrt. Mit recovery inspect den Prüfbericht erzeugen und nach dem Abgleich mit recovery confirm <Datei> freigeben.',
+  );
   return 0;
 }

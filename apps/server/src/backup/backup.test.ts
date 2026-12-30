@@ -11,6 +11,7 @@ import { seal } from '../vault/vault.ts';
 import { backupCommand } from './cli.ts';
 import { createBackup } from './create.ts';
 import { listBackups } from './files.ts';
+import { recoveryReport, confirmRecovery, assertRecoveryComplete } from './recovery.ts';
 import { restoreBackup } from './restore.ts';
 import { runScheduledBackup } from './schedule.ts';
 
@@ -53,6 +54,52 @@ afterEach(() => {
 });
 
 describe('backup and restore', () => {
+  it('RA44 blocks replay of a delivery confirmed after the snapshot, including after another restart', async () => {
+    seed();
+    const db = database();
+    const repos = createRepositories(db);
+    const item = repos.notificationDeliveries.create({
+      channel: 'ntfy',
+      event_kind: 'alert',
+      next_attempt_at: new Date().toISOString(),
+    });
+    const backup = await createBackup({ dataDir, backupDir, kind: 'manual', client: db.$client });
+    db.$client
+      .prepare("UPDATE notification_deliveries SET status='sent',updated_at=? WHERE id=?")
+      .run(new Date().toISOString(), item.id);
+    db.$client.close();
+    restoreBackup({ source: backup.path, dataDir, envKey: null, requireKey: true });
+    const recovered = database();
+    try {
+      const data = createRepositories(recovered);
+      expect(() => assertRecoveryComplete(data)).toThrow('gesperrt');
+      const report = recoveryReport(recovered);
+      const approved = {
+        ...report,
+        checked_through: 'outbox-log',
+        items: report.items.map((v) => ({ ...v, outcome: 'confirmed', reference: 'receipt-42' })),
+      };
+      const config = { dataDir, masterKey: null };
+      expect(() =>
+        confirmRecovery(recovered, config, {
+          ...approved,
+          items: approved.items.map((i) => ({ ...i, outcome: 'not_sent' })),
+        }),
+      ).toThrow('Spätere Belege');
+      confirmRecovery(recovered, config, approved);
+    } finally {
+      recovered.$client.close();
+    }
+    const again = database();
+    try {
+      const data = createRepositories(again);
+      assertRecoveryComplete(data);
+      expect(data.notificationDeliveries.get(item.id)?.status).toBe('sent');
+      expect(data.notificationDeliveries.due('9999', 10)).toHaveLength(0);
+    } finally {
+      again.$client.close();
+    }
+  });
   it('restoring an enabled project fences earlier grants before the first worker sweep', async () => {
     seed();
     const db = database();

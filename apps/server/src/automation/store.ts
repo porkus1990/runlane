@@ -1,4 +1,5 @@
 import { DEFAULT_MAX_COST_USD } from '../runs/costs.ts';
+import { ruleFingerprint } from './classification.ts';
 import { runHandoffsCurrent } from '../planning/handoffs.ts';
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
 import { createHash } from 'node:crypto';
@@ -72,6 +73,7 @@ export function scopeHash(ctx: AppContext, c: Card, project: Project) {
     c.external_ref,
     c.schedule,
     c.labels,
+    ...ruleFingerprint(ctx, c),
   ]);
 }
 export function guard(ctx: AppContext, m: Mandate, card: Card, p: AutomationPolicy): string | null {
@@ -105,9 +107,33 @@ export function guard(ctx: AppContext, m: Mandate, card: Card, p: AutomationPoli
   }
   return null;
 }
+function classificationRequest(ctx: AppContext, c: Card) {
+  if (c.kind !== 'research' || c.fields.runlane_report_only !== true) return;
+  return ctx.repos.cardEvents
+    .listByCard(c.id)
+    .find((e) => e.actor === 'system' && e.type === 'automation.classify_for');
+}
+function trustedSuggestion(ctx: AppContext, c: Card, m: Mandate, p: AutomationPolicy) {
+  const event = classificationRequest(ctx, c);
+  const project = ctx.repos.projects.get(m.project_id);
+  return (
+    !!p.suggest_missing &&
+    !!project &&
+    !!event &&
+    !m.intent.run_id &&
+    m.origin === 'user' &&
+    c.project_id === m.project_id &&
+    c.fields.runlane_read_only === true &&
+    event.payload.card_id === m.card_id &&
+    event.payload.root === m.root_id &&
+    event.payload.fingerprint === scopeHash(ctx, c, project)
+  );
+}
 export function binding(ctx: AppContext, card: Card) {
   const record = ctx.repos.automation.byCard(card.id);
   if (record) return record;
+  const request = classificationRequest(ctx, card);
+  if (request) return ctx.repos.automation.byCard(String(request.payload.card_id));
   // An automated review is a separate read-only card. It shares the original mandate.
   if (card.agent_config.profile !== 'reviewer') return;
   const event = ctx.repos.cardEvents
@@ -166,6 +192,7 @@ export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commiss
     throw scopeError();
   if (
     c.id !== m.card_id &&
+    !(commissioned && trustedSuggestion(ctx, c, m, p)) &&
     !ctx.repos.cardEvents
       .listByCard(c.id)
       .some((e) => e.type === 'review_of' && e.payload.run_id === m.intent.run_id)
@@ -228,6 +255,12 @@ export function claimAllowed(ctx: AppContext, c: Card, r: Run) {
     return false;
   const bound = ctx.repos.cards.get(m.card_id);
   const p = getPolicy(ctx, m.project_id);
+  if (
+    c.id !== m.card_id &&
+    (c.agent_config.profile !== 'reviewer' || !!classificationRequest(ctx, c)) &&
+    !trustedSuggestion(ctx, c, m, p)
+  )
+    return false;
   return (
     !!bound &&
     (m.origin === 'plan' || !dependencies(ctx, bound)) &&

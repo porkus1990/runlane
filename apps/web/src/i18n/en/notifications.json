@@ -114,7 +114,13 @@
       "off": "Off"
     },
     "scopeHint": "My cards: I am the assignee or, when nobody is assigned, I started the run.",
-    "save": "Save choice"
+    "save": "Save choice",
+    "orderHeading": "Personal push notifications",
+    "daily": "Group completed tasks into a daily summary",
+    "dailyHint": "At 08:00 UTC you receive the number of tasks completed the previous day. Decisions and urgent risks arrive separately.",
+    "quiet": "Hold push notifications during quiet hours",
+    "from": "From",
+    "until": "Until"
   },
   "ownDevices": "Set up push to your own devices under “Account”."
 }

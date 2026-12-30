@@ -20,6 +20,7 @@ import type { ExternalItem } from '@runlane/sync-sdk';
 import { addComment, createCard, moveCard, updateCard } from '../../board/cards.ts';
 import { addSystemComment } from '../../board/system-comments.ts';
 import type { AppContext } from '../../context.ts';
+import { captureEvidence } from '../../automation/source-evidence.ts';
 import { toSlug } from '../cockpit-upload.ts';
 import { syncActorFor } from '../actor.ts';
 import {
@@ -233,7 +234,7 @@ function processChunk(
       const eventOffset = buffered.length;
       try {
         // A savepoint per item: one broken item (e.g. a rejected card value) rolls back alone.
-        ctx.db.transaction(() =>
+        ctx.db.transaction(() => {
           processItem(
             chunkEnv,
             link,
@@ -244,8 +245,30 @@ function processChunk(
             known.get(item.externalId),
             hinted,
             counts,
-          ),
-        );
+          );
+          const existing = known.get(item.externalId);
+          const isFile = source.connector === 'git-files';
+          // Avoid per-card lookups for unchanged non-reference files. An existing
+          // link still needs cleanup when its source field disappears.
+          if (
+            !item.deleted &&
+            (isFile || source.connector === 'git-issues') &&
+            (!existing ||
+              existing.external_version !== item.version ||
+              hinted.has(existing.id) ||
+              (isFile && typeof item.fields['source'] === 'string'))
+          ) {
+            const row = ctx.repos.syncItems.findByExternal(link.id, item.externalId);
+            const c = row?.card_id && ctx.repos.cards.get(row.card_id);
+            if (
+              c &&
+              row.external_version === item.version &&
+              c.external_ref?.['link_id'] === link.id &&
+              !ctx.repos.syncConflicts.listByItem(row.id).some((x) => x.state === 'open')
+            )
+              captureEvidence(ctx, c, item.fields['source']);
+          }
+        });
       } catch (error) {
         buffered.length = eventOffset;
         if (error instanceof SyncError) throw error;

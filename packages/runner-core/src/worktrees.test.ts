@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { commitFile, createSandbox, git, testCard, testProject, testRepo } from './testing/git.ts';
 import type { Sandbox } from './testing/git.ts';
+import * as environment from './env.ts';
 import { authEnv, branchName, Worktrees, type PrepareInput } from './worktrees.ts';
 
 let box: Sandbox;
@@ -60,6 +61,17 @@ describe('worktrees', () => {
     mkdirSync(home);
     vi.stubEnv('HOME', home);
     vi.stubEnv('XDG_CONFIG_HOME', home);
+    // HOME isolates global config, but the CI image may also supply a system
+    // identity. Both the probe and the worktree must see the same empty file.
+    // Keep filtering inherited GIT_* settings in the production environment.
+    const empty = join(home, 'system.gitconfig');
+    writeFileSync(empty, '');
+    vi.stubEnv('GIT_CONFIG_SYSTEM', empty);
+    const clean = environment.agentEnv;
+    const scoped = vi.spyOn(environment, 'agentEnv').mockImplementation((...args) => ({
+      ...clean(...args),
+      GIT_CONFIG_SYSTEM: empty,
+    }));
     // Without the identity the test helper passes to git.
     const read = (cwd: string, key: string) =>
       execFileSync('git', ['config', key], { cwd, encoding: 'utf8' }).trim();
@@ -73,6 +85,7 @@ describe('worktrees', () => {
       expect(read(next.workdir, 'user.email')).toBe('ada@example.org');
       expect(read(next.workdir, 'user.name')).toBe('Ada');
     } finally {
+      scoped.mockRestore();
       vi.unstubAllEnvs();
     }
   });

@@ -3,9 +3,10 @@ import { warnLog } from '../log.ts';
 import { permissions, visible } from '../auth/access.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { idSchema, runStatusSchema, type RunEventRecord } from '@runlane/shared';
+import { idSchema, runInputSchema, runStatusSchema, type RunEventRecord } from '@runlane/shared';
 import { lineCommentSchema, MAX_LINE_COMMENTS } from '@runlane/shared/run-diff';
 import { actorOf, currentAuth } from '../auth/guard.ts';
+import { startManaged } from '../automation/service.ts';
 import { onCardEntered } from '../board/hooks.ts';
 import { cardRef, findCard } from '../board/common.ts';
 import { decodeCursor, encodeCursor, pageQuerySchema, visibleProjects } from '../board/listing.ts';
@@ -48,14 +49,6 @@ const listSchema = pageQuerySchema.extend({
 const eventsSchema = z.object({
   after: z.coerce.number().int().min(-1).default(-1),
   limit: z.coerce.number().int().min(1).max(2000).default(500),
-});
-const textSchema = z.object({
-  question_id: idSchema.optional(),
-  option_id: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{1,48}$/)
-    .optional(),
-  text: z.string().trim().min(1).max(20_000),
 });
 const reworkSchema = z
   .object({
@@ -266,7 +259,9 @@ const runs: FastifyPluginAsync = async (app) => {
       throw new AppError(409, 'runs.blocked_by', `Wartet auf ${waiting.join(', ')}.`, { waiting });
     }
     try {
-      const run = service.enqueue(card.id, { actor: actorOf(request) });
+      const run =
+        startManaged(ctx, card, actorOf(request)) ??
+        service.enqueue(card.id, { actor: actorOf(request) });
       return reply.status(201).send({ run: runSummary(run) });
     } catch (error) {
       if (error instanceof AppError && error.code === 'runs.daily_limit')
@@ -298,7 +293,7 @@ const runs: FastifyPluginAsync = async (app) => {
   });
 
   app.post<Id>('/api/runs/:id/input', async (request) => {
-    const input = parse(textSchema, request.body);
+    const input = parse(runInputSchema, request.body);
     return {
       run: runSummary(service.answer(request.params.id, input.text, actorOf(request), input)),
     };

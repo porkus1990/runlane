@@ -23,7 +23,7 @@
   "pauseProject": "Neue Vergaben im Projekt pausieren",
   "pauseHint": "Neue Schritte warten. Aktive Läufe kannst du im Ticket gesondert stoppen.",
   "repo": "Erlaubtes Repository",
-  "repoDefault": "Gemäß Ticket und Projekt",
+  "repoDefault": "Ticket oder Projekt",
   "branch": "Zielbranch",
   "executor": "Agent für neue Aufträge",
   "valid": "Gültig bis (Ortszeit)",
@@ -53,12 +53,14 @@
     "resume": "Fortsetzen",
     "cancel": "Lauf stoppen",
     "revoke": "Auftrag widerrufen",
-    "retry": "Neu freigeben"
+    "retry": "Neu freigeben",
+    "start_series": "Serie beauftragen"
   },
   "confirm": {
     "cancel": "Der aktive Lauf wird abgebrochen. Bereits ausgeführte Änderungen bleiben erhalten.",
     "revoke": "Runlane darf keine weiteren Schritte beauftragen. Prüfe laufende oder bereits ausgeführte Aktionen gesondert.",
-    "retry": "Prüfe die aktuellen Angaben. Mit deiner erneuten Freigabe kann Runlane einen weiteren kostenpflichtigen Lauf starten."
+    "retry": "Prüfe die aktuellen Angaben. Mit deiner erneuten Freigabe kann Runlane einen weiteren kostenpflichtigen Lauf starten.",
+    "start_series": "Jeder künftige Termin erhält einen eigenen Auftrag mit eigenem Budget. Ein Widerruf stoppt die Serie. Bereits angelegte Aufträge laufen getrennt weiter."
   },
   "state": {
     "waiting": "Auftrag vorgemerkt",
@@ -168,7 +170,13 @@
     "external_check": "Eine externe Aktion muss geklärt werden.",
     "plan_paused": "Die Vergabe der Planschritte ist pausiert.",
     "handoff": "Die Übergabe eines Ergebnisses fehlt.",
-    "plan_handoff": "Eine bestätigte Planübergabe fehlt."
+    "plan_handoff": "Eine bestätigte Planübergabe fehlt.",
+    "series": "Die Serie wartet auf den nächsten Termin.",
+    "classification_running": "Ein Agent prüft die Angaben.",
+    "classification_review": "Prüfe die vorgeschlagenen Kriterien im Ticket.",
+    "classification_conflict": "Kläre den Widerspruch zwischen Auftrag und Projektwissen.",
+    "classification_unclear": "Kläre das Ziel oder die fehlende Berechtigung.",
+    "classification_budget": "Prüfe das Kostenlimit und die Freigabe des Agenten."
   },
   "planStart": "Plan umsetzen lassen",
   "planHint": "Die Freigabe gilt für diese Planversion. Runlane koordiniert bereite Schritte und wartet auf erforderliche Übergaben.",
@@ -191,5 +199,37 @@
     "manual": "Automatik an · Karten startest du mit „Umsetzen lassen“.",
     "paused": "Automatik pausiert",
     "waiting": "Automatik an · vorgemerkt ist"
-  }
+  },
+  "takeSeries": "Jeder künftige Termin erhält einen eigenen Auftrag mit eigenem Budget. Ein Widerruf stoppt die Serie. Bereits angelegte Aufträge laufen getrennt weiter.",
+  "suggestMissing": "Fehlende Angaben durch einen Agenten vorschlagen lassen",
+  "suggestHint": "Der Agent benötigt einen schreibgeschützten Zugriff ohne Shell. Bei kostenpflichtigen Agenten ist ein striktes Budget erforderlich. Der Vorschlag darf höchstens 10 % des Auftragsbudgets kosten und braucht deine Prüfung.",
+  "sourceFeedback": "Abschluss an das ursprüngliche Issue melden",
+  "feedbackHint": "Bei bestätigtem Abschluss darf Runlane einen Kommentar in Jira Cloud oder Linear schreiben. Unklare Zustellungen bleiben zur Prüfung offen.",
+  "assignedTo": "Zuständig ist {{name}}.",
+  "answerConsequence": "Mit deiner Antwort kann der Agent diesen Lauf fortsetzen. Weitere Freigaben bleiben separat erforderlich.",
+  "owner": "der Besitzer",
+  "assignee": "die zuständige Person",
+  "advice": "Empfehlung · {{answer}}",
+  "related": "Weitere Quellen",
+  "assessment": "Vorschlag zur Prüfung",
+  "criteria": "Kriterien",
+  "assumptions": "Annahmen",
+  "capabilities": "Benötigte Fähigkeiten",
+  "question": "Offene Frage",
+  "feedback": {
+    "disabled": "Rückmeldung ausgeschaltet",
+    "unsupported": "Manuelle Rückmeldung erforderlich",
+    "pending": "Rückmeldung vorgemerkt",
+    "sent": "Rückmeldung bestätigt",
+    "uncertain": "Zustellung unklar. Prüfe das ursprüngliche Issue.",
+    "blocked": "Rückmeldung gesperrt. Prüfe die Freigabe.",
+    "managed": "Rückmeldung über den bestehenden Abgleich"
+  },
+  "capability": {
+    "repository": "Repository",
+    "tests": "Tests",
+    "action": "Aktion",
+    "read": "Lesezugriff"
+  },
+  "handoffDigest": "Schreibgeschützte Plan- und Testschritte mit vorab bestätigter SHA-256-Prüfsumme automatisch übergeben"
 }

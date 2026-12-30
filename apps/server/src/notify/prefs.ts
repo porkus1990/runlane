@@ -6,7 +6,24 @@ import { DEVICES_KEY, deviceSchema, readSettings } from './settings.ts';
 
 export const prefsSchema = z.strictObject({
   scope: z.enum(schema.NOTIFICATION_SCOPES),
-  events: z.strictObject({ waiting: z.boolean(), done: z.boolean(), failed: z.boolean() }),
+  events: z.strictObject({
+    waiting: z.boolean(),
+    done: z.boolean(),
+    failed: z.boolean(),
+    daily: z.boolean().optional(),
+    quiet: z
+      .strictObject({
+        from: z.number().int().min(0).max(23),
+        until: z.number().int().min(0).max(23),
+      })
+      .refine((v) => v.from !== v.until)
+      .optional(),
+  }),
+});
+export const personalNotificationSchema = prefsSchema.extend({
+  push: z.object({
+    devices: z.array(z.object({ id: z.string(), label: z.string(), created_at: z.string() })),
+  }),
 });
 export type NotifyPrefs = z.infer<typeof prefsSchema>;
 

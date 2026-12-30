@@ -1,5 +1,5 @@
-import { evidencePermitsHandoff } from './plan-evidence.ts';
-import { stepAccepted } from './steps.ts';
+import { evidencePermitsHandoff, canIntegratePlan } from './plan-evidence.ts';
+import { stepAccepted, stepReady } from './steps.ts';
 import { acceptanceCriteria } from '@runlane/prompts';
 import { isFinalStatus, type Card, type CardEvent, type Run } from '@runlane/shared';
 import type { AutomationPolicy } from '@runlane/shared/automation';
@@ -8,7 +8,7 @@ import { gitService } from '../git/service.ts';
 import { unresolved } from '../runs/external.ts';
 import { criteriaDigest, evidenceFor, type Evidence } from './quality-evidence.ts';
 import { releaseBlocked, releaseStatus } from './release.ts';
-import { getPolicy } from './store.ts';
+import { dependencies, getPolicy, guard, isManaged, reservedMicros } from './store.ts';
 
 export type QualityDecision = { action: 'done' | 'wait' | 'decision' | 'merge'; reason: string };
 const decide = (reason: string): QualityDecision => ({ action: 'decision', reason });
@@ -147,7 +147,8 @@ export function evaluateQuality(
   if (
     !criteriaSatisfied(card, run, proof, events) &&
     !stepAccepted(ctx, card, run.id) &&
-    !evidencePermitsHandoff(ctx, card, run, policy, proof)
+    !evidencePermitsHandoff(ctx, card, run, policy, proof) &&
+    !canIntegratePlan(ctx, card, run, policy)
   )
     return decide('criteria_open');
   if (policy.review || policy.goal !== 'pr' || card.agent_config.review_after_success) {
@@ -185,13 +186,27 @@ export async function mergeApproved(
 ): Promise<QualityDecision> {
   const gate = () => {
     const fresh = ctx.repos.cards.get(card.id);
+    const m = ctx.repos.automation.byCard(card.id);
+    const activePolicy = getPolicy(ctx, card.project_id);
+    const activeRun = ctx.repos.runs.get(run.id);
     return (
       !!fresh &&
-      getPolicy(ctx, card.project_id).version === policy.version &&
+      !!m &&
+      !!activeRun &&
+      m.intent.run_id === run.id &&
+      isManaged(ctx, card.id) &&
+      !guard(ctx, m, fresh, activePolicy) &&
+      (m.origin === 'plan'
+        ? !stepReady(ctx, fresh) &&
+          (stepAccepted(ctx, fresh, run.id) ||
+            canIntegratePlan(ctx, fresh, activeRun, activePolicy))
+        : !dependencies(ctx, fresh)) &&
+      reservedMicros(ctx, m.root_id) <= Math.floor((policy.budget_usd ?? 0) * 1e6) &&
+      activePolicy.version === policy.version &&
       !policy.paused &&
       (!policy.valid_until || Date.parse(policy.valid_until) > Date.now()) &&
       stillAllowed() &&
-      evaluateQuality(ctx, fresh, run, policy).action === 'merge'
+      evaluateQuality(ctx, fresh, activeRun, activePolicy).action === 'merge'
     );
   };
   if (!gate()) return decide('merge_forbidden');

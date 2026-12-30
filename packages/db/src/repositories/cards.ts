@@ -108,6 +108,31 @@ function pageWhere(filter: CardPageFilter): SQL | undefined {
 
 export function cardRepository(db: Db) {
   const base = crud(db, cards);
+  // Bind the timestamp for each use so the prepared UPDATE does not freeze updated_at.
+  const prepareAllocation = () =>
+    db
+      .update(projects)
+      .set({
+        next_card_number: sql`${projects.next_card_number} + 1`,
+        updated_at: sql`${sql.placeholder('at')}`,
+      })
+      .where(eq(projects.id, sql.placeholder('project')))
+      .returning({ next: projects.next_card_number })
+      .prepare();
+  const prepareTail = () =>
+    db
+      .select({ sort: cards.sort })
+      .from(cards)
+      .where(eq(cards.column_id, sql.placeholder('column')))
+      .orderBy(desc(cards.sort))
+      .limit(1)
+      .prepare();
+  let allocate: ReturnType<typeof prepareAllocation> | undefined;
+  let tail: ReturnType<typeof prepareTail> | undefined;
+  function appendAfter(column: string) {
+    tail ??= prepareTail();
+    return generateKeyBetween(tail.get({ column })?.sort ?? null, null);
+  }
   return {
     ...base,
     /** Narrow projection. Never read every prompt, log or card body just to render the inbox. */
@@ -241,21 +266,16 @@ export function cardRepository(db: Db) {
     /** Assigns the next card number of the project; without `sort` the card goes to the column end. */
     create(values: NewCard) {
       return db.transaction((tx) => {
-        const project = tx.select().from(projects).where(eq(projects.id, values.project_id)).get();
-        if (!project) throw new Error(`Unknown project ${values.project_id}`);
-        const number = project.next_card_number;
-        tx.update(projects)
-          .set({ next_card_number: number + 1 })
-          .where(eq(projects.id, project.id))
-          .run();
-        const last = tx
-          .select({ sort: cards.sort })
-          .from(cards)
-          .where(eq(cards.column_id, values.column_id))
-          .orderBy(desc(cards.sort))
-          .limit(1)
-          .get();
-        const sort = values.sort ?? generateKeyBetween(last?.sort ?? null, null);
+        // The prepared statements use the same SQLite connection as tx. A failed
+        // insert rolls the counter back, including inside an import savepoint.
+        allocate ??= prepareAllocation();
+        const allocated = allocate.get({
+          project: values.project_id,
+          at: new Date().toISOString(),
+        });
+        if (!allocated) throw new Error(`Unknown project ${values.project_id}`);
+        const number = allocated.next - 1;
+        const sort = values.sort ?? appendAfter(values.column_id);
         return tx
           .insert(cards)
           .values({ ...values, number, sort })

@@ -1,4 +1,5 @@
 /** `runlane serve`: HTTP server and the embedded runner. */
+import { recoveryCommand } from './backup/recovery.ts';
 import { cliErr, cliOut } from './cli-output.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,9 +22,9 @@ import { attachEnvLogger, readEnv } from './env.ts';
 import { secretsCommand } from './vault/cli.ts';
 
 const command = process.argv[2] ?? 'serve';
-if (!['serve', 'secrets', 'backup', 'restore', 'transfer-check'].includes(command)) {
+if (!['serve', 'secrets', 'backup', 'restore', 'recovery', 'transfer-check'].includes(command)) {
   cliErr(
-    `Unbekannter Befehl „${command}“. Verfügbar: serve, secrets rotate, backup, restore, transfer-check`,
+    `Unbekannter Befehl „${command}“. Verfügbar: serve, secrets rotate, backup, restore, recovery, transfer-check`,
   );
   process.exit(1);
 }
@@ -45,6 +46,7 @@ if (command === 'backup' || command === 'restore') {
 process.on('SIGUSR1', () => {});
 
 const config = loadConfig(process.env);
+if (command === 'recovery') process.exit(recoveryCommand(process.argv.slice(3), config));
 if (command === 'transfer-check') {
   cliOut(
     JSON.stringify(

@@ -326,7 +326,7 @@ test('no budget means no limit, a budget of 0 stops paid runs', async () => {
   expect(ctx.repos.automation.byCard(none.id)?.intent.reason).toBe('budget');
 });
 test('a project may allow both CLIs, while fixed choices and model restrictions take precedence', async () => {
-  const host = h.host(['codex-cli']);
+  const host = provision('codex-cli');
   const ctx = h.app.ctx;
   await policy({ executor: 'claude-code', dual_cli: true, budget_usd: 2 });
   const order = async (id: string, agent_config: object) => {
@@ -344,3 +344,129 @@ test('a project may allow both CLIs, while fixed choices and model restrictions 
   h.defaults({});
   expect((await order('offline', {})).executor).toBe('claude-code');
 });
+
+test('RA08 a separate grant is required for recurring work, a tick and a click share a single receipt', async () => {
+  const { ctx } = h.app;
+  await policy();
+  const c = await h.card({
+    kind: 'research',
+    schedule: { cron: '0 8 * * *', tz: 'UTC', until: null },
+  });
+  const old = start(c);
+  await h.api('POST', endpoint(c.id), old, 409);
+  await h.api('POST', endpoint(c.id), { ...old, action: 'start_series' });
+  const s = scheduler(ctx);
+  s.sync();
+  const job = ctx.repos.jobs.listByType('card.schedule').find((v) => v.payload.card_id === c.id)!;
+  const due = new Date(job.run_at);
+  s.tick(due);
+  await Promise.resolve();
+  const child = ctx.repos.cards.listByProject(c.project_id).find((x) => x.id !== c.id)!;
+  expect(ctx.repos.automation.byCard(child.id)?.owner).toBe(
+    ctx.repos.automation.byCard(c.id)?.owner,
+  );
+  await h.api('POST', '/api/cards/' + child.id + '/runs', {}, 201);
+  for (let i = 0; i < 100; i++) {
+    ctx.repos.jobs.update(job.id, { run_at: job.run_at });
+    s.tick(due);
+  }
+  refresh();
+  expect(h.runsOf(c.id)).toHaveLength(0);
+  expect(h.runsOf(child.id)).toHaveLength(1);
+  expect(h.events(c.id).filter((e) => e.type === 'schedule_child')).toHaveLength(1);
+  await h.api('POST', endpoint(c.id), {
+    ...old,
+    version: 1,
+    action: 'revoke',
+    operation_id: 'stop',
+  });
+  s.tick(new Date(due.getTime() + 86400000));
+  expect(ctx.repos.cards.get(c.id)?.schedule).toBeNull();
+  expect(ctx.repos.cards.listByProject(c.project_id)).toHaveLength(2);
+}, 30000);
+
+test('RA20 a recommendation remains personal, one response is enough and a stale question cannot replay', async () => {
+  const c = await h.card({ kind: 'research' });
+  await policy({ mode: 'auto' });
+  await h.api('POST', endpoint(c.id), start(c));
+  const host = h.host();
+  const run = (await h.service.claim(host))!.run;
+  await h.running(host, run);
+  h.service.askUser(run.id, 'Zugang erweitern?', {
+    options: [
+      { id: 'a', label: 'Ablehnen', answer: 'Nein', consequence: 'Kein Zugriff' },
+      { id: 'b', label: 'Erlauben', answer: 'Ja' },
+    ],
+    recommended_option_id: 'a',
+  });
+  await h.finish(host, run);
+  refresh();
+  const { decision } = await h.api('GET', endpoint(c.id));
+  expect(decision).toMatchObject({
+    recommended: 'Ablehnen',
+    responsible: expect.stringMatching(/^user:/),
+    consequence: 'Ablehnen – Kein Zugriff',
+  });
+  const data = { text: 'Nein', question_id: decision.question_id, option_id: 'a' };
+  const route = '/api/runs/' + run.id + '/input';
+  await h.api('POST', route, { ...data, question_id: c.id }, 409);
+  await h.api('POST', route, data);
+  await h.api('POST', route, data, 409);
+  expect(h.runsOf(c.id)).toHaveLength(2);
+});
+
+function provision(executor: 'codex-cli' | 'claude-code') {
+  const runner = h.host([executor]);
+  const { repos } = h.app.ctx;
+  repos.apiTokens.update(runner.token_id!, {
+    expires_at: new Date(Date.now() + 3600_000).toISOString(),
+  });
+  return repos.runners.update(runner.id, {
+    capabilities: {
+      ...runner.capabilities,
+      agent_auth: { [executor]: 'ready' },
+      tools: ['git'],
+      storage: { free_bytes: 2e9, min_bytes: 1e9 },
+    },
+  })!;
+}
+
+test.each(['codex-cli', 'claude-code'] as const)(
+  'RA38 a scoped spare alone can take queued %s work after an outage',
+  async (executor) => {
+    const { ctx } = h.app;
+    const pc = provision(executor);
+    const noLogin = provision(executor);
+    const full = provision(executor);
+    const wrong = provision(executor);
+    const spare = provision(executor);
+    ctx.repos.runners.update(noLogin.id, {
+      capabilities: { ...noLogin.capabilities, agent_auth: { [executor]: 'missing' } },
+    });
+    ctx.repos.runners.update(full.id, {
+      capabilities: { ...full.capabilities, storage: { free_bytes: 0, min_bytes: 1000 } },
+    });
+    ctx.repos.apiTokens.update(wrong.token_id!, { project_id: null });
+    await policy({ mode: 'auto', executor, budget_usd: 5 });
+    const c = await h.card({ agent_config: { executor } });
+    await h.api('POST', endpoint(c.id), start(c));
+    ctx.repos.runners.update(pc.id, { status: 'offline' });
+    for (const host of [pc, noLogin, full, wrong])
+      expect(await h.service.claim(ctx.repos.runners.get(host.id)!)).toBeNull();
+    const { run } = (await h.service.claim(spare))!;
+    expect(run.runner_id).toBe(spare.id);
+    await h.running(spare, run);
+    ctx.repos.runners.update(pc.id, { status: 'online' });
+    await h.finish(pc, run, { result: { summary: 'stale' } });
+    expect(h.runsOf(c.id)[0]?.status).toBe('running');
+    await h.finish(spare, run, {
+      result: { summary: 'accepted', completed: true },
+      usage: { cost_usd: 0 },
+    });
+    for (let i = 0; i < 100; i++) await h.finish(pc, run, { result: { summary: 'stale' } });
+    expect(h.runsOf(c.id)).toMatchObject([
+      { status: 'succeeded', result: { summary: 'accepted' } },
+    ]);
+    expect(await h.service.claim(pc)).toBeNull();
+  },
+);

@@ -15,6 +15,30 @@ export interface ProjectAutomation {
 }
 
 export interface TicketAutomation {
+  decision?: {
+    question_id: string;
+    question: string;
+    options: string[];
+    consequence: string;
+    recommended: string | null;
+    responsible: string;
+  } | null;
+  sources?: {
+    evidence: { provider: string; ref: string }[];
+    feedback: {
+      state: 'disabled' | 'unsupported' | 'pending' | 'sent' | 'uncertain' | 'blocked' | 'managed';
+      provider: string;
+    } | null;
+    classification: {
+      kind: string;
+      goal: string;
+      capabilities: string[];
+      criteria: string[];
+      assumptions: string[];
+      question: string | null;
+    } | null;
+  };
+
   cost?: { spent: number; reserved: number; uncertain: boolean } | null;
   plan_id?: string | null;
   policy: AutomationPolicy;

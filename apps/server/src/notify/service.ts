@@ -13,6 +13,7 @@ import { NOT_COMPLETED } from '../runs/common.ts';
 import type { AppContext } from '../context.ts';
 import { sendMail, sendNtfy, sendPush, SendError, type Message } from './channels.ts';
 import { createDeliveryQueue, type Refs } from './delivery.ts';
+import { orderNotices, isOrderNotice, deferPush } from './orders.ts';
 import { firstOwner } from './prefs.ts';
 import { ALERTS, HEADLINES, TEST_MESSAGE, type AlertCode } from './texts.ts';
 import { mayReceive, pushRecipients } from './recipients.ts';
@@ -37,6 +38,7 @@ export interface NotifierOptions {
 
 export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOptions = {}) {
   const { fetcher, pushFetcher, lookup } = ctx;
+  const orders = orderNotices(ctx, options.now ?? Date.now);
   const running = new Set<Promise<unknown>>();
   const seen = new Set<string>();
 
@@ -89,6 +91,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
 
   /** Rebuilds the text of a logged delivery from its references (the log stores none). */
   function render(row: DeliveryRow): Message | null {
+    if (isOrderNotice(row)) return orders.message(row);
     if (row.event_kind === 'alert') {
       const alert = ALERTS[row.alert_code as AlertCode] as (typeof ALERTS)[AlertCode] | undefined;
       return alert ? { ...alert[language()], path: '/settings' } : null;
@@ -119,6 +122,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
 
   /** Asked before every attempt: access and choice may have changed since the message was queued. */
   function allowed(row: DeliveryRow): boolean {
+    if (isOrderNotice(row)) return !!orders.message(row);
     if (row.channel !== 'push') return true;
     const userId = receiver(row);
     return !!userId && mayReceive(ctx, userId, { ...row, kind: row.event_kind });
@@ -129,6 +133,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
     {
       render,
       allowed,
+      deferUntil: (row, now) => deferPush(ctx, row, now),
       send: (channel, message, row) =>
         transport(channel, message, channel === 'push' ? receiver(row) : undefined),
     },
@@ -154,6 +159,13 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
     track(queue.processDue());
   }
 
+  // A retry or handoff may have replaced the current run by the time the
+  // deferred callback executes. Its durable operation still belongs to the order.
+  function managed(cardId: string, runId: string) {
+    const orders = ctx.repos.automation;
+    return orders.byCard(cardId)?.intent.run_id === runId || !!orders.operation('run:' + runId);
+  }
+
   function runChanged(run: Run): void {
     const key = `${run.id}:${run.status}`;
     if (seen.has(key)) return;
@@ -161,6 +173,9 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
     seen.add(key);
     // Later: an automatic retry is enqueued right after the failed run was published.
     setImmediate(() => {
+      // A runner success can still mean the order is waiting for evidence.
+      // Only the order transition should announce its completion.
+      if (managed(run.card_id, run.id)) return;
       const card = ctx.repos.cards.get(run.card_id);
       if (!card) return;
       const refs = { card_id: card.id, run_id: run.id };
@@ -185,6 +200,7 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
 
   const stopApprovals = onApproval(ctx, (notice) => {
     if (notice.type !== 'requested') return;
+    if (managed(notice.approval.card_id, notice.approval.run_id)) return;
     notify('waiting', 'approval', {
       card_id: notice.approval.card_id,
       run_id: notice.approval.run_id,
@@ -194,10 +210,16 @@ export function createNotifier(ctx: AppContext, log: ErrLog, options: NotifierOp
   // The expiry itself is reported by `runChanged`; only the warning is sent from here.
   const stopParked = onParked(ctx, (notice) => {
     if (notice.type !== 'warning') return;
+    if (managed(notice.run.card_id, notice.run.id)) return;
     notify('waiting', 'expiring', { card_id: notice.run.card_id, run_id: notice.run.id });
   });
   const stopRuns = ctx.events.subscribe({
     send: (event: ServerEvent) => {
+      if (event.type === 'automation.updated') {
+        const card = (event.data as { card_id?: string } | null)?.card_id;
+        // The log row shares the order transaction. Dispatch only after commit.
+        if (card && orders.enqueue(card, active())) setImmediate(() => track(queue.processDue()));
+      }
       if (event.type === 'run.updated') runChanged((event.data as { run: Run }).run);
     },
     close: () => {},

@@ -1,3 +1,4 @@
+import { orderQuery } from '../../automation/api.ts';
 import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { meQuery } from '../../lib/auth.ts';
@@ -25,6 +26,7 @@ export function RunActions({
   const ask = useConfirm();
   const action = useRunAction();
   const owner = useQuery(meQuery).data?.role === 'owner';
+  const order = useQuery(orderQuery(run.card_id, answer && run.status === 'needs_input'));
   const [reworking, setReworking] = useState(false);
   const final = isFinalStatus(run.status);
   const interrupted = run.exit_reason === 'interrupted';
@@ -38,7 +40,15 @@ export function RunActions({
           submit={t('answer.send')}
           pending={action.isPending}
           onSubmit={(text, done) =>
-            action.mutate({ type: 'input', id: run.id, text }, { onSuccess: done })
+            action.mutate(
+              {
+                type: 'input',
+                id: run.id,
+                text,
+                ...(order.data?.decision ? { question_id: order.data.decision.question_id } : {}),
+              },
+              { onSuccess: done },
+            )
           }
         />
       )}

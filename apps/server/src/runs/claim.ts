@@ -212,7 +212,20 @@ export class RunClaims {
             if (job.payload.strict_cost_required === true && !currentProject.defaults.strict_budget)
               throw new AppError(409, 'costs.stale', 'Das strikte Budgetprofil wurde geändert.');
             const currentRunner = repos.runners.get(runner.id);
-            if (!currentRunner) return;
+            if (
+              !currentRunner ||
+              !runnerMatches(
+                { ...ctx, repos },
+                currentRunner,
+                fresh,
+                {
+                  ...currentCard,
+                  agent_config: planAttempt ? selectedCard.agent_config : currentCard.agent_config,
+                },
+                currentProject,
+              )
+            )
+              return;
             const planned = repos.plans.stepForCard(currentCard.id);
             const dispatch =
               planned &&

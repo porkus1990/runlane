@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join, relative } from 'node:path';
 
 const owned = (s: Stats) =>
   process.getuid !== undefined && (s.uid === 0 || s.uid === process.getuid());
-const trusted = (s: Stats) => owned(s) && (s.mode & 0o077) === 0;
+export const trusted = (s: Stats) => owned(s) && (s.mode & 0o077) === 0;
 
 export function privateDir(dir: string, dataDir: string) {
   if (!isAbsolute(dir) || !constants.O_NOFOLLOW || !relative(dataDir, dir).startsWith('../'))
@@ -62,5 +62,22 @@ export async function publishOnce(
     return true;
   } finally {
     await unlink(temp);
+    // On power loss the journal entry must survive as well as the file bytes.
+    const directory = await open(
+      dir,
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_DIRECTORY,
+    );
+    try {
+      await directory.sync();
+    } finally {
+      await directory.close();
+    }
   }
+}
+/** Absence is distinct from malformed, unreadable or ambiguous state. */
+export async function readOptional(dir: string, name: string) {
+  return readPrivate(dir, name).catch((e: NodeJS.ErrnoException) => {
+    if (e.code !== 'ENOENT') throw e;
+    return undefined;
+  });
 }

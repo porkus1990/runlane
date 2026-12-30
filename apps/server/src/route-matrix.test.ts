@@ -446,6 +446,19 @@ const PROJECT_CLASSES = new Set<RouteClass | 'outside'>([
  */
 const KNOWN_GAPS: Record<string, string> = {};
 
+// Each request must see a pristine target, even after logout, deletion or a role
+// change. Roll back the complete route, including writes to related tables, before
+// checking the next one. This keeps fixture setup bounded as the API grows.
+async function isolatedRequest<T>(request: () => Promise<T>) {
+  const db = app.ctx.db.$client;
+  db.exec('SAVEPOINT route_matrix');
+  try {
+    return await request();
+  } finally {
+    db.exec('ROLLBACK TO route_matrix; RELEASE route_matrix');
+  }
+}
+
 describe('permission matrix: role x route x own/foreign project', () => {
   const testable = () =>
     routes.filter((route) => !['public', 'outside', 'runner'].includes(route.cls));
@@ -459,19 +472,21 @@ describe('permission matrix: role x route x own/foreign project', () => {
     '%s gets the answer that the classification promises',
     async (who) => {
       const mismatches: string[] = [];
+      const w = await world(true);
       for (const route of testable()) {
         for (const own of PROJECT_CLASSES.has(route.cls) ? [true, false] : [true]) {
-          const w = await world(!own);
           const expected = allowed(who, route, own);
           // Streams never end for an allowed caller.
           if (expected && STREAMS.has(key(route))) continue;
-          const reply = await app.inject({
-            method: route.method as 'GET',
-            url: urlFor(route, own ? w.own : w.foreign),
-            ...(w.cookies[who] ? { cookies: w.cookies[who] } : {}),
-            ...(w.headers[who] ? { headers: w.headers[who] } : {}),
-            ...(SAFE.has(route.method) ? {} : { payload: {} }),
-          });
+          const reply = await isolatedRequest(() =>
+            app.inject({
+              method: route.method as 'GET',
+              url: urlFor(route, own ? w.own : w.foreign),
+              ...(w.cookies[who] ? { cookies: w.cookies[who] } : {}),
+              ...(w.headers[who] ? { headers: w.headers[who] } : {}),
+              ...(SAFE.has(route.method) ? {} : { payload: {} }),
+            }),
+          );
           const denied = reply.statusCode === 403 && reply.json()?.error?.code === 'auth.forbidden';
           const unauthenticated = reply.statusCode === 401;
           const label = `${who} ${key(route)} ${own ? 'own' : 'foreign'}`;

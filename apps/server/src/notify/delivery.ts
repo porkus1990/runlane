@@ -25,6 +25,7 @@ export interface DeliveryHooks {
   render(row: DeliveryRow): Message | null;
   /** `false` when the receiver may no longer get the message: the row is dropped, not sent. */
   allowed?(row: DeliveryRow): boolean;
+  deferUntil?(row: DeliveryRow, now: number): number | undefined;
   /** Sends over one channel; throws `SendError` with a fixed code. */
   send(channel: DeliveryChannel, message: Message, row: DeliveryRow): Promise<void>;
 }
@@ -109,6 +110,20 @@ export function createDeliveryQueue(
 
   async function attempt(row: DeliveryRow): Promise<void> {
     if (hooks.allowed?.(row) === false) return repo.delete(row.id);
+    const defer = hooks.deferUntil?.(row, now());
+    if (defer !== undefined) {
+      repo.settle(
+        row.id,
+        {
+          status: 'pending',
+          attempts: row.attempts,
+          next_attempt_at: iso(defer),
+          last_error_code: row.last_error_code,
+        },
+        iso(),
+      );
+      return;
+    }
     const message = hooks.render(row);
     if (!message) return fail(row, 'target_gone');
     try {

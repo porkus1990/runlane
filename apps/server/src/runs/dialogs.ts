@@ -1,3 +1,4 @@
+import { checkAnswerAuthority } from '../automation/conventions.ts';
 import type { AppContext } from '../context.ts';
 import { getRun, levelOf, isParked, openQuestion, waitsForInput, dialogOf } from './state.ts';
 import { ASKED, ANSWERED, DECIDED, type ApprovalInput, type RunCommands } from './common.ts';
@@ -60,6 +61,7 @@ export class RunDialogs {
     if (run.status !== 'needs_input') {
       throw new AppError(409, 'runs.not_waiting', 'Der Lauf wartet nicht auf eine Antwort.');
     }
+    checkAnswerAuthority(this.#ctx, run, actor, input.question_id);
     assertRunKnowledgeCurrent(this.#ctx, run.id);
     const voided = voidedAnswers(this.#ctx, run.card_id);
     const thread = this.#ctx.repos.cardComments.listByCard(run.card_id);

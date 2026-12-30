@@ -55,7 +55,7 @@ Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `RUNLANE_*
 
 ## Aufgaben ohne Kartenverschieben
 
-Unter **Projekteinstellungen → Auftragsautomatik** kannst du zuerst beobachten, was Runlane tun würde. Mit **Umsetzen lassen** vergibst du eine Aufgabe direkt im Ticket. Runlane wartet auf Vorgänger, den passenden Runner und freies Budget. Im aufgeklappten Ticket siehst du die nächste Prüfung, die Kosten und offene Entscheidungen. Bestehende Projekte starten mit ausgeschalteter Auftragsautomatik.
+Öffne als Besitzer das Projektboard und klicke neben dem Projektnamen auf **Auftragsautomatik**. Wähle **Beobachten** für eine Vorschau oder **Automatisch** für freigegebene Aufträge. Bestätige die Regel nach der Vorschau. Vorhandene Karten behalten ihren bisherigen Status. Mit **Umsetzen lassen** vergibst du eine Aufgabe direkt im Ticket. Runlane wartet auf Vorgänger, den passenden Runner und freies Budget. Im aufgeklappten Ticket siehst du die nächste Prüfung, die Kosten und offene Entscheidungen. Bestehende Projekte starten mit ausgeschalteter Auftragsautomatik.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/de/order-390.png">

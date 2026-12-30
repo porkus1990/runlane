@@ -32,6 +32,7 @@ export const runnerToServerSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('heartbeat'),
+    storage: runnerCapabilitiesSchema.shape.storage,
     running_runs: z.array(idSchema),
     run_epochs: z.record(idSchema, runEpochSchema).optional(),
   }),

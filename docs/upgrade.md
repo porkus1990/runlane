@@ -143,7 +143,7 @@ gelten dann ebenfalls, weil nur ihr Hash gespeichert ist.
 Der Server muss gestoppt sein. `deploy/alpha/restore.sh` prüft Manifest, Datenbank, absolute und getrennte
 Pfade und ruft anschließend die bestehende Restore-CLI auf. Die CLI verschiebt vorhandene Daten nach
 `before-restore-*`, statt sie zu löschen. Repos und Worktrees sind nicht Teil einer Sicherung und müssen
-separat behandelt werden.
+separat behandelt werden. Vor dem Neustart den [Abgleich nach dem Zurückspielen](betrieb.md#abgleich-nach-dem-zurückspielen) ausführen.
 
 Diese Anleitung und Skripte wurden nur mit synthetischen Testdaten geprüft. Es wurde kein laufender Dienst,
 keine produktive Sicherung und kein externes Image verändert.
@@ -153,6 +153,8 @@ keine produktive Sicherung und kein externes Image verändert.
 Das Upgrade fügt `users.must_change_password` und die Tabelle `password_resets` hinzu (additiv, keine Datenänderung). Bestehende Mitglieder behalten `must_change_password = aus`: Sie müssen ihr Passwort nicht ändern und werden nicht abgemeldet. Neue Passwortregeln (mindestens 12 Zeichen, keine häufigen Passwörter) gelten nur für neu gesetzte Passwörter; bestehende Anmeldungen funktionieren unverändert. Siehe [Passwörter](enterprise.md#passwörter).
 ## Runner vor Server aktualisieren
 
+Für automatisch beauftragte Codex- und Claude-Code-Läufe müssen Runner die Anmeldung pro CLI und den freien Speicher melden. Für Code muss Git verfügbar sein. Entfernte Runner brauchen ein projektspezifisches Token mit Ablaufdatum. Einen älteren Runner zuerst aktualisieren und die Meldung über die neue Verbindung prüfen. Sonst wartet die Automatik auf ein geeignetes Gerät.
+
 Das Runner-Protokoll hat additive Felder für das Fencing gegen Doppelausführung (Epoche je Zuteilung). Zuerst alle Runner, danach den Server aktualisieren. Ein neuer Runner an einem älteren Server arbeitet wie bisher, ein älterer Runner an einem neuen Server wird weiter bedient, bekommt aber `cancel`, sobald der Server seinen Lauf aufgegeben hat. Die Migration fügt `runs.epoch` mit Standardwert 0 hinzu; bereits zugeteilte Läufe bleiben gültig. Neue Runner-Variable: `RUNLANE_RUNNER_SELF_FENCE_SECONDS` (siehe [Betrieb](betrieb.md)).
 
 ## Rückweg nach einem Update
@@ -161,7 +163,7 @@ Wer nach einem Update zur älteren Version zurückkehrt, darf diese nicht auf de
 
 1. Server stoppen.
 2. Den früheren Image-Stand starten, aber mit der Sicherung, die vor dem Update erstellt wurde: `restore <name>` (die neuere Datenbank bleibt in `before-restore-*`).
-3. Passenden Tresorschlüssel einsetzen und prüfen.
+3. Passenden Tresorschlüssel einsetzen und prüfen. Bei alten Programmständen ohne Startsperre die Instanz isoliert lassen und die späteren Zustellungen, Vergaben und Integrationen vor einer Freigabe am Ziel abgleichen.
 
 `restore --force-newer` umgeht die Prüfung des Sicherungsschemas und ist nur für bewusste Ausnahmen gedacht (z. B. Sicherung ansehen); danach startet ein älterer Server weiterhin nicht.
 

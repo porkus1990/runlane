@@ -1,4 +1,7 @@
+import { classificationView } from './classification.ts';
+import { feedbackState } from './feedback.ts';
 /** Source authorisation is separate from sync and never comes from imported text. */
+import { alreadyCommissioned, importedEvidence } from './source-evidence.ts';
 import { randomUUID } from 'node:crypto';
 import { idSchema, type Actor, type Card } from '@runlane/shared';
 import { automationPolicySchema } from '@runlane/shared/automation';
@@ -160,7 +163,7 @@ export function isSourceMandateCurrent(ctx: AppContext, card: Card): boolean {
 /** Guard every assignment, including an explicit mandate on a linked card. An
  * unresolved change in a source blocks automatic use of the previous revision. */
 export function sourceGuard(ctx: AppContext, card: Card): boolean {
-  if (card.archived) return false;
+  if (card.archived || alreadyCommissioned(ctx, card)) return false;
   const ref = card.external_ref;
   if (ref?.provider === 'sentry' && ref.type === 'regression' && !isSourceMandateCurrent(ctx, card))
     return false;
@@ -535,4 +538,12 @@ export async function pollSentry(
       ctx.repos.settings.setValue(watchKey(projectId), failed);
     }
   }
+}
+
+export function sourceDetails(ctx: AppContext, card: Card) {
+  return {
+    evidence: importedEvidence(ctx, card).map(({ provider, ref }) => ({ provider, ref })),
+    feedback: feedbackState(ctx, card),
+    classification: classificationView(ctx, card),
+  };
 }

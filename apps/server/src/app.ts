@@ -6,6 +6,7 @@ import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type RouteOptions } from 'fastify';
+import { assertRecoveryComplete } from './backup/recovery.ts';
 import { createRepositories, type DatabaseHandle } from '@runlane/db';
 import { createRedactor } from '@runlane/shared';
 import { SESSION_COOKIE } from './auth/session.ts';
@@ -123,6 +124,7 @@ export async function buildApp({
   if (onRoute) app.addHook('onRoute', onRoute);
 
   const repos = createRepositories(db);
+  assertRecoveryComplete(repos);
   const keys = openKeySource({
     envKey: config.masterKey,
     dataDir: config.dataDir,

@@ -103,6 +103,7 @@ export function OrderStatus({
           )}
         </p>
       )}
+      {intent.series && activeOrder(intent) && <p>{t('takeSeries')}</p>}
       {intent.next_at && (
         <p className="text-muted">{t('next', { time: formatDateTime(intent.next_at) })}</p>
       )}
@@ -122,6 +123,7 @@ export function OrderActions({
   card,
   disabled,
   starting = false,
+  series = false,
   hasRun = false,
   retryAllowed = false,
 }: {
@@ -129,6 +131,7 @@ export function OrderActions({
   card: Ticket | Pick<CardLink, 'id' | 'ref'>;
   disabled: boolean;
   starting?: boolean;
+  series?: boolean;
   hasRun?: boolean;
   retryAllowed?: boolean;
 }) {
@@ -138,13 +141,13 @@ export function OrderActions({
   const { intent, policy } = order;
   if (!order.can_manage) return null;
   const send = async (a: OrderAction) => {
-    if (a === 'cancel' || a === 'revoke' || a === 'retry') {
+    if (a === 'cancel' || a === 'revoke' || a === 'retry' || a === 'start_series') {
       if (
         !(await ask({
           title: card.ref + ' · ' + t('action.' + a),
           message: t('confirm.' + a),
           confirmLabel: t('action.' + a),
-          destructive: a !== 'retry',
+          destructive: a === 'cancel' || a === 'revoke',
         }))
       )
         return;
@@ -156,7 +159,7 @@ export function OrderActions({
         operation_id: requestId(),
         version: intent?.version ?? 0,
         policy_version: policy.version,
-        ...(a === 'start' || a === 'retry'
+        ...(a === 'start' || a === 'start_series' || a === 'retry'
           ? 'updated_at' in card
             ? { updated_at: card.updated_at }
             : {}
@@ -171,7 +174,7 @@ export function OrderActions({
       disabled={
         disabled ||
         action.isPending ||
-        (['start', 'retry'].includes(a) && (policy.paused || policyExpired(policy)))
+        (['start', 'start_series', 'retry'].includes(a) && (policy.paused || policyExpired(policy)))
       }
       onClick={() => void send(a)}
     >
@@ -186,13 +189,14 @@ export function OrderActions({
         </p>
       )}
       {starting
-        ? button('start', policy.mode !== 'observe')
+        ? button(series ? 'start_series' : 'start', policy.mode !== 'observe')
         : intent &&
           activeOrder(intent) && (
             <>
               {intent.state === 'paused' ? button('resume', true) : button('pause')}
               {intent.state === 'decision' &&
                 retryAllowed &&
+                !intent.series &&
                 !intent.parent_id &&
                 !order.plan_id &&
                 !hasRun &&

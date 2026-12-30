@@ -1,3 +1,4 @@
+import { captureEvidence } from '../automation/source-evidence.ts';
 import { isFinalStatus, type Actor, type Run } from '@runlane/shared';
 import { z } from 'zod';
 import { createCard, updateCard } from '../board/cards.ts';
@@ -165,6 +166,7 @@ export async function inspect(
                 actor,
                 externalRef,
               );
+          captureEvidence(ctx, card);
           ctx.repos.settings.setValue(key, card.id);
           ctx.repos.settings.setValue('flow.card.' + card.id, {
             card: card.id,

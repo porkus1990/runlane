@@ -15,6 +15,10 @@ import type { Executor, RunContext, RunHandle, RunOutcome } from '../executor.ts
 const stepSchema = z.union([
   z.strictObject({ event: runEventDataSchema }),
   z.strictObject({ message: z.string() }),
+  // Exercise the real scoped create_card tool with a bounded local fixture.
+  z.strictObject({
+    part: z.strictObject({ title: z.string().min(1).max(100), required: z.boolean() }),
+  }),
   /** Asks a question and waits for `sendInput`; the answer is echoed as a message. */
   z.strictObject({ ask: z.string() }),
   z.strictObject({ sleep_ms: z.number().int().nonnegative() }),
@@ -121,7 +125,47 @@ export function createFakeExecutor(fixed?: FakeScript): Executor {
           Math.round(cost * USD_MICROS) <= ctx.strictCostMicros;
         for (const step of script.steps) {
           if (abort.signal.aborted) break;
-          if ('approval' in step) {
+          if ('part' in step) {
+            if (
+              ctx.strictCostMicros !== undefined ||
+              process.env.RUNLANE_E2E_FAKE_SYNC !== '1' ||
+              !ctx.mcpConfigPath
+            )
+              throw new Error('Part creation needs a local E2E fixture');
+            const config = JSON.parse(await readFile(ctx.mcpConfigPath, 'utf8'));
+            const { url, headers } = config.mcpServers.werkbank;
+            const target = new URL(url);
+            if (
+              !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname) ||
+              target.pathname !== '/api/mcp'
+            )
+              throw new Error('Part creation only allows the local Runlane server');
+            const { connectUpstream } = await import('@runlane/mcp-gateway/upstream');
+            const client = await connectUpstream(
+              {
+                id: 'local-fixture',
+                builtin: false,
+                dir: null,
+                server: { url, headers },
+                tools: {},
+              },
+              () => {},
+            );
+            try {
+              const response = await client.callTool({
+                name: 'create_card',
+                arguments: {
+                  title: step.part.title,
+                  kind: 'research',
+                  part_of_task: step.part.required,
+                  body: 'Lokaler Prüfauftrag.\n\n```runlane-fake\n{"steps":[{"sleep_ms":300}],"outcome":{"result":{"completed":true,"summary":"Nachweis geprüft."}}}\n```',
+                },
+              });
+              if (response.isError) throw new Error('Runlane refused the part');
+            } finally {
+              await client.close();
+            }
+          } else if ('approval' in step) {
             if (ctx.strictCostMicros !== undefined)
               throw new Error('A strict fixture cannot call an external tool');
             await askApproval(ctx, step.approval, events);

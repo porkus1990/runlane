@@ -25,6 +25,31 @@ Pro Projekt, Organisation, Sentry-Projekt, Gruppe und Version ist höchstens ein
 - Der GitHub-Abgleich erkennt die Kombination aus Runlane-Projekt, Repository und Issue-Nummer. Der Dateiimport verwendet zusätzlich Quelle, Board und externe Karten-ID. Karten mit identischen Titeln bleiben getrennt. Eine bloße Erwähnung einer Issue-Nummer im Cockpit-Text erzeugt keine neue Zuordnung.
 - Ein eingehender Webhook ist nur als signierter Entwurf zulässig. Der Zeitstempel darf höchstens fünf Minuten abweichen. Runlane merkt sich dieselbe Ereignis-ID pro Endpunkt für 180 Tage. Eine Wiederholung mit verändertem Inhalt wird zurückgewiesen.
 
+## Cockpit und Issues zuordnen
+
+Beim Einlesen von Git-Dateien wird im strukturierten Feld `source` eine einzelne vollständige HTTPS-Adresse ausgewertet. Für GitHub Issues gehören Eigentümer, Repository und Nummer zusammen. Jira Cloud und Linear brauchen den Mandanten beziehungsweise Arbeitsbereich und den Issue-Schlüssel. Bei Sentry zählen Organisation und numerische Gruppe. Ziel und Beleg müssen im selben Runlane-Projekt liegen. Ein Beispiel für eine Cockpit-Karte ist `{"id":"a-1","source":"https://github.com/acme/demo/issues/42"}`.
+
+Der lokale Index übernimmt vorhandene bestätigte Issue-Verweise in Gruppen zu 100. Beim nächsten Abgleich ergänzt der Dateiimport die strukturierten Belege. Ein einzelner eindeutiger Ursprung wird in den beteiligten Tickets unter **Weitere Quellen** angezeigt. Die Karten behalten ihre getrennte Historie und ihre jeweilige Schreibberechtigung. Die Automatik sperrt einen zweiten Auftrag, solange ein zugeordneter Auftrag läuft oder bereits abgeschlossen ist. Bei mehreren möglichen Ursprüngen bleibt die Zuordnung offen. Freitext, Titelähnlichkeit, weiterleitende Links und URLs in der Beschreibung genügen nicht.
+
+## Kriterien und Modellvorschläge
+
+- In **Projektwissen** eine manuelle, verbindliche Anforderung mit Projekt-Sichtbarkeit unter dem exakten Titel `Runlane: code`, `Runlane: research` oder `Runlane: action` erstellen. Ein Eigentümer bestätigt sie. Pro Zeile steht ein prüfbarer Punkt, etwa `- [ ] [ci:build]`.
+- Bei einem ausdrücklich beauftragten Ticket ergänzt Runlane eine fehlende Checkliste aus der gültigen Vorlage. Änderungen an deren bestätigter Version entwerten die bisherige Freigabe. Bereits angegebene Kriterien bleiben erhalten. Widersprüche erzeugen eine einzelne Frage im Auftrag. Eine fehlende Erlaubnis oder eine ausdrücklich als offen markierte Produktentscheidung erfordert eine Person.
+- **Fehlende Angaben durch einen Agenten vorschlagen lassen** ist optional. Bei einem direkt beauftragten Code-Ticket ohne Kriterien kann der gewählte Agent einen eigenen, schreibgeschützten Bericht erstellen. Er braucht ein freigegebenes Budget und Unterstützung für das eingeschränkte Profil ohne Shell. Bei kostenpflichtigen Läufen ist zusätzlich das strikte Projektbudget erforderlich. Die Obergrenze ist das kleinere Limit aus einem Zehntel des Auftragsbudgets und der Kostenobergrenze der Karte. Die Reservierung zählt zum ursprünglichen Auftrag.
+- Der strukturierte Bericht schlägt Kriterien vor und nennt Annahmen. Runlane validiert Typ, Ziel und Fähigkeiten gegen den freigegebenen Rahmen. Modellantworten können keine Freigabe, Änderung des Ziels oder ein positives Prüfergebnis erteilen. Prüfe den Vorschlag im Ticket, trage übernommene Kriterien ein und bestätige den aktualisierten Auftrag.
+
+## Rückmeldung bei bestätigtem Abschluss
+
+Im Projekt ist **Abschluss an das ursprüngliche Issue melden** zunächst aus. Bei Freigabe kann Runlane einen festen Kommentar mit der Runlane-Referenz und der Abschlussmeldung in Jira Cloud oder Linear schreiben. Der Kommentar enthält keine Titel, Beschreibungen, Agentenausgaben oder PR-Adressen. Andere Nachrichtenziele oder der Azure-Abgleich mit eigenem Build-Nachweis bleiben getrennte Aktionen.
+
+Der Server speichert die Rückmeldung gemeinsam mit dem abgeschlossenen Auftrag. Vor der Zustellung prüft er Eigentümer, Projekt, Regelversion, Ziel und aktuellen Inhalt des Issues erneut. Ein unabhängiger Freigabevorbehalt, ein Zielwechsel, eine Pause oder eine ältere Fassung sperrt die Zustellung. Nach einem vorübergehenden Lesefehler sind höchstens zwei erneute Leseversuche vorgesehen. Bei unbekannter Schreibwirkung bleibt die Rückmeldung bis zur Klärung offen. In Jira kann ein hinterlegter Beleg die Zustellung bestätigen. Bereits bestätigte Vorgänge lösen beim erneuten Einlesen keine zweite Zustellung aus.
+
+Beim Zwei-Wege-Abgleich zeigen die Tickets gesperrte oder ausstehende Rückmeldungen und nicht unterstützte Spalten getrennt an. Bei allen übrigen Anbindungen gelten die Grenzen der jeweiligen Aktion. Die Spalte **Möglicher Ausgang** in der Matrix beschreibt auch persönlich freizugebende Aktionen.
+
+## Lokale Nachweise
+
+Die Tests in `apps/server/src/automation/classification.test.ts`, `feedback.test.ts`, `sources.test.ts` und `apps/server/src/sync/connectors/git-files/cockpit-profile.test.ts` verwenden ausschließlich lokale Testdaten. Die Fehlerfolgen prüfen unter anderem doppelte Abschlüsse, gespeicherte Kommentare mit verlorener Antwort, Widerrufe während des Lesens, veraltete Zielstände und vertauschte Quellmeldungen. Die Jira-Tests öffnen kopierte Datenbanken vor dem Versand, nach dem Antwortverlust und nach der Klärung erneut. Ein Live-Nachweis beim Anbieter bleibt ausstehend.
+
 ## Matrix der 38 Verbindungen
 
 Die Spalten für Eingang und Ausgang beschreiben die Adapter im [Katalog](../packages/shared/src/connector-catalog.ts). Jede Aktion benötigt die jeweils gültige Berechtigung und Zielbindung. Die Tabelle erteilt keine Rechte. Für den neuen automatischen Folgeauftrag ist allein K09 als Eingang freigabefähig. Ein Merge verlangt eine gesonderte Regel. Alle Live-Nachweise V01 bis V38 sind offen. Die letzte Spalte nennt den erforderlichen Abnahmetest.

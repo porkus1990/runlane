@@ -1,4 +1,5 @@
 /** Which runner may take which run, and why a queued card still waits. */
+import { isManaged } from '../automation/store.ts';
 import type { AppContext } from '../context.ts';
 import { cardRef } from '../board/common.ts';
 import { openRunOf, isParked } from './state.ts';
@@ -31,6 +32,19 @@ export function runnerMatches(
   const profile = executionProfileOf(project.defaults);
   if (!profile || profile === 'isolated') return false;
   const noShell = profile === 'no_shell';
+  if ((run.executor === 'claude-code' || run.executor === 'codex-cli') && isManaged(ctx, card.id)) {
+    const info = runner.capabilities;
+    const token = runner.token_id && ctx.repos.apiTokens.get(runner.token_id);
+    if (
+      runner.status === 'offline' ||
+      info.agent_auth?.[run.executor] !== 'ready' ||
+      info.storage?.free_bytes == null ||
+      info.storage.free_bytes < info.storage.min_bytes ||
+      (card.kind === 'code' && !info.tools.includes('git')) ||
+      (runner.kind === 'remote' && (!token || !token.expires_at || token.project_id !== project.id))
+    )
+      return false;
+  }
   if (!runnerAuthorized(ctx, runner, project, noShell)) return false;
   if (runner.kind === 'remote' && runner.token_id) {
     const token = ctx.repos.apiTokens.get(runner.token_id);

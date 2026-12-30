@@ -241,7 +241,7 @@ export function RunFooter({
     startable &&
     !order.plan_id &&
     ['code', 'action', 'research'].includes(card.kind) &&
-    (!card.schedule || 'at' in card.schedule) &&
+    (!card.schedule || 'at' in card.schedule || order.policy.mode !== 'observe') &&
     !card.archived
   );
   const direct = !order?.plan_id && !managed && (!offer || order?.policy.mode === 'observe');
@@ -252,7 +252,9 @@ export function RunFooter({
       {offer && order && data.data && (
         <p className="tk-what">
           {card.schedule && order.policy.mode !== 'observe'
-            ? t('orders:takeSchedule')
+            ? 'at' in card.schedule
+              ? t('orders:takeSchedule')
+              : t('orders:takeSeries')
             : t('orders:description.' + order.policy.mode)}{' '}
           {order.policy.paused
             ? t('orders:pauseHint')
@@ -344,6 +346,7 @@ export function RunFooter({
             card={card}
             disabled={!!orderUnavailable || changingCard > 0 || changingAgent > 0}
             starting={offer}
+            series={!!card.schedule && !('at' in card.schedule)}
             hasRun={!!open}
             retryAllowed={
               !!order.intent &&

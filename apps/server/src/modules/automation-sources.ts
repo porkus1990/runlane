@@ -1,3 +1,5 @@
+import { indexExisting } from '../automation/source-evidence.ts';
+import { pollFeedback } from '../automation/feedback.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { actorOf, recheckAccess } from '../auth/guard.ts';
 import { findProject } from '../board/common.ts';
@@ -47,16 +49,28 @@ const sources: FastifyPluginAsync = async (app) => {
   const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   let pending: Promise<void> | undefined;
+  let cursor: number | null = 0;
+  const backfill = () => {
+    if (cursor !== null) cursor = indexExisting(ctx, cursor);
+  };
   const tick = () => {
     if (!pending && !controller.signal.aborted) {
-      pending = pollSentry(ctx, commissionSource, controller.signal)
-        .catch(() => app.log.warn('Sentry polling failed'))
+      pending = Promise.allSettled([
+        Promise.resolve().then(backfill),
+        pollSentry(ctx, commissionSource, controller.signal),
+        pollFeedback(ctx, controller.signal),
+      ])
+        .then((results) => {
+          if (results.some((result) => result.status === 'rejected'))
+            app.log.warn('Source polling failed');
+        })
         .finally(() => {
           pending = undefined;
         });
     }
   };
   app.addHook('onReady', async () => {
+    backfill();
     timer = setInterval(tick, 30_000);
     timer.unref();
   });

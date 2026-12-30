@@ -114,7 +114,13 @@
       "off": "Aus"
     },
     "scopeHint": "Meine Karten: Ich bin zuständig oder habe, wenn niemand zuständig ist, den Lauf gestartet.",
-    "save": "Auswahl speichern"
+    "save": "Auswahl speichern",
+    "orderHeading": "Persönliche Push-Nachrichten",
+    "daily": "Abgeschlossene Aufträge täglich zusammenfassen",
+    "dailyHint": "Um 08:00 UTC erhältst du die Anzahl der am Vortag abgeschlossenen Aufträge. Entscheidungen und dringende Risiken werden einzeln gemeldet.",
+    "quiet": "Push-Nachrichten während der Ruhezeit zurückhalten",
+    "from": "Beginn",
+    "until": "Ende"
   },
   "ownDevices": "Push auf deine eigenen Geräte stellst du unter „Konto“ ein."
 }

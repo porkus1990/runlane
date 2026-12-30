@@ -160,7 +160,7 @@ docker compose cp runlane:/data/backups ./runlane-backups
 # Eine Sicherung aus dem Volume zurückspielen (Name wie auto-20261212-030000Z)
 docker compose stop runlane
 docker compose run --rm runlane node apps/server/src/main.ts restore <name>
-docker compose start runlane
+# Vor dem Neustart den Abgleich weiter unten abschließen.
 ```
 
 Die bisherigen Daten bleiben dabei in einem Ordner `before-restore-…` im Volume. Für eine Sicherung von außerhalb
@@ -172,6 +172,28 @@ docker compose run --rm -v "$PWD/runlane-backups/<name>:/import:ro" runlane \
 ```
 
 Der Container liest als UID 1000; der Ordner muss für diese UID lesbar sein.
+
+### Abgleich nach dem Zurückspielen
+
+Nach jedem `restore` bleiben der Serverstart und damit die Zusteller gesperrt. Auch externe Runner, Release-Dienste und den bisherigen Server angehalten lassen. Das Datenvolume und den zum Sicherungsstand passenden Tresorschlüssel verwenden. Den neueren Datenstand und die Protokolle der Zielsysteme getrennt aufbewahren.
+
+```bash
+docker compose run --rm -T runlane node apps/server/src/main.ts recovery inspect > pruefung.json
+```
+
+Der Bericht enthält Kennungen offener Vorgänge und lokal belegter späterer Wirkungen. Die Liste kann Lücken haben, etwa bei verlorenem Datenvolume. Den gesamten Zeitraum von der Sicherung bis zum Stillstand mit den Zielsystemen abgleichen. Jede Nachricht, jeder Merge und jeder Lauf müssen einzeln geklärt sein. Weiterhin unklare Vorgänge gesperrt lassen.
+
+1. In `pruefung.json` die Belegnummer für diesen Zeitraum unter `checked_through` eintragen. Zu jedem Eintrag einen eigenen Beleg unter `reference` angeben. Zulässig sind 6 bis 120 Buchstaben oder Ziffern sowie Punkt, Unterstrich, Schrägstrich und Bindestrich. Keine Zugangsdaten eintragen.
+2. Unter `outcome` jeweils `confirmed` für eine nachgewiesene Wirkung, `withhold` für eine weiter gesperrte Wirkung oder `not_sent` für eine nachweislich ausgebliebene Zustellung wählen. Nur der letzte Fall darf eine erneute Zustellung erlauben. Bei späteren lokalen Belegen ist er gesperrt. Unsichere Merge- und Laufbelege erfordern weiterhin die fachliche Prüfung.
+3. Kennungen, Reihenfolge, `restore` und `inventory` unverändert lassen. Die Datei für UID 1000 lesbar einhängen. Die Bestätigung prüft Vollständigkeit, Datenstand und Schlüssel. Die Prüfung beim Ziel ist Aufgabe des Betreibers.
+
+```bash
+docker compose run --rm -T -v "$PWD/pruefung.json:/pruefung.json:ro" runlane node apps/server/src/main.ts recovery confirm /pruefung.json
+# Erst nach erfolgreicher Bestätigung starten.
+docker compose start runlane
+```
+
+Für den Betrieb direkt aus dem Quellcode die gleichen `node apps/server/src/main.ts recovery`-Befehle im Projektverzeichnis mit demselben `RUNLANE_DATA` ausführen. Bei Fehlern den Server gestoppt lassen, die Belege prüfen und einen neuen Bericht erstellen. Pausierte Regeln bleiben pausiert. Erst nach Kontrolle von `/ready`, Projektregeln und laufenden Kosten die benötigten Aufträge gezielt freigeben.
 
 ### Schema-Version und Downgrade-Schutz
 

@@ -25,6 +25,8 @@ import { LimitsForm } from './ProjectLimits.tsx';
 import { ProjectParallel } from './ProjectParallel.tsx';
 import { ProjectDanger } from './ProjectDanger.tsx';
 import { ProjectGeneral } from './ProjectGeneral.tsx';
+import { isPractice } from '../../lib/practice.ts';
+import { Glyph } from '../Glyph.tsx';
 import { ProjectAutomation } from './ProjectAutomation.tsx';
 
 const PROVIDERS = ['github', 'gitea', 'gitlab', 'local'] as const;
@@ -471,11 +473,38 @@ export function Repositories({
   );
 }
 
-export function ProjectSettings({ project, repos }: { project: Project; repos: ProjectRepo[] }) {
+export function ProjectSettings({
+  project,
+  repos,
+  automationOnly,
+}: {
+  project: Project;
+  repos: ProjectRepo[];
+  automationOnly?: boolean;
+}) {
   const { t } = useTranslation('project');
   const [open, setOpen] = useState(false);
   const owner = useQuery(meQuery).data?.role === 'owner';
   if (!owner) return null;
+  if (automationOnly)
+    return isPractice ? null : (
+      <>
+        <button
+          type="button"
+          className="tool shrink-0"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          <Glyph name="Zap" size={16} />
+          {t('orders:title')}
+        </button>
+        {open && (
+          <Dialog title={t('orders:title')} onClose={() => setOpen(false)}>
+            <ProjectAutomation project={project} repos={repos} initiallyOpen />
+          </Dialog>
+        )}
+      </>
+    );
   return (
     <>
       <Button variant="ghost" className="shrink-0" onClick={() => setOpen(true)}>

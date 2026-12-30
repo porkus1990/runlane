@@ -1,82 +1,41 @@
 /** Operator-controlled receipts. No card field, webhook or agent may supply deployment commands,
  * thresholds or URLs. A release goal never grants permission to deploy or roll back. */
-import { privateDir, publishOnce, readPrivate } from './release-io.ts';
-import { z } from 'zod';
+import { privateDir, publishOnce, readOptional, readPrivate } from './release-io.ts';
+import type { z } from 'zod';
 import { idSchema, type Card, type Run } from '@runlane/shared';
 import type { AutomationPolicy } from '@runlane/shared/automation';
+import { addSystemComment } from '../board/system-comments.ts';
 import { storeCard } from '../board/cards.ts';
 import { apiCard } from '../board/common.ts';
 import { atomically } from '../runs/transitions.ts';
 import { followUps } from '../runs/follow-ups.ts';
 import { evaluateQuality } from './quality.ts';
+import { stepReady, stepAccepted } from './steps.ts';
+import { evidencePermitsHandoff } from './plan-evidence.ts';
 import type { AppContext } from '../context.ts';
 import { evidenceFor, type Evidence } from './quality-evidence.ts';
-import { getPolicy, guard, hash, isManaged } from './store.ts';
+import { getPolicy, guard, hash, isManaged, dependencies, reservedMicros } from './store.ts';
 
-const commit = z.string().regex(/^[a-f0-9]{40}$/);
-const instant = z.iso.datetime();
-const sample = z.strictObject({
-  revision: commit,
-  artifact: z.string().regex(/^[a-f0-9]{64}$/),
-  previous: commit,
-  deployed_at: instant,
-  observed_until: instant,
-  smoke_passed: z.boolean(),
-  requests: z.number().int().positive(),
-  errors: z.number().int().nonnegative(),
-  baseline_rate: z.number().min(0).max(1),
-});
-export const releaseReceipt = z.strictObject({
-  project: idSchema,
-  repository: idSchema,
-  card: idSchema,
-  run: idSchema,
-  policy_version: z.number().int().positive(),
-  branch: z.string().min(1).max(200),
-  staging: sample,
-  production: sample,
-  production_authorized_at: instant,
-  migration: z.enum(['none', 'reversible', 'irreversible', 'unknown']),
-  rollback_authorized: z.boolean(),
-  regression: z.strictObject({ revision: commit, observed_at: instant }).optional(),
-});
-export type ReleaseReceipt = z.infer<typeof releaseReceipt>;
-
-const WINDOW = 15 * 60_000;
+import { postAdapter } from './quality-socket.ts';
+import {
+  grant,
+  rollback,
+  requestFor,
+  task,
+  validGrant,
+  workerReply,
+  type Task,
+  identity,
+  invalid,
+  unhealthy,
+  scope,
+  releaseReceipt,
+  releaseDecision,
+  type Grant,
+  type ReleaseReceipt,
+} from './release-protocol.ts';
+export { releaseDecision, releaseReceipt, type ReleaseReceipt } from './release-protocol.ts';
 const RELEASE_EVENT = 'automation.release_checked';
-const invalid = (s: ReleaseReceipt['production']) =>
-  s.errors > s.requests || Date.parse(s.observed_until) - Date.parse(s.deployed_at) < WINDOW;
-const unhealthy = (s: ReleaseReceipt['production']) =>
-  !s.smoke_passed || s.errors / s.requests > Math.min(0.01, s.baseline_rate + 0.005);
-
-export function releaseDecision(receipt: ReleaseReceipt, merged: string, now = Date.now()) {
-  const { staging: s, production: p, regression: r } = receipt;
-  if (
-    s.revision !== merged ||
-    p.revision !== merged ||
-    s.artifact !== p.artifact ||
-    invalid(s) ||
-    invalid(p) ||
-    p.previous === merged ||
-    Date.parse(s.observed_until) > Date.parse(receipt.production_authorized_at) ||
-    Date.parse(receipt.production_authorized_at) > Date.parse(p.deployed_at) ||
-    Date.parse(p.observed_until) > now ||
-    now - Date.parse(p.observed_until) > 24 * 60 * 60_000
-  )
-    return 'release_missing';
-  if (unhealthy(s)) return 'release_unhealthy';
-  const regressed =
-    r &&
-    r.revision === merged &&
-    Date.parse(r.observed_at) >= Date.parse(p.deployed_at) &&
-    Date.parse(r.observed_at) <= Date.parse(p.observed_until);
-  if (unhealthy(p) || regressed)
-    return receipt.rollback_authorized &&
-      (receipt.migration === 'none' || receipt.migration === 'reversible')
-      ? 'offer_rollback'
-      : 'release_unhealthy';
-  return 'released';
-}
 
 function recordRelease(
   ctx: AppContext,
@@ -192,26 +151,6 @@ export function releaseStatus(
   const age = Date.now() - Date.parse(String(record.payload.observed_until));
   return age >= 0 && age < 86_400_000 ? 'released' : 'release_missing';
 }
-const identity = releaseReceipt.pick({
-  project: true,
-  repository: true,
-  card: true,
-  run: true,
-  policy_version: true,
-  branch: true,
-  migration: true,
-});
-const grant = identity.extend({
-  stage: z.enum(['staging', 'production']),
-  revision: commit,
-  artifact: sample.shape.artifact,
-  previous: commit,
-  authorized_at: instant,
-  expires_at: instant,
-  staging: sample.optional(),
-});
-type Grant = z.infer<typeof grant>;
-
 export function releaseBlocked(ctx: AppContext, project: string) {
   // An incident can be archived or the board may not have a safe incident column.
   // Independently of the visible incident, require evidence of recovery.
@@ -220,7 +159,8 @@ export function releaseBlocked(ctx: AppContext, project: string) {
     const last = ctx.repos.cardEvents
       .listByCard(m.card_id)
       .findLast((e) => e.actor === 'system' && e.type === RELEASE_EVENT);
-    if (last && last.payload.verdict !== 'released') return true;
+    if (last && last.payload.verdict !== 'released' && last.payload.verdict !== 'rolled_back')
+      return true;
   }
   return ctx.repos.cards
     .listByProject(project)
@@ -232,17 +172,12 @@ export function releaseBlocked(ctx: AppContext, project: string) {
     );
 }
 
-const key = (id: string, stage: Grant['stage']) => 'release:' + id + ':' + stage;
+const key = (id: string, stage: Task['stage']) => 'release:' + id + ':' + stage;
 const fingerprint = (
   data: z.infer<typeof identity>,
-  stage: Grant['stage'],
+  stage: Task['stage'],
   target: Pick<Grant, 'revision' | 'artifact' | 'previous'>,
 ) => hash([data, stage, target.revision, target.artifact, target.previous]);
-
-function scope(data: z.infer<typeof identity>) {
-  const { project, repository, card, run, policy_version, branch, migration } = data;
-  return { project, repository, card, run, policy_version, branch, migration };
-}
 
 function consistent(ctx: AppContext, doc: ReleaseReceipt) {
   return (['staging', 'production'] as const).every((stage) => {
@@ -257,16 +192,8 @@ function consistent(ctx: AppContext, doc: ReleaseReceipt) {
 
 function permit(ctx: AppContext, g: Grant, run: Run) {
   const now = Date.now(),
-    authorized = Date.parse(g.authorized_at),
-    expires = Date.parse(g.expires_at);
-  if (
-    !run.finished_at ||
-    authorized < Date.parse(run.finished_at) ||
-    authorized > now ||
-    expires <= now ||
-    expires - authorized > 12 * 3600_000 ||
-    g.revision === g.previous
-  )
+    authorized = Date.parse(g.authorized_at);
+  if (!run.finished_at || authorized < Date.parse(run.finished_at) || !validGrant(g, now))
     return false;
   if (g.stage === 'staging') return !g.staging;
   const s = g.staging;
@@ -316,23 +243,19 @@ export async function processRelease(
       p.mode !== 'auto' ||
       p.goal !== 'release' ||
       guard(ctx, m, current, p) ||
-      current.depends_on.some((id) => {
-        const c = ctx.repos.cards.get(id);
-        const origin = ctx.repos.automation.byCard(id);
-        return (
-          !c ||
-          c.archived ||
-          c.project_id !== current.project_id ||
-          ctx.repos.columns.get(c.column_id)?.role !== 'done' ||
-          (origin && origin.intent.state !== 'done') ||
-          (c.kind === 'code' && c.pr && c.pr.state !== 'merged')
-        );
-      }) ||
+      (m.origin === 'plan' ? stepReady(ctx, current) : dependencies(ctx, current)) ||
+      reservedMicros(ctx, m.root_id) > Math.floor((policy.budget_usd ?? 0) * 1e6) ||
       followUps(ctx, card.id).some((t) => t.archived || t.role !== 'done')
     )
       return;
     const proof = evidenceFor(ctx, current, fresh, p);
     if (!proof?.mergedSha || !proof.scope || proof.repo_id !== p.repo_id) return;
+    if (
+      m.origin === 'plan' &&
+      !stepAccepted(ctx, current, run.id) &&
+      !evidencePermitsHandoff(ctx, current, fresh, p, proof)
+    )
+      return;
     const { reason } = evaluateQuality(ctx, current, fresh, p);
     if (reason !== 'release_missing' && reason !== 'release_unhealthy') return;
     return { current, m, p, fresh, proof, reason };
@@ -347,83 +270,180 @@ export async function processRelease(
 
   try {
     if (!privateDir(dir, dataDir)) return;
-    const result = await readPrivate(dir, run.id + '.json').catch((e: NodeJS.ErrnoException) => {
-      if (e.code !== 'ENOENT') throw e;
-      return undefined;
-    });
+    const raw = await readOptional(dir, run.id + '.json');
     const initial = live();
     if (!initial) return;
-    if (result !== undefined) {
-      const receipt = releaseReceipt.safeParse(result).data;
-      if (receipt && bound(receipt) && consistent(ctx, receipt))
-        recordRelease(ctx, initial.current, initial.fresh, initial.p, initial.proof, receipt);
-      return;
-    }
-    if (
-      !out ||
-      out === dir ||
-      !privateDir(out, dataDir) ||
-      initial.reason !== 'release_missing' ||
-      releaseBlocked(ctx, card.project_id)
-    )
-      return;
     const ops = ctx.repos.automation;
-    const stage = ops.operation(key(run.id, 'staging')) ? 'production' : 'staging';
+    const withWorker = ctx.config.releaseWorker === true;
+    const receipt = raw === undefined ? undefined : releaseReceipt.parse(raw);
+    if (receipt) {
+      if (!bound(receipt) || !consistent(ctx, receipt)) return;
+      recordRelease(ctx, initial.current, initial.fresh, initial.p, initial.proof, receipt);
+      if (
+        !withWorker ||
+        receipt.migration !== 'none' ||
+        releaseDecision(receipt, initial.proof.mergedSha!) !== 'offer_rollback' ||
+        ops.operation(key(run.id, 'production'))?.state !== 'confirmed'
+      )
+        return;
+    }
+    if (!out || out === dir || !privateDir(out, dataDir)) return;
+    const staged = ops.operation(key(run.id, 'staging'));
+    const stage = receipt
+      ? 'rollback'
+      : !staged || (withWorker && staged.state !== 'confirmed')
+        ? 'staging'
+        : 'production';
     const operation = key(run.id, stage);
-    if (ops.operation(operation)) return;
     const name = run.id + '.' + stage + '.json';
-    const g = grant.safeParse(await readPrivate(dir, name)).data;
-    if (
-      !g ||
-      !bound(g) ||
-      g.stage !== stage ||
-      g.revision !== initial.proof.mergedSha ||
-      !permit(ctx, g, initial.fresh)
-    )
-      return;
-    const request = {
-      operation,
-      ...scope(g),
-      stage,
-      revision: g.revision,
-      artifact: g.artifact,
-      previous: g.previous,
-      authorized_at: g.authorized_at,
-      expires_at: g.expires_at,
-    };
-    const reserved = () =>
-      atomically(ctx, () => {
-        const state = live();
+    const prior = ops.operation(operation);
+    if (prior?.state === 'confirmed' || (prior && !withWorker)) return;
+    const usable = () => {
+      const state = live();
+      if (
+        !state ||
+        initial.proof.mergedSha !== state.proof.mergedSha ||
+        !privateDir(dir, dataDir) ||
+        !privateDir(out, dataDir)
+      )
+        return;
+      if (stage === 'rollback') {
+        const last = ctx.repos.cardEvents
+          .listByCard(card.id)
+          .findLast((e) => e.type === RELEASE_EVENT && e.actor === 'system');
         if (
-          !state ||
-          state.reason !== 'release_missing' ||
-          state.proof.mergedSha !== g.revision ||
-          !permit(ctx, g, state.fresh) ||
-          releaseBlocked(ctx, card.project_id) ||
-          ops.operation(operation) ||
-          !privateDir(dir, dataDir) ||
-          !privateDir(out, dataDir)
+          state.reason !== 'release_unhealthy' ||
+          last?.payload.verdict !== 'offer_rollback' ||
+          last.payload.run_id !== run.id
         )
-          return false;
-        ops.operations.create({
-          card_id: card.id,
-          root_id: state.m.root_id,
-          operation,
-          state: 'pending',
-          fingerprint: fingerprint(scope(g), stage, g),
+          return;
+      } else if (state.reason !== 'release_missing' || releaseBlocked(ctx, card.project_id)) return;
+      return state;
+    };
+    if (!usable()) return;
+    let request: Task;
+    if (!prior) {
+      const g = (stage === 'rollback' ? rollback : grant).parse(await readPrivate(dir, name));
+      if (!bound(g) || g.stage !== stage || !validGrant(g) || g.migration !== 'none') return;
+      if (g.stage === 'rollback') {
+        if (
+          !receipt ||
+          g.previous !== initial.proof.mergedSha ||
+          g.revision !== receipt.production.previous ||
+          g.migration !== receipt.migration ||
+          Date.parse(g.authorized_at) > Date.parse(receipt.production_authorized_at)
+        )
+          return;
+      } else if (g.revision !== initial.proof.mergedSha || !permit(ctx, g, initial.fresh)) return;
+      request = requestFor(g);
+      const reserve = () =>
+        atomically(ctx, () => {
+          const state = usable();
+          if (!state || !validGrant(g) || ops.operation(operation)) return false;
+          ops.operations.create({
+            card_id: card.id,
+            root_id: state.m.root_id,
+            operation,
+            state: 'pending',
+            fingerprint: fingerprint(scope(g), stage, g),
+          });
+          ctx.repos.auditLog.create({
+            action: 'automation.release_requested',
+            actor: 'system',
+            target: card.id,
+            details: request,
+          });
+          return true;
         });
+      if (!(await publishOnce(out, name, request, reserve))) return;
+    } else {
+      request = task.parse(await readPrivate(out, name));
+      if (
+        !bound(request) ||
+        request.operation !== operation ||
+        request.stage !== stage ||
+        prior.fingerprint !== fingerprint(scope(request), stage, request)
+      )
+        return;
+    }
+    if (!withWorker || !usable()) return;
+    const call = async (path: string, data: object) =>
+      workerReply.parse(await postAdapter(out, dataDir, 'worker.sock', path, data, 10_000));
+    let state = await call('/v1/inspect', request);
+    if (state.state === 'prepared') {
+      // Re-read the live grant after preflight, then durably mark the attempt before sending.
+      const activate = atomically(ctx, () => {
+        const op = ops.operation(operation);
+        if (op?.state !== 'pending' || !usable() || !validGrant(request)) return false;
+        ops.operations.update(op.id, { state: 'submitted' });
         ctx.repos.auditLog.create({
-          action: 'automation.release_requested',
+          action: 'automation.release_submitted',
           actor: 'system',
           target: card.id,
-          details: request,
+          details: { operation },
         });
         return true;
       });
-    await publishOnce(out, name, request, reserved);
+      if (!activate) return;
+      state = await call('/v1/commit', { request, ticket: state.ticket });
+    }
+    if (state.state !== 'observed' || !usable()) return;
+    const s = state.observation;
+    if (
+      s.revision !== request.revision ||
+      s.artifact !== request.artifact ||
+      s.previous !== request.previous ||
+      invalid(s) ||
+      Date.parse(s.observed_until) > Date.now() ||
+      Date.parse(s.deployed_at) < Date.parse(request.authorized_at) ||
+      Date.parse(s.deployed_at) >= Date.parse(request.expires_at)
+    )
+      return;
+    // The full production receipt (including incident and baseline) is consumed on the next pass.
+    if (stage === 'production' || unhealthy(s)) return;
+    atomically(ctx, () => {
+      const op = ops.operation(operation);
+      if (!op || op.state !== 'submitted' || !usable()) return;
+      ops.operations.update(op.id, { state: 'confirmed' });
+      const verdict = stage === 'rollback' ? 'rolled_back' : 'staged';
+      const payload = {
+        run_id: run.id,
+        version: policy.version,
+        merged: initial.proof.mergedSha,
+        verdict,
+        revision: s.revision,
+        artifact: s.artifact,
+        observed_until: s.observed_until,
+      };
+      const type = stage === 'rollback' ? RELEASE_EVENT : 'automation.staged';
+      ctx.repos.cardEvents.create({ card_id: card.id, type, actor: 'system', payload });
+      ctx.repos.auditLog.create({
+        action: 'automation.' + verdict,
+        actor: 'system',
+        target: card.id,
+        details: payload,
+      });
+      if (stage !== 'rollback') return;
+      const incident = ctx.repos.cards
+        .listByProject(card.project_id)
+        .find(
+          (c) =>
+            c.external_ref?.provider === 'runlane' &&
+            c.external_ref.type === 'release_incident' &&
+            c.external_ref.id === 'automation.release.' + run.id,
+        );
+      if (!incident) return;
+      ctx.repos.cardEvents.create({
+        card_id: incident.id,
+        type: 'automation.rolled_back',
+        actor: 'system',
+        payload,
+      });
+      addSystemComment(ctx, incident.id, 'release.rollback_verified', { revision: s.revision });
+    });
   } catch {
     // Missing permissions, unreadable records and ambiguous writes never trigger a fallback.
-    // A durable operation without a receipt needs reconciliation, never automatic redelivery.
+    // The reserved operation remains available for read-only reconciliation.
     return;
   }
 }

@@ -349,3 +349,53 @@ test('changing the target repository in place invalidates a previously bound wat
   expect(commissioned).not.toHaveBeenCalled();
   expect(app.ctx.repos.cards.list()).toEqual([]);
 });
+
+test('RA41 100 out-of-order, duplicate and competing Sentry observations issue exactly one mandate per confirmed release', async () => {
+  const { ctx } = app;
+  const { commissionSource } = await import('./service.ts');
+  const issued = new Set<string>();
+  for (let i = 0; i < 100; i++) {
+    resolved = true;
+    release = 'build-' + (100 + i);
+    const grant = await activateSentry(ctx, project, owner, { ...input(), release }, () => {});
+    const previous = seen;
+    advance();
+    resolved = false;
+    seen = new Date(Date.parse(previous) - 1).toISOString();
+    await pollSentry(ctx, commissionSource);
+    expect(status()?.card_id).toBeNull();
+    advance();
+    await Promise.all([pollSentry(ctx, commissionSource), pollSentry(ctx, commissionSource)]);
+    expect(status()?.state).toBe('commissioned');
+    const card = status()!.card_id!;
+    issued.add(card);
+    expect(commissionSource(ctx, card, owner, 1)).toBe(false);
+    revokeSentry(ctx, project, owner, grant.id);
+  }
+  expect(issued.size).toBe(100);
+  expect(ctx.repos.automation.inProject(project)).toHaveLength(100);
+  expect(ctx.repos.cards.list()).toHaveLength(100);
+  expect(ctx.repos.runs.list()).toHaveLength(0);
+}, 120000);
+
+test('RA41 budget exhaustion while 100 requests are in flight creates no cards or grants', async () => {
+  const { ctx } = app;
+  const policy = ctx.repos.automation.policies.get(project)!.policy;
+  for (let i = 0; i < 100; i++) {
+    resolved = true;
+    release = 'build-' + (100 + i);
+    const grant = await activateSentry(ctx, project, owner, { ...input(), release }, () => {});
+    resolved = false;
+    advance();
+    duringRead = () =>
+      ctx.repos.automation.policies.update(project, { policy: { ...policy, budget_usd: 0 } });
+    await poll();
+    expect(status()?.state).toBe('blocked');
+    revokeSentry(ctx, project, owner, grant.id);
+    duringRead = undefined;
+    ctx.repos.automation.policies.update(project, { policy });
+  }
+  expect(commissioned).not.toHaveBeenCalled();
+  expect(ctx.repos.cards.list()).toEqual([]);
+  expect(ctx.repos.automation.inProject(project)).toEqual([]);
+}, 120000);

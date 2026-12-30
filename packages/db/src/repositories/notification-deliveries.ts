@@ -34,6 +34,13 @@ export function notificationDeliveryRepository(db: Db) {
   return {
     create: (values: NewDelivery): DeliveryRow =>
       db.insert(notificationDeliveries).values(values).returning().get(),
+    createOnce: (id: string, values: NewDelivery) =>
+      db
+        .insert(notificationDeliveries)
+        .values({ ...values, id })
+        .onConflictDoNothing()
+        .returning()
+        .get(),
     get: (id: string) =>
       db.select().from(notificationDeliveries).where(eq(notificationDeliveries.id, id)).get(),
     delete(id: string): void {

@@ -1,3 +1,4 @@
+import { measure } from './support/automation.ts';
 import { expect, test, type Page } from '@playwright/test';
 import { signedIn } from './support/owner.ts';
 
@@ -64,7 +65,7 @@ test('the owner previews a project policy and observes an existing task without 
 
 test('one order waits, pauses and resumes on mobile, then follows its predecessor without any board move', async ({
   page,
-}) => {
+}, info) => {
   const slug = 'vorgaenger';
   await page.setViewportSize({ width: 1440, height: 960 });
   const { card, policyUrl } = await project(page, slug);
@@ -75,10 +76,7 @@ test('one order waits, pauses and resumes on mobile, then follows its predecesso
   expect(update.ok(), await update.text()).toBe(true);
   const a = await card('Vorbereitung');
   const b = await card('Ergebnis prüfen', [a.id]);
-  const moves: string[] = [];
-  page.on('request', (req) => {
-    if (req.url().endsWith('/move')) moves.push(req.url());
-  });
+  const finish = measure(page, info, 4);
   await page.goto('/projects/' + slug + '/' + b.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
   await expect(
@@ -104,12 +102,12 @@ test('one order waits, pauses and resumes on mobile, then follows its predecesso
   expect((await (await page.request.get('/api/cards/' + b.id + '/runs')).json()).runs).toHaveLength(
     1,
   );
-  expect(moves).toEqual([]);
+  await finish(4);
 });
 
 test('a human question stays in the ticket and resumes the same run exactly once', async ({
   page,
-}) => {
+}, info) => {
   const slug = 'rueckfrage';
   const { card, policyUrl } = await project(page, slug);
   const { policy } = await (await page.request.get(policyUrl)).json();
@@ -118,11 +116,7 @@ test('a human question stays in the ticket and resumes the same run exactly once
   });
   expect(update.ok(), await update.text()).toBe(true);
   const ticket = await card('Kriterien prüfen', [], 'Auch Bedienbarkeit prüfen?');
-  const commands: string[] = [];
-  page.on('request', (req) => {
-    if (req.method() === 'POST' && /\/(automation|move)$/.test(req.url()))
-      commands.push(req.url().split('/').at(-1)!);
-  });
+  const finish = measure(page, info);
   await page.goto('/projects/' + slug + '/' + ticket.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
   const question = page.getByRole('region', { name: 'Rückfrage des Agenten' });
@@ -136,7 +130,7 @@ test('a human question stays in the ticket and resumes the same run exactly once
   expect(
     (await (await page.request.get('/api/cards/' + ticket.id + '/runs')).json()).runs,
   ).toHaveLength(1);
-  expect(commands).toEqual(['automation']);
+  await finish(4);
 });
 
 test('the owner sees the shared reservation in the project overlay and can revoke a scheduled order', async ({
@@ -182,6 +176,7 @@ test('the owner sees the shared reservation in the project overlay and can revok
     'Prüfe Fokus und Tastaturbedienung.',
     { schedule: { at: new Date(Date.now() + 3600000).toISOString() } },
   );
+  const finish = measure(page, info, 3);
   await page.goto('/projects/' + slug + '/' + t.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
   await expect(
@@ -204,6 +199,7 @@ test('the owner sees the shared reservation in the project overlay and can revok
   expect(
     (await (await page.request.get('/api/cards/' + scheduled.id + '/runs')).json()).runs,
   ).toEqual([]);
+  await finish(4);
 });
 
 test('two providers require explicit permission in the project policy', async ({ page }) => {

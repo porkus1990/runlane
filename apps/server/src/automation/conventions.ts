@@ -1,13 +1,28 @@
+import { questionChoicesSchema, type Actor } from '@runlane/shared';
 import type { Card, Run } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { assertRunKnowledgeCurrent, runKnowledgeEntries } from '../planning/context.ts';
 import { runService } from '../runs/service.ts';
-import { isParked, openQuestion } from '../runs/state.ts';
-import { hash, isOwner, type Mandate } from './store.ts';
+import { dialogOf, isParked, openQuestion } from '../runs/state.ts';
+import { active, getPolicy, guard, scopeError, hash, isOwner, type Mandate } from './store.ts';
 
 // A question can request a named fact. Never infer consent from similar wording,
 // imported documentation or suggested options, even if they look equivalent.
 const questions = new Map([
+  ['Welche Zeilenenden verwendet das Projekt?', /^(LF|CRLF)$/],
+  ['Which line endings does this project use?', /^(LF|CRLF)$/],
+  ['Welche Node-Version verwendet das Projekt?', /^v?[0-9]{1,2}(?:[.][0-9]{1,3}){0,2}$/],
+  ['Which Node version does this project use?', /^v?[0-9]{1,2}(?:[.][0-9]{1,3}){0,2}$/],
+  [
+    'Welches Testframework verwendet das Projekt?',
+    /^(vitest|jest|pytest|phpunit|node:test|playwright)$/i,
+  ],
+  [
+    'Which test framework does this project use?',
+    /^(vitest|jest|pytest|phpunit|node:test|playwright)$/i,
+  ],
+  ['Welche Zeichenkodierung verwendet das Projekt?', /^UTF-8$/i],
+  ['Which character encoding does this project use?', /^UTF-8$/i],
   ['Welchen Paketmanager verwendet das Projekt?', /^(npm|pnpm|yarn|bun)$/],
   ['Which package manager does this project use?', /^(npm|pnpm|yarn|bun)$/],
   ['Welche Einrückung verwendet das Projekt?', /^(2 Leerzeichen|4 Leerzeichen|Tabs)$/],
@@ -16,6 +31,11 @@ const questions = new Map([
 export function answerConvention(ctx: AppContext, m: Mandate, c: Card, r: Run) {
   if (
     m.origin === 'plan' ||
+    m.intent.run_id !== r.id ||
+    !active(m.intent) ||
+    guard(ctx, m, c, getPolicy(ctx, c.project_id)) ||
+    ctx.repos.projects.get(c.project_id)?.defaults.four_eyes ||
+    ctx.repos.projects.get(c.project_id)?.defaults.independent_approval ||
     r.status !== 'needs_input' ||
     !isParked(ctx, r) ||
     !openQuestion(ctx, r.id)
@@ -62,4 +82,71 @@ export function answerConvention(ctx: AppContext, m: Mandate, c: Card, r: Run) {
     payload: { question_id: q.id, entry_id: entry.entry_id, version: entry.version },
   });
   return true;
+}
+
+// An agent's recommendation is display data only. It never grants access or
+// substitutes for an approval, regardless of phrasing.
+export function decisionDetails(ctx: AppContext, c: Card) {
+  const m = ctx.repos.automation.byCard(c.id);
+  if (!m?.intent.run_id || !active(m.intent)) return null;
+  const r = ctx.repos.runs.get(m.intent.run_id);
+  if (!r || r.status !== 'needs_input' || dialogOf(ctx, r).answerId !== null) return null;
+  const author = 'agent:' + r.id;
+  const q = ctx.repos.cardComments
+    .listByCard(c.id)
+    .findLast((v) => v.kind === 'question' && v.author === author);
+  if (!q) return null;
+  const event = ctx.repos.cardEvents
+    .listByCard(c.id)
+    .findLast(
+      (e) => e.type === 'question_options' && e.actor === author && e.payload.question_id === q.id,
+    );
+  const choices = questionChoicesSchema.safeParse(event?.payload.choices).data;
+  const recommended = choices?.options.find((o) => o.id === choices.recommended_option_id);
+  const user = c.assignee?.startsWith('user:') ? c.assignee.slice(5) : null;
+  const role = user ? ctx.repos.access.membership(user, c.project_id)?.role : null;
+  const ownerOnly =
+    /(?:zahl|konto|geld|bezahl|kosten|recht|erlaub|freigab|passwort|zugriff|abo\b|bill|pay|subscri|permission|role|access|password|token|secret|deploy|production|migration)/i.test(
+      JSON.stringify([q.body, choices]),
+    );
+  const assigned =
+    !ownerOnly &&
+    user &&
+    ctx.repos.access.hasProjectAccess(user, c.project_id) &&
+    (role === 'developer' || role === 'lead') &&
+    !ctx.repos.users.get(user)?.must_change_password;
+  return {
+    question_id: q.id,
+    question: q.body,
+    options: choices?.options.map((o) => o.label) ?? [],
+    recommended: recommended?.label ?? null,
+    consequence:
+      choices?.options
+        .flatMap((o) => (o.consequence ? [o.label + ' – ' + o.consequence] : []))
+        .join('\n') ||
+      choices?.rationale ||
+      '',
+    responsible: assigned ? 'user:' + user : m.owner,
+  };
+}
+export function checkAnswerAuthority(ctx: AppContext, r: Run, actor: Actor, questionId?: string) {
+  const a = ctx.repos.automation;
+  if (!a.operation('run:' + r.id)) return;
+  const m = a.byCard(r.card_id);
+  const c = ctx.repos.cards.get(r.card_id);
+  if (
+    !m ||
+    !c ||
+    !active(m.intent) ||
+    m.intent.run_id !== r.id ||
+    guard(ctx, m, c, getPolicy(ctx, c.project_id))
+  )
+    throw scopeError();
+  const decision = decisionDetails(ctx, c);
+  if (
+    !decision ||
+    decision.question_id !== questionId ||
+    (actor !== 'system' && !isOwner(ctx, actor) && actor !== decision.responsible)
+  )
+    throw scopeError();
 }

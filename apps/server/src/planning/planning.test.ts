@@ -4,7 +4,16 @@ import { newId } from '@runlane/db';
 import { READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE } from '@runlane/runner-core';
 import type { Column, PlanStep, Project } from '@runlane/shared';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createFakeProvider } from '@runlane/providers';
+import { projectRepoFixture } from '@runlane/shared/fixtures/entities';
+import { gitService } from '../git/service.ts';
+import { listenAdapter } from '../automation/quality-socket.ts';
+import { stepAccepted } from '../automation/steps.ts';
+import { tick } from '../automation/service.ts';
 import { SESSION_COOKIE } from '../auth/session.ts';
 import { hashToken } from '../auth/tokens.ts';
 import { createTestApp, loginOwner } from '../testing/app.ts';
@@ -845,3 +854,222 @@ test('an order on the exact revision serializes writers and does not adopt other
   expect(repos.runs.list(), states.join(',')).toHaveLength(1);
   expect(states).toContain('dependency');
 });
+test.each(['digest', 'ci'] as const)(
+  'RA23 %s handoff is tied to the approved plan, artifact and revision',
+  async (method) => {
+    const { ctx } = app,
+      { repos } = ctx;
+    const dir = await mkdtemp(join(tmpdir(), 'ra23-'));
+    let close: (() => Promise<void>) | undefined;
+    try {
+      repos.projects.update(project.id, {
+        defaults: { max_parallel_runs: 2, strict_budget: true, daily_budget_micros: 10_000_000 },
+      });
+      repos.settings.setValue('max_parallel', 2);
+      const runner = repos.runners.create({
+        name: newId(),
+        kind: 'embedded',
+        status: 'online',
+        limits: { max_parallel: 2, resources: {} },
+        capabilities: {
+          os: 'linux',
+          executors: ['fake'],
+          labels: [],
+          tools: [READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE],
+          execution: { revision: 1, isolation: 'none', no_shell: ['fake'] },
+        },
+      });
+      const content = 'A fixed, approved result';
+      const sha = createHash('sha256').update(content).digest('hex');
+      const ci = method === 'ci';
+      const code = { ...step('A', 1), criteria: ['[ci:build]'] };
+      const planning: PlanStep = {
+        ...step('A', 1),
+        role: 'planner',
+        phase: 'planning',
+        criteria: ['[sha256:' + sha + ']'],
+        required_artifacts: ['result.txt'],
+        check_command: 'runlane:sha256',
+      };
+      const head = 'f'.repeat(40),
+        baseSha = '9'.repeat(40),
+        merged = '5'.repeat(40);
+      const hosted = 'https://github.com/test/demo/pull/1';
+      const provider = createFakeProvider();
+      const git = gitService(ctx);
+      const repoId = newId();
+      let writes = 0;
+      if (ci) {
+        const connection = (
+          await call('POST', '/api/connections', {
+            type: 'github',
+            name: 'Demo',
+            secret: 'github_pat_for_local_test_only',
+          })
+        ).json().connection;
+        const repo = repos.projectRepos.create({
+          ...projectRepoFixture,
+          project_id: project.id,
+          id: repoId,
+          provider: 'github',
+          owner: 'test',
+          name: 'demo',
+          default_branch: 'main',
+          connection_id: connection.id,
+        });
+        await provider.openPullRequest(repo, {
+          head: 'runlane/demo',
+          base: 'main',
+          title: 'test',
+          body: '',
+        });
+        Object.assign(provider.pulls[0]!, { url: hosted, head_sha: head });
+        provider.setChecks(head, [{ name: 'build', url: null, state: 'success' }]);
+        provider.pullProof = async (ref, n) => ({
+          pull: await provider.getPullRequest(ref, n),
+          baseSha,
+          paths: ['fixture.txt'],
+          checks: ['build'],
+          protectedMerge: false,
+          mergedSha: provider.pulls[0]!.state === 'merged' ? merged : null,
+        });
+        git.setProviderFactory(() => provider);
+        ctx.config.protectedMergeDir = dir;
+        close = await listenAdapter(
+          dir,
+          ctx.config.dataDir,
+          repo.id + '.sock',
+          async (path, value) => {
+            if (path === '/v1/check')
+              return {
+                target: value,
+                ticket: 'local-planning-approval-123',
+                protected: true,
+                authorized: true,
+                atomic: true,
+              };
+            const { target } = value as { target: { head: string; base: string; branch: string } };
+            if (
+              path !== '/v1/merge' ||
+              target.head !== head ||
+              target.base !== baseSha ||
+              target.branch !== 'main' ||
+              provider.pulls[0]!.state !== 'open'
+            )
+              throw Error('rejected');
+            writes++;
+            provider.merge(1);
+            return { merged };
+          },
+        );
+      }
+      await price();
+      const url = await draft({
+        draft: { ...flow(), parallelism: 1, steps: [ci ? code : planning], edges: [] },
+      });
+      const decision = await approve(url);
+      await call('PUT', '/api/projects/local/plan-start-policy', { enabled: true });
+      const started = await call('POST', url + '/start', { operation_id: newId(), ...decision });
+      expect(started.statusCode, started.body).toBe(200);
+      const configured = await call('PUT', '/api/projects/local/automation', {
+        ...defaultAutomationPolicy,
+        mode: 'auto',
+        goal: 'merge',
+        budget_usd: 10,
+        repo_id: ci ? repoId : null,
+        paths: ['fixture.txt'],
+        handoff_ci: ci,
+        handoff_digest: !ci,
+      });
+      expect(configured.statusCode, configured.body).toBe(200);
+      const order = await call('POST', url + '/automation', {
+        operation_id: newId(),
+        revision: 1,
+        policy_version: 1,
+      });
+      expect(order.statusCode, order.body).toBe(200);
+      const service = runService(ctx);
+      const first = (await service.claim(runner))!.run;
+      const complete = async (run_id: string, result: { summary: string }) =>
+        service.finished(runner.id, {
+          type: 'finished',
+          run_id,
+          status: 'succeeded',
+          exit_reason: null,
+          session_ref: null,
+          usage: { cost_usd: 0.00006 },
+          result,
+        });
+      const card = () => repos.cards.get(first.card_id)!;
+      const current = () => repos.automation.byCard(first.card_id)!;
+      const check = () => {
+        repos.automation.update(current().id, { due: '2000' });
+        tick(ctx);
+      };
+      const result = {
+        summary: content,
+        completed: true,
+        ...(ci
+          ? {
+              revision: head,
+              pr_url: hosted,
+              tests: { passed: true, command: 'npm test' },
+              criteria: [{ index: 1, status: 'met' as const }],
+            }
+          : {}),
+      };
+      await complete(first.id, result);
+      if (ci) {
+        const review = (await service.claim(runner))?.run;
+        expect(
+          review,
+          JSON.stringify({
+            order: current().intent,
+            runs: repos.runs.list().map((r) => [r.status, r.exit_reason]),
+            comments: repos.cardComments.listByCard(first.card_id).map((c) => c.code),
+          }),
+        ).toBeDefined();
+        service.report(review!.id, { summary: 'Checked', findings: [] });
+        await complete(review!.id, { summary: 'Checked' });
+        await git.sync();
+        check();
+        await vi.waitFor(
+          () => expect(card().pr?.state, JSON.stringify(current().intent)).toBe('merged'),
+          { timeout: 5000 },
+        );
+      }
+      check();
+      check();
+      expect(current().intent.state, JSON.stringify(current().intent)).toBe('done');
+      expect(writes).toBe(ci ? 1 : 0);
+      expect(stepAccepted(ctx, card(), first.id)).toBe(true);
+      const item = repos.plans.stepForCard(first.card_id)!;
+      const evidence = repos.plans.latestHandoff(item.id)!;
+      expect(evidence).toMatchObject({ released_by: 'system', version: 1 });
+      if (ci)
+        expect(evidence.evidence.version).toMatchObject({
+          type: 'commit',
+          head_sha: head,
+          base_sha: baseSha,
+        });
+      else
+        expect(evidence.evidence.artifacts[0]).toMatchObject({
+          path: 'result.txt',
+          sha256: sha,
+          content,
+        });
+      const recorded = repos.runs.get(first.id)!.result!;
+      repos.runs.update(first.id, {
+        result: {
+          ...recorded,
+          ...(ci ? { revision: 'd'.repeat(40) } : { summary: 'Unexpected content' }),
+        },
+      });
+      expect(stepAccepted(ctx, card(), first.id)).toBe(false);
+    } finally {
+      await close?.();
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  45_000,
+);

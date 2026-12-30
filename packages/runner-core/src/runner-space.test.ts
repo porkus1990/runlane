@@ -4,6 +4,7 @@
  * group; the tests end only those.
  */
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -146,12 +147,16 @@ function stubbornExecutor(spawned: { pid?: number }): Executor {
     async start(ctx: RunContext): Promise<RunHandle> {
       const child = spawn(
         process.execPath,
-        ['-e', "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)"],
-        { detached: true, stdio: 'ignore' },
+        ['-e', "process.on('SIGTERM',()=>{});setInterval(()=>{},1000);process.send('ready')"],
+        { detached: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] },
       );
+      children.push(child.pid!);
+      // A loaded machine can take longer than 100 ms just to bootstrap Node.
+      // Signal cancellation only after the actual SIGTERM handler is installed.
+      await once(child, 'message', { signal: AbortSignal.timeout(10_000) });
+      child.disconnect();
       child.unref();
       spawned.pid = child.pid!;
-      children.push(child.pid!);
       ctx.onSpawn?.(child.pid!);
       return {
         events: new AsyncQueue<never>(),
@@ -186,7 +191,6 @@ describe('cancel is confirmed (HL-11)', () => {
     const server = new StubServer(assignment());
     await start(server, stubbornExecutor(spawned), quick);
     await until(() => spawned.pid);
-    await wait(100);
     server.say({ type: 'cancel', run_id: RUN_ID });
     await until(() => server.finished().length === 1);
 
@@ -207,7 +211,6 @@ describe('cancel is confirmed (HL-11)', () => {
       groupAlive: () => ++checks <= 4,
     });
     await until(() => spawned.pid);
-    await wait(100);
     const cancelledAt = Date.now();
     server.say({ type: 'cancel', run_id: RUN_ID });
     await until(() => server.finished().length === 1);
@@ -229,7 +232,6 @@ describe('cancel is confirmed (HL-11)', () => {
       groupAlive: () => true,
     });
     await until(() => spawned.pid);
-    await wait(100);
     server.say({ type: 'cancel', run_id: RUN_ID });
     await until(() => server.finished().length === 1);
 

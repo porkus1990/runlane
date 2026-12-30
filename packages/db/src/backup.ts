@@ -95,3 +95,37 @@ export function readSchemaVersion(file: string): number | null {
     client.close();
   }
 }
+
+/** Compare the replaced database without upgrading it or bringing credentials
+ * back into the restored instance. Unsupported old schemas require review. */
+export function effectsSince(file: string, since: string): string[] {
+  const prior = new Database(file, { readonly: true, fileMustExist: true });
+  try {
+    const effects: string[] = [];
+    for (const [table, kind, confirmed] of [
+      ['notification_deliveries', 'notification', "status='sent'"],
+      [
+        'work_operations',
+        'operation',
+        "state IN ('confirmed','sent','submitted','reconcile','pending','uncertain')",
+      ],
+      ['runs', 'run', "status='succeeded'"],
+      ['settings', 'flow', "key LIKE 'flow.send.%' AND json_extract(value,'$')='done'"],
+      [
+        'card_events',
+        'receipt',
+        "type IN ('external_confirmed','external_resolved','automation.pull_verified')",
+      ],
+    ] as const) {
+      if (!prior.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table))
+        continue;
+      const rows = prior
+        .prepare('SELECT id FROM ' + table + ' WHERE updated_at>=? AND ' + confirmed)
+        .all(since) as { id: string }[];
+      for (const row of rows) effects.push(kind + ':' + row.id);
+    }
+    return effects;
+  } finally {
+    prior.close();
+  }
+}

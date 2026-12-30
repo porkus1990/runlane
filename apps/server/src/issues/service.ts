@@ -1,3 +1,4 @@
+import { captureEvidence } from '../automation/source-evidence.ts';
 /**
  * Issue mirroring (PLAN 10.3), per project `off` (default), `import` or `two_way`.
  *
@@ -582,6 +583,7 @@ export class IssueSyncService {
         url: issue.url,
       },
     );
+    captureEvidence(this.#ctx, card);
     this.#save(card.id, {
       issue: { title: issue.title, body: issue.body, state: issue.state },
       card: { title: card.title, body: card.body, done: false },

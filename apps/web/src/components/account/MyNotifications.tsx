@@ -19,7 +19,10 @@ const EVENTS = ['waiting', 'done', 'failed'] as const;
 
 interface Mine {
   scope: (typeof SCOPES)[number];
-  events: Record<(typeof EVENTS)[number], boolean>;
+  events: Record<(typeof EVENTS)[number], boolean> & {
+    daily?: boolean;
+    quiet?: { from: number; until: number } | undefined;
+  };
   push: { devices: { id: string; label: string; created_at: string }[] };
 }
 
@@ -139,6 +142,52 @@ function Choice({ saved }: { saved: Mine }) {
             onChange={(checked) => setEvents({ ...events, [name]: checked })}
           />
         ))}
+      </fieldset>
+      <fieldset disabled={scope === 'off'} className="flex flex-col gap-2 disabled:opacity-60">
+        <legend className="font-medium">{t('mine.orderHeading')}</legend>
+        <Check
+          label={t('mine.daily')}
+          disabled={!events.done}
+          checked={!!events.daily}
+          onChange={(daily) => setEvents({ ...events, daily })}
+        />
+        <p className="text-sm text-muted">{t('mine.dailyHint')}</p>
+        <Check
+          label={t('mine.quiet')}
+          checked={!!events.quiet}
+          onChange={(enabled) =>
+            setEvents({ ...events, quiet: enabled ? { from: 22, until: 7 } : undefined })
+          }
+        />
+        {events.quiet && (
+          <div className="flex flex-wrap gap-3">
+            {(['from', 'until'] as const).map((field) => (
+              <label key={field} className="flex flex-col gap-1">
+                {t('mine.' + field)}
+                <select
+                  className="min-h-11 rounded-control border border-border bg-bg px-2"
+                  value={events.quiet![field]}
+                  onChange={(e) =>
+                    setEvents({
+                      ...events,
+                      quiet: { ...events.quiet!, [field]: Number(e.target.value) },
+                    })
+                  }
+                >
+                  {Array.from({ length: 24 }, (_, n) => (
+                    <option
+                      key={n}
+                      value={n}
+                      disabled={events.quiet![field === 'from' ? 'until' : 'from'] === n}
+                    >
+                      {String(n).padStart(2, '0')}:00 UTC
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+          </div>
+        )}
       </fieldset>
       {save.error && <p role="alert">{errorText(t, save.error)}</p>}
       <div className="flex flex-wrap items-center gap-3">

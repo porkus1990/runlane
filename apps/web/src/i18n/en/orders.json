@@ -23,7 +23,7 @@
   "pauseProject": "Pause new assignments in this project",
   "pauseHint": "New steps wait. You can stop active runs separately in each ticket.",
   "repo": "Allowed repository",
-  "repoDefault": "Use ticket and project settings",
+  "repoDefault": "Ticket or project",
   "branch": "Target branch",
   "executor": "Agent for new tasks",
   "valid": "Valid until (local time)",
@@ -53,12 +53,14 @@
     "resume": "Resume",
     "cancel": "Stop run",
     "revoke": "Revoke assignment",
-    "retry": "Approve again"
+    "retry": "Approve again",
+    "start_series": "Assign series"
   },
   "confirm": {
     "cancel": "This cancels the active run. Changes already made will remain.",
     "revoke": "Runlane can no longer assign further steps. Check active or completed actions separately.",
-    "retry": "Review the current details. Renewing approval may allow Runlane to start another paid run."
+    "retry": "Review the current details. Renewing approval may allow Runlane to start another paid run.",
+    "start_series": "Each future occurrence gets its own order and budget. Revocation stops the series. Existing orders continue separately."
   },
   "state": {
     "waiting": "Assignment saved",
@@ -168,7 +170,13 @@
     "external_check": "Check the outcome of an external action.",
     "plan_paused": "Plan assignment is paused.",
     "handoff": "An approved handoff is missing.",
-    "plan_handoff": "A verified plan handoff is missing."
+    "plan_handoff": "A verified plan handoff is missing.",
+    "series": "Waiting for the next occurrence.",
+    "classification_running": "An agent is checking the details.",
+    "classification_review": "Review the proposed criteria on the ticket.",
+    "classification_conflict": "Resolve the conflict between the task and project knowledge.",
+    "classification_unclear": "Clarify the goal or missing permission.",
+    "classification_budget": "Check the cost limit and authorized executor."
   },
   "planStart": "Assign plan",
   "planHint": "Approval applies to this plan revision. Runlane coordinates ready steps and waits for required handoffs.",
@@ -191,5 +199,37 @@
     "manual": "Automation on · you start cards with \"Assign to agent\".",
     "paused": "Automation paused",
     "waiting": "Automation on · next up is"
-  }
+  },
+  "takeSeries": "Each future occurrence gets its own order and budget. Revocation stops the series. Existing orders continue separately.",
+  "suggestMissing": "Ask an agent to suggest missing details",
+  "suggestHint": "The agent needs read-only access without a shell. Paid agents require strict budgeting. The proposal can cost at most 10% of the task budget and needs your review.",
+  "sourceFeedback": "Report completion to the original issue",
+  "feedbackHint": "After verified completion, Runlane can post one comment to Jira Cloud or Linear. Unconfirmed delivery requires review.",
+  "assignedTo": "Assigned to {{name}}.",
+  "answerConsequence": "Your answer lets the agent continue this run. Additional approvals are still required separately.",
+  "owner": "the owner",
+  "assignee": "the responsible person",
+  "advice": "Recommendation · {{answer}}",
+  "related": "Related sources",
+  "assessment": "Proposal for review",
+  "criteria": "Criteria",
+  "assumptions": "Assumptions",
+  "capabilities": "Required capabilities",
+  "question": "Open question",
+  "feedback": {
+    "disabled": "Feedback disabled",
+    "unsupported": "Manual feedback required",
+    "pending": "Feedback queued",
+    "sent": "Feedback confirmed",
+    "uncertain": "Delivery uncertain. Check the original issue.",
+    "blocked": "Feedback blocked. Check authorization.",
+    "managed": "Feedback via the existing sync"
+  },
+  "capability": {
+    "repository": "Repository",
+    "tests": "Tests",
+    "action": "Action",
+    "read": "Read access"
+  },
+  "handoffDigest": "Automatically hand off read-only planning and test steps with a pre-approved SHA-256 checksum"
 }

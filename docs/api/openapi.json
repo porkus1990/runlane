@@ -4169,6 +4169,7 @@
                     "type": "string",
                     "enum": [
                       "start",
+                      "start_series",
                       "pause",
                       "resume",
                       "revoke",
@@ -10910,7 +10911,7 @@
         "tags": [
           "me"
         ],
-        "summary": "GET /api/me/notifications",
+        "summary": "Read personal notification preferences",
         "description": "Rolle: jedes angemeldete Konto, nur für das eigene Konto.",
         "x-runlane-class": "personal",
         "responses": {
@@ -10920,7 +10921,97 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "mine",
+                        "all",
+                        "off"
+                      ]
+                    },
+                    "events": {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "boolean"
+                        },
+                        "done": {
+                          "type": "boolean"
+                        },
+                        "failed": {
+                          "type": "boolean"
+                        },
+                        "daily": {
+                          "type": "boolean"
+                        },
+                        "quiet": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            },
+                            "until": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "waiting",
+                        "done",
+                        "failed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "push": {
+                      "type": "object",
+                      "properties": {
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "created_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "devices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "events",
+                    "push"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -10952,16 +11043,73 @@
         "tags": [
           "me"
         ],
-        "summary": "PUT /api/me/notifications",
+        "summary": "Save personal notification preferences",
         "description": "Rolle: jedes angemeldete Konto, nur für das eigene Konto.",
         "x-runlane-class": "personal",
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": true
+                "properties": {
+                  "scope": {
+                    "type": "string",
+                    "enum": [
+                      "mine",
+                      "all",
+                      "off"
+                    ]
+                  },
+                  "events": {
+                    "type": "object",
+                    "properties": {
+                      "waiting": {
+                        "type": "boolean"
+                      },
+                      "done": {
+                        "type": "boolean"
+                      },
+                      "failed": {
+                        "type": "boolean"
+                      },
+                      "daily": {
+                        "type": "boolean"
+                      },
+                      "quiet": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 23
+                          },
+                          "until": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 23
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "until"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "waiting",
+                      "done",
+                      "failed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "scope",
+                  "events"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -10973,7 +11121,97 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "mine",
+                        "all",
+                        "off"
+                      ]
+                    },
+                    "events": {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "boolean"
+                        },
+                        "done": {
+                          "type": "boolean"
+                        },
+                        "failed": {
+                          "type": "boolean"
+                        },
+                        "daily": {
+                          "type": "boolean"
+                        },
+                        "quiet": {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            },
+                            "until": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 23
+                            }
+                          },
+                          "required": [
+                            "from",
+                            "until"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "waiting",
+                        "done",
+                        "failed"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "push": {
+                      "type": "object",
+                      "properties": {
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "created_at": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "label",
+                              "created_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "devices"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "scope",
+                    "events",
+                    "push"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -15814,7 +16052,16 @@
                   "pickup": {
                     "type": "boolean"
                   },
+                  "handoff_digest": {
+                    "type": "boolean"
+                  },
                   "handoff_ci": {
+                    "type": "boolean"
+                  },
+                  "suggest_missing": {
+                    "type": "boolean"
+                  },
+                  "source_feedback": {
                     "type": "boolean"
                   },
                   "dual_cli": {
@@ -16024,7 +16271,16 @@
                   "pickup": {
                     "type": "boolean"
                   },
+                  "handoff_digest": {
+                    "type": "boolean"
+                  },
                   "handoff_ci": {
+                    "type": "boolean"
+                  },
+                  "suggest_missing": {
+                    "type": "boolean"
+                  },
+                  "source_feedback": {
                     "type": "boolean"
                   },
                   "dual_cli": {
@@ -24325,6 +24581,33 @@
                                   "type": "string"
                                 }
                               },
+                              "storage": {
+                                "type": "object",
+                                "properties": {
+                                  "free_bytes": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "min_bytes": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "free_bytes",
+                                  "min_bytes"
+                                ],
+                                "additionalProperties": false
+                              },
                               "agent_auth": {
                                 "type": "object",
                                 "propertyNames": {
@@ -26312,7 +26595,7 @@
         "tags": [
           "runs"
         ],
-        "summary": "POST /api/runs/:id/input",
+        "summary": "Answer the current run question using its question and optional choice ID",
         "description": "Rolle: Projektrolle Entwickler oder Leitung.",
         "x-runlane-class": "develop",
         "parameters": [
@@ -26326,12 +26609,31 @@
           }
         ],
         "requestBody": {
-          "required": false,
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "additionalProperties": true
+                "properties": {
+                  "question_id": {
+                    "type": "string",
+                    "format": "ulid",
+                    "pattern": "^[0-7][0-9A-HJKMNP-TV-Za-hjkmnp-tv-z]{25}$"
+                  },
+                  "option_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,48}$"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": {}
               }
             }
           }

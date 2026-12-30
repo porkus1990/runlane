@@ -1,8 +1,25 @@
-import { eq, type SQL } from 'drizzle-orm';
+import { eq, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../database.ts';
 
 type BaseTable = SQLiteTable & { id: SQLiteColumn };
+
+/** Reuse the compiled lookup on this connection. The result always comes from
+ * SQLite, including changes inside the caller's current transaction. */
+export function lookup<T extends BaseTable>(db: Db, table: T, key: SQLiteColumn) {
+  const prepare = () =>
+    db
+      .select()
+      .from(table as BaseTable)
+      .where(eq(key, sql.placeholder('key')))
+      .limit(1)
+      .prepare();
+  let query: ReturnType<typeof prepare> | undefined;
+  return (key: string) => {
+    query ??= prepare();
+    return query.get({ key }) as T['$inferSelect'] | undefined;
+  };
+}
 
 /** CRUD shared by all entity repositories. */
 export function crud<T extends BaseTable>(db: Db, table: T) {
@@ -19,9 +36,7 @@ export function crud<T extends BaseTable>(db: Db, table: T) {
         .returning()
         .get() as Row;
     },
-    get(id: string): Row | undefined {
-      return db.select().from(t).where(eq(t.id, id)).get() as Row | undefined;
-    },
+    get: lookup(db, table, t.id),
     findOne(where: SQL | undefined): Row | undefined {
       return db.select().from(t).where(where).limit(1).get() as Row | undefined;
     },

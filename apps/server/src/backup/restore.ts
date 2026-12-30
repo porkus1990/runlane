@@ -2,6 +2,7 @@
  * Replaces the data with the content of a backup (D-78). The server must be stopped. Nothing is
  * deleted: the previous data moves to `<data>/before-restore-<time>/`.
  */
+import { fenceRestore } from './recovery.ts';
 import {
   chmodSync,
   copyFileSync,
@@ -20,7 +21,7 @@ import {
   openDatabase,
 } from '@runlane/db';
 import { databaseNameIn } from '@runlane/db';
-import { isDatabaseInUse } from '@runlane/db/backup';
+import { effectsSince, isDatabaseInUse } from '@runlane/db/backup';
 import { parseKey, readKeyFile, type MasterKey } from '../vault/keys.ts';
 import { unseal } from '../vault/vault.ts';
 import {
@@ -98,12 +99,21 @@ export function restoreBackup({
     }
 
     const keyFile = verificationKeyFile ?? join(keyRestored ? staging : dataDir, KEY_FILE);
+    let later: string[] = [];
+    if (existsSync(database)) {
+      try {
+        later = effectsSince(database, manifest.created_at);
+      } catch {
+        later = ['previous:unreadable'];
+      }
+    }
     const { keyStatus, secretCount } = checkDatabase(
       join(staging, target),
       source,
       envKey,
       keyFile,
       forceNewer,
+      later,
     );
 
     if (requireKey && (keyStatus === 'wrong' || keyStatus === 'missing'))
@@ -152,6 +162,7 @@ function checkDatabase(
   envKey: string | null,
   keyFile: string,
   forceNewer: boolean,
+  later: string[],
 ) {
   let db;
   try {
@@ -168,6 +179,7 @@ function checkDatabase(
   }
   try {
     const repos = createRepositories(db);
+    fenceRestore(repos, later);
     const secrets = repos.secrets.list();
     let keyStatus: KeyStatus = 'no_secrets';
     if (secrets.length > 0) {

@@ -24,6 +24,12 @@ export const commentCreateSchema = z.object({
 export type CommentCreate = z.input<typeof commentCreateSchema>;
 
 const optionKey = z.string().regex(/^[A-Za-z0-9_-]{1,48}$/);
+export const runInputSchema = z.object({
+  question_id: idSchema.optional(),
+  option_id: optionKey.optional(),
+  text: z.string().trim().min(1).max(20_000),
+});
+
 export const questionChoicesSchema = z
   .strictObject({
     options: z

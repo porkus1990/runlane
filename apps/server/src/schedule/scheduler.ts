@@ -3,6 +3,9 @@
  * is the next occurrence, so a missed one is still there after a restart. `tick` brings the jobs in
  * line with the cards and then handles the due ones.
  */
+import { commissionOccurrence } from '../automation/service.ts';
+import { active, getPolicy, guard, hash } from '../automation/store.ts';
+import { atomically } from '../runs/transitions.ts';
 import type { ErrLog } from '../log.ts';
 import {
   DEFAULT_MAX_OPEN_CHILDREN,
@@ -45,7 +48,7 @@ export class Scheduler {
     for (const job of this.#ctx.repos.jobs.listByType(SCHEDULE_JOB)) {
       if (Date.parse(job.run_at) > now.getTime()) continue;
       try {
-        this.#fire(job, now);
+        atomically(this.#ctx, () => this.#fire(job, now));
       } catch (error) {
         this.log('Zeitplan fehlgeschlagen', error);
       }
@@ -89,11 +92,19 @@ export class Scheduler {
     }
   }
 
-  /** The job is moved on or removed first: after a crash an occurrence is lost, never doubled. */
+  /** Commit cursor, card, event and mandate together, or replay the unchanged job. */
   #fire(job: Job, now: Date): void {
     const { repos } = this.#ctx;
     const card = repos.cards.get(job.payload['card_id'] as string)!;
     const schedule = card.schedule as Schedule;
+    const m = repos.automation.byCard(card.id);
+    // Holding the cursor preserves the missed-occurrence policy on resume.
+    if (
+      m &&
+      active(m.intent) &&
+      (!m.intent.series || guard(this.#ctx, m, card, getPolicy(this.#ctx, card.project_id)))
+    )
+      return;
     if ('at' in schedule) {
       repos.jobs.delete(job.id);
       this.#startOnce(card, new Date(schedule.at), now);
@@ -111,7 +122,13 @@ export class Scheduler {
       this.#skipped(card, occurrence, blocked.reason, blocked.open);
       return;
     }
-    this.#startChild(card, schedule, occurrence);
+    const managed = !!m?.intent.series && active(m.intent);
+    if (
+      managed &&
+      repos.automation.operation('occurrence:' + hash([card.id, occurrence.toISOString()]))
+    )
+      return;
+    this.#startChild(card, schedule, occurrence, managed);
   }
 
   /** Why the occurrence must not start another child (HL-3), or null. Missing fields mean `skip` and 3. */
@@ -144,6 +161,10 @@ export class Scheduler {
       if (!child || child.archived) continue;
       const run = repos.runs.listByCard(child.id).find((r) => !isFinalStatus(r.status));
       if (run) runs.push(run);
+      else {
+        const order = repos.automation.byCard(child.id);
+        if (order && active(order.intent)) runs.push({ status: 'queued' });
+      }
     }
     return runs;
   }
@@ -186,9 +207,9 @@ export class Scheduler {
   }
 
   /** A recurring card stays as template; each occurrence gets its own card that runs. */
-  #startChild(template: Card, schedule: CronSchedule, occurrence: Date): void {
+  #startChild(template: Card, schedule: CronSchedule, occurrence: Date, managed: boolean): void {
     const ctx = this.#ctx;
-    const column = this.#column(template);
+    const column = managed ? ctx.repos.columns.get(template.column_id) : this.#column(template);
     if (!column) return;
     const project = ctx.repos.projects.get(template.project_id)!;
     const when = this.#format(occurrence, schedule.tz);
@@ -220,6 +241,7 @@ export class Scheduler {
       'system',
     );
     const occurred = occurrence.toISOString();
+    if (managed) commissionOccurrence(ctx, template, child, occurred);
     this.#event(template, 'schedule_child', { occurrence: occurred, ref: child.ref });
     this.#event(child, 'schedule_from', {
       occurrence: occurred,

@@ -100,6 +100,8 @@ const envSchema = z.object({
   RUNLANE_BROWSER_EVIDENCE: optional(z.string()),
   RUNLANE_RELEASE_EVIDENCE_DIR: optional(z.string()),
   RUNLANE_RELEASE_REQUEST_DIR: optional(z.string()),
+  RUNLANE_PROTECTED_MERGE_DIR: optional(z.string()),
+  RUNLANE_RELEASE_WORKER: optional(z.enum(['0', '1'])),
   /** `/ready` fails below this free space (0 disables the check). */
   RUNLANE_READY_MIN_FREE_MB: optional(z.coerce.number().int().min(0).max(10_000_000)),
   RUNLANE_READY_MIN_FREE_PERCENT: optional(z.coerce.number().min(0).max(100)),
@@ -244,6 +246,8 @@ export interface Config {
   browserEvidenceDir?: string;
   releaseEvidenceDir?: string;
   releaseRequestDir?: string;
+  protectedMergeDir?: string;
+  releaseWorker?: boolean;
   readyMinFreeMb: number;
   readyMinFreePercent: number;
   tokenMaxDays: number;
@@ -409,6 +413,10 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(e.RUNLANE_RELEASE_REQUEST_DIR
       ? { releaseRequestDir: resolve(ROOT, e.RUNLANE_RELEASE_REQUEST_DIR) }
       : {}),
+    ...(e.RUNLANE_PROTECTED_MERGE_DIR
+      ? { protectedMergeDir: resolve(ROOT, e.RUNLANE_PROTECTED_MERGE_DIR) }
+      : {}),
+    ...(e.RUNLANE_RELEASE_WORKER === '1' ? { releaseWorker: true } : {}),
     webDist: resolve(ROOT, e.RUNLANE_WEB_DIST ?? 'apps/web/dist'),
     readyMinFreeMb: e.RUNLANE_READY_MIN_FREE_MB ?? 500,
     readyMinFreePercent: e.RUNLANE_READY_MIN_FREE_PERCENT ?? 5,

@@ -1,4 +1,6 @@
+import { meQuery } from '../../lib/auth.ts';
 import { activeOrder, orderQuery } from '../../automation/api.ts';
+import { OrderEvidence, DecisionGuide } from '../../automation/OrderEvidence.tsx';
 import { OrderStatus } from '../../automation/OrderStatus.tsx';
 import { useReviewReturn } from './Review.tsx';
 import { CommentText } from './Comments.tsx';
@@ -82,6 +84,12 @@ export function TaskEditor({
   const rights = resolvePermissions(board.permissions);
   const archive = useArchive(card, save, onArchived);
   const readOnly = !rights.edit;
+  const me = useQuery(meQuery).data;
+  const restricted =
+    managed &&
+    !!waiting &&
+    !rights.admin &&
+    (!order.data?.decision || order.data.decision.responsible !== 'user:' + me?.id);
   // Lead and owner are not bound by the project limits (HS-5).
   const limits = rights.manage ? undefined : (board.project.defaults.limits ?? undefined);
   const mayPlan = rights.manage || board.project.defaults.limits?.allow_schedule !== false;
@@ -165,9 +173,13 @@ export function TaskEditor({
                 >
                   <h3 className="font-semibold">{t('comment.question')}</h3>
                   {question && <CommentText comment={question} />}
+                  {question && order.data?.decision?.question_id === question.id && (
+                    <DecisionGuide projectId={card.project_id} decision={order.data.decision} />
+                  )}
                   <div className="flex flex-wrap items-center gap-3">
                     <Button
                       className="brand"
+                      disabled={restricted}
                       onClick={() => {
                         setTab(0);
                         requestAnimationFrame(() =>
@@ -187,6 +199,9 @@ export function TaskEditor({
               )}
 
               <CardApprovals cardRef={card.ref} />
+              {order.data?.sources && (
+                <OrderEvidence sources={order.data.sources} slug={board.project.slug} />
+              )}
               {order.error && <Recovery error={order.error} />}
               {order.data && (
                 <OrderStatus
@@ -262,7 +277,7 @@ export function TaskEditor({
                   </h2>
                   <Comments detail={detail} />
                   {(rights.edit || rights.review) && (
-                    <CommentForm detail={detail} commentOnly={readOnly} />
+                    <CommentForm detail={detail} commentOnly={readOnly || restricted} />
                   )}
                 </section>
                 {!readOnly && (

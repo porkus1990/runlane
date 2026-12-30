@@ -13,6 +13,7 @@ import { reserveExternal, unresolved } from '../runs/external.ts';
 import { runService } from '../runs/service.ts';
 import { loginOwner, OWNER, withBrowserOrigin } from '../testing/app.ts';
 import { createBackup } from './create.ts';
+import { recoveryReport, confirmRecovery } from './recovery.ts';
 import { restoreBackup } from './restore.ts';
 
 test('a cold restore retains pending effects and can resume work from a separately restored repository', async ({
@@ -101,6 +102,31 @@ test('a cold restore retains pending effects and can resume work from a separate
   const t0 = performance.now();
   restoreBackup({ source: backup.path, dataDir: target, envKey: key, requireKey: true });
   cpSync(repoCopy, box.remote, { recursive: true });
+  const recovered = openDatabase(databasePathIn(target));
+  try {
+    const config = loadConfig({ RUNLANE_DATA: target, RUNLANE_MASTER_KEY: key });
+    await expect(buildApp({ config, db: recovered })).rejects.toThrow('Wiederherstellung gesperrt');
+    const report = recoveryReport(recovered);
+    expect(report.items).toContainEqual(expect.objectContaining({ id: 'external:' + pending!.id }));
+    expect(() => confirmRecovery(recovered, config, report)).toThrow();
+    const confirmed = {
+      ...report,
+      checked_through: 'synthetic-log-100',
+      items: report.items.map((item) => ({
+        ...item,
+        outcome: 'withhold',
+        reference: 'fixture-0001',
+      })),
+    };
+    expect(() => confirmRecovery(recovered, config, { ...confirmed, items: [] })).toThrow();
+    expect(() =>
+      confirmRecovery(recovered, { dataDir: target, masterKey: null }, confirmed),
+    ).toThrow();
+    confirmRecovery(recovered, config, confirmed);
+    expect(() => confirmRecovery(recovered, config, confirmed)).toThrow();
+  } finally {
+    recovered.$client.close();
+  }
   const dest = await start(target);
   onTestFinished(async () => dest.close());
   const url = '/api/cards/' + id;

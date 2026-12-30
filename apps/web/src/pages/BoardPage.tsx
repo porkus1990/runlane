@@ -177,6 +177,14 @@ function ProjectBoard({ slug, card }: { slug: string; card?: string }) {
               {board.data.project.name}
             </h1>
             <SyncCount project={board.data.project} />
+            {rights.admin && (
+              <ProjectSettings
+                key={slug}
+                project={board.data.project}
+                repos={board.data.repos}
+                automationOnly
+              />
+            )}
           </>
         }
         options={

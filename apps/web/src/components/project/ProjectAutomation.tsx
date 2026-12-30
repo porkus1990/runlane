@@ -22,7 +22,7 @@ import { Select } from '../Select.tsx';
 import { ExecutorSelect } from '../models/ExecutorSelect.tsx';
 import { AutomationSentry } from './AutomationSentry.tsx';
 
-type Props = { project: Project; repos: ProjectRepo[] };
+type Props = { project: Project; repos: ProjectRepo[]; initiallyOpen?: boolean };
 const issuing = (p: AutomationPolicy) => p.mode === 'pr' || p.mode === 'auto';
 
 function localTime(iso: string | null) {
@@ -256,6 +256,25 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
                   onChange={(handoff_ci) => change({ handoff_ci })}
                 />
               )}
+              {draft.mode === 'auto' && (
+                <Check
+                  checked={draft.handoff_digest ?? false}
+                  label={t('handoffDigest')}
+                  onChange={(handoff_digest) => change({ handoff_digest })}
+                />
+              )}
+              <Check
+                checked={draft.suggest_missing ?? false}
+                label={t('suggestMissing')}
+                onChange={(suggest_missing) => change({ suggest_missing })}
+              />
+              <p className="text-sm text-muted">{t('suggestHint')}</p>
+              <Check
+                checked={draft.source_feedback ?? false}
+                label={t('sourceFeedback')}
+                onChange={(source_feedback) => change({ source_feedback })}
+              />
+              <p className="text-sm text-muted">{t('feedbackHint')}</p>
               <Check
                 checked={draft.allow_sources}
                 label={t('sources')}
@@ -336,22 +355,25 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
 
 export function ProjectAutomation(props: Props) {
   const { t } = useTranslation('orders');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(props.initiallyOpen ?? false);
   const data = useQuery(policyQuery(props.project.id, open));
   if (isPractice) return null;
+  const editor = open && (
+    <div className="flex flex-col gap-4">
+      {data.error && <p role="alert">{errorText(t, data.error)}</p>}
+      {data.isPending && <p>{t('common:loading')}</p>}
+      {data.data?.can_manage && <PolicyEditor {...props} data={data.data} />}
+    </div>
+  );
+  if (props.initiallyOpen) return editor;
   return (
     <details
+      open={open}
       className="rounded-panel border border-border p-3"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
       <summary className="cursor-pointer font-semibold">{t('title')}</summary>
-      {open && (
-        <div className="mt-3 flex flex-col gap-4">
-          {data.error && <p role="alert">{errorText(t, data.error)}</p>}
-          {data.isPending && <p>{t('common:loading')}</p>}
-          {data.data?.can_manage && <PolicyEditor {...props} data={data.data} />}
-        </div>
-      )}
+      {open && <div className="mt-3">{editor}</div>}
     </details>
   );
 }

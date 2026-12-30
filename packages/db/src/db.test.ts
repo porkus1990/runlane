@@ -268,7 +268,12 @@ describe('repositories', () => {
     });
     const values = { project_id: project.id, column_id: column.id, title: 't' };
     const first = repos.cards.create(values);
+    // Foreign-key refusal after allocating a number must leave both the project
+    // and the next prepared lookup at the last committed version.
+    expect(() => repos.cards.create({ ...values, column_id: 'missing' })).toThrow();
+    expect(repos.projects.get(project.id)?.next_card_number).toBe(2);
     const second = repos.cards.create(values);
+    expect(second.number).toBe(2);
     expect(second.sort > first.sort).toBe(true);
     repos.cards.delete(second.id);
     expect(repos.cards.create(values).number).toBe(3);

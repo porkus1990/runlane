@@ -1,3 +1,5 @@
+import { sourceDetails } from '../automation/sources.ts';
+import { decisionDetails } from '../automation/conventions.ts';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -67,6 +69,8 @@ const automation: FastifyPluginAsync = async (app) => {
     const cost = m && manage ? accounting(ctx, m.root_id) : null;
     return {
       plan_id,
+      sources: sourceDetails(ctx, card),
+      decision: decisionDetails(ctx, card),
       policy: getPolicy(ctx, card.project_id),
       can_manage: manage && card.agent_config.profile !== 'reviewer',
       intent: m?.intent ?? null,

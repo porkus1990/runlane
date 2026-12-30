@@ -1,5 +1,8 @@
+import { classifyOrder, classificationReason } from './classification.ts';
+import { scheduleFeedback } from './feedback.ts';
 import { unattended } from './metrics.ts';
-import { publishHandoff } from './plan-evidence.ts';
+import { evidenceFor } from './quality-evidence.ts';
+import { canIntegratePlan, pinnedHandoff, publishHandoff } from './plan-evidence.ts';
 import { catchUp, LATE_MS } from '../schedule/scheduler.ts';
 import { updateCard } from '../board/cards.ts';
 import { answerConvention } from './conventions.ts';
@@ -143,6 +146,7 @@ function create(
   origin: Mandate['origin'],
   parent?: Mandate,
   rootId?: string,
+  series = false,
 ) {
   const a = ctx.repos.automation;
   const project = ctx.repos.projects.get(card.project_id);
@@ -153,7 +157,8 @@ function create(
     card.archived ||
     !isOwner(ctx, owner) ||
     !eligibleKind(card) ||
-    (card.schedule && (!('at' in card.schedule) || origin !== 'user')) ||
+    (card.schedule && ('at' in card.schedule === series || origin !== 'user')) ||
+    (series && (!card.schedule || !!card.external_ref)) ||
     !sourceGuard(ctx, card)
   )
     throw scopeError();
@@ -170,6 +175,7 @@ function create(
     card = ctx.repos.cards.get(card.id)!;
   }
   const intent: AutomationIntent = {
+    ...(series ? { series: true } : {}),
     ...(at ? { not_before: at } : {}),
     since: now(),
     card_id: card.id,
@@ -200,6 +206,58 @@ function create(
   trace(ctx, record.intent, owner, 'commissioned');
   return record;
 }
+// The scheduler calls this in the transaction that advances the job and stores
+// its child. A child has its own cost envelope and never inherits a column grant.
+export function commissionOccurrence(
+  ctx: AppContext,
+  template: Card,
+  child: Card,
+  occurred: string,
+) {
+  const a = ctx.repos.automation;
+  const series = a.byCard(template.id);
+  const p = getPolicy(ctx, template.project_id);
+  if (
+    !series?.intent.series ||
+    !active(series.intent) ||
+    guard(ctx, series, template, p) ||
+    child.project_id !== template.project_id
+  )
+    throw scopeError();
+  const operation = 'occurrence:' + hash([template.id, occurred]);
+  if (a.operation(operation)) throw conflict();
+  const m = create(ctx, child, series.owner, p, 'user');
+  a.operations.create({
+    operation,
+    card_id: template.id,
+    root_id: m.root_id,
+    fingerprint: hash([series.id, series.intent.version, child.id]),
+    state: 'applied',
+  });
+}
+
+// Legacy callers may wake an existing mandate. They cannot supply a new
+// executor, bypass a future appointment or grant another attempt.
+export function startManaged(ctx: AppContext, card: Card, actor: Actor) {
+  const m = ctx.repos.automation.byCard(card.id);
+  if (!m || !active(m.intent)) return;
+  if (
+    !isOwner(ctx, actor) ||
+    m.intent.series ||
+    m.origin === 'plan' ||
+    m.intent.run_id ||
+    m.intent.state === 'paused'
+  )
+    throw conflict();
+  const run = atomically(ctx, () => {
+    advance(ctx, m.id);
+    const id = ctx.repos.automation.get(m.id)?.intent.run_id;
+    return id ? ctx.repos.runs.get(id) : undefined;
+  });
+  if (!run) throw scopeError();
+  return run;
+}
+
 export function commissionSource(
   ctx: AppContext,
   cardId: string,
@@ -241,11 +299,12 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
       throw stale();
     const { action } = input;
     let rec: Mandate;
-    if (action === 'start' || action === 'retry') {
+    if (action === 'start' || action === 'start_series' || action === 'retry') {
       if (input.updated_at !== card.updated_at) throw stale();
-      if (action === 'start' && current && active(current.intent)) throw conflict();
+      if (action !== 'retry' && current && active(current.intent)) throw conflict();
       if (action === 'retry' && (!current || current.intent.state !== 'decision')) throw stale();
       if (action === 'retry' && current) {
+        if (current.intent.series) throw scopeError();
         if (
           current.intent.parent_id ||
           current.origin === 'plan' ||
@@ -275,6 +334,7 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
         'user',
         undefined,
         action === 'retry' ? current?.root_id : undefined,
+        action === 'start_series',
       );
     } else {
       if (!current || !active(current.intent)) throw stale();
@@ -291,6 +351,8 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
       rec = a.update(current.id, { intent, due: halt || action === 'pause' ? null : now() })!;
       trace(ctx, intent, actor, action);
       if (halt) {
+        if (current.intent.series && card.schedule)
+          updateCard(ctx, card.id, { schedule: null }, actor);
         const single = current.intent.parent_id !== null || current.origin === 'plan';
         const family = single ? [current] : a.family(current.root_id);
         for (const child of family) {
@@ -396,6 +458,7 @@ export function next(
     if (delta < 0) return { state: 'waiting', reason: 'scheduled' };
     if (delta > LATE_MS && !catchUp(ctx)) return { state: 'decision', reason: 'missed' };
   }
+  if (m.intent.series && !stop) return { state: 'waiting', reason: 'scheduled' };
   const missing = !c.title.trim() || !c.body.trim() ? 'missing_fields' : scopedRepo(ctx, c, p);
   const external = unresolved(ctx.repos.cardEvents.listByCard(c.id)).length > 0;
   const plan = m.origin === 'plan';
@@ -419,18 +482,25 @@ export function next(
     capacity,
     children,
   };
+  if (preview && !missing && !deps && !external && !stop && !r) {
+    const reason = classificationReason(ctx, c, p);
+    if (reason) return { state: p.mode === 'observe' ? 'observed' : 'decision', reason };
+  }
   const result = decide(inputs);
   if (result.effect === 'verify' && r) {
     const accepted = plan && stepAccepted(ctx, c, r.id);
+    const pinned = plan && !accepted && pinnedHandoff(ctx, c, r, p);
     const quality =
-      accepted && c.kind !== 'code'
+      (accepted || pinned) && c.kind !== 'code'
         ? { action: 'done' as const, reason: 'result_confirmed' }
         : evaluateQuality(ctx, c, r, p);
     if (
       plan &&
       !accepted &&
       (quality.action === 'done' || quality.action === 'merge') &&
-      (preview || quality.action !== 'done' || !publishHandoff(ctx, m, c, r, p))
+      (quality.action === 'merge'
+        ? !canIntegratePlan(ctx, c, r, p)
+        : preview || !publishHandoff(ctx, m, c, r, p))
     )
       return { state: 'decision', reason: 'review_required' };
     return decide({ ...inputs, quality });
@@ -474,6 +544,21 @@ function advance(ctx: AppContext, id: string) {
   if (!c) return;
   const p = getPolicy(ctx, c.project_id);
   const step = next(ctx, m, c, p);
+  if (c.pr?.state === 'merged' && m.intent.run_id && !guard(ctx, m, c, p)) {
+    const run = ctx.repos.runs.get(m.intent.run_id);
+    const op =
+      run &&
+      a.operation('merge:' + hash([c.project_id, c.id, run.result?.revision, c.pr.url, p.branch]));
+    if (
+      run &&
+      op &&
+      op.root_id === m.root_id &&
+      op.fingerprint === m.scope_hash &&
+      op.state !== 'confirmed' &&
+      evidenceFor(ctx, c, run, p)?.mergedSha
+    )
+      a.operations.update(op.id, { state: 'confirmed' });
+  }
   if (
     m.intent.not_before &&
     step.reason !== 'scheduled' &&
@@ -503,6 +588,14 @@ function advance(ctx: AppContext, id: string) {
     if (r?.status === 'queued') runService(ctx).cancel(r.id, 'system');
   }
   if (step.effect === 'enqueue') {
+    const reason = classifyOrder(ctx, m, c, p);
+    if (reason) {
+      record(ctx, m, {
+        state: reason === 'classification_running' ? 'waiting' : 'decision',
+        reason,
+      });
+      return;
+    }
     const service = runService(ctx);
     if (service.openRun(c.id)) throw conflict();
     if (m.origin === 'plan') dispatchStep(ctx, c, m);
@@ -545,13 +638,22 @@ function advance(ctx: AppContext, id: string) {
           !parts(ctx, current, card, p, true)
         );
       });
-      a.operations.update(op.id, { state: result.action === 'done' ? 'confirmed' : 'reconcile' });
+      a.operations.update(op.id, {
+        state:
+          result.action === 'done' ||
+          ['release_missing', 'release_unhealthy'].includes(result.reason)
+            ? 'confirmed'
+            : 'reconcile',
+      });
       const current = a.get(id);
       if (current?.root_id === m.root_id && active(current.intent)) a.update(id, { due: now() });
     };
   }
   const i = record(ctx, m, step);
-  if (step.effect === 'close' && i.run_id) followRun(ctx, c.id, i.run_id, 'done');
+  if (step.effect === 'close' && i.run_id) {
+    followRun(ctx, c.id, i.run_id, 'done');
+    scheduleFeedback(ctx, c, i.run_id);
+  }
   if (
     p.mode === 'auto' &&
     p.goal === 'release' &&

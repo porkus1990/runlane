@@ -218,7 +218,7 @@ export const message = z.strictObject({
   azure: azureReviewInput.optional(),
 });
 export type Message = z.infer<typeof message>;
-export async function compose(ctx: AppContext, actor: Actor, input: Message) {
+export async function compose(ctx: AppContext, actor: Actor, input: Message, statusOnly = false) {
   const { card, project } = findCard(ctx, input.card);
   const c = client(ctx, input.connection, actor);
   const { type, name } = c.conn;
@@ -254,7 +254,7 @@ export async function compose(ctx: AppContext, actor: Actor, input: Message) {
       throw stale();
     ticket = link.item;
     target.push(data.key, data.url);
-    if (card.pr) {
+    if (card.pr && !statusOnly) {
       const url = new URL(card.pr.url);
       if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash)
         throw invalid();

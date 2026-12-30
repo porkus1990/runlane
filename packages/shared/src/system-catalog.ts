@@ -262,6 +262,11 @@ export const SYSTEM_CATALOG = {
     en: '{{name}}',
     params: { name: 'line' },
   },
+  'release.rollback_verified': {
+    de: 'Rücknahme auf Revision {{revision}} geprüft.',
+    en: 'Rollback to revision {{revision}} verified.',
+    params: { revision: 'line' },
+  },
   'schedule.no_column': {
     de: 'Termin erreicht, aber keine Spalte startet Läufe für diesen Kartentyp.',
     en: 'Scheduled time reached, but no column starts runs for this type of card.',

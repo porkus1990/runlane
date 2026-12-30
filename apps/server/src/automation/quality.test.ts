@@ -175,6 +175,21 @@ test('T25 revalidates the target, paths, branch protection, revision and permiss
   expect(writes).toEqual([]);
   expect(state().reason).toBe('pr_changed');
 });
+test('a closed PR remains blocked until a fresh targeted read confirms the same reopened change', async () => {
+  const { git, current, provider, state } = await setup();
+  const pull = provider.pulls[0]!;
+  pull.state = 'closed';
+  await git.sync();
+  expect(state().reason).toBe('pr_changed');
+  pull.state = 'open';
+  pull.head_sha = '7'.repeat(40);
+  await git.sync({ numbers: [1] });
+  expect(current().pr?.state).toBe('closed');
+  pull.head_sha = revision;
+  await git.sync({ numbers: [1] });
+  expect(current().pr?.state).toBe('open');
+  expect(state().action).toBe('merge');
+});
 test('T26 two concurrent deliveries and a lost merge acknowledgement produce one confirmed effect', async () => {
   const { send, writes, current, state, ctx, policy, run } = await setup();
   await Promise.all([send(), send()]);
@@ -294,13 +309,16 @@ test('T27/T28 protected local handoff checks both stages, stops on regression an
     run: run.id,
     branch: 'main',
     policy_version: 1,
-    migration: 'irreversible',
+    migration: 'none',
   };
   const target = { revision: merged, previous: baseSha, artifact: 'f'.repeat(64) };
   const g = { ...scope, ...target, stage: 'staging', authorized_at: at(0), expires_at: at(90) };
   await tick();
   expect(await files()).toEqual([]);
   await write('.staging', { ...g, project: run.card_id });
+  await tick();
+  expect(await files()).toEqual([]);
+  await write('.staging', { ...g, migration: 'irreversible' });
   await tick();
   expect(await files()).toEqual([]);
   await write('.staging', g);
@@ -356,7 +374,7 @@ test('T27/T28 protected local handoff checks both stages, stops on regression an
     .listByProject(scope.project)
     .filter((c) => c.external_ref?.type === 'release_incident');
   expect(incidents).toHaveLength(1);
-  expect(incidents[0]!.body).toContain('Keine automatische Rücknahme');
+  expect(incidents[0]!.body).toContain('Rückweg prüfen');
   expect(await files()).toEqual([]);
   await write('', { ...receipt, production: { ...receipt.production, observed_until: at(64) } });
   await tick();

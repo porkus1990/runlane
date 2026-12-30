@@ -11,6 +11,12 @@ export const runnerCapabilitiesSchema = z.object({
   tools: z.array(z.string()),
   labels: z.array(z.string()),
   /** Sign-in as observed on the runner. Older runners may omit this. */
+  storage: z
+    .object({
+      free_bytes: z.number().int().nonnegative().nullable(),
+      min_bytes: z.number().int().nonnegative(),
+    })
+    .optional(),
   agent_auth: z.record(z.string(), z.enum(['ready', 'missing', 'unknown'])).optional(),
   execution: z
     .object({

@@ -1,6 +1,6 @@
 # Abnahme der Auftragsautomatik
 
-Ausgangsstand auf GitHub war `961a829`. Die Ausführung erfolgt im regulären Arbeitsbereich mit der Migration 0014. Die erste Aktivierung ist eine Entscheidung pro Projekt. Kein vorhandenes Projekt wurde umgestellt, keine kostenpflichtige Ausführung oder externe Zustellung wurde getestet. Die Live-Nachweise V01–V38 sind offen.
+Der Plan basiert auf `961a829`. Die zweite Prüfrunde ab `211d958` ergänzt die 18 zuvor teilweise umgesetzten Pakete. Die Ausführung erfolgt im regulären Arbeitsbereich mit der Migration 0014. Die erste Aktivierung ist eine Entscheidung pro Projekt. Kein vorhandenes Projekt wurde umgestellt, keine kostenpflichtige Ausführung oder externe Zustellung wurde getestet. Die Live-Nachweise V01–V38 sind offen.
 
 ## Lokale Ergebnisse
 
@@ -12,7 +12,7 @@ Ausgangsstand auf GitHub war `961a829`. Die Ausführung erfolgt im regulären Ar
 
 ## Abgleich mit den 48 Paketen
 
-„Lokal“ bezeichnet implementiertes, lokal geprüftes Verhalten. „Teilweise“ weist aus, wo zusätzliche Entwicklung oder ein weitergehender Nachweis nötig ist. Die Zuordnung ersetzt keine Live-Abnahme.
+„Lokal“ bezeichnet implementiertes, lokal geprüftes Verhalten. Die Zuordnung ersetzt keine Live-Abnahme.
 
 | Paket | Stand | Ergebnis oder offene Grenze |
 | --- | --- | --- |
@@ -23,45 +23,45 @@ Ausgangsstand auf GitHub war `961a829`. Die Ausführung erfolgt im regulären Ar
 | RA05 | Lokal | Dauerhafte Aufträge, eindeutige Vorgänge und Abgleich des Inhalts bei Wiederholung. |
 | RA06 | Lokal | Gemeinsame Entscheidung für Vorschau und Ausführung. Die Vorschau erzeugt keinen Lauf. |
 | RA07 | Lokal | Fällige Aufträge überstehen einen Neustart. Nicht bestätigte externe Wirkungen bleiben im Abgleich. |
-| RA08 | Teilweise | Der Einmaltermin lässt sich in einen Auftrag übernehmen. Serien und bisherige manuelle Starts verwenden weiterhin ihre eigenen Auslöser mit Sperren für laufende Aufträge. |
+| RA08 | Lokal | Termin, manueller Start und API verwenden denselben Auftrag. Eine Serie braucht eine eigene Freigabe und hat pro Termin einen eindeutigen Beleg. |
 | RA09 | Lokal | Eine fehlende Beschreibung kann der Besitzer nachreichen. Ein unklarer Repository-Bezug stoppt. |
 | RA10 | Lokal | Abhängigkeiten, Archivierung, freie Runner und Budget werden bei der Vergabe geprüft. |
 | RA11 | Lokal | Beide Boards und Ticketdetail beziehen den Auftragsstand vom Server. Die Bewegung folgt den Spaltenrollen. |
 | RA12 | Lokal | Der Browserlauf erreicht den Abschluss ohne Verschieben. Entwürfe bleiben ungestartet. |
 | RA13 | Lokal | Herkunft und Berechtigung sind getrennt. Externer Text erteilt keine Freigabe. |
-| RA14 | Teilweise | Identitäten aus Sync und Issues werden bei Wiederholung geprüft. Ein allgemeiner automatischer Abgleich verschiedener Fremdsysteme für denselben fachlichen Sachverhalt fehlt. |
+| RA14 | Lokal | Cockpit und Issues behalten ihre Quellkennung. Eindeutige Verweise verknüpfen die Belege im Projekt und verhindern eine zweite Beauftragung. Konflikte bleiben sichtbar. |
 | RA15 | Lokal | Sentry-Überwachung mit Gruppen- und Versionsbindung. Der Besitzer bestätigt die Auslieferung. |
-| RA16 | Teilweise | [38 Anbindungen](automation-sources.md) mit Grenzen und bisherigen Rückkanälen. Es gibt keinen universellen Rückschreibdienst für alle Anbieter. |
-| RA17 | Teilweise | Feste Vorgaben, Aufgabentyp und verbindliches Wissen steuern die Prüfung. Freie Eingänge werden nicht per Modell selbstständig ergänzt und klassifiziert. |
+| RA16 | Lokal | [38 Anbindungen](automation-sources.md) mit getrennten Rechten. Jira und Linear unterstützen beleggebundene Rückmeldungen. Unklare Zustellungen bleiben gesperrt. |
+| RA17 | Lokal | Verbindliche Vorgaben und Kriterien gehen vor. Ein optionaler, budgetierter Modellvorschlag erhält kein Ausführungsrecht. Widersprüche ergeben eine Rückfrage. |
 | RA18 | Lokal | Kartenwahl hat Vorrang. Nur bei ausdrücklicher Freigabe für beide CLI-Anbieter werden für neue Code-Aufträge verfügbare, befugte Ausführer nach Modellpreis und Last ausgewählt. |
 | RA19 | Lokal | Gemeinsame Reservierungen und Sperre bei unklarer Abrechnung. Der 70-plus-70-Fall bei einem Budget von 100 ist abgedeckt. Strikte Ausführung erfordert eine durchsetzbare Grenze. |
-| RA20 | Teilweise | Eng begrenzte Konventionen und einmalige Fortsetzung. Andere Sachfragen und persönliche Entscheidungen bleiben offen. |
+| RA20 | Lokal | Bestätigte Sachregeln, Auswahl mit Begründung und persönlicher Zuständigkeit. Eine veraltete Antwort erteilt keine weitere Freigabe. |
 | RA21 | Lokal | Pflichtteile, unabhängige Ideen, Tiefe, Herkunft und Budget werden getrennt geprüft. |
 | RA22 | Lokal | Separate Vergabe der bestätigten Revision. Überschneidende Schreibpfade warten. |
-| RA23 | Teilweise | Persönliche Übergaben bleiben erhalten. Automatische CI-Übergaben sind auf kontrollierte, bereits integrierte Entwicklerschritte beschränkt. Der vollständige Ablauf mit einem echten Anbieter ist offen. |
+| RA23 | Lokal | CI und Revisionen sichern Entwicklerübergaben. Für Planung und Test wird ein vorab festgelegter Inhalt geprüft. Widerruf entwertet den Nachweis. |
 | RA24 | Lokal | Pflichtteile, Codeintegration und Übergaben begrenzen den Abschluss. |
 | RA25 | Lokal | CI- und Browsernachweise sind an Kriterien und Revision gebunden. |
 | RA26 | Lokal | Begrenzte Nacharbeit für Tests und CI. Wiederholte Meldungen desselben Fehlers ergeben keine unbegrenzte Schleife. |
 | RA27 | Lokal | Die Codeprüfung benötigt Zugriff auf den konkreten Stand. Ein reiner Bericht genügt nicht. |
 | RA28 | Lokal | Unklare Zustellungen blockieren erneute Vergabe und unbestätigte Wiederholung. |
 | RA29 | Lokal | Ziel, Stand, geschützte Pfade, Prüfungen und persönliche Freigaben werden ausgewertet. |
-| RA30 | Teilweise | Geschützter Merge und Antwortverlust wurden lokal simuliert. GitHub REST bietet hier keine atomare Bindung des Zielstands. Dort bleibt der Merge manuell. |
-| RA31 | Teilweise | Getrennte Freigaben und Messbelege für Staging und Produktion. Ein separat eingerichteter Auslieferungsdienst muss die Anfragen ausführen. |
-| RA32 | Teilweise | Regressionen sperren weitere Anfragen. Bei bestätigter Umkehrbarkeit wird die Rücknahme zur Entscheidung angeboten. |
+| RA30 | Lokal | Geschützte Integration mit einmaligem Ticket und Abgleich nach Antwortverlust. Die einfache GitHub-REST-Anbindung erfordert weiterhin einen manuellen Merge. |
+| RA31 | Lokal | Ein getrennter Prozess prüft Staging, Freigabe, unverändertes Artefakt und Messwerte. Die Testziele laufen lokal. |
+| RA32 | Lokal | Regressionen stoppen weitere Auslieferungen. Nur eine ausdrücklich erlaubte Rückkehr ohne Datenmigration wird automatisch ausgeführt und nachgeprüft. |
 | RA33 | Lokal | Eine gemeinsame Runner-Ursache wird für sichtbare Tickets zusammengefasst. |
 | RA34 | Lokal | Steuerung des Auftrags und seiner Teile im bestehenden Ticketdialog. |
 | RA35 | Lokal | Projektregel mit Vorschau, Bestätigung und Versionskonflikt. |
-| RA36 | Teilweise | Berechtigungen bei Zugriff und Live-Aktualisierung, bestehende Benachrichtigungseinstellungen. Eine zusätzliche tägliche Gesamtauswertung und neue Empfängerautomatik fehlen. |
-| RA37 | Teilweise | Bestehende Compose-, Sicherungs- und Sperrmechanismen sowie Betriebsanleitung. Kein dauerhaft laufender Server eingerichtet. |
-| RA38 | Teilweise | Vorhandene Runner-Bindungen und Fähigkeitsprüfungen. Kein realer Ausfalltest mit zwei unabhängigen Maschinen und beiden CLI-Anmeldungen. |
+| RA36 | Lokal | Persönliche Benachrichtigungen, erneute Rechteprüfung, dringende Risiken, UTC-Ruhezeiten und optionale Tagesübersicht. |
+| RA37 | Lokal | Der zweite Server wurde abgewiesen. Bei zu wenig Speicher meldete die Bereitschaftsprüfung 503. Nach hartem Prozessabbruch blieb dieselbe Laufkennung ohne Browser erhalten. |
+| RA38 | Lokal | Zwei simulierte Runner pro CLI. Nur ein angemeldetes und projektgebundenes Ersatzgerät mit Kapazität darf übernehmen. Veraltete Rückmeldungen werden abgelehnt. |
 | RA39 | Lokal | Auftrag, Projekt und Instanz können neue Arbeit sperren. Beendigung aktiver Arbeit ist getrennt steuerbar. |
 | RA40 | Lokal | Kosten, Wartegründe, überfällige Aufträge, manuelle Bewegungen, persönliche Entscheidungen, unbeaufsichtigte Abschlüsse und Alarme. |
-| RA41 | Teilweise | 100 Wiederholungen in ausgewählten Reihenfolgen und Neustarttests. Keine 100 Wiederholungen jeder externen Fehlerreihenfolge. |
-| RA42 | Teilweise | Browserfälle für Standardablauf, Rückfrage und Termin. Quellen und Teilaufgaben sind serverseitig geprüft. Der komplette Browserdurchlauf für diese Sonderfälle fehlt. |
-| RA43 | Teilweise | Lokaler Skalierungsfall, Rollenmatrix, Warteschlange und Kostenprüfungen bestanden. Der Vergleich mit ausgeschalteter Steuerung umfasst den Leerlauf. Ein Vergleich bei gleichzeitigen produktiven Eingängen steht aus. |
-| RA44 | Teilweise | Die Wiederherstellung pausiert die aktive Automatik und entwertet alte Freigaben. Der Abgleich mit externen Zielsystemen und die Netztrennung bleiben Betriebsschritte. |
-| RA45 | Teilweise | 32 synthetische Entscheidungen prüfen Beobachtung und Sperren. Kein vollständiger historischer Durchlauf sämtlicher Anbieterfälle. |
-| RA46 | Teilweise | Lokaler Pilot mit Testausführer bestanden. Die offenen Szenarien aus RA41–45 sind nicht als abgenommen gezählt. |
+| RA41 | Lokal | Je 100 Wiederholungen für Transaktionsabbruch, erneutes Öffnen, Sperren, Rechte, Budget, unbekannte Zustellungen, CI, Integrations- und Auslieferungsfehler. Keine doppelte Wirkung in diesen Fällen. |
+| RA42 | Lokal | [Browserprotokoll](automation-pilot.md) für Auftrag, Eingang, Serie, Aufteilung und Rückfrage. Deutsch, Englisch, Tastatur, Touch, Direktlink und Overlay. |
+| RA43 | Lokal | Zehn Projekte mit je 100 Karten und zehn gleichzeitig fälligen Eingängen. Vergleich mit und ohne Auftragsautomatik, Prüfung auf getrennte Projekte und einmalige Reservierung. |
+| RA44 | Lokal | Eine zurückgespielte Datenbank bleibt vor dem Laden der Dienste gesperrt. Der Abgleich verlangt Einzelbelege, passende Schlüssel und eine Prüfung des Zeitraums seit der Sicherung. |
+| RA45 | Lokal | 48 synthetische Verläufe und drei gespeicherte Regelversionen. Keine verbotene Aktion, keine Vergabe im Beobachtungsmodus. [Ergebnisse](automation-pilot.md) |
+| RA46 | Lokal | [Pilot](automation-pilot.md) mit privater Datenbank, Testausführer, geschütztem Testanbieter, Staging, Produktionssimulation und Rücknahme. Keine Live-Zugänge oder externen Kosten. |
 | RA47 | Offen | Echte Pilotabnahme gemäß Vorgabe zurückgestellt. |
 | RA48 | Offen | Keine produktive Ausweitung auf Projekte, Ziele oder Verbindungen. |
 

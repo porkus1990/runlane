@@ -423,13 +423,20 @@ export class RunnerHub {
         scan.done({ root, repos, error });
         return;
       }
-      case 'heartbeat':
+      case 'heartbeat': {
         // Deleted tokens end the connection; an expired one only ends it with the run (HW-1).
         for (const [runId, epoch] of Object.entries(message.run_epochs ?? {})) {
           this.#fence(session, runId, epoch);
         }
-        this.#ctx.repos.runners.update(id, { last_seen_at: new Date().toISOString() });
+        const current = message.storage && this.#ctx.repos.runners.get(id);
+        this.#ctx.repos.runners.update(id, {
+          last_seen_at: new Date().toISOString(),
+          ...(current
+            ? { capabilities: { ...current.capabilities, storage: message.storage } }
+            : {}),
+        });
         return;
+      }
       case 'claim':
         session.wantsWork = true;
         void this.#dispatch(session);

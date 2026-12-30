@@ -13,6 +13,12 @@ export const notificationPrefs = sqliteTable('notification_prefs', {
     .references(() => users.id, { onDelete: 'cascade' }),
   scope: text({ enum: NOTIFICATION_SCOPES }).notNull(),
   events: text({ mode: 'json' })
-    .$type<{ waiting: boolean; done: boolean; failed: boolean }>()
+    .$type<{
+      waiting: boolean;
+      done: boolean;
+      failed: boolean;
+      daily?: boolean | undefined;
+      quiet?: { from: number; until: number } | undefined;
+    }>()
     .notNull(),
 });

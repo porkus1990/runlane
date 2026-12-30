@@ -11,7 +11,10 @@ export const automationPolicySchema = z.strictObject({
   review: z.boolean(),
   /** Take the code cards of the ready column without a commission per card. Absent means yes. */
   pickup: z.boolean().optional(),
+  handoff_digest: z.boolean().optional(),
   handoff_ci: z.boolean().optional(),
+  suggest_missing: z.boolean().optional(),
+  source_feedback: z.boolean().optional(),
   dual_cli: z.boolean().optional(),
   allow_sources: z.boolean(),
   repo_id: z.string().min(1).max(100).nullable(),
@@ -50,6 +53,7 @@ export const defaultAutomationPolicy: AutomationPolicy = {
   valid_until: null,
 };
 export type AutomationIntent = {
+  series?: boolean;
   since?: string;
   not_before?: string;
   card_id: string;
@@ -71,7 +75,7 @@ export type AutomationIntent = {
   parent_id: string | null;
 };
 export const automationCommandSchema = z.strictObject({
-  action: z.enum(['start', 'pause', 'resume', 'revoke', 'cancel', 'retry']),
+  action: z.enum(['start', 'start_series', 'pause', 'resume', 'revoke', 'cancel', 'retry']),
   version: z.number().int().nonnegative(),
   policy_version: z.number().int().nonnegative(),
   operation_id: z.string().min(1).max(128),

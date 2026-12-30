@@ -1,3 +1,4 @@
+import { indexExisting, importedEvidence } from '../../../automation/source-evidence.ts';
 /**
  * Profile "Personal Cockpit" (SY-8) for the `git-files` connector: several boards of ONE source become several
  * projects, removed cards are archived, only the column and the back reference are written, `wer` never, and every
@@ -373,6 +374,62 @@ describe('through the engine', () => {
       alert: () => {},
     });
   }
+
+  test('evidence joins an earlier GitHub issue by the exact Cockpit source URL after repeated pulls', async () => {
+    const system = seed();
+    system.writeFile(
+      'board/projects/alpha.json',
+      pretty(
+        board('Alpha', [
+          {
+            id: 'a-1',
+            column: 'tech',
+            title: 'Same',
+            source: 'https://github.com/acme/demo/issues/42',
+          },
+          {
+            id: 'a-2',
+            column: 'tech',
+            title: 'Same',
+            source: 'https://github.com/other/demo/issues/42',
+          },
+        ]),
+      ),
+    );
+    const engine = engineFor(system);
+    const { repos } = app.ctx;
+    const source = repos.syncSources.create({
+      connector: 'git-files',
+      name: 'cockpit',
+      config: SOURCE_CONFIG,
+      schedule: null,
+      new_boards: 'auto_create',
+    });
+    expect((await engine.runDiscovery(source.id)).status).toBe('succeeded');
+    const found = repos.syncBoards
+      .listBySource(source.id)
+      .find((b) => b.external_board_id.endsWith('/alpha.json'))!;
+    const link = repos.syncLinks.listBySource(source.id).find((l) => l.board_id === found.id)!;
+    const original = repos.cards.create({
+      title: 'Different',
+      project_id: link.project_id,
+      column_id: repos.columns.listByProject(link.project_id)[0]!.id,
+      external_ref: {
+        provider: 'github',
+        type: 'issue',
+        id: 'acme/demo#42',
+        url: 'https://github.com/acme/demo/issues/42',
+      },
+    });
+    indexExisting(app.ctx, 0);
+    for (let i = 0; i < 2; i++) expect((await engine.runLink(link.id)).status).toBe('succeeded');
+    const related = importedEvidence(app.ctx, original);
+    expect(related).toHaveLength(1);
+    expect(repos.cards.get(related[0]!.id)?.external_ref?.id).toBe('a-1');
+    expect(repos.cards.get(original.id)).toEqual(original);
+    expect(repos.runs.list()).toHaveLength(0);
+    await engine.idle();
+  }, 30000);
 
   test('three boards of one source become three projects with the profile (auto_create)', async () => {
     const system = seed();

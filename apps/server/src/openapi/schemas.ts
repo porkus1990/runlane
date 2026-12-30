@@ -1,3 +1,4 @@
+import { prefsSchema, personalNotificationSchema } from '../notify/prefs.ts';
 import { automationPolicySchema, automationCommandSchema } from '@runlane/shared/automation';
 import { sentryWatchInput } from '../automation/sources.ts';
 /**
@@ -9,6 +10,7 @@ import { sentryWatchInput } from '../automation/sources.ts';
 import { z } from 'zod';
 import {
   apiTokenCreateSchema,
+  runInputSchema,
   approvalDecisionSchema,
   approvalSchema,
   auditLogSchema,
@@ -108,6 +110,20 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
     response: ok(
       z.object({ entries: z.array(auditLogSchema), next_cursor: z.string().nullable() }),
     ),
+  },
+  'POST /api/runs/:id/input': {
+    summary: 'Answer the current run question using its question and optional choice ID',
+    // Extra request fields are accepted and stripped by the handler.
+    body: runInputSchema.loose(),
+  },
+  'GET /api/me/notifications': {
+    summary: 'Read personal notification preferences',
+    response: ok(personalNotificationSchema),
+  },
+  'PUT /api/me/notifications': {
+    summary: 'Save personal notification preferences',
+    body: prefsSchema,
+    response: ok(personalNotificationSchema),
   },
   'GET /api/projects/:id/automation': { summary: 'Read project automation and orders' },
   'POST /api/projects/:id/automation/preview': {

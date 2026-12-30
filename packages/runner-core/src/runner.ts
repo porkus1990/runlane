@@ -272,6 +272,7 @@ export class RunnerAgent {
       this.#options.executors,
       this.#options.labels ?? [],
     );
+    this.#capabilities.storage = await this.#spaceReport();
     // Agents of an earlier runner that died hard must be gone before any run is claimed.
     await reapOrphans(this.#dataDir, { log: (level, message) => this.#log(level, message) }).catch(
       (error: Error) => this.#log('warn', `Verwaiste Prozesse nicht geprüft: ${error.message}`),
@@ -373,6 +374,12 @@ export class RunnerAgent {
     );
   }
 
+  async #spaceReport() {
+    const free = await (this.#options.freeBytes ?? (() => freeBytes(this.#dataDir)))().catch(
+      () => null,
+    );
+    return { free_bytes: free, min_bytes: Math.max(0, Math.floor(this.#storage().minFreeBytes)) };
+  }
   #storage(): StorageLimits {
     return { ...storageLimits(process.env), ...this.#options.storage };
   }
@@ -681,11 +688,19 @@ export class RunnerAgent {
         this.#send({ type: 'terminal_state', run_id: run.id, held: run.terminal.held });
       }
     }
-    this.#heartbeat = setInterval(
-      () =>
-        this.#send({ type: 'heartbeat', running_runs: [...this.#runs.keys()], ...this.#epochs() }),
-      this.#options.heartbeatMs ?? HEARTBEAT_INTERVAL_MS,
-    );
+    this.#heartbeat = setInterval(() => {
+      const capabilities = this.#capabilities;
+      this.#send({
+        type: 'heartbeat',
+        running_runs: [...this.#runs.keys()],
+        ...this.#epochs(),
+        storage: capabilities?.storage,
+      });
+      if (capabilities)
+        void this.#spaceReport().then((report) => {
+          capabilities.storage = report;
+        });
+    }, this.#options.heartbeatMs ?? HEARTBEAT_INTERVAL_MS);
     this.#claim();
   }
 

@@ -273,7 +273,7 @@ export function Board({
             )}
             {canManage && (
               <>
-                <div className="hidden xl:flex items-center gap-1">
+                <div className="hidden xl:flex ml-auto max-w-full flex-wrap items-center gap-1">
                   {options}
                   <button className="tool" onClick={() => setNewColumn(true)}>
                     {t('column.new')}

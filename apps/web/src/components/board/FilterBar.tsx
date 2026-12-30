@@ -43,7 +43,7 @@ export function FilterBar({
     <div className="flex flex-col gap-2 px-4 md:px-6 md:py-2">
       <div className="flex flex-wrap items-center gap-1 sm:gap-2">
         {project}
-        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 text-sm sm:gap-2">
+        <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 text-sm sm:gap-2 xl:contents">
           <button
             className="tool sm:hidden"
             aria-label={t('filter.toggleSearch')}
@@ -53,7 +53,7 @@ export function FilterBar({
             <Icon name="search" />
             {filters.q && <span className="size-2 rounded-full bg-accent" />}
           </button>
-          <div className="hidden sm:flex max-w-full items-center gap-2 px-3 rounded-control border border-border bg-surface text-muted">
+          <div className="hidden sm:flex max-w-full items-center gap-2 px-3 xl:ml-auto rounded-control border border-border bg-surface text-muted">
             <Icon name="search" />
             <input
               type="search"
