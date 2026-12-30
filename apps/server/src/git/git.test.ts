@@ -202,7 +202,7 @@ describe('pull requests', () => {
       merges++;
       provider.merge(pr.number);
     };
-    const merge = (acceptance = '') =>
+    const merge = (acceptance = '', extra = {}) =>
       app.inject({
         method: 'POST',
         url: `/api/cards/${id}/pull-request/merge`,
@@ -214,6 +214,7 @@ describe('pull requests', () => {
           checks: 'not_run',
           method: 'squash',
           acceptance,
+          ...extra,
         },
       });
     const run = app.ctx.repos.runs.create({
@@ -230,6 +231,13 @@ describe('pull requests', () => {
     tested(false);
     expect((await accept()).json().error.code).toBe('git.checks_required');
     expect((await merge()).json().error.code).toBe('git.checks_required');
+    // The owner may take the decision without any green tests, but has to say so.
+    const mergePullRequest = provider.mergePullRequest;
+    provider.mergePullRequest = async () => {
+      throw new Error('reached');
+    };
+    expect((await merge('', { unchecked: true })).json().error.code).toBe('git.merge_unknown');
+    provider.mergePullRequest = mergePullRequest;
     tested(true, 'f'.repeat(40));
     expect((await accept()).statusCode).toBe(409);
     expect((await merge()).statusCode).toBe(409);
@@ -482,6 +490,11 @@ describe('pull requests', () => {
     expect(stored(id)).toMatchObject({
       pr: { number: pr.number, state: 'open', checks: 'none' },
     });
+    // The board needs the address and the state for its merge button.
+    const { project_id } = stored(id);
+    const { slug } = app.ctx.repos.projects.get(project_id)!;
+    const board = await app.inject({ url: `/api/projects/${slug}/board`, cookies });
+    expect(board.json().cards.find((c: { id: string }) => c.id === id).pr).toEqual(stored(id).pr);
     // A pull request of another repository is not taken over.
     service.recordRunResult(id, 'r', { summary: 's', pr_url: 'https://x.test/a/b/pull/9' });
     expect(stored(id).pr?.number).toBe(pr.number);

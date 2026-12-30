@@ -252,6 +252,8 @@ export class GitService {
       /** Given: the reviewed result is accepted with the merge. */
       acceptance?: string | undefined;
       method: 'merge' | 'squash' | 'rebase';
+      /** The owner merges although neither GitHub nor the agent has green tests. */
+      unchecked?: true | undefined;
     },
     review?:
       | { action: 'read'; images?: boolean }
@@ -408,7 +410,8 @@ export class GitService {
         });
         return preview;
       }
-      if (!confirmation) return preview;
+      const missing = this.#ctx.repos.runs.listByCard(card.id).at(-1)?.result?.missing;
+      if (!confirmation) return { ...preview, ...(missing ? { missing } : {}) };
       if (
         confirmation.url !== pr.url ||
         confirmation.base !== found.base ||
@@ -420,7 +423,7 @@ export class GitService {
       if (checks === 'none' && requireChecks)
         throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
       // GitHub never started the checks: the green tests of the run for this commit take their place.
-      if (checks === 'not_run' && !preview.tested)
+      if (checks === 'not_run' && !preview.tested && !confirmation.unchecked)
         throw new AppError(409, 'git.checks_required', 'Erfolgreiche GitHub-Checks erforderlich.');
       if (confirmation.acceptance !== undefined && confirmation.acceptance !== current.acceptance)
         throw stale();

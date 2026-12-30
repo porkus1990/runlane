@@ -33,7 +33,7 @@ import { ProjectLimitLink } from '../project/ProjectLimitLink.tsx';
 import { queueText } from '../run/queueText.ts';
 
 /** Pull request of the card (AP 2.5); the server also asks the provider every few minutes. */
-function PullRequest({ pr, card }: { pr: NonNullable<ApiCard['pr']>; card: ApiCard }) {
+function PullRequest({ pr }: { pr: NonNullable<ApiCard['pr']> }) {
   const { t } = useTranslation('runs');
   const owner = useQuery(meQuery).data?.role === 'owner';
   // A change arrives as `card.updated`.
@@ -52,7 +52,6 @@ function PullRequest({ pr, card }: { pr: NonNullable<ApiCard['pr']>; card: ApiCa
           {t('pr.refresh')}
         </Button>
       )}
-      {owner && canReview(card) && <MergeButton key={pr.url} cardId={card.id} pr={pr} />}
       {sync.error && <Recovery error={sync.error} />}
     </div>
   );
@@ -126,7 +125,7 @@ export function CardRuns({
             {t('retryAt', { time: formatDateTime(latest.not_before) })}
           </p>
         )}
-      {card.pr && <PullRequest card={card} pr={card.pr} />}
+      {card.pr && <PullRequest pr={card.pr} />}
       {data.data && runs.length === 0 && <p className="text-sm text-muted">{t('list.empty')}</p>}
       <ul className="flex flex-col gap-2">
         {runs.map((run) => (
@@ -297,6 +296,7 @@ export function RunFooter({
         {reviewable && step !== 'done' && (
           <Review card={card} slug={board.project.slug} primary={step === 'review'} />
         )}
+        <MergeButton card={card} />
         {step === 'review' && !reviewable && card.pr && (
           <a className="btn primary" href={card.pr.url} target="_blank" rel="noreferrer">
             {t('next.openPr')}

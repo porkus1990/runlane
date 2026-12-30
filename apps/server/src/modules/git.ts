@@ -203,6 +203,7 @@ const git: FastifyPluginAsync = async (app) => {
         checks: z.enum(['success', 'none', 'not_run']),
         method: z.enum(['merge', 'squash', 'rebase']),
         acceptance: z.string().optional(),
+        unchecked: z.literal(true).optional(),
       }),
       body,
     );

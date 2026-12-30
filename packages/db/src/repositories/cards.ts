@@ -275,7 +275,9 @@ export function cardRepository(db: Db) {
           pr: sql<{
             number: number;
             checks: string;
-          } | null>`case when ${cards.pr} is not null then json_object('number',json_extract(${cards.pr},'$.number'),'checks',json_extract(${cards.pr},'$.checks')) end`.mapWith(
+            url: string;
+            state: string;
+          } | null>`case when ${cards.pr} is not null then json_object('number',json_extract(${cards.pr},'$.number'),'checks',json_extract(${cards.pr},'$.checks'),'url',json_extract(${cards.pr},'$.url'),'state',json_extract(${cards.pr},'$.state')) end`.mapWith(
             (v: string) => JSON.parse(v),
           ),
         })

@@ -21,7 +21,7 @@ export function useReviewReturn() {
 }
 
 /** Whether Runlane can show the pull request itself (only GitHub has the API for it). */
-export const canReview = (card: Pick<ApiCard, 'pr' | 'archived'>) =>
+export const canReview = (card: Pick<ApiCard, 'pr'> & { archived?: boolean }) =>
   !card.archived &&
   card.pr?.state === 'open' &&
   /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+$/i.test(card.pr.url);

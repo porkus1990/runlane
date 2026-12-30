@@ -13,6 +13,7 @@ import type { BoardCard } from '../../board/types.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
 import { CardOriginTile } from '../sync/CardOrigin.tsx';
+import { MergeButton } from '../card/MergeButton.tsx';
 import { Assignee } from './Assignee.tsx';
 
 const CHECK_STYLES = {
@@ -185,6 +186,7 @@ export const CardTile = memo(function CardTile({
           <Icon name="more" />
         </button>
       )}
+      {!onToggle && <MergeButton card={card} className="mt-1 w-full" />}
       {quick && (
         <QuickActions
           card={card}

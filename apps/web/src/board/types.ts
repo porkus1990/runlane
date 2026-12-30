@@ -31,7 +31,7 @@ export type BoardCard = Pick<
   /** Set for cards the sync created. */
   external_ref?: ApiCard['external_ref'];
   schedule: boolean | ApiCard['schedule'];
-  pr: Pick<NonNullable<ApiCard['pr']>, 'number' | 'checks'> | null;
+  pr: ApiCard['pr'];
 };
 
 export type ProjectSummary = Project & {

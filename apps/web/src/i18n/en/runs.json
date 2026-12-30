@@ -80,7 +80,9 @@
     "cancel": "Cancel",
     "recheck": "Recheck",
     "merging": "Merging…",
-    "notRun": "GitHub did not start the checks, usually because of a payment or the spending limit (GitHub: Settings → Billing). Without green tests of the agent for this commit, merging needs green checks.",
+    "notRun": "GitHub did not start the checks, usually because of a payment or the spending limit (GitHub: Settings → Billing). There are no green tests of the agent for this commit. You can merge anyway, then unchecked.",
+    "missing": "Still open according to the agent: {{missing}}",
+    "submitUnchecked": "Merge unchecked",
     "notRunTested": "GitHub did not start the checks, usually because of a payment or the spending limit. The agent's tests were green, so you can merge anyway."
   },
   "view": {
