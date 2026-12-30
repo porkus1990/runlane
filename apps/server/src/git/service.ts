@@ -627,11 +627,11 @@ export class GitService {
         type: MERGE_FAILED,
         payload: { run_id: run.id, number, reason },
       });
-    const own = card.kind === 'code' && card.pr?.state === 'open' ? card.pr : null;
+    const open = card.kind === 'code' ? [] : openPullSteps(this.#ctx, card, run);
+    // Pull requests the card was about come first, then the one its own work opened.
+    const own = !open.length && card.pr?.state === 'open' ? card.pr : null;
     const repos = projectRepos.listByProject(project.id).filter((r) => r.provider === 'github');
-    const steps = own
-      ? [{ number: own.number, action: 'merge' as const }]
-      : openPullSteps(this.#ctx, card, run);
+    const steps = own ? [{ number: own.number, action: 'merge' as const }] : open;
     for (const step of steps) {
       const { number, action } = step;
       const wanted = 'repo' in step ? step.repo?.toLowerCase() : undefined;

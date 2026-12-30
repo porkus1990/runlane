@@ -30,7 +30,7 @@ const run = (status: NonNullable<WorkStateInput['run']>['status'], exit_reason?:
 const pr = { state: 'open', mergeable: true } as const;
 
 test.each(Object.entries(WORK_REASONS).filter(([, id]) => id !== null))(
-  'section 2: the reason %s belongs to the state %s',
+  'the reason %s belongs to the state %s',
   (reason, id) => {
     const status =
       id === 'ask' ? (reason === 'question' ? 'needs_input' : 'awaiting_approval') : null;
@@ -39,6 +39,7 @@ test.each(Object.entries(WORK_REASONS).filter(([, id]) => id !== null))(
         reason,
         state: id === 'done' ? 'done' : 'decision',
         run: status ? run(status) : null,
+        role: id === 'done' ? 'done' : 'todo',
       }),
     );
     // A reason "running", "question" or "approval" without its run is not shown as such.
@@ -48,7 +49,7 @@ test.each(Object.entries(WORK_REASONS).filter(([, id]) => id !== null))(
   },
 );
 
-test('section 1: buttons of every state for the owner', () => {
+test('buttons of every state for the owner', () => {
   const buttons = (patch: Parameters<typeof input>[0]) => {
     const found = workState(input(patch))!;
     return [found.primary, ...found.secondary];
@@ -77,10 +78,10 @@ test('section 1: buttons of every state for the owner', () => {
   ]);
   expect(buttons({ reason: 'open_points', pr })).toEqual(['complete', 'continue', 'merge']);
   expect(buttons({ reason: 'checks_failed', pr })).toEqual(['continue', 'complete']);
-  expect(buttons({ reason: 'merged', state: 'done' })).toEqual([null]);
+  expect(buttons({ reason: 'merged', state: 'done', role: 'done' })).toEqual([null]);
 });
 
-test('section 1: a member sees the same state with only the buttons of a member', () => {
+test('a member sees the same state with only the buttons of a member', () => {
   const member = { owner: false, develop: true, review: false, answer: false };
   const merge = workState(input({ reason: 'merge_yours', pr, rights: member }))!;
   expect(merge).toMatchObject({ id: 'merge', primary: 'open_pr', secondary: ['view_changes'] });
@@ -88,24 +89,24 @@ test('section 1: a member sees the same state with only the buttons of a member'
   expect(ask).toMatchObject({ id: 'ask', primary: null, secondary: [] });
 });
 
-test('section 1: a pause hides neither a run, a question nor a finished pull request', () => {
+test('a pause hides neither a run, a question nor a finished pull request', () => {
   const at = (patch: Parameters<typeof input>[0]) => workState(input(patch))!.id;
   expect(at({ reason: 'paused', state: 'waiting', run: run('running') })).toBe('run');
   expect(at({ reason: 'paused', state: 'waiting', run: run('needs_input') })).toBe('ask');
   expect(at({ reason: 'merge_yours', pr })).toBe('merge');
 });
 
-test('section 2: an open pull request with pr_ready is ready to merge, not done [1]', () => {
+test('an open pull request with pr_ready is ready to merge, not done', () => {
   expect(workState(input({ reason: 'pr_ready', state: 'done', pr }))?.id).toBe('merge');
 });
 
-test('section 2: waiting reasons of the queue win while the run is queued', () => {
+test('waiting reasons of the queue win while the run is queued', () => {
   const found = workState(input({ state: 'queued', run: run('queued'), queueReason: 'busy' }));
   expect(found).toMatchObject({ id: 'wait', code: 'busy' });
 });
 
 test.each(EXIT_REASONS.filter((r) => r !== 'external_unknown'))(
-  'section 2: a failed run says why (%s), never "external_unknown"',
+  'a failed run says why (%s), never "external_unknown"',
   (exit) => {
     const found = workState(input({ reason: 'failed', run: run('failed', exit) }))!;
     expect(found).toMatchObject({ id: 'you', code: 'exit_' + exit.replaceAll('.', '_') });
@@ -113,13 +114,13 @@ test.each(EXIT_REASONS.filter((r) => r !== 'external_unknown'))(
   },
 );
 
-test('section 2: a time limit and an unknown cause have their own sentences', () => {
+test('a time limit and an unknown cause have their own sentences', () => {
   const at = (r: WorkStateInput['run']) => workState(input({ reason: 'failed', run: r }))!.code;
   expect(at(run('timed_out'))).toBe('exit_timed_out');
   expect(at(run('failed', 'something new'))).toBe('exit_unknown');
 });
 
-test('section 2: external_unknown only with an open call of a plugin, with its two buttons', () => {
+test('external_unknown only with an open call of a plugin, with its two buttons', () => {
   const failed = { reason: 'external_unknown', run: run('failed', 'runner_lost') };
   expect(workState(input(failed))?.code).toBe('exit_runner_lost');
   expect(workState(input({ ...failed, pluginPending: true }))).toMatchObject({
@@ -129,7 +130,7 @@ test('section 2: external_unknown only with an open call of a plugin, with its t
   });
 });
 
-test('section 2: a cancelled run is "stopped" only if the owner did it [17]', () => {
+test('a cancelled run is "stopped" only if the owner did it [17]', () => {
   const at = (cancelledBy: WorkStateInput['cancelledBy'], exit: string) =>
     workState(input({ reason: 'cancelled', run: run('cancelled', exit), cancelledBy }))!.code;
   expect(at('owner', 'cancelled')).toBe('stopped');
@@ -137,14 +138,18 @@ test('section 2: a cancelled run is "stopped" only if the owner did it [17]', ()
   expect(at('person', 'rejected')).toBe('exit_rejected');
 });
 
-test('section 2: no order, a preview and a resting order keep the old display', () => {
+test('no order, a preview and a resting order keep the old display', () => {
   expect(workState(input({ order: null }))).toBeNull();
   expect(workState(input({ state: 'observed', reason: 'queued' }))).toBeNull();
   expect(workState(input({ state: 'revoked', reason: 'switched_off' }))).toBeNull();
 });
 
-test('section 2: a stopped order is the owner’s while the card is open [3]', () => {
+test('a stopped order is the owner’s while the card is open [3]', () => {
   const stopped = { state: 'revoked', reason: 'revoked' };
   expect(workState(input(stopped))).toMatchObject({ id: 'you', code: 'stopped' });
   expect(workState(input({ ...stopped, role: 'done' }))).toBeNull();
+});
+
+test('a finished card that is taken out of "done" has no state of the order any more', () => {
+  expect(workState(input({ reason: 'completed', state: 'done', role: 'todo' }))).toBeNull();
 });

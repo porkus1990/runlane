@@ -496,3 +496,24 @@ test('a task that is no code but opened a pull request waits for its merge', asy
   expect(await p.state(card.id)).toMatchObject({ id: 'merge', code: 'merge_yours' });
   expect(h.columnOf(card.id)).toBe('Review');
 });
+
+test('a review that is cancelled with its card does not stay on the board', async () => {
+  const p = await automationProject(h, { ...upToPr, review: true });
+  const card = await h.card();
+  const url = await p.open('runlane/a');
+  await p.work({ pr_url: url, revision: sha, tests });
+  const asked = p.repos.cardEvents.listByCard(card.id).find((e) => e.type === 'review_requested')!;
+  await p.command(card.id, 'complete', { confirm: true });
+  expect(h.columnOf(String(asked.payload.review_card_id))).toBe('Erledigt');
+});
+
+test('the pull request of a task that is no code is merged like any other', async () => {
+  const p = await automationProject(h, { ...toMerge, review: false });
+  const card = await h.card({ kind: 'action' });
+  const url = await p.open('runlane/a');
+  await p.work({ pr_url: url, revision: sha, tests });
+  await p.sweep();
+  await p.sweep();
+  expect(p.merged).toHaveLength(1);
+  expect(h.columnOf(card.id)).toBe('Erledigt');
+});

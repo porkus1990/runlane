@@ -16,9 +16,15 @@ function settleReviews(ctx: AppContext, card: Card) {
     if (event.type !== 'review_requested') continue;
     const review = ctx.repos.cards.get(String(event.payload.review_card_id));
     const role = review && ctx.repos.columns.get(review.column_id)?.role;
-    if (!review || !role || !['running', 'waiting', 'blocked'].includes(role)) continue;
+    if (!review || !role || role === 'done') continue;
     const run = ctx.repos.runs.listByCard(review.id).at(-1);
     if (run && isFinalStatus(run.status)) followRun(ctx, review.id, run.id, 'done');
+    else if (run?.status === 'queued' && role === 'running') {
+      const back = ctx.repos.columns
+        .listByProject(review.project_id)
+        .find((c) => c.role === 'backlog');
+      if (back) moveCard(ctx, review.id, { column_id: back.id }, runActor(run.id));
+    }
   }
 }
 

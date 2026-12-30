@@ -262,7 +262,7 @@ export class RunEnding {
       });
       if (this.#reviewEnded(card, run)) return;
       followRun(this.#ctx, card.id, run.id, 'failed');
-    }
+    } else if (run.status === 'cancelled') this.#reviewEnded(card, run);
   }
 
   /**
@@ -271,7 +271,9 @@ export class RunEnding {
    */
   #reviewEnded(card: Card, run: Run): boolean {
     const target = reviewedCard(this.#ctx, card.id);
-    if (!target || !ownedCard(this.#ctx, target)) return false;
+    if (!target) return false;
+    const order = this.#ctx.repos.automation.byCard(target.id);
+    if (run.status === 'cancelled' ? !order : !ownedCard(this.#ctx, target)) return false;
     followRun(this.#ctx, card.id, run.id, 'done');
     if (reviewFindings(run)) deliverReview(this.#ctx, this.#service, card, run);
     return true;

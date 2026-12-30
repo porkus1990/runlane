@@ -10,7 +10,7 @@ const words = (language: string) =>
     Record<string, string>
   >;
 
-test.each(['de', 'en'])('section 2: every state code has a sentence (%s)', (language) => {
+test.each(['de', 'en'])('every state code has a sentence (%s)', (language) => {
   expect(Object.keys(words(language).code!).sort()).toEqual([...WORK_CODES].sort());
 });
 
@@ -32,7 +32,7 @@ function producedReasons() {
   return [...found];
 }
 
-test('section 2: every exit reason the code can produce is known', () => {
+test('every exit reason the code can produce is known', () => {
   const found = producedReasons();
   expect(found.length).toBeGreaterThan(20);
   expect(found.filter((r) => !(EXIT_REASONS as readonly string[]).includes(r))).toEqual([]);

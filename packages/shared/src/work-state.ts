@@ -256,6 +256,8 @@ function classify(input: WorkStateInput): { id: WorkStateId; code: string } | nu
   if (order.state === 'done') {
     // An open pull request is never "done" for the owner.
     if (order.reason === 'pr_ready' && pr?.state === 'open') return at('pr_ready');
+    // Taken out of "done" again: the order says nothing about the card any more.
+    if (input.role !== 'done') return null;
     const reason = reasonOf(order.reason);
     return WORK_REASONS[reason] === 'done' ? at(reason) : at('result_confirmed');
   }
