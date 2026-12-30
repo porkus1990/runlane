@@ -23,25 +23,15 @@ import {
   unavailable,
   type Client,
 } from './http.ts';
+import { azureReviewInput, reviewNumber as id } from './azure-input.ts';
 import { linkFor } from './links.ts';
 import type { Source } from './sources.ts';
 
-const id = z
-  .string()
-  .regex(/^[1-9][0-9]{0,9}$/)
-  .transform(Number)
-  .pipe(z.number().max(2147483647));
 const sha = z
   .string()
   .regex(/^[a-f0-9]{40}$/i)
   .transform((value) => value.toLowerCase());
 const branch = z.string().regex(/^refs\/heads\/[\w./-]{1,250}$/);
-export const azureReviewInput = z.strictObject({
-  repositories: idSchema,
-  pipelines: idSchema,
-  pullRequest: id,
-  build: id,
-});
 const workItemRequest = async (c: Client, key: string, project: string) => {
   if (!id.safeParse(key).success) throw invalid();
   const result = azureWorkItem.safeParse(await c.call(azureWorkItemPath(key)));

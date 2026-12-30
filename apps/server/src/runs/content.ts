@@ -1,5 +1,6 @@
 /** What a run is given: repository, executor, prompt, plugin tools and secrets. */
 import type { AppContext } from '../context.ts';
+import { isManaged } from '../automation/store.ts';
 import { levelOf } from './state.ts';
 import { type EnqueueOptions } from './common.ts';
 import { type GatewayConfig } from '@runlane/mcp-gateway';
@@ -101,7 +102,12 @@ export function buildRunPrompt(
         : {
             action: {
               // A run that continues after the approved plan only carries it out.
-              planRequired: level !== 'none' && !(continued && planApproved(ctx, parent!)),
+              // The automation works without a step by a person; a call with an effect outside is
+              // still put before the owner by the gateway.
+              planRequired:
+                level !== 'none' &&
+                !(level === 'external' && isManaged(ctx, card.id)) &&
+                !(continued && planApproved(ctx, parent!)),
               web: level !== 'every_step' && builtinToolsFor(card, project).length > 0,
             },
           }),

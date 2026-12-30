@@ -68,6 +68,7 @@ test('RA37 a real headless service holds the lock, reports low disk and resumes 
     savePolicy(ctx, ctx.repos.projects.get(card.project_id)!, owner, {
       ...defaultAutomationPolicy,
       mode: 'pr',
+      pickup: false,
     });
     command(ctx, card.id, owner, {
       action: 'start',
@@ -103,11 +104,12 @@ test('RA37 a real headless service holds the lock, reports low disk and resumes 
     await processUnderTest.exit;
     processUnderTest = start('1');
     expect(await probe()).toBe(200);
+    // The service is ready before the automation made its first round. Disconnected computers can
+    // recover without a browser session.
+    await expect.poll(() => inspect().intent?.reason, { timeout: 30000 }).toBe('offline');
     const after = inspect();
     expect(after.runs).toEqual(before.runs);
     expect(after.intent?.run_id).toBe(before.runs[0]);
-    // Disconnected computers can recover without a browser session.
-    expect(after.intent?.reason).toBe('offline');
   } finally {
     processUnderTest?.child.kill('SIGTERM');
     await processUnderTest?.exit;

@@ -110,8 +110,8 @@ export function evaluateQuality(
     return decide('result_missing');
   const events = ctx.repos.cardEvents.listByCard(card.id);
   if (unresolved(events).length) return decide('external_unknown');
-  if (run.result.completed === false || run.result.missing || run.result.open_points?.length)
-    return decide('criteria_open');
+  if (run.result.missing || run.result.open_points?.length) return decide('open_points');
+  if (run.result.completed === false) return decide('criteria_open');
   if (card.kind !== 'code') {
     if (
       !['action', 'research'].includes(card.kind) ||

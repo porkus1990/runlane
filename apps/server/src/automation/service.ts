@@ -25,7 +25,7 @@ import { projectBudgetSpent } from '../runs/limits.ts';
 import { followUps } from '../runs/follow-ups.ts';
 import { followRun } from '../runs/movement.ts';
 import { atomically } from '../runs/transitions.ts';
-import { unresolved } from '../runs/external.ts';
+import { confirmByStart, unresolved } from '../runs/external.ts';
 import {
   dependencies,
   getPolicy,
@@ -676,7 +676,14 @@ export function tick(ctx: AppContext, limit = 40) {
     try {
       atomically(ctx, () => {
         const found = nextPickup(ctx, project_id);
-        if (found) create(ctx, found.card, found.owner, found.policy, 'user');
+        if (!found) return;
+        const { owner, policy, patch } = found;
+        const card = Object.keys(patch).length
+          ? updateCard(ctx, found.card.id, patch, 'system')
+          : found.card;
+        // The standing order of the owner is also the start of a card whose agent gave it back.
+        confirmByStart(ctx, card.id, owner);
+        create(ctx, card, owner, policy, 'user');
       });
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
@@ -700,7 +707,10 @@ export function tick(ctx: AppContext, limit = 40) {
               ? 'paused'
               : error.code === 'planning.budget'
                 ? 'budget'
-                : error.code === 'planning.runner_unavailable'
+                : error.code === 'planning.runner_unavailable' ||
+                    // Models are those of the connected runners: without one there is none to choose.
+                    (error.code === 'models.ineligible' &&
+                      ctx.repos.runners.list().every((r) => r.status === 'offline'))
                   ? 'offline'
                   : error.code === 'planning.dependencies'
                     ? 'dependency'

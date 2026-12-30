@@ -11,11 +11,11 @@ Die Bildschirmfotos zeigen ein Testprojekt im regulären Arbeitsbereich.
 | Desktop | [Schaltfläche neben dem Projektnamen](media/workspace/de/automatic-board-1440.png) | [Dialog und Ziel](media/workspace/de/automatic-settings-1440.png) |
 | Smartphone | [Schaltfläche oben im Board](media/workspace/de/automatic-board-390.png) | [Dialog und Übernahme](media/workspace/de/automatic-settings-390.png) |
 
-## Karten aus „Bereit“
+## Das ganze Projekt abarbeiten
 
-In den Stufen **Bis zum Pull Request** und **Automatisch** arbeitet Runlane zugelassene Code-Karten in „Bereit“ der Reihe nach ab, wichtige zuerst. Die Option **Code-Karten aus „Bereit“ selbst starten** ist standardmäßig aktiv. Sie erfasst auch bereits vorhandene Code-Karten. Wer nur einzelne Aufträge vergeben möchte, entfernt vor dem Speichern das Häkchen.
+In den Stufen **Bis zum Pull Request** und **Automatisch** arbeitet Runlane alle offenen Karten des Projekts ab, eine nach der anderen: erst „Bereit“, dann Ideen, dann wartende und blockierte Karten, jeweils wichtige zuerst und unabhängig vom Typ. Niemand muss Karten verschieben oder einzeln starten. Die Option **Alle offenen Karten von selbst abarbeiten** ist standardmäßig aktiv. Wer nur einzelne Aufträge vergeben möchte, entfernt vor dem Speichern das Häkchen.
 
-Eine von einer Person in „Bereit“ angelegte oder dorthin einzeln verschobene Karte kann starten. Das gilt auch für zulässige Git-Datei-Importe aus dem angebundenen Repository. Karten von Agenten oder aus fremden Issues benötigen eine persönliche Übernahme. Karten mit früherem Lauf, Termin oder Planbindung sowie Aktionen und Recherchen bleiben von dieser Regel ausgenommen. Ein leeres Budget setzt keine Auftragsgrenze. Für einen Test ohne kostenpflichtige Läufe ausdrücklich `0` eingeben.
+Jede Karte kommt einmal an die Reihe. Nochmals läuft sie, wenn ein Mensch sie danach wieder nach „Bereit“ legt. Stellt der Agent bei einer Aktion fest, dass sie Codeänderungen braucht, stellt Runlane sie auf „Code“ um und startet sie erneut. Folgekarten eines Agenten nimmt Runlane ebenfalls, deren eigene Folgekarten aber nicht mehr. Issues aus fremden Quellen muss ein Mensch einmal verschieben. Karten mit Termin oder Planbindung folgen ihrem Termin oder Plan. Ein leeres Budget setzt keine Grenze. Für einen Test ohne kostenpflichtige Läufe ausdrücklich `0` eingeben.
 
 ## In fünf Minuten ausprobieren
 
@@ -35,8 +35,8 @@ Vor der Vergabe berücksichtigt Runlane nur zugeordnete, verfügbare Runner mit 
 
 | Auslöser | Auswirkung |
 | --- | --- |
-| Code-Karte in „Bereit“ | Bei aktiver Übernahme erteilt Runlane den Auftrag im Namen des Besitzers. Sammelverschieben, Sortieren und Löschen einer anderen Spalte erteilen keine Freigabe. |
-| Idee, Import, Beschriftung, Synchronisation oder Sammeländerung | Kein neuer Automatikauftrag. Die bestehenden separaten Auslöser für reguläre Einzelbewegungen und Zeitpläne bleiben erhalten. |
+| Offene Karte | Bei eingeschalteter Automatik erteilt Runlane den Auftrag im Namen des Besitzers, unabhängig von Spalte und Typ. Eine Aktion braucht dabei keinen Plan zur Freigabe; Aufrufe mit Außenwirkung legt Runlane einzeln vor. |
+| Karte bei ausgeschalteter Automatik | Idee, Import, Beschriftung, Synchronisation oder Sammeländerung erteilen keinen Auftrag. Die bestehenden separaten Auslöser für reguläre Einzelbewegungen und Zeitpläne bleiben erhalten. |
 | Bestätigter Auftrag | Der Server speichert Auftrag, Regelstand, Umfang und Vorgangsschlüssel. Neue Vergaben prüfen diese Bindung erneut. Eine fehlende Beschreibung kann der beauftragende Besitzer nachreichen. |
 | Einmaliger Termin | Bei expliziter Übernahme durch den Auftrag wechselt der Zeitpunkt vom bisherigen Zeitplan zum Auftrag. Beim Widerruf entfällt auch der Termin. Eine verspätete Ausführung hängt von der Nachholregel ab. |
 | Serie | Eine wiederkehrende Vorlage separat mit `start_series` freigeben. Pro fälligem Termin entstehen eine Karte und ein Auftrag. Bei Überschneidungen gilt die Terminregel. Der Widerruf entfernt die künftigen Termine. Bereits beauftragte Einzelkarten lassen sich separat widerrufen. |
@@ -72,7 +72,7 @@ Das gilt für offene Fragen ohne Auswahloptionen nach dem Ende eines Agentendurc
 
 ## Betrieb und Wiederanlauf
 
-Für dauerhafte Ausführung den [Server mit persistentem Datenverzeichnis](betrieb.md) und einen [getrennten Runner](team-upgrade.md) auf eingeschalteten Systemen betreiben. Eine aktive schreibende Serverinstanz, HTTPS am Zugang und nur projektgebundene Runner verwenden. Kein Runner erhält das Serverdatenverzeichnis oder den Docker-Socket. Claude Code und Codex einzeln auf Anmeldung, benötigte Werkzeuge, Speicher und Projektzugriff prüfen.
+Für dauerhafte Ausführung den [Server mit persistentem Datenverzeichnis](betrieb.md) und einen [getrennten Runner](team-upgrade.md) auf eingeschalteten Systemen betreiben. Eine aktive schreibende Serverinstanz und HTTPS am Zugang verwenden. Ein Runner arbeitet für alle Projekte; ihn auf ein Projekt zu beschränken ist möglich, aber nicht nötig. Kein Runner erhält das Serverdatenverzeichnis oder den Docker-Socket. Claude Code und Codex einzeln auf Anmeldung, benötigte Werkzeuge, Speicher und Projektzugriff prüfen.
 
 Vor dem Update die Instanz pausieren, laufende Arbeiten auslaufen lassen, Sicherung und getrennten Tresorschlüssel prüfen. Das additive Schema 0014 legt die Regeln, Aufträge und Vorgänge an. Beim Start prüft der Server fällige Aufträge und verarbeitet danach bis zu 40 je Takt. Ein fehlender Browser, ein ausgefallener Runner und ein unterbrochener Netzwerkaufruf sind unterschiedliche Fälle. Bei unklarer externer Wirkung erst den tatsächlichen Zielzustand ermitteln.
 

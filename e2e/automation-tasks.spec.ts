@@ -239,7 +239,7 @@ test('with the automation on, a code card in the ready column starts without a c
   expect(saved.ok(), await saved.text()).toBe(true);
   await page.reload();
   const line = page.getByRole('status').filter({ hasText: 'Automatik an' });
-  await expect(line).toContainText('nichts zu tun');
+  await expect(line).toContainText('alle offenen Karten sind bearbeitet');
   const shots = process.env.NEXT_STEP_SHOTS;
   if (shots) await page.screenshot({ path: shots + '/automatik-leer.png' });
   const { columns } = await (await page.request.get('/api/projects/' + slug + '/board')).json();

@@ -192,7 +192,8 @@ export function sourceGuard(ctx: AppContext, card: Card): boolean {
     if (
       ctx.repos.syncConflicts
         .listByItem(item.id)
-        .some((c) => c.state === 'open' && c.field !== 'priority')
+        // Runlane leads: a text that differs at the source does not stop the work on the card.
+        .some((c) => c.state === 'open' && c.field === 'deleted')
     )
       return false;
   }

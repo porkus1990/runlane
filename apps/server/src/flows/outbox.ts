@@ -15,7 +15,8 @@ import {
   postDiscord,
 } from './discord.ts';
 import { client, digest, invalid, stale } from './http.ts';
-import { azureBlocked, azureCommentPath, azureReviewInput, inspectAzure } from './azure.ts';
+import { azureBlocked, azureCommentPath, inspectAzure } from './azure.ts';
+import { azureReviewInput } from './azure-input.ts';
 import { azureNumber } from '../connections/azure.ts';
 import { linkFor } from './links.ts';
 import { source } from './sources.ts';

@@ -74,7 +74,7 @@ Die [Einzelnachweise der 18 Arbeitspakete](automation-evidence.json) enthalten d
 | RA35 | Lokal | Projektregel mit Vorschau, Bestätigung und Versionskonflikt. |
 | RA36 | Lokal | Persönliche Benachrichtigungen, erneute Rechteprüfung, dringende Risiken, UTC-Ruhezeiten und optionale Tagesübersicht. |
 | RA37 | Lokal | Der zweite Server wurde abgewiesen. Bei zu wenig Speicher meldete die Bereitschaftsprüfung 503. Nach hartem Prozessabbruch blieb dieselbe Laufkennung ohne Browser erhalten. |
-| RA38 | Lokal | Zwei simulierte Runner pro CLI. Nur ein angemeldetes und projektgebundenes Ersatzgerät mit Kapazität darf übernehmen. Veraltete Rückmeldungen werden abgelehnt. |
+| RA38 | Lokal | Zwei simulierte Runner pro CLI. Nur ein angemeldetes Ersatzgerät mit Kapazität, dessen Token für alle oder dieses Projekt gilt, darf übernehmen. Veraltete Rückmeldungen werden abgelehnt. |
 | RA39 | Lokal | Auftrag, Projekt und Instanz können neue Arbeit sperren. Beendigung aktiver Arbeit ist getrennt steuerbar. |
 | RA40 | Lokal | Kosten, Wartegründe, überfällige Aufträge, manuelle Bewegungen, persönliche Entscheidungen, unbeaufsichtigte Abschlüsse und Alarme. |
 | RA41 | Lokal | Je 100 Wiederholungen für Transaktionsabbruch, erneutes Öffnen, Sperren, Rechte, Budget, unbekannte Zustellungen, CI, Integrations- und Auslieferungsfehler. Keine doppelte Wirkung in diesen Fällen. |

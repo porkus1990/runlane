@@ -105,13 +105,23 @@ function remember(ctx: AppContext, m: Mandate, details: Facts, reason: string | 
   return reason;
 }
 
+/** What a suggestion may cost, or 0 if none can be made. */
+function suggestionLimit(ctx: AppContext, c: Card, p: AutomationPolicy): number {
+  const executor = c.agent_config.executor ?? p.executor;
+  const fake = executor === 'fake' && process.env.NODE_ENV === 'test';
+  const strict = ctx.repos.projects.get(c.project_id)?.defaults.strict_budget;
+  if (!executor || !RESTRICTABLE.includes(executor) || (!fake && !strict)) return 0;
+  const limit = Math.floor((p.budget_usd ?? 0) * 1e5) / 1e6;
+  return Math.min(limit, c.agent_config.max_cost_usd ?? Infinity);
+}
+
 export function classificationReason(ctx: AppContext, c: Card, p: AutomationPolicy) {
   const view = facts(ctx, c, p);
   if (view.question)
     return view.question === question ? 'classification_conflict' : 'classification_unclear';
-  if (modelRequested(c, p, view))
-    return (p.budget_usd ?? 0) > 0 ? 'classification_review' : 'classification_budget';
-  return null;
+  if (!modelRequested(c, p, view)) return null;
+  if (p.budget_usd === 0) return 'classification_budget';
+  return suggestionLimit(ctx, c, p) > 0 ? 'classification_review' : null;
 }
 
 function readSuggestion(ctx: AppContext, view: Facts, id: string) {
@@ -188,17 +198,16 @@ export function classifyOrder(
     return remember(ctx, m, view, reason);
   }
   const executor = c.agent_config.executor ?? p.executor;
-  const budget = p.budget_usd ?? 0;
-  const limit = Math.min(Math.floor(budget * 1e5) / 1e6, c.agent_config.max_cost_usd ?? Infinity);
-  const fake = executor === 'fake' && process.env.NODE_ENV === 'test';
+  const limit = suggestionLimit(ctx, c, p);
+  // A suggestion is a help, not a condition: without the means for one the task itself starts.
   if (
     !executor ||
-    !RESTRICTABLE.includes(executor) ||
     !(limit > 0) ||
-    (!fake && !project.defaults.strict_budget) ||
-    reservedMicros(ctx, m.root_id) + Math.ceil(limit * 1e6) > Math.floor(budget * 1e6)
+    reservedMicros(ctx, m.root_id) + Math.ceil(limit * 1e6) > Math.floor((p.budget_usd ?? 0) * 1e6)
   )
-    return remember(ctx, m, { ...view, question: clarify }, 'classification_budget');
+    return p.budget_usd === 0
+      ? remember(ctx, m, { ...view, question: clarify }, 'classification_budget')
+      : remember(ctx, m, view, null);
   const column = ctx.repos.columns
     .listByProject(c.project_id)
     .find((x) => x.role === 'backlog' && x.trigger?.on_enter !== 'start_run');

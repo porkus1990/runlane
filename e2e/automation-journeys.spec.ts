@@ -29,7 +29,14 @@ async function pilot(page: Page, slug: string) {
   const path = '/api/projects/' + slug + '/automation';
   const { policy } = await (await page.request.get(path)).json();
   const put = await page.request.put(path, {
-    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2, max_children: 2 },
+    data: {
+      ...policy,
+      mode: 'pr',
+      pickup: false,
+      executor: 'fake',
+      budget_usd: 2,
+      max_children: 2,
+    },
   });
   expect(put.ok(), await put.text()).toBe(true);
   const create = async (title: string, body: string, extra: object = {}) => {

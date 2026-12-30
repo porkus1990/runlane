@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Automatik an heißt: Runlane arbeitet alle offenen Karten des Projekts von selbst ab, unabhängig von Spalte und Typ. Braucht eine „Aktion“ Codeänderungen, stellt Runlane sie um und macht weiter. Fehlende Kriterien halten eine Karte nicht mehr an, wenn kein Vorschlag möglich ist.
+- Runner arbeiten auch in der Automatik wieder für alle Projekte. Ein eigener Runner je Projekt ist nicht nötig.
 - Ist die Auftragsautomatik eines Projekts an, nimmt Runlane die Code-Karten aus „Bereit“ selbst, eine nach der anderen. Über dem Board steht, woran es arbeitet oder warum nichts läuft.
 - Kein eingetragenes Budget bedeutet überall keine Kostengrenze: Die Auftragsautomatik startet auch ohne Budget, und Läufe mit Claude Code oder Codex halten nicht mehr bei 5 USD an. Beim Agent SDK, das nach Verbrauch abrechnet, bleibt diese Grenze.
 - Über dem Startknopf steht in einem Satz, was der Agent nach dem Start tut; eine „Aktion“ lässt sich dort auf „Code“ umstellen. Verteilt ein Agent die Arbeit auf Folgekarten, bleibt die Karte offen, zeigt die Folgekarten oben und wird von selbst erledigt, sobald alle fertig sind. Das Ergebnis steht auch auf erledigten Karten oben. Braucht eine „Aktion“ Codeänderungen, sagt der Agent das, statt Karten anzulegen.

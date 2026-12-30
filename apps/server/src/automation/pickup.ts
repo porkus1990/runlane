@@ -1,24 +1,78 @@
 /**
- * With the automation of a project switched on, the ready column is the work list: its code cards
- * are taken one after the other, without a click per card.
+ * With the automation of a project switched on, the whole project is worked off: every open card,
+ * whatever its column and type, one after the other and without a step by a person.
  */
-import type { Card } from '@runlane/shared';
+import { isFinalStatus, type Card, type ColumnRole } from '@runlane/shared';
+import type { AutomationIntent } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
+import { originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
 import { getPolicy, isOwner } from './store.ts';
 
 const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
+/** Open columns in the order they are worked off; what is running, in review or done is not open. */
+const OPEN: Partial<Record<ColumnRole, number>> = {
+  ready: 0,
+  todo: 0,
+  backlog: 1,
+  custom: 1,
+  waiting: 2,
+  blocked: 2,
+};
+
+/** Whether an agent that may not change code found out that this card needs it (`actionRules`). */
+function needsCode(ctx: AppContext, card: Card): boolean {
+  if (card.kind !== 'action' || !ctx.repos.projectRepos.listByProject(card.project_id).length)
+    return false;
+  const last = ctx.repos.runs.listByCard(card.id).at(-1);
+  return (
+    !!last &&
+    isFinalStatus(last.status) &&
+    last.result?.completed === false &&
+    /\bTyp Code\b/i.test(last.result.missing ?? '')
+  );
+}
 
 /**
- * Whether a person or the owner's own repository put the card there. Cards of an agent and issues
- * of strangers wait until a person moves them to the ready column.
+ * Whether the card is the owner's own work. Issues of strangers need a person who moves them, and
+ * agents cannot feed the automation for ever: only cards from the run of a card of a person count.
  */
 function trusted(ctx: AppContext, card: Card): boolean {
   const events = ctx.repos.cardEvents.listByCard(card.id);
-  const last = events.filter((e) => e.type === 'created' || e.type === 'moved').at(-1);
-  if (last?.type === 'moved' && last.payload.reason !== 'move') return false;
-  if (last?.actor.startsWith('user:')) return true;
-  return !!last?.actor.startsWith('sync:') && card.external_ref?.type === 'git-files';
+  if (events.some((e) => (e.type === 'created' || e.type === 'moved') && byUser(e.actor)))
+    return true;
+  const creator = events.find((e) => e.type === 'created')?.actor;
+  if (creator?.startsWith('sync:')) return card.external_ref?.type === 'git-files';
+  const origin = originOf(ctx, card.id);
+  return !!origin && !originOf(ctx, origin.id);
+}
+const byUser = (actor: string) => actor.startsWith('user:');
+
+function wanted(
+  ctx: AppContext,
+  card: Card,
+  role: ColumnRole,
+  intent: AutomationIntent | undefined,
+): boolean {
+  if (needsCode(ctx, card)) return true;
+  const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
+  // New project rules void an order that never ran; the card is simply taken again.
+  const open =
+    !intent ||
+    intent.state === 'observed' ||
+    (intent.state === 'decision' && intent.reason === 'policy_changed');
+  if (!lastRun && open) return trusted(ctx, card);
+  // A card that had its turn runs again only if a person puts it back into the ready column.
+  if (role !== 'todo' && role !== 'ready') return false;
+  const placed = ctx.repos.cardEvents
+    .listByCard(card.id)
+    .findLast((e) => e.type === 'created' || e.type === 'moved');
+  return (
+    !!placed &&
+    byUser(placed.actor) &&
+    (!lastRun || (isFinalStatus(lastRun.status) && lastRun.created_at < placed.created_at)) &&
+    (intent?.since ?? '') < placed.created_at
+  );
 }
 
 /** The next card to commission in a project, or `null` if there is none or work is under way. */
@@ -39,25 +93,36 @@ export function nextPickup(ctx: AppContext, projectId: string) {
     if (intent.state === 'waiting' && !['dependency', 'scheduled'].includes(intent.reason))
       return null;
   }
-  const ready = ctx.repos.columns
-    .listByProject(projectId)
-    .filter((c) => c.role === 'todo')
-    .map((c) => c.id);
-  if (!ready.length) return null;
+  const roles = new Map(
+    ctx.repos.columns
+      .listByProject(projectId)
+      .filter((c) => OPEN[c.role] !== undefined)
+      .map((c) => [c.id, c.role]),
+  );
+  if (!roles.size) return null;
+  const rank = (columnId: string) => OPEN[roles.get(columnId)!]!;
   const candidates = ctx.repos.cards
-    .readyCode(projectId, ready)
+    .openIn(projectId, [...roles.keys()])
     .sort(
       (a, b) =>
-        RANK[a.priority] - RANK[b.priority] || (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0),
+        rank(a.column_id) - rank(b.column_id) ||
+        RANK[a.priority] - RANK[b.priority] ||
+        (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0),
     );
-  for (const { id } of candidates) {
-    const intent = orders.get(id)?.intent;
-    if (intent && !(intent.state === 'decision' && intent.reason === 'policy_changed')) continue;
+  for (const { id, column_id } of candidates) {
     const card = ctx.repos.cards.get(id);
     if (!card || card.agent_config.profile === 'reviewer' || ctx.repos.plans.stepForCard(id))
       continue;
-    if (trusted(ctx, card) && sourceGuard(ctx, card))
-      return { card, owner: row.activated_by, policy: p };
+    if (wanted(ctx, card, roles.get(column_id)!, orders.get(id)?.intent) && sourceGuard(ctx, card))
+      return {
+        card,
+        owner: row.activated_by,
+        policy: p,
+        patch: {
+          ...(needsCode(ctx, card) ? { kind: 'code' as const } : {}),
+          ...(card.body.trim() ? {} : { body: card.title }),
+        },
+      };
   }
   return null;
 }

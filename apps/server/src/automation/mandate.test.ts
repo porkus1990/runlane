@@ -7,7 +7,7 @@ import { createRunHarness, type RunHarness } from '../testing/runs.ts';
 import { runService } from '../runs/service.ts';
 import { tick } from './service.ts';
 import { createCard, moveCard, updateCard } from '../board/cards.ts';
-import { cardCreateSchema, type Card } from '@runlane/shared';
+import { cardCreateSchema, type Card, type RunResult } from '@runlane/shared';
 
 let h: RunHarness;
 beforeEach(async () => {
@@ -280,49 +280,75 @@ test('a pinned agent cannot be replaced by an idle provider and a 70 + 70 alloca
   expect(db.spending(root.root_id).reduce((s, v) => s + v.reserved, 0)).toBe(70000000);
   expect((await h.api('GET', endpoint(first.id))).cost.reserved).toBe(70000000);
 });
-test('RA08 pickup skips bulk moves and same-column sorting, even with ready pickup on', async () => {
-  const { ctx } = h.app;
-  const c = await h.card({ column_id: h.column('Ideen') });
-  const actor = `user:${ctx.repos.users.list()[0]!.id}` as const;
-  await policy({ pickup: true });
-  moveCard(ctx, c.id, { column_id: h.column('Bereit') }, actor, 'bulk');
-  tick(ctx);
-  moveCard(ctx, c.id, { column_id: h.column('Bereit') }, actor);
-  tick(ctx);
-  expect(ctx.repos.automation.byCard(c.id)).toBeFalsy();
-  expect(h.runsOf(c.id)).toHaveLength(0);
-  moveCard(ctx, c.id, { column_id: h.column('Ideen') }, actor);
-  moveCard(ctx, c.id, { column_id: h.column('Bereit') }, actor);
-  tick(ctx);
-  tick(ctx);
-  expect(h.runsOf(c.id)).toHaveLength(1);
-});
+test.each(['todo', 'ready'] as const)(
+  'the whole project is worked off without a step by a person (ready column of role %s)',
+  async (role) => {
+    const { ctx } = h.app;
+    ctx.repos.columns.update(h.column('Bereit'), { role });
+    const actor = `user:${ctx.repos.users.list()[0]!.id}` as const;
+    const at = (column: string, patch: object) => h.card({ column_id: h.column(column), ...patch });
+    const waiting = await at('Wartet auf dich', { kind: 'action', priority: 'hoch' });
+    const idea = await at('Ideen', { kind: 'research' });
+    const low = await at('Bereit', { priority: 'niedrig' });
+    const high = await at('Bereit', { priority: 'hoch', body: '' });
+    const done = await at('Erledigt', { priority: 'hoch' });
+    const stranger = await at('Bereit', { priority: 'hoch' });
+    const created = h.events(stranger.id).find((e) => e.type === 'created')!;
+    ctx.repos.cardEvents.update(created.id, { actor: 'sync:x' });
+    await policy({ mode: 'observe', pickup: true });
+    tick(ctx);
+    expect(ctx.repos.runs.list()).toHaveLength(0);
+    // Without a budget nobody can suggest criteria; the card starts all the same.
+    await policy({ version: 1, mode: 'auto', pickup: undefined, suggest_missing: true });
+    const host = h.host();
+    const finish = async (result: RunResult | null = null) => {
+      refresh();
+      refresh();
+      expect(ctx.repos.runs.list().filter((r) => r.status === 'queued')).toHaveLength(1);
+      const run = (await h.service.claim(host))!.run;
+      await h.running(host, run);
+      await h.finish(host, run, {
+        status: result ? 'succeeded' : 'failed',
+        exit_reason: result ? null : 'error',
+        result,
+      });
+      return run.card_id;
+    };
+    expect(await finish()).toBe(high.id);
+    expect(await finish()).toBe(low.id);
+    expect(await finish()).toBe(idea.id);
+    // The agent of an action finds out that code has to change: the card goes on as one.
+    const missing = 'Diese Karte braucht den Typ Code.';
+    expect(await finish({ summary: 'Geht so nicht.', completed: false, missing })).toBe(waiting.id);
+    // No plan to approve first: calls with an effect outside are asked for one by one.
+    const prompt = h.runsOf(waiting.id)[0]!.prompt;
+    expect(prompt).toContain('Typ Code');
+    expect(prompt).not.toContain('Erstelle zuerst einen Plan');
+    expect(await finish()).toBe(waiting.id);
+    expect(ctx.repos.cards.get(waiting.id)?.kind).toBe('code');
+    refresh();
+    refresh();
+    expect(ctx.repos.runs.list()).toHaveLength(5);
+    for (const c of [done, stranger]) expect(h.runsOf(c.id)).toHaveLength(0);
 
-test('the ready column is worked off by itself, one code card after the other', async () => {
+    // A new card starts by itself, a finished one if a person puts it back, also with others.
+    const fresh = await at('Ideen', {});
+    expect(await finish()).toBe(fresh.id);
+    moveCard(ctx, low.id, { column_id: h.column('Ideen') }, actor);
+    moveCard(ctx, low.id, { column_id: h.column('Bereit') }, actor, 'bulk');
+    expect(await finish()).toBe(low.id);
+  },
+);
+test('a runner for all projects works on orders like on runs started by hand', async () => {
   const { ctx } = h.app;
-  const low = await h.card({ title: 'Später', priority: 'niedrig' });
-  const high = await h.card({ title: 'Zuerst', priority: 'hoch' });
-  const action = await h.card({ kind: 'action' });
-  const idea = await h.card({ column_id: h.column('Ideen') });
-  const foreign = await h.card({ title: 'Vom Agenten', priority: 'hoch' });
-  const created = h.events(foreign.id).find((e) => e.type === 'created')!;
-  ctx.repos.cardEvents.update(created.id, { actor: 'agent:x' });
-  await policy({ mode: 'observe', pickup: true });
+  const host = provision('claude-code');
+  ctx.repos.apiTokens.update(host.token_id!, { project_id: null });
+  await h.card({ agent_config: { executor: 'claude-code' } });
+  await policy({ executor: 'claude-code', pickup: undefined });
   tick(ctx);
-  expect(ctx.repos.runs.list()).toHaveLength(0);
-  await policy({ version: 1, pickup: undefined });
-  tick(ctx);
-  tick(ctx);
-  expect(h.runsOf(high.id)).toHaveLength(1);
-  expect(ctx.repos.runs.list()).toHaveLength(1);
-  const host = h.host();
-  const run = (await h.service.claim(host))!.run;
-  await h.running(host, run);
-  await h.finish(host, run, { status: 'failed', exit_reason: 'error', result: null });
-  refresh();
-  refresh();
-  expect(h.runsOf(low.id)).toHaveLength(1);
-  for (const c of [action, idea, foreign]) expect(h.runsOf(c.id)).toHaveLength(0);
+  expect((await h.service.claim(ctx.repos.runners.get(host.id)!))?.run.executor).toBe(
+    'claude-code',
+  );
 });
 test('no budget means no limit, a budget of 0 stops paid runs', async () => {
   const { ctx } = h.app;
@@ -451,7 +477,7 @@ function provision(executor: 'codex-cli' | 'claude-code') {
 }
 
 test.each(['codex-cli', 'claude-code'] as const)(
-  'RA38 a scoped spare alone can take queued %s work after an outage',
+  'RA38 a suitable spare alone can take queued %s work after an outage',
   async (executor) => {
     const { ctx } = h.app;
     const pc = provision(executor);
@@ -465,7 +491,8 @@ test.each(['codex-cli', 'claude-code'] as const)(
     ctx.repos.runners.update(full.id, {
       capabilities: { ...full.capabilities, storage: { free_bytes: 0, min_bytes: 1000 } },
     });
-    ctx.repos.apiTokens.update(wrong.token_id!, { project_id: null });
+    const other = ctx.repos.projects.create({ slug: 'other', name: 'Other', sort: 'b' });
+    ctx.repos.apiTokens.update(wrong.token_id!, { project_id: other.id });
     await policy({ mode: 'auto', executor, budget_usd: 5 });
     const c = await h.card({ agent_config: { executor } });
     await h.api('POST', endpoint(c.id), start(c));

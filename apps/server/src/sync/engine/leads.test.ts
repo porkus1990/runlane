@@ -188,14 +188,14 @@ describe('the source changes nothing by itself', () => {
     expect(app.ctx.repos.syncConflicts.list()).toHaveLength(2);
   });
 
-  test('changed source input blocks the next assignment until the discrepancy is settled', async () => {
+  test('a differing text at the source is shown but does not stop the work on the card', async () => {
     const w = await world('import');
     expect(sourceGuard(app.ctx, w.card())).toBe(true);
     w.edit({ title: 'Different instructions' });
     await w.run();
     await w.run();
     expect(w.hints()).toEqual(['title']);
-    expect(sourceGuard(app.ctx, w.card())).toBe(false);
+    expect(sourceGuard(app.ctx, w.card())).toBe(true);
     await w.decide('local');
     expect(w.card().title).toBe('Alpha');
     expect(sourceGuard(app.ctx, w.card())).toBe(true);

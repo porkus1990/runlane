@@ -34,14 +34,13 @@ export function runnerMatches(
   const noShell = profile === 'no_shell';
   if ((run.executor === 'claude-code' || run.executor === 'codex-cli') && isManaged(ctx, card.id)) {
     const info = runner.capabilities;
-    const token = runner.token_id && ctx.repos.apiTokens.get(runner.token_id);
+    // Whether its token covers the project is decided below, as for a run started by hand.
     if (
       runner.status === 'offline' ||
       info.agent_auth?.[run.executor] !== 'ready' ||
       info.storage?.free_bytes == null ||
       info.storage.free_bytes < info.storage.min_bytes ||
-      (card.kind === 'code' && !info.tools.includes('git')) ||
-      (runner.kind === 'remote' && (!token || !token.expires_at || token.project_id !== project.id))
+      (card.kind === 'code' && !info.tools.includes('git'))
     )
       return false;
   }

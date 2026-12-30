@@ -14,7 +14,8 @@ import {
 } from '../flows/discord.ts';
 import { client, denied, stale } from '../flows/http.ts';
 import { inspect } from '../flows/links.ts';
-import { azureReviewInput, inspectAzure, savedAzure } from '../flows/azure.ts';
+import { inspectAzure, savedAzure } from '../flows/azure.ts';
+import { azureReviewInput } from '../flows/azure-input.ts';
 import {
   message,
   compose,

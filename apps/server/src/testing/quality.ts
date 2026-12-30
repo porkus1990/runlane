@@ -33,7 +33,14 @@ export async function commission(h: RunHarness, goal: 'merge' | 'release' = 'rel
     method: 'PUT',
     url: '/api/projects/demo/automation',
     cookies: h.cookies,
-    payload: { ...defaultAutomationPolicy, mode: 'auto', goal, repo_id: repo.id, paths: ['docs/'] },
+    payload: {
+      ...defaultAutomationPolicy,
+      mode: 'auto',
+      goal,
+      budget_usd: 100,
+      repo_id: repo.id,
+      paths: ['docs/'],
+    },
   });
   expect(response.statusCode, response.body).toBe(200);
   const policy = getPolicy(ctx, project.id);

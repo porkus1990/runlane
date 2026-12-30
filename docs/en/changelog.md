@@ -4,7 +4,9 @@
 
 ## Unreleased
 
+- Automation on means: Runlane works off all open cards of the project by itself, whatever their column and type. If an "Action" needs code changes, Runlane switches it and goes on. Missing criteria no longer stop a card when no suggestion can be made.
 - With the task automation of a project switched on, Runlane takes the code cards of the ready column by itself, one after the other. Above the board it says what it works on or why nothing runs.
+- Runners work for all projects in the automation again. A runner of its own per project is not needed.
 - No budget entered means no cost limit everywhere: task automation starts without a budget, and runs with Claude Code or Codex no longer stop at 5 USD. The Agent SDK, which is billed per use, keeps that limit.
 - Above the start button one sentence says what the agent will do; an "Action" can be switched to "Code" there. If an agent splits the work into follow-up cards, the card stays open, shows them at the top and is completed by itself once all are done. The result is at the top of completed cards too. If an "Action" needs code changes, the agent says so instead of creating cards.
 - The main button of a card follows its state: "Review changes" after a finished run, "Mark as done" for results without code and cards waiting for you, "Start again" after a cancelled run. A finished card only starts over under "More options", after a confirmation. New: "Have an agent review it". Checks GitHub did not start (payment, spending limit) are shown as "did not run" instead of failed, start no rework and do not block accepting when the agent's tests were green.
