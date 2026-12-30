@@ -1,5 +1,6 @@
 import type { ColumnRole } from './entities/column.ts';
 import type { RunStatus } from './entities/run.ts';
+import type { CardState } from './work-state.ts';
 
 export type QueueReason =
   | 'offline'
@@ -24,6 +25,8 @@ export function isCapacityWait(reason: QueueReason | undefined): boolean {
 
 export interface WorkCard {
   causeKey?: string;
+  /** The one state of a card with an order; the older fields stay for older clients. */
+  state?: CardState;
   intentReason?: string;
   intentNextAt?: string;
   intentState?: string;

@@ -75,9 +75,32 @@ export type AutomationIntent = {
   goal: AutomationPolicy['goal'];
   run_id: string | null;
   parent_id: string | null;
+  /** The owner put the card aside: nothing starts by itself until it is taken up again. */
+  held?: boolean;
+  /** The owner or an event asked for one more run, on the branch and session of the last one. */
+  resume?: { text: string; person?: boolean };
+  /** The task was edited while a run was open: exactly one follow-up run. */
+  edited?: boolean;
+  /** Who changed the task, if it was not the owner. */
+  changed_by?: string;
 };
 export const automationCommandSchema = z.strictObject({
-  action: z.enum(['start', 'start_series', 'pause', 'resume', 'revoke', 'cancel', 'retry']),
+  action: z.enum([
+    'start',
+    'start_series',
+    'pause',
+    'resume',
+    'revoke',
+    'cancel',
+    'retry',
+    'continue',
+    'complete',
+    'let_decide',
+  ]),
+  /** `continue`: what the owner wants to add. */
+  text: z.string().trim().max(20_000).optional(),
+  /** `complete`: the owner saw that a run is open or the pull request is not merged. */
+  confirm: z.boolean().optional(),
   version: z.number().int().nonnegative(),
   policy_version: z.number().int().nonnegative(),
   operation_id: z.string().min(1).max(128),
