@@ -19,6 +19,7 @@
     "merge": "Verified merge",
     "release": "Verified release"
   },
+  "goalIs": "Goal: {{goal}}",
   "goalWarning": "A goal by itself grants no write access. Runlane waits for valid evidence and the required approvals.",
   "pauseProject": "Pause new assignments in this project",
   "pauseHint": "New steps wait. You can stop active runs separately in each ticket.",

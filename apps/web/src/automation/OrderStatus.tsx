@@ -111,7 +111,9 @@ export function OrderStatus({
             </strong>
           </>
         )}
-        <span className="text-muted">{code ? t('goal.' + intent.goal) : t('researchGoal')}</span>
+        <span className="text-muted">
+          {t('goalIs', { goal: code ? t('goal.' + intent.goal) : t('researchGoal') })}
+        </span>
       </div>
       {state ? (
         <div role="status">
@@ -124,15 +126,13 @@ export function OrderStatus({
             : intentLabel(t, intent.reason)}
         </p>
       )}
-      {order.cost && intent.state !== 'observed' && (
+      {order.cost && policy.budget_usd !== null && intent.state !== 'observed' && (
         <p className="text-muted">
           {t('costs', {
             spent: formatUsd(order.cost.spent / 1e6),
             reserved: formatUsd(order.cost.reserved / 1e6),
           })}
-          {order.cost.uncertain && policy.budget_usd !== null && (
-            <span className="text-warning"> {t('uncertain')}</span>
-          )}
+          {order.cost.uncertain && <span className="text-warning"> {t('uncertain')}</span>}
         </p>
       )}
       {intent.series && activeOrder(intent) && <p>{t('takeSeries')}</p>}

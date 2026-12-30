@@ -19,6 +19,7 @@
     "merge": "Bestätigter Merge",
     "release": "Geprüfte Auslieferung"
   },
+  "goalIs": "Ziel: {{goal}}",
   "goalWarning": "Ein Ziel allein erlaubt keinen Schreibzugriff. Runlane wartet auf gültige Belege und die erforderlichen Freigaben.",
   "pauseProject": "Neue Vergaben im Projekt pausieren",
   "pauseHint": "Neue Schritte warten. Aktive Läufe kannst du im Ticket gesondert stoppen.",
