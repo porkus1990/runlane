@@ -24,8 +24,9 @@ import { automationState } from '../runs/settings.ts';
 import { projectBudgetSpent } from '../runs/limits.ts';
 import { followUps } from '../runs/follow-ups.ts';
 import { followRun } from '../runs/movement.ts';
+import { NOT_COMPLETED } from '../runs/common.ts';
 import { atomically } from '../runs/transitions.ts';
-import { confirmByStart, unresolved } from '../runs/external.ts';
+import { confirmByStart, SHELL_TOOL, unresolved } from '../runs/external.ts';
 import {
   dependencies,
   getPolicy,
@@ -460,7 +461,10 @@ export function next(
   }
   if (m.intent.series && !stop) return { state: 'waiting', reason: 'scheduled' };
   const missing = !c.title.trim() || !c.body.trim() ? 'missing_fields' : scopedRepo(ctx, c, p);
-  const external = unresolved(ctx.repos.cardEvents.listByCard(c.id)).length > 0;
+  const pending = unresolved(ctx.repos.cardEvents.listByCard(c.id));
+  const external = pending.length > 0;
+  const unfinished =
+    r?.exit_reason === NOT_COMPLETED && pending.every((e) => e.payload.tool === SHELL_TOOL);
   const plan = m.origin === 'plan';
   const deps = plan ? stepReady(ctx, c) : dependencies(ctx, c);
   if (!stop && deps && r && r.status !== 'cancelled' && r.status !== 'failed')
@@ -478,6 +482,7 @@ export function next(
     status: r?.status ?? null,
     missing,
     unresolved: external,
+    unfinished,
     dependencies: deps,
     capacity,
     children,

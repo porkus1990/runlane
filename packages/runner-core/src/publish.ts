@@ -89,6 +89,7 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
     // An agent-supplied test claim is not a result of the configured runner command.
     delete result.tests;
     const openPoints = [...(result.open_points ?? [])];
+    const unfinished = result.completed === false;
 
     /** For the review in the web app; `base` is `null` for the first commit of a project. */
     const share = (base: string | null, head: string, mergeable: boolean) =>
@@ -108,8 +109,9 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
 
     try {
       await commitLeftovers(workspace, ref, signal);
-      // Unfinished work stays on the local branch, where the next run goes on: no push, no PR.
-      if (result.completed === false) {
+      // What an unfinished task already changed goes into its pull request as well, which says what
+      // is missing. Without a host it stays on the local branch, where the next run goes on.
+      if (unfinished && (workspace.initial || repo.provider === 'local')) {
         log('log.not_completed_kept', { branch: workspace.branch }, 'warn');
         if (!workspace.initial)
           await share(
@@ -228,6 +230,11 @@ export function createPublishStep(options: PublishOptions = {}): AfterRun {
       // Cancelled or timed out: the runner reports the reason.
       if (signal.aborted) return { ...outcome, result };
       emit(errorLog('error', error));
+      // The report about what is missing matters more than a pull request that did not work out.
+      if (unfinished) {
+        log('log.not_completed_kept', { branch: workspace.branch }, 'warn');
+        return { ...outcome, result };
+      }
       return { ...outcome, status: 'failed', exit_reason: 'publish_failed', result };
     }
   };
@@ -317,7 +324,10 @@ async function publishPr(
 }
 
 function prBody(ref: string, result: RunResult, link: string | null, linkedIssue?: number): string {
-  const parts = [result.summary];
+  const unfinished = result.completed === false;
+  const parts = unfinished
+    ? [`**Noch nicht fertig.** ${result.missing ?? ''}`.trim(), result.summary]
+    : [result.summary];
   if (result.tests) {
     const state = result.tests.passed ? 'bestanden' : '**fehlgeschlagen**';
     parts.push(`Tests (\`${result.tests.command}\`): ${state}`);
@@ -325,8 +335,9 @@ function prBody(ref: string, result: RunResult, link: string | null, linkedIssue
   if (result.open_points?.length) {
     parts.push(['Offene Punkte:', ...result.open_points.map((p) => `- ${p}`)].join('\n'));
   }
-  parts.push(`Closes ${ref}`);
-  if (linkedIssue && Number.isSafeInteger(linkedIssue)) parts.push(`Closes #${linkedIssue}`);
+  if (!unfinished) parts.push(`Closes ${ref}`);
+  if (!unfinished && linkedIssue && Number.isSafeInteger(linkedIssue))
+    parts.push(`Closes #${linkedIssue}`);
   if (link) parts.push(`Karte: ${link}`);
   return parts.join('\n\n');
 }

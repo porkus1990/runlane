@@ -182,7 +182,7 @@ describe('publish', () => {
     expect(() => remoteHead(workspace.branch)).toThrow();
   });
 
-  test('unfinished work gets no pull request and stays on the local branch', async () => {
+  test('unfinished work gets a pull request that says what is missing', async () => {
     const repo = githubRepo();
     const workspace = await prepare(repo);
     writeFileSync(join(workspace.workdir, 'x.txt'), '1');
@@ -190,10 +190,13 @@ describe('publish', () => {
       ...success,
       result: { summary: 'Halb.', completed: false, missing: 'Zugang' },
     });
-    expect(outcome.result?.pr_url).toBeUndefined();
-    expect(provider.pulls).toHaveLength(0);
-    expect(() => remoteHead(workspace.branch)).toThrow();
-    expect(git(workspace.mirror, 'show', `${workspace.branch}:x.txt`)).toBe('1');
+    expect(outcome).toMatchObject({ status: 'succeeded', result: { completed: false } });
+    expect(provider.pulls).toHaveLength(1);
+    expect(outcome.result?.pr_url).toBe(provider.pulls[0]!.url);
+    expect(outcome.result?.revision).toBe(remoteHead(workspace.branch));
+    const { body } = provider.pulls[0]!;
+    expect(body).toContain('**Noch nicht fertig.** Zugang');
+    expect(body).not.toContain('Closes');
   });
 
   test('never forces over commits of others', async () => {

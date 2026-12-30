@@ -518,6 +518,26 @@ describe('pull requests', () => {
     expect(app.ctx.repos.cardComments.listByCard(id)).toHaveLength(comments);
   });
 
+  test('a rework that follows at once keeps the pull request of the run before it', async () => {
+    const { newCard } = await setup();
+    const { id, pr } = await newCard();
+    const result = { summary: 'fixture', completed: false, pr_url: pr.url };
+    const base = { card_id: id, prompt: 'fixture', executor: 'fake' } as const;
+    const first = app.ctx.repos.runs.create({ ...base, attempt: 1, status: 'succeeded', result });
+    app.ctx.repos.runs.create({ ...base, attempt: 2, status: 'queued' });
+    const inbox = app.ctx.repos.columns
+      .listByProject(stored(id).project_id)
+      .find((c) => c.role === 'waiting')!;
+    app.ctx.repos.cards.update(id, { pr: null, column_id: inbox.id });
+    service.recordRunResult(id, first.id, result);
+    expect(stored(id).pr?.url).toBe(pr.url);
+    expect(role(id)).toBe('waiting');
+    // Missed once: taken over at the next start.
+    app.ctx.repos.cards.update(id, { pr: null });
+    service.adoptMissed();
+    expect(stored(id).pr?.url).toBe(pr.url);
+  });
+
   test('polling tracks checks, merge and close', async () => {
     const { newCard } = await setup();
     const first = await newCard();

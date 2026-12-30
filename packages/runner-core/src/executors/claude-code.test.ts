@@ -192,9 +192,16 @@ describe('locks', () => {
   });
 
   test('environment: no surrounding session, no stored subscription token, no push', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'wb-push-'));
+    // Only the temporary folder of the agent is open for the tests of a project.
+    const scratch = join(root, 'tmp');
+    const repo = join(root, 'repos');
+    await mkdir(scratch);
+    await mkdir(repo);
     const env = claudeEnv(
       {
         PATH: process.env.PATH!,
+        TMPDIR: scratch,
         CLAUDECODE: '1',
         CLAUDE_CODE_SESSION_ID: 'x',
         HERDR_PANE: 'x',
@@ -210,9 +217,9 @@ describe('locks', () => {
     ]);
     expect(env.ANTHROPIC_API_KEY).toBe('key');
 
-    const repo = await mkdtemp(join(tmpdir(), 'wb-push-'));
     const git = (...args: string[]) => exec('git', args, { cwd: repo, env });
     await git('init', '-q', '--bare', 'remote.git');
+    await git('init', '-q', '--bare', join(scratch, 'own.git'));
     await git('init', '-q', '-b', 'main', 'work');
     const work = ['-C', 'work', '-c', 'user.name=t', '-c', 'user.email=t@example.invalid'];
     await git(...work, 'commit', '-q', '--allow-empty', '-m', 'x');
@@ -220,7 +227,8 @@ describe('locks', () => {
     expect((await git(...work, 'fetch', 'origin')).code).toBe(0);
     expect((await git(...work, 'push', 'origin', 'main')).code).not.toBe(0);
     expect((await git(...work, 'push', '../remote.git', 'main')).code).not.toBe(0);
-    await rm(repo, { recursive: true, force: true });
+    expect((await git(...work, 'push', join(scratch, 'own.git'), 'main')).code).toBe(0);
+    await rm(root, { recursive: true, force: true });
   });
 });
 

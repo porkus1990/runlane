@@ -10,6 +10,8 @@ export interface Inputs {
   policy: AutomationPolicy;
   stop: string | null;
   unresolved: boolean;
+  /** The agent itself said that the task is not done, and what is missing. */
+  unfinished?: boolean;
   status: RunStatus | null;
   missing: string | null;
   dependencies: string | null;
@@ -33,6 +35,7 @@ function evaluate(x: Inputs): Step {
   if (x.status === 'queued') return { state: 'queued', reason: x.capacity ?? 'queued' };
   if (x.status && !['succeeded', 'cancelled', 'failed', 'timed_out'].includes(x.status))
     return { state: 'running', reason: 'running' };
+  if (x.unfinished) return decision('open_points');
   if (x.unresolved) return decision('external_unknown');
   if (x.status && x.status !== 'succeeded')
     return decision(x.status === 'cancelled' ? 'cancelled' : 'failed');

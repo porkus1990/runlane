@@ -108,12 +108,16 @@ export function claudeEnv(
   env.GIT_TERMINAL_PROMPT = '0';
   env.GH_CONFIG_DIR = join(tmpdir(), 'runlane-no-gh');
 
+  const scratch = `${(env.TMPDIR || tmpdir()).replace(/\/+$/, '')}/`;
   // `pushInsteadOf` rewrites push addresses only, so fetching keeps working. The empty
   // `credential.helper` resets the helpers of the user's git configuration.
   const config: [string, string][] = [
     ...['https://', 'http://', 'ssh://', 'git://', 'file://', 'git@', '/', '.'].map(
       (prefix): [string, string] => ['url.runlane-push-gesperrt://.pushInsteadOf', prefix],
     ),
+    // The longest prefix wins: tests of a project may push to repositories of their own in the
+    // temporary folder, nothing leaves the machine there.
+    [`url.${scratch}.pushInsteadOf`, scratch],
     ['credential.helper', ''],
   ];
   config.forEach(([key, value], i) => {

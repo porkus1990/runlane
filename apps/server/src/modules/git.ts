@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { actorOf, recheckAccess } from '../auth/guard.ts';
 import { moveCard } from '../board/cards.ts';
 import { findCard } from '../board/common.ts';
+import { NOT_COMPLETED } from '../runs/common.ts';
 import { runService } from '../runs/service.ts';
 import { AppError, parse } from '../errors.ts';
 import { gitService } from '../git/service.ts';
@@ -227,7 +228,7 @@ const git: FastifyPluginAsync = async (app) => {
       send: (event) => {
         if (event.type !== 'run.updated') return;
         const { run } = event.data as { run: RunSummary };
-        if (run.status !== 'succeeded') return;
+        if (run.status !== 'succeeded' && run.exit_reason !== NOT_COMPLETED) return;
         // After the run service has finished its own bookkeeping.
         queueMicrotask(() => {
           try {
@@ -238,6 +239,11 @@ const git: FastifyPluginAsync = async (app) => {
         });
       },
     });
+    try {
+      service.adoptMissed();
+    } catch (error) {
+      app.log.warn({ err: error }, 'PR nicht übernommen');
+    }
     timer = setInterval(() => sync(), PR_POLL_MS);
     timer.unref();
   });

@@ -20,6 +20,7 @@ const cases: [Partial<Inputs>, string][] = [
   [{ stop: 'revoked', capacity: null }, 'revoked'],
   [{ stop: 'changed', status: 'running' }, 'changed'],
   [{ unresolved: true }, 'external_unknown'],
+  [{ status: 'failed', unresolved: true, unfinished: true }, 'open_points'],
   [{ status: 'succeeded', unresolved: true }, 'external_unknown'],
   [{ capacity: 'budget' }, 'budget'],
   [{ dependencies: 'dependency' }, 'dependency'],

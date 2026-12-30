@@ -159,8 +159,11 @@ export class GitService {
     if (!url) return;
     const { card, project } = findCard(this.#ctx, cardId);
     // A replay of an older run must not take over a newer pull request or move the card.
-    const latest = this.#ctx.repos.runs.listByCard(card.id).at(-1);
-    if (latest && latest.id !== runId) return;
+    // An automatic rework that follows at once has none of its own yet and keeps this one.
+    const runs = this.#ctx.repos.runs.listByCard(card.id);
+    const at = runs.findIndex((r) => r.id === runId);
+    const later = at < 0 ? runs.slice(-1) : runs.slice(at + 1);
+    if (later.length && (at < 0 || card.pr || later.some((r) => r.result?.pr_url))) return;
     const repos = this.#reposOf(card);
     const found = this.#matchPr(repos, url);
     if (!found || card.pr?.url === url) return;
@@ -180,7 +183,20 @@ export class GitService {
       data: { card_id: card.id, url, run_id: runId },
     });
     addSystemComment(this.#ctx, card.id, 'pr.opened', { number, url });
-    followRun(this.#ctx, card.id, runId, 'pr_opened');
+    // An unfinished task keeps waiting for a person, and a later run decides about the column.
+    if (!later.length && result.completed !== false)
+      followRun(this.#ctx, card.id, runId, 'pr_opened');
+  }
+
+  /** Pull requests of finished runs that never made it onto their card, e.g. after a crash. */
+  adoptMissed(): void {
+    for (const run of this.#ctx.repos.runs.listByStatus(['succeeded', 'failed'])) {
+      if (!run.result?.pr_url) continue;
+      const card = this.#ctx.repos.cards.get(run.card_id);
+      if (!card || card.archived || card.pr) continue;
+      if (this.#ctx.repos.columns.get(card.column_id)?.role === 'done') continue;
+      this.recordRunResult(card.id, run.id, run.result);
+    }
   }
 
   /** The card's project's repositories, plus the one a "new project" card created. */
