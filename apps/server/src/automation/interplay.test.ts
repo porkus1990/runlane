@@ -1,6 +1,7 @@
 /** Pause, putting aside, switching off and changes by others must not lose or block a card. */
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { updateCard } from '../board/cards.ts';
+import { settleEndedReviews } from './place.ts';
 import { automationProject, sha, tests, toMerge, upToPr } from '../testing/automation.ts';
 import { createRunHarness, type RunHarness } from '../testing/runs.ts';
 
@@ -261,4 +262,17 @@ test('a finished card dragged back to work goes on under its order', async () =>
   await p.move(card.id, 'Umsetzung');
   expect(h.runsOf(card.id)).toHaveLength(2);
   expect(await p.state(card.id)).not.toBeNull();
+});
+
+test('an old review of a finished card does not wait for the owner', async () => {
+  const p = await automationProject(h, toMerge);
+  const card = await h.card();
+  const url = await p.open('runlane/a');
+  await p.work({ pr_url: url, revision: sha, tests });
+  const review = await p.work({ findings: [] });
+  await p.sweep();
+  expect(p.intent(card.id).state).toBe('done');
+  p.repos.cards.update(review.card_id, { column_id: h.column('Wartet auf dich') });
+  settleEndedReviews(p.ctx);
+  expect(h.columnOf(review.card_id)).toBe('Erledigt');
 });

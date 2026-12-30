@@ -7,7 +7,7 @@ import type { AppContext } from '../context.ts';
 import { moveCard } from '../board/cards.ts';
 import { followRun, runActor, type Movement } from '../runs/movement.ts';
 import { owned } from './owner.ts';
-import { getPolicy } from './store.ts';
+import { active, getPolicy } from './store.ts';
 import { cardState } from './work-state.ts';
 
 /** A review that no agent works on any more asks nobody: its findings are on the reviewed card. */
@@ -25,6 +25,15 @@ function settleReviews(ctx: AppContext, card: Card) {
         .find((c) => c.role === 'backlog');
       if (back) moveCard(ctx, review.id, { column_id: back.id }, runActor(run.id));
     }
+  }
+}
+
+/** Reviews of ended orders are not looked at again by `placeCard`; once at the start is enough. */
+export function settleEndedReviews(ctx: AppContext) {
+  for (const m of ctx.repos.automation.list()) {
+    const card = ctx.repos.cards.get(m.card_id);
+    if (!card || card.archived || active(m.intent)) continue;
+    if (owned(m, getPolicy(ctx, card.project_id))) settleReviews(ctx, card);
   }
 }
 

@@ -1,3 +1,4 @@
+import { settleEndedReviews } from '../automation/place.ts';
 import { sourceDetails } from '../automation/sources.ts';
 import { decisionDetails } from '../automation/conventions.ts';
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
@@ -123,6 +124,7 @@ const automation: FastifyPluginAsync = async (app) => {
   let timer: NodeJS.Timeout;
   let close: (() => void) | undefined;
   app.addHook('onReady', async () => {
+    settleEndedReviews(ctx);
     sweep();
     timer = setInterval(sweep, 1000);
     timer.unref();
