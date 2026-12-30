@@ -10,14 +10,17 @@ import { AppError, notFound } from '../errors.ts';
 import { addComment, moveCard } from '../board/cards.ts';
 import { confirmByStart, SHELL_TOOL, unresolved } from '../runs/external.ts';
 import { runService } from '../runs/service.ts';
+import { reviewAutomatically } from '../runs/review-rule.ts';
 import { noteOwner, owned, ownedCard } from './owner.ts';
 import {
   active,
   authority,
   getPolicy,
+  guard,
   isOwner,
   scopeError,
   scopeHash,
+  setAside,
   standing,
   type Mandate,
 } from './store.ts';
@@ -127,6 +130,20 @@ function fresh(intent: AutomationIntent, patch: Partial<AutomationIntent>): Auto
   };
 }
 
+/**
+ * The owner answers or decides on a card: that accepts it as it is now, also after somebody else
+ * changed it, and takes it up again if it had been put aside.
+ */
+export function acceptCard(ctx: AppContext, card: Card, actor: Actor) {
+  const m = ownedCard(ctx, card);
+  if (!m || !active(m.intent) || !isOwner(ctx, actor)) return;
+  const changed = guard(ctx, m, card, getPolicy(ctx, card.project_id), true) === 'changed';
+  if (!changed && !m.intent.held) return;
+  const { held: _h, changed_by: _c, ...intent } = m.intent;
+  noteOwner(ctx, card.id, actor, 'accept');
+  bind(ctx, m, card, intent);
+}
+
 function mandateOf(ctx: AppContext, card: Card): Mandate {
   const m = ctx.repos.automation.byCard(card.id);
   if (!m || !handled(m) || m.intent.state === 'observed') throw scopeError();
@@ -143,18 +160,34 @@ export function continueOrder(ctx: AppContext, card: Card, actor: Actor, text?: 
   const p = getPolicy(ctx, card.project_id);
   if (p.mode === 'off' || p.mode === 'observe')
     throw new AppError(409, 'automation.off', 'Automatik ist nicht aktiv.');
+  if (p.valid_until && Date.parse(p.valid_until) <= Date.now())
+    throw new AppError(
+      409,
+      'automation.expired',
+      'Die Automatik dieses Projekts ist abgelaufen. Verlängere sie in den Projekteinstellungen.',
+    );
   if (card.pr?.state === 'merged')
     throw new AppError(409, 'automation.merged', 'Der Pull Request ist schon gemergt.');
-  if (card.archived || runService(ctx).openRun(card.id)) throw busy();
+  const open = runService(ctx).openRun(card.id);
+  if (!card.archived && open && setAside(ctx, open)) {
+    // Its run still waits: it only has to be let go.
+    noteOwner(ctx, card.id, actor, 'continue');
+    if (text) addComment(ctx, card.id, { body: text, kind: 'comment' }, actor);
+    const { held: _h, changed_by: _c, ...intent } = m.intent;
+    const next = bind(ctx, m, card, { ...intent, version: intent.version + 1 });
+    trace(ctx, next, actor, 'continue');
+    return next;
+  }
+  if (card.archived || open) throw busy();
   if (pluginPending(ctx, card.id)) throw pluginOpen();
   confirmByStart(ctx, card.id, actor, 'durch Weitermachen bestätigt');
   noteOwner(ctx, card.id, actor, 'continue');
   if (ctx.repos.columns.get(card.column_id)?.role === 'done') {
     const columns = ctx.repos.columns.listByProject(card.project_id);
-    const open = columns.find((c) => c.role === 'ready') ?? columns.find((c) => c.role === 'todo');
+    const back = columns.find((c) => c.role === 'ready') ?? columns.find((c) => c.role === 'todo');
     // The order is not active while it is moved back.
     ctx.repos.automation.update(m.id, { intent: { ...m.intent, state: 'revoked' } });
-    if (open) moveCard(ctx, card.id, { column_id: open.id }, 'system');
+    if (back) moveCard(ctx, card.id, { column_id: back.id }, 'system');
   }
   const last = ctx.repos.runs.listByCard(card.id).at(-1);
   const parent = m.intent.parent_id ? ctx.repos.automation.byCard(m.intent.parent_id) : null;
@@ -228,9 +261,18 @@ export function letDecide(ctx: AppContext, card: Card, actor: Actor) {
 /** The owner dragged a card with an order: what the target column means. */
 export function ownerMoved(ctx: AppContext, card: Card, role: ColumnRole, actor: Actor) {
   if (!isOwner(ctx, actor)) return;
+  const resting = ctx.repos.automation.byCard(card.id);
+  if (resting?.intent.reason === 'switched_off') {
+    // Remembered for the moment the automation is switched on again.
+    const { held: _, ...intent } = resting.intent;
+    const held = HELD_ROLES.includes(role);
+    ctx.repos.automation.update(resting.id, { intent: held ? { ...intent, held } : intent });
+    return;
+  }
   const m = ownedCard(ctx, card);
-  if (!m || m.intent.state === 'observed' || m.intent.state === 'done') return;
-  if (m.intent.reason === 'switched_off') return;
+  if (!m || m.intent.state === 'observed') return;
+  // Moved to "ready" it is picked up again; at work, its order goes on at once.
+  if (m.intent.state === 'done' && role !== 'running') return;
   if (HELD_ROLES.includes(role)) {
     if (!active(m.intent)) return;
     // Put aside. A run at work ends as usual, nothing follows it by itself.
@@ -260,7 +302,7 @@ export function ownerMoved(ctx: AppContext, card: Card, role: ColumnRole, actor:
 
 /** A card the owner put aside before it ever had an order is not picked up. */
 export function putAside(ctx: AppContext, cardId: string): boolean {
-  const last = ctx.repos.cardEvents.listByCard(cardId).findLast((e) => e.type === 'moved');
+  const last = ctx.repos.cardEvents.placements(cardId).findLast((e) => e.type === 'moved');
   if (!last || !isOwner(ctx, last.actor)) return false;
   const role = ctx.repos.columns.get(String(last.payload.to_column_id))?.role;
   return !!role && HELD_ROLES.includes(role);
@@ -349,14 +391,19 @@ export function switchOn(ctx: AppContext, projectId: string, policy: AutomationP
       });
       continue;
     }
-    const run = m.intent.run_id ? ctx.repos.runs.get(m.intent.run_id) : undefined;
+    // Whatever was started by hand in the meantime counts.
+    const run = ctx.repos.runs.listByCard(card.id).at(-1);
+    const byHand = !!run && run.id !== m.intent.run_id;
     // A run that was still queued when the automation was switched off starts again.
     const unstarted = run?.status === 'cancelled' && !run.started_at;
     const intent = fresh(m.intent, {
+      run_id: run?.id ?? null,
+      ...(m.intent.held ? { held: true } : {}),
       ...(unstarted && !run.parent_run_id ? { run_id: null } : {}),
       ...(unstarted && run.parent_run_id ? { resume: { text: SWITCHED_ON } } : {}),
     });
     const next = bind(ctx, m, card, intent);
     trace(ctx, next, 'system', 'status');
+    if (byHand && run.status === 'succeeded') reviewAutomatically(ctx, runService(ctx), card, run);
   }
 }

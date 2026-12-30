@@ -15,6 +15,7 @@ import {
   standing,
   type Mandate,
 } from './store.ts';
+import { acceptCard } from './handling.ts';
 import { zeroPoint } from './owner.ts';
 
 // A question can request a named fact. Never infer consent from similar wording,
@@ -143,14 +144,15 @@ export function decisionDetails(ctx: AppContext, c: Card) {
 export function checkAnswerAuthority(ctx: AppContext, r: Run, actor: Actor, questionId?: string) {
   const a = ctx.repos.automation;
   if (!a.operation('run:' + r.id)) return;
-  const m = a.byCard(r.card_id);
   const c = ctx.repos.cards.get(r.card_id);
+  if (c) acceptCard(ctx, c, actor);
+  const m = a.byCard(r.card_id);
   if (
     !m ||
     !c ||
     !active(m.intent) ||
     m.intent.run_id !== r.id ||
-    guard(ctx, m, c, getPolicy(ctx, c.project_id))
+    guard(ctx, m, c, getPolicy(ctx, c.project_id), true)
   )
     throw scopeError();
   const decision = decisionDetails(ctx, c);

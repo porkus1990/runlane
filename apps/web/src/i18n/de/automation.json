@@ -22,6 +22,7 @@
   "errors": {
     "stale": "Die Regel oder der Auftrag wurde geändert. Lade die aktuelle Fassung und prüfe sie erneut.",
     "off": "Die Auftragsautomatik ist ausgeschaltet.",
+    "expired": "Die Automatik dieses Projekts ist abgelaufen. Verlängere sie in den Projekteinstellungen.",
     "active": "Diese Aufgabe hat bereits einen aktiven Auftrag oder Lauf.",
     "invalid": "Prüfe die Einstellungen der Auftragsautomatik.",
     "scope": "Die Freigabe deckt diesen Schritt nicht ab.",

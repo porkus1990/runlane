@@ -28,6 +28,8 @@ const RETRY_MS = 10 * 60_000;
 
 /** A merge that keeps failing is tried this often, then the owner looks. */
 export const MERGE_ATTEMPTS = 3;
+/** Looks at checks that do not end, one every `RETRY_MS`: about half a day. */
+const CHECK_WAITS = 72;
 /** A review without a usable result is repeated this often. */
 export const REVIEW_ATTEMPTS = 3;
 const REVIEW_LIMIT_WAITS = 20;
@@ -46,16 +48,20 @@ export function reviewFindings(run: Run): readonly ReviewFinding[] | undefined {
 /** Whether to merge now, later, or not at all, after the failed attempts since the owner acted. */
 function attempt(ctx: AppContext, card: Card, run: Run): QualityDecision {
   const since = zeroPoint(ctx, card.id);
-  const failed = ctx.repos.cardEvents
+  const tries = ctx.repos.cardEvents
     .listByCard(card.id)
     .filter((e: CardEvent) => e.type === MERGE_FAILED && e.payload.run_id === run.id)
     .filter((e) => e.created_at >= since);
-  const last = failed.at(-1);
+  const last = tries.at(-1);
+  // Checks that still run are no failed attempt, but nobody waits for them for ever.
+  const failed = tries.filter((e) => e.payload.reason !== 'checks_pending');
   if (!last) return { action: 'merge', reason: 'merge_ready' };
   const reason = String(last.payload.reason);
   // Waiting does not mend these.
   if (reason === 'pr_changed' || reason === 'repository') return decide(reason);
   const recent = Date.now() - Date.parse(last.created_at) <= RETRY_MS;
+  if (reason === 'checks_pending' && tries.length - failed.length >= CHECK_WAITS)
+    return decide('merge_failed');
   if (reason === 'checks_pending')
     return recent ? wait(reason) : { action: 'merge', reason: 'merge_ready' };
   if (failed.length >= MERGE_ATTEMPTS)
@@ -91,10 +97,19 @@ export function openPullSteps(ctx: AppContext, card: Card, run: Run): PullStep[]
   );
 }
 
+/** The project wants a second person to approve: no merge without one. */
+function needsSecondPerson(ctx: AppContext, card: Card): boolean {
+  const { four_eyes, independent_approval } = ctx.repos.projects.get(card.project_id)!.defaults;
+  return !!(four_eyes || independent_approval);
+}
+
 /** Whether pull requests named by the last run are still to be merged or closed, and how it goes. */
 export function pullStepsDecision(ctx: AppContext, card: Card, run: Run): QualityDecision | null {
   if (card.kind === 'code' || !isFinalStatus(run.status)) return null;
-  if (!openPullSteps(ctx, card, run).length) return null;
+  const steps = openPullSteps(ctx, card, run);
+  if (!steps.length) return null;
+  if (steps.some((s) => s.action === 'merge') && needsSecondPerson(ctx, card))
+    return decide('merge_forbidden');
   return attempt(ctx, card, run);
 }
 
@@ -125,9 +140,7 @@ export function evaluateHandsFree(
       : decide('pr_missing');
   if (pr.state === 'merged') return { action: 'done', reason: 'merged' };
   if (pr.state === 'closed' || !result.revision) return decide('pr_changed');
-  const defaults = ctx.repos.projects.get(card.project_id)!.defaults;
-  if (merge && (defaults.four_eyes || defaults.independent_approval))
-    return decide('merge_forbidden');
+  if (merge && needsSecondPerson(ctx, card)) return decide('merge_forbidden');
   if (result.tests?.passed === false) return decide('tests_failed');
   if (pr.checks === 'failure') return decide('checks_failed');
   if (pr.checks === 'pending') return wait('checks_pending');

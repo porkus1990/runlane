@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Während einer Pause der Automatik lassen sich Fragen beantworten und Freigaben erteilen; der Agent macht danach weiter. Ergebnisse, die während der Pause eintreffen, werden danach geprüft und nachgebessert.
+- Verlangt ein Projekt die Freigabe durch eine zweite Person, merged Runlane auch die in einer Karte genannten Pull Requests nicht mehr selbst.
 - Der Runner löscht die Arbeitsordner einer Karte, sobald sie gemergt oder erledigt ist, statt erst nach einem Tag ohne Änderung. Offene Änderungen werden vorher auf dem Branch gesichert.
 - Jeder Lauf hat einen eigenen temporären Ordner. Nach dem Lauf beendet der Runner übrig gebliebene Prozesse wie Testdatenbanken und löscht den Ordner.
 - Eine Karte mit Auftrag hat überall genau einen Zustand: auf der Kachel, in der Karte, unter „Braucht dich“, bei den Agenten und in der Planung. Er sagt in einem Satz, was los ist, und hebt genau einen nächsten Schritt hervor: „Mergen“, „Antworten“, „Entscheiden“, „Erledigt“ oder „Lauf ansehen“. Neu sind „Agent weitermachen lassen“ mit freiwilligem Hinweis und die Rückfrage, wenn „Erledigt“ einen laufenden Agenten abbricht oder ein Pull Request offen bleibt, auch beim Ziehen und bei mehreren Karten. Hilfe: „Automatik und Zustände“.

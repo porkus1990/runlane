@@ -336,6 +336,8 @@ function buttons(
           : ['confirm_performed', 'confirm_not_performed'];
       // A red pull request cannot be merged; the agent has to go on.
       if (code === 'checks_failed') return ['continue', 'complete'];
+      // Only the rules of the project can prolong the permission.
+      if (code === 'expired') return ['complete'];
       return ['complete', 'continue', ...(merge ? (['merge'] as const) : [])];
     case 'done':
       return [null];
@@ -358,6 +360,8 @@ export function workState(input: WorkStateInput): WorkState | null {
   if (!found) return null;
   const { id, code } = found;
   let [primary, ...secondary] = buttons(id, code, input);
+  // After the merge there is nothing left to go on with in this branch.
+  if (input.pr?.state === 'merged') secondary = secondary.filter((action) => action !== 'continue');
   if (input.ownRules) {
     if (primary && OWNED_ACTIONS.includes(primary)) primary = null;
     secondary = secondary.filter((action) => !OWNED_ACTIONS.includes(action));

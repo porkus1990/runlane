@@ -22,6 +22,7 @@
   "errors": {
     "stale": "The rule or assignment changed. Reload and review the current version.",
     "off": "Task automation is off.",
+    "expired": "The automation of this project has expired. Extend it in the project settings.",
     "active": "This task already has an active assignment or run.",
     "invalid": "Check your task automation settings.",
     "scope": "This action is outside the authorised scope.",

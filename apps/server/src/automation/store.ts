@@ -86,6 +86,8 @@ export function guard(
   m: Mandate,
   card: Card,
   p: AutomationPolicy,
+  /** A pause only keeps runs waiting; it takes nothing back. */
+  despitePause = false,
 ): WorkReason | null {
   const project = ctx.repos.projects.get(m.project_id);
   if (
@@ -100,8 +102,8 @@ export function guard(
   if (m.policy_hash !== authority(ctx, project.id) || p.mode === 'off' || p.mode === 'observe')
     return 'policy_changed';
   if (p.valid_until && Date.parse(p.valid_until) <= Date.now()) return 'expired';
-  if (p.paused || ctx.repos.settings.getValue('automation_paused') || m.intent.state === 'paused')
-    return 'paused';
+  const paused = p.paused || !!ctx.repos.settings.getValue('automation_paused');
+  if (m.intent.state === 'paused' || (paused && !despitePause)) return 'paused';
   if (m.scope_hash !== scopeHash(ctx, card, project)) return 'changed';
   if (!sourceGuard(ctx, card) || (m.origin === 'source' && !isSourceMandateCurrent(ctx, card)))
     return 'source_changed';
@@ -112,7 +114,7 @@ export function guard(
     if (!root || root.root_id !== m.root_id || !active(root.intent)) return 'revoked';
     const parent = ctx.repos.cards.get(root.card_id);
     if (!parent || root.intent.parent_id) return 'revoked';
-    const blocked = guard(ctx, root, parent, p);
+    const blocked = guard(ctx, root, parent, p, despitePause);
     if (blocked) return blocked;
   }
   return null;
@@ -187,7 +189,8 @@ export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commiss
   }
   const p = getPolicy(ctx, c.project_id);
   const bound = ctx.repos.cards.get(m.card_id);
-  if (!bound || guard(ctx, m, bound, p)) throw scopeError();
+  // During a pause the run is only queued: `claimAllowed` hands it out afterwards.
+  if (!bound || guard(ctx, m, bound, p, true)) throw scopeError();
   const limits = ctx.repos.projects.get(m.project_id)?.defaults.limits;
   if (
     (limits?.allowed_executors && !limits.allowed_executors.includes(r.executor)) ||
@@ -259,6 +262,9 @@ export function dependencies(ctx: AppContext, c: Card): WorkReason | null {
   }
   return null;
 }
+/** A run that waits on a card the owner put aside: no agent takes it, so it takes no place. */
+export const setAside = (ctx: AppContext, r: Run) =>
+  r.status === 'queued' && !!ctx.repos.automation.byCard(r.card_id)?.intent.held;
 export function claimAllowed(ctx: AppContext, c: Card, r: Run) {
   const op = ctx.repos.automation.operation('run:' + r.id);
   if (!op) return true;

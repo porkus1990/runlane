@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- While the automation is paused, questions can be answered and approvals given; the agent goes on afterwards. Results that come in during the pause are reviewed and reworked after it.
+- If a project requires the approval of a second person, Runlane no longer merges the pull requests named in a card by itself either.
 - The runner removes the worktrees of a card as soon as it is merged or done instead of after a day without changes. Open changes are saved to the branch first.
 - Every run has its own temporary folder. After the run the runner ends left-over processes such as test databases and removes the folder.
 - A card with an order has exactly one state everywhere: on the tile, in the card, under “Needs you”, with the agents and in planning. It says in one sentence what is going on and highlights one next step: “Merge”, “Answer”, “Decide”, “Done” or “View run”. New are “Let the agent go on” with an optional note and a confirmation when “Done” cancels a working agent or leaves a pull request open, also when dragging and for several cards. Help: “Automation and states”.

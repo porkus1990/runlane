@@ -61,6 +61,7 @@ Die Knöpfe richten sich nach den Rechten der anfragenden Person. Die Codes füh
 | --- | --- | --- |
 | `automation.confirm_complete` | 409 | Lauf oder Pull Request offen; `details.running`, `details.open_pr` |
 | `automation.off` | 409 | `continue` bei ausgeschalteter Automatik |
+| `automation.expired` | 409 | `continue` nach Ablauf der Projektregel |
 | `automation.merged` | 409 | `continue` nach dem Merge |
 | `automation.active` | 409 | `continue`, während ein Lauf offen ist |
 | `automation.run_limit` | 409 | Höchstzahl automatischer Läufe seit der letzten Handlung des Besitzers |

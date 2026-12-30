@@ -16,7 +16,7 @@ import {
   switchOff,
   switchOn,
 } from './handling.ts';
-import { owned, runsUsedUp } from './owner.ts';
+import { OWNER_ACTED, owned, runsUsedUp } from './owner.ts';
 import { placeCard } from './place.ts';
 import { linkPull, namedPull } from './pull-link.ts';
 import { limitLock } from '../runs/limit-lock.ts';
@@ -54,6 +54,7 @@ import {
   scopeHash,
   stale,
   scopeError,
+  setAside,
   type Mandate,
   standing,
 } from './store.ts';
@@ -721,7 +722,12 @@ function record(ctx: AppContext, m: Mandate, s: Step) {
 function followSettings(ctx: AppContext, m: Mandate, c: Card, p: AutomationPolicy): Mandate {
   if (!owned(m, p) || guard(ctx, m, c, p) !== 'changed') return m;
   const events = ctx.repos.cardEvents.listByCard(c.id);
-  const start = events.findLastIndex((e) => e.type === 'automation.commissioned');
+  // What the owner accepted before is settled.
+  const start = events.findLastIndex(
+    (e) =>
+      e.type === 'automation.commissioned' ||
+      (e.type === OWNER_ACTED && ['continue', 'accept'].includes(String(e.payload.action))),
+  );
   // The system only adds the criteria the task already names (`classification.ts`).
   const task = (e: (typeof events)[number]) =>
     e.type === 'updated' &&
@@ -887,6 +893,7 @@ function advance(ctx: AppContext, id: string) {
     const r = ctx.repos.runs.get(m.intent.run_id!)!;
     if (handsFree(p) && m.origin !== 'plan') {
       record(ctx, m, step);
+      const { version } = m.intent;
       return async () => {
         await gitService(ctx).mergeHandsFree(c, r, p, () => {
           const current = a.get(id);
@@ -895,6 +902,8 @@ function advance(ctx: AppContext, id: string) {
             !!current &&
             !!card &&
             current.intent.run_id === r.id &&
+            current.intent.version === version &&
+            !current.intent.held &&
             active(current.intent) &&
             !guard(ctx, current, card, getPolicy(ctx, c.project_id))
           );
@@ -916,6 +925,7 @@ function advance(ctx: AppContext, id: string) {
       fingerprint: m.scope_hash,
     });
     record(ctx, m, step);
+    const { version } = m.intent;
     return async () => {
       const result = await mergeApproved(ctx, c, r, p, () => {
         const current = a.get(id);
@@ -924,6 +934,8 @@ function advance(ctx: AppContext, id: string) {
           !!current &&
           !!card &&
           current.root_id === m.root_id &&
+          current.intent.version === version &&
+          !current.intent.held &&
           active(current.intent) &&
           !guard(ctx, current, card, getPolicy(ctx, c.project_id)) &&
           !parts(ctx, current, card, p, true)
@@ -975,13 +987,25 @@ function hasPlace(ctx: AppContext, m: Mandate): boolean {
     .listByStatus(['queued', 'claimed', 'preparing', 'running'])
     .filter((r) => {
       const card = ctx.repos.cards.get(r.card_id);
-      return card?.project_id === m.project_id && card.id !== m.card_id && !isParked(ctx, r);
+      return (
+        card?.project_id === m.project_id &&
+        card.id !== m.card_id &&
+        !isParked(ctx, r) &&
+        !setAside(ctx, r)
+      );
     }).length;
   if (taken >= limit) return false;
   if (m.intent.resume || m.intent.run_id) return true;
   return !ctx.repos.automation
     .inProject(m.project_id)
-    .some((o) => o.id !== m.id && active(o.intent) && o.intent.resume && !o.intent.held);
+    .some(
+      ({ id, intent }) =>
+        id !== m.id &&
+        intent.resume &&
+        !intent.held &&
+        intent.state === 'waiting' &&
+        ['queued', 'project_limit'].includes(intent.reason),
+    );
 }
 
 /** A review without a result is repeated; if no agent can review, that is noted once. */

@@ -11,7 +11,7 @@ import { sourceGuard } from './sources.ts';
 import { handsFree } from './hands-free.ts';
 import { putAside } from './handling.ts';
 import { isParked } from '../runs/state.ts';
-import { getPolicy, isOwner, standing } from './store.ts';
+import { getPolicy, isOwner, setAside, standing } from './store.ts';
 
 const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
 /** Open columns in the order they are worked off; what is running, in review or done is not open. */
@@ -42,7 +42,7 @@ function needsCode(ctx: AppContext, card: Card): boolean {
  * agents cannot feed the automation for ever: a chain of follow-up cards ends after a few links.
  */
 function trusted(ctx: AppContext, card: Card): boolean {
-  const events = ctx.repos.cardEvents.listByCard(card.id);
+  const events = ctx.repos.cardEvents.placements(card.id);
   if (events.some((e) => (e.type === 'created' || e.type === 'moved') && byUser(e.actor)))
     return true;
   const creator = events.find((e) => e.type === 'created')?.actor;
@@ -97,6 +97,11 @@ function repository(ctx: AppContext, card: Card, only: string | null) {
   return repo ? { agent_config: { ...card.agent_config, repo_id: repo.id } } : {};
 }
 
+/** Taking the card again helps only if there is a repository for it by now. */
+const repositoryKnown = (ctx: AppContext, card: Card) =>
+  !!repository(ctx, card, null).agent_config ||
+  ctx.repos.projectRepos.listByProject(card.project_id).length === 1;
+
 function wanted(
   ctx: AppContext,
   card: Card,
@@ -107,7 +112,7 @@ function wanted(
   const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
   // Which repository is meant is decided here, also for a card that ran before without code.
   if (intent?.state === 'decision' && intent.reason === 'repository' && !card.agent_config.repo_id)
-    return trusted(ctx, card);
+    return repositoryKnown(ctx, card) && trusted(ctx, card);
   // New project rules void an order that never ran; the card is simply taken again.
   const open =
     !intent ||
@@ -119,9 +124,7 @@ function wanted(
     return trusted(ctx, card);
   // A card that had its turn runs again only if a person puts it back into the ready column.
   if (role !== 'todo' && role !== 'ready') return false;
-  const placed = ctx.repos.cardEvents
-    .listByCard(card.id)
-    .findLast((e) => e.type === 'created' || e.type === 'moved');
+  const placed = ctx.repos.cardEvents.placements(card.id).at(-1);
   return (
     !!placed &&
     byUser(placed.actor) &&
@@ -163,7 +166,7 @@ function* upcoming(
   const rank = (columnId: string) => OPEN[roles.get(columnId)!]!;
   // Cards the order itself moved to "ready" keep their turn behind those a person put there.
   const turn = (card: { id: string; column_id: string }) => {
-    const moved = ctx.repos.cardEvents.listByCard(card.id).findLast((e) => e.type === 'moved');
+    const moved = ctx.repos.cardEvents.placements(card.id).findLast((e) => e.type === 'moved');
     return moved?.payload.reason === 'pickup' ? OPEN.waiting! : rank(card.column_id);
   };
   const open = ctx.repos.cards
@@ -196,10 +199,13 @@ export function nextPickup(ctx: AppContext, projectId: string) {
   const taken = new Set<string>();
   for (const run of ctx.repos.runs.listByStatus(['queued', 'claimed', 'preparing', 'running'])) {
     const card = ctx.repos.cards.get(run.card_id);
-    if (card?.project_id === projectId && !isParked(ctx, run)) taken.add(card.id);
+    if (card?.project_id === projectId && !isParked(ctx, run) && !setAside(ctx, run))
+      taken.add(card.id);
   }
   const elsewhere = ['dependency', 'scheduled', 'children', 'held'];
   for (const { card_id, intent } of ctx.repos.automation.inProject(projectId)) {
+    // Put aside, it starts nothing; a run still at work was counted above.
+    if (intent.held) continue;
     if (['queued', 'running'].includes(intent.state)) taken.add(card_id);
     // Checks of a pull request may take for ever; only a review by an agent occupies a runner.
     if (intent.state === 'review' && intent.reason === 'review_pending') taken.add(card_id);

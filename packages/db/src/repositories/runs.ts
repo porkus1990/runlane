@@ -8,7 +8,7 @@ import { projects } from '../schema/projects.ts';
 import { runs } from '../schema/runs.ts';
 import { likeAny } from './like.ts';
 import { ftsPhrase, runTextMatches } from './search.ts';
-import { crud } from './crud.ts';
+import { crud, lookupAll } from './crud.ts';
 
 /** Conditions of a paged run listing; unset fields do not filter. */
 export interface RunPageFilter {
@@ -144,7 +144,7 @@ export function runRepository(db: Db) {
         .offset(offset)
         .all();
     },
-    listByCard: (cardId: string) => base.list(eq(runs.card_id, cardId), asc(runs.attempt)),
+    listByCard: lookupAll(db, runs, eq(runs.card_id, sql.placeholder('key')), asc(runs.attempt)),
     listByStatus: (statuses: readonly RunStatus[]) =>
       base.list(inArray(runs.status, [...statuses]), asc(runs.id)),
     /** Runs that were started at or after `since` (ISO timestamp). */

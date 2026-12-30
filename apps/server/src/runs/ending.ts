@@ -1,4 +1,3 @@
-import { getPolicy, isManaged } from '../automation/store.ts';
 import type { AppContext } from '../context.ts';
 import type { RunService } from './service.ts';
 import { CONFIRMED_KINDS, NOT_COMPLETED } from './common.ts';
@@ -25,11 +24,12 @@ import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts'
 import { checkCriteria, deliverSuggestion } from './criteria.ts';
 import { cardRef } from '../board/common.ts';
 import { openFollowUps } from './follow-ups.ts';
-import { deliverReview, isReview, requestReview, reviewedCard } from './review.ts';
-import { REVIEW_UNAVAILABLE, reviewFindings } from '../automation/hands-free.ts';
+import { deliverReview, isReview, reviewedCard } from './review.ts';
+import { reviewFindings } from '../automation/hands-free.ts';
 import { ownedCard } from '../automation/owner.ts';
 import { markRed, repairTests, repairUntested, testStop } from './repair.ts';
 import { dispatchHints, holdHints, pendingHints } from './messages.ts';
+import { reviewAutomatically } from './review-rule.ts';
 import { atomically } from './transitions.ts';
 import { getRun, levelOf } from './state.ts';
 
@@ -190,43 +190,7 @@ export class RunEnding {
       deliverReview(this.#ctx, this.#service, card, run);
       checkCriteria(this.#ctx, card, run);
       deliverSuggestion(this.#ctx, card, run);
-      const policy = isManaged(this.#ctx, card.id) ? getPolicy(this.#ctx, card.project_id) : null;
-      const autoReview = policy && (policy.review || policy.goal !== 'pr');
-      if (
-        card.kind === 'code' &&
-        (card.agent_config.review_after_success || autoReview) &&
-        !card.archived
-      ) {
-        let review: string | null = null;
-        try {
-          review = atomically(this.#ctx, () =>
-            requestReview(
-              this.#ctx,
-              this.#service,
-              autoReview
-                ? {
-                    ...card,
-                    agent_config: {
-                      ...card.agent_config,
-                      review_after_success: card.agent_config.review_after_success ?? 'same',
-                    },
-                  }
-                : card,
-              run,
-            ),
-          );
-        } catch {
-          addSystemComment(this.#ctx, card.id, 'review.not_started');
-        }
-        // A rule asks for a review that cannot be had: nothing is merged without the owner.
-        if (autoReview && !review)
-          this.#ctx.repos.cardEvents.create({
-            card_id: card.id,
-            actor: 'system',
-            type: REVIEW_UNAVAILABLE,
-            payload: { run_id: run.id },
-          });
-      }
+      reviewAutomatically(this.#ctx, this.#service, card, run);
     } else if (run.exit_reason === NOT_COMPLETED) {
       this.#summary(card.id, run, actor);
       const missing = run.result?.missing;

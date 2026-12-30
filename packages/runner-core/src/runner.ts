@@ -368,10 +368,14 @@ export class RunnerAgent {
         this.#log('warn', `Wartung nicht möglich: ${path}: ${error.message}`),
       )
       .catch(() => {});
-    await removeStaleTemp(this.#dataDir, (id) => {
-      const run = this.#runs.get(id);
-      return !!run && (!run.done || !!run.cancelFailed);
-    });
+    await removeStaleTemp(
+      this.#dataDir,
+      (id) => {
+        const run = this.#runs.get(id);
+        return !!run && (!run.done || !!run.cancelFailed);
+      },
+      (path, error) => this.#log('warn', `Wartung nicht möglich: ${path}: ${error.message}`),
+    );
     await removeEmptyRunDirs(this.#dataDir, (name) =>
       [...this.#runs.values()].some(
         (run) => !run.done && (name === run.id || name === `card-${run.cardId}`),

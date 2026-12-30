@@ -11,7 +11,7 @@ import {
   projectKnowledge,
   runKnowledge,
 } from '../schema/planning.ts';
-import { crud } from './crud.ts';
+import { crud, lookup } from './crud.ts';
 
 export function planRepository(db: Db) {
   const base = crud(db, plans);
@@ -45,7 +45,7 @@ export function planRepository(db: Db) {
       steps.list(eq(planSteps.revision_id, revisionId), asc(planSteps.position)),
     edgesAt: (revisionId: string) =>
       edges.list(eq(planEdges.revision_id, revisionId), asc(planEdges.position)),
-    stepForCard: (cardId: string) => steps.findOne(eq(planSteps.card_id, cardId)),
+    stepForCard: lookup(db, planSteps, planSteps.card_id),
   };
 }
 

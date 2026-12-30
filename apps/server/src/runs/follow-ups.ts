@@ -13,7 +13,7 @@ export const FOLLOW_UP = 'follow_up_created';
 
 /** The card whose run created `cardId`. */
 export function originOf(ctx: AppContext, cardId: string) {
-  const created = ctx.repos.cardEvents.listByCard(cardId).find((e) => e.type === 'created');
+  const created = ctx.repos.cardEvents.placements(cardId).find((e) => e.type === 'created');
   if (!created?.actor.startsWith('agent:')) return null;
   const run = ctx.repos.runs.get(created.actor.slice('agent:'.length));
   return run && run.card_id !== cardId ? ctx.repos.cards.get(run.card_id) : null;

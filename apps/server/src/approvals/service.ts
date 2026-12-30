@@ -13,6 +13,7 @@ import {
   type Run,
 } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
+import { acceptCard } from '../automation/handling.ts';
 import { AppError, notFound } from '../errors.ts';
 import { assertRunKnowledgeCurrent } from '../planning/context.ts';
 import { runService } from '../runs/service.ts';
@@ -243,6 +244,7 @@ export function createApprovalService(ctx: AppContext) {
       // Decision, end of the run and its follow-up are one step: a refused follow-up leaves
       // the approval open (P4-1).
       return atomically(ctx, () => {
+        acceptCard(ctx, card, actor);
         const decided = approvals.update(id, {
           status: decision.decision,
           request,

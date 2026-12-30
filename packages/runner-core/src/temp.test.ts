@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -58,4 +58,15 @@ test('folders of runs that are over are removed, the active one stays', async ()
 test('nothing to remove is fine', async () => {
   await removeRunTemp(data, 'never');
   await removeStaleTemp(join(data, 'none'), () => false);
+});
+
+test('a write-protected folder goes too, and a failure does not keep the others', async () => {
+  const locked = await createRunTemp(data, 'a');
+  mkdirSync(join(locked, 'cache'));
+  writeFileSync(join(locked, 'cache', 'file'), 'x');
+  chmodSync(join(locked, 'cache'), 0o500);
+  const next = await createRunTemp(data, 'b');
+  await removeStaleTemp(data, () => false);
+  expect(existsSync(locked)).toBe(false);
+  expect(existsSync(next)).toBe(false);
 });

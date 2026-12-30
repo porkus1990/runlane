@@ -21,6 +21,27 @@ export function lookup<T extends BaseTable>(db: Db, table: T, key: SQLiteColumn)
   };
 }
 
+/** The same for the rows a condition on `sql.placeholder('key')` selects. */
+export function lookupAll<T extends BaseTable>(
+  db: Db,
+  table: T,
+  where: SQL | undefined,
+  orderBy: SQL,
+) {
+  const prepare = () =>
+    db
+      .select()
+      .from(table as BaseTable)
+      .where(where)
+      .orderBy(orderBy)
+      .prepare();
+  let query: ReturnType<typeof prepare> | undefined;
+  return (key: string) => {
+    query ??= prepare();
+    return query.all({ key }) as T['$inferSelect'][];
+  };
+}
+
 /** CRUD shared by all entity repositories. */
 export function crud<T extends BaseTable>(db: Db, table: T) {
   type Row = T['$inferSelect'];

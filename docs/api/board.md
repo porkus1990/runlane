@@ -95,7 +95,7 @@ Enthält die Spalte Karten (auch archivierte) und fehlt `move_to`: 409 `board.co
 | `POST /api/cards/:id/comments` | `body`, `kind?` (nur `comment`, sonst 422 `board.comment_kind`; Fragen, Antworten, Pläne und Zusammenfassungen schreiben nur Läufe, Antworten gehen an `POST /api/runs/:id/input`) | 201 `{ comment }` |
 | `GET /api/cards/:id/events` | | `{ events }` (älteste zuerst) |
 
-**Sammelaktion.** `action` ist genau eines: `{ "type": "move", "column_id" }` (ans Ende der Spalte),
+**Sammelaktion.** `action` ist genau eines: `{ "type": "move", "column_id", "confirm"? }` (ans Ende der Spalte),
 `{ "type": "priority", "priority" }`, `{ "type": "add_label" | "remove_label", "label" }`, `{ "type": "archive" }`,
 `{ "type": "restore" }`. Gehört eine Karte oder die Spalte nicht zum Projekt, ändert sich nichts (400
 `board.unknown_card` / `board.unknown_column`). Sonst je Karte `{ id, ref, status: "changed" | "skipped", reason? }` mit

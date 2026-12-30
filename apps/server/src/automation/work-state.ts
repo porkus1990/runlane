@@ -19,8 +19,14 @@ export const OWNER_RIGHTS: Rights = { owner: true, develop: true, review: true, 
 export function rightsIn(ctx: AppContext, auth: Auth | null, project: string): Rights {
   const readOnly = auth?.kind === 'token' && !auth.token.scopes.includes('api:write');
   const p = permissions(ctx, auth, project).permissions;
-  const owner = !readOnly && p.admin;
-  return { owner, develop: !readOnly && p.edit, review: !readOnly && p.review, answer: owner };
+  const admin = !readOnly && p.admin;
+  return {
+    // The commands of the automation need a person who is signed in.
+    owner: admin && auth?.kind === 'session',
+    develop: !readOnly && p.edit,
+    review: !readOnly && p.review,
+    answer: admin,
+  };
 }
 
 /** The same for one card: whoever is responsible for its question may answer it. */
@@ -51,7 +57,7 @@ function approvalOf(ctx: AppContext, run: Run): WorkStateInput['approval'] {
 
 /** The pull request can be merged by Runlane's button. */
 function mergeable(ctx: AppContext, card: Card) {
-  if (card.pr?.state !== 'open' || card.pr.checks === 'failure') return false;
+  if (card.pr?.state !== 'open' || ['failure', 'pending'].includes(card.pr.checks)) return false;
   return ctx.repos.projectRepos
     .listByProject(card.project_id)
     .some(
@@ -71,7 +77,7 @@ export function cardState(
   if (!m) return null;
   const run = ctx.repos.runs.listByCard(card.id).at(-1);
   const role: ColumnRole = ctx.repos.columns.get(card.column_id)?.role ?? 'custom';
-  const calls = unresolved(ctx.repos.cardEvents.listByCard(card.id)).filter(
+  const calls = unresolved(ctx.repos.cardEvents.externals(card.id)).filter(
     (e) => e.payload.tool !== SHELL_TOOL,
   );
   const state = workState({
