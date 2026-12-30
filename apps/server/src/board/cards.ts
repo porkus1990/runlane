@@ -1,4 +1,11 @@
-import { scopeHash, isManaged } from '../automation/store.ts';
+import { scopeHash, isManaged, isOwner } from '../automation/store.ts';
+import {
+  adoptEdit,
+  completeOrder,
+  endArchived,
+  handled,
+  ownerMoved,
+} from '../automation/handling.ts';
 /**
  * Card service. Every change of a card goes through these functions, so that history
  * (`card_events`) and live updates stay complete; runs, scheduler and imports use them too.
@@ -159,6 +166,19 @@ export function moveCard(
   if (card.archived) {
     throw new AppError(409, 'board.card_archived', 'Die Karte ist archiviert.');
   }
+  // The owner's "done" ends the order of the card; nothing else may close it.
+  const wanted = ctx.repos.columns.get(target.column_id);
+  const order = ctx.repos.automation.byCard(card.id);
+  if (
+    wanted?.project_id === project.id &&
+    wanted.role === 'done' &&
+    wanted.id !== card.column_id &&
+    order &&
+    handled(order) &&
+    isManaged(ctx, card.id) &&
+    isOwner(ctx, actor)
+  )
+    completeOrder(ctx, card, actor, !!target.confirm, false);
   const moved = transaction(ctx, (repos) => {
     const to = columnOfProject(repos, target.column_id, project.id);
     if (to.role === 'done' && to.id !== card.column_id && isManaged(ctx, card.id)) {
@@ -195,6 +215,8 @@ export function moveCard(
     actor,
     reason,
   });
+  if (moved.column_id !== card.column_id && (reason === 'move' || reason === 'bulk'))
+    ownerMoved(ctx, moved, ctx.repos.columns.get(moved.column_id)!.role, actor);
   return result;
 }
 
@@ -333,6 +355,8 @@ export function updateCard(
     if (values.archived !== undefined) event(values.archived ? 'archived' : 'restored');
     return row;
   });
+  if (fields.length > 0) adoptEdit(ctx, card, updated, fields, actor);
+  if (values.archived) endArchived(ctx, updated, actor);
   const result = apiCard(project, updated);
   publish(ctx, 'card.updated', project.id, { card: result, actor });
   if (missed) noteMissedTime(ctx, card.id);

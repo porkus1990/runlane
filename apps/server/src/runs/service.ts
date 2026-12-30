@@ -45,6 +45,7 @@ import type {
 import { runnerHub } from '../runners/hub.ts';
 import { costPreview } from './costs.ts';
 import { followRun } from './movement.ts';
+import { noteOwner } from '../automation/owner.ts';
 import { suggestCriteria } from './criteria.ts';
 import { atomically } from './transitions.ts';
 import { OPEN_STATUSES, RESTRICTABLE, type ApprovalInput, type EnqueueOptions } from './common.ts';
@@ -261,6 +262,7 @@ export class RunService implements Dispatcher {
     actor: Actor,
     input: { question_id?: string | undefined; option_id?: string | undefined } = {},
   ): Run {
+    noteOwner(this.#ctx, getRun(this.#ctx, runId).card_id, actor, 'answer');
     return this.#dialogs.answer(runId, text, actor, input);
   }
 
@@ -288,6 +290,7 @@ export class RunService implements Dispatcher {
 
   /** A human decided. A run whose agent is still ending its turn is picked up at `finished`. */
   decided(approval: Approval, actor: Actor): void {
+    noteOwner(this.#ctx, getRun(this.#ctx, approval.run_id).card_id, actor, 'approval');
     this.#dialogs.decided(approval, actor);
   }
 
@@ -298,6 +301,7 @@ export class RunService implements Dispatcher {
 
   /** "Fortsetzen" of a paused run: the agent has to ask again. */
   resume(approval: Approval, actor: Actor): Run {
+    noteOwner(this.#ctx, getRun(this.#ctx, approval.run_id).card_id, actor, 'approval');
     return this.#dialogs.resume(approval, actor);
   }
 

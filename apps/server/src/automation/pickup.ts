@@ -8,6 +8,8 @@ import type { AppContext } from '../context.ts';
 import { originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
 import { handsFree } from './hands-free.ts';
+import { putAside } from './handling.ts';
+import { isParked } from '../runs/state.ts';
 import { getPolicy, isOwner, standing } from './store.ts';
 
 const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
@@ -137,17 +139,22 @@ export function nextPickup(ctx: AppContext, projectId: string) {
   if (ctx.repos.projects.get(projectId)?.archived !== false) return null;
   if (!isOwner(ctx, row.activated_by)) return null;
   const orders = new Map(ctx.repos.automation.inProject(projectId).map((m) => [m.card_id, m]));
-  let busy = 0;
-  for (const { intent } of orders.values()) {
-    if (['queued', 'running'].includes(intent.state)) busy++;
+  // A card that runs, waits for its run or is about to get one takes a place.
+  const taken = new Set<string>();
+  for (const run of ctx.repos.runs.listByStatus(['queued', 'claimed', 'preparing', 'running'])) {
+    const card = ctx.repos.cards.get(run.card_id);
+    if (card?.project_id === projectId && !isParked(ctx, run)) taken.add(card.id);
+  }
+  const elsewhere = ['dependency', 'scheduled', 'children', 'held'];
+  for (const { card_id, intent } of orders.values()) {
+    if (['queued', 'running'].includes(intent.state)) taken.add(card_id);
     // Checks of a pull request may take for ever; only a review by an agent occupies a runner.
-    if (intent.state === 'review' && intent.reason === 'review_pending') busy++;
+    if (intent.state === 'review' && intent.reason === 'review_pending') taken.add(card_id);
     // A card that waits for another one or for its time must not keep the others waiting.
-    if (intent.state === 'waiting' && !['dependency', 'scheduled'].includes(intent.reason)) busy++;
+    if (intent.state === 'waiting' && !elsewhere.includes(intent.reason)) taken.add(card_id);
   }
   // As many at once as the project allows.
   const limit = ctx.repos.projects.get(projectId)!.defaults.max_parallel_runs ?? 1;
-  if (busy >= limit) return null;
   const roles = new Map(
     ctx.repos.columns
       .listByProject(projectId)
@@ -168,6 +175,10 @@ export function nextPickup(ctx: AppContext, projectId: string) {
     const card = ctx.repos.cards.get(id);
     if (!card || card.agent_config.profile === 'reviewer' || ctx.repos.plans.stepForCard(id))
       continue;
+    // The card itself does not count against its own start.
+    if (taken.size - (taken.has(id) ? 1 : 0) >= limit) continue;
+    const order = orders.get(id)?.intent;
+    if ((!order || order.state === 'observed') && putAside(ctx, id)) continue;
     if (wanted(ctx, card, roles.get(column_id)!, orders.get(id)?.intent) && sourceGuard(ctx, card))
       return {
         card,

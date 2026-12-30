@@ -1,4 +1,5 @@
 import { routeCode } from '../automation/routing.ts';
+import { ownedCard, runsUsedUp } from '../automation/owner.ts';
 import { fundRun, isManaged } from '../automation/store.ts';
 import { runLimits } from './limits.ts';
 import type { AppContext } from '../context.ts';
@@ -89,6 +90,15 @@ export class RunQueue {
     if (openRunOf(this.#ctx, card.id)) {
       throw new AppError(409, 'runs.active', 'Für diese Karte läuft schon ein Lauf.');
     }
+    const order = options.actor === 'system' && !options.requeue ? ownedCard(ctx, card) : null;
+    if (order?.intent.held && !options.answer && !options.approval)
+      throw new AppError(409, 'automation.held', 'Die Karte ist zurückgestellt.');
+    if (order && runsUsedUp(ctx, card.id, options.parent ?? null))
+      throw new AppError(
+        409,
+        'automation.run_limit',
+        'Die Höchstzahl automatischer Läufe ist erreicht.',
+      );
     const repo = runRepository(this.#ctx, card);
     if (
       card.kind === 'code' &&

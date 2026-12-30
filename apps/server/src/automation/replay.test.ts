@@ -8,7 +8,10 @@ import { decide, type Inputs, type Step } from './decision.ts';
 import { tick } from './service.ts';
 
 type Observation = Partial<Omit<Inputs, 'policy'>>;
-const quality = (action: 'decision' | 'wait' | 'done' | 'merge', reason: string): Observation => ({
+const quality = (
+  action: 'decision' | 'wait' | 'done' | 'merge',
+  reason: Step['reason'],
+): Observation => ({
   status: 'succeeded',
   quality: { action, reason },
 });

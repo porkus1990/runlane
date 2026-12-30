@@ -6,9 +6,24 @@ import { canIntegratePlan, pinnedHandoff, publishHandoff } from './plan-evidence
 import { catchUp, LATE_MS } from '../schedule/scheduler.ts';
 import { updateCard } from '../board/cards.ts';
 import { answerConvention, letAgentDecide } from './conventions.ts';
+import type { WorkReason } from '@runlane/shared/work-state';
+import {
+  cancelRuns,
+  completeOrder,
+  continueOrder,
+  EDITED,
+  letDecide,
+  switchOff,
+  switchOn,
+} from './handling.ts';
+import { owned, runsUsedUp } from './owner.ts';
+import { placeCard } from './place.ts';
+import { linkPull, namedPull } from './pull-link.ts';
+import { limitLock } from '../runs/limit-lock.ts';
+import { isParked } from '../runs/state.ts';
 import { readRevision } from '../planning/service.ts';
 import { newId } from '@runlane/db';
-import type { Card, Actor, Project } from '@runlane/shared';
+import type { Card, Actor, Project, Run } from '@runlane/shared';
 import { isFinalStatus } from '@runlane/shared';
 import type {
   AutomationPolicy,
@@ -48,7 +63,7 @@ import { resume } from './resume.ts';
 import { reworkOpenFindings } from '../runs/review.ts';
 import { decide, type Step } from './decision.ts';
 import { gitService } from '../git/service.ts';
-import { handsFree, pullStepsDecision } from './hands-free.ts';
+import { handsFree, pullStepsDecision, REVIEW_UNAVAILABLE, reviewOf } from './hands-free.ts';
 import { evaluateQuality, mergeApproved } from './quality.ts';
 import { stepAccepted, dispatchStep, stepReady } from './steps.ts';
 
@@ -140,11 +155,13 @@ export function savePolicy(
         ...(keeps ? { policy_hash: authority(ctx, project.id) } : {}),
       });
     }
+    if (policy.mode === 'off' || policy.mode === 'observe') switchOff(ctx, project.id, old);
+    else switchOn(ctx, project.id, policy);
     ctx.events.publish({ type: 'automation.updated', project_id: project.id, data: {} });
     return policy;
   });
 }
-function scopedRepo(ctx: AppContext, c: Card, p: AutomationPolicy) {
+function scopedRepo(ctx: AppContext, c: Card, p: AutomationPolicy): WorkReason | null {
   if (c.kind === 'action') return null;
   const repos = ctx.repos.projectRepos.listByProject(c.project_id);
   const repo = runRepo(ctx, c);
@@ -352,6 +369,16 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
         action === 'retry' ? current?.root_id : undefined,
         action === 'start_series',
       );
+    } else if (action === 'continue' || action === 'complete') {
+      if (!current) throw stale();
+      rec =
+        action === 'continue'
+          ? continueOrder(ctx, card, actor, input.text)
+          : completeOrder(ctx, card, actor, !!input.confirm);
+    } else if (action === 'let_decide') {
+      if (!current || !active(current.intent)) throw stale();
+      letDecide(ctx, card, actor);
+      rec = a.byCard(cardId)!;
     } else {
       if (!current || !active(current.intent)) throw stale();
       const halt = action === 'cancel' || action === 'revoke';
@@ -390,7 +417,8 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
           if (!r || isFinalStatus(r.status) || (single && r.card_id !== card.id)) continue;
           if (action === 'cancel' || r.status === 'queued') runService(ctx).cancel(r.id, actor);
         }
-      }
+        placeCard(ctx, rec.id);
+      } else placeCard(ctx, rec.id);
     }
     a.operations.create({
       card_id: cardId,
@@ -402,9 +430,25 @@ export function command(ctx: AppContext, cardId: string, actor: Actor, input: Au
   });
 }
 
-function parts(ctx: AppContext, m: Mandate, card: Card, p: AutomationPolicy, preview: boolean) {
+function parts(
+  ctx: AppContext,
+  m: Mandate,
+  card: Card,
+  p: AutomationPolicy,
+  preview: boolean,
+): WorkReason | null {
   const linked = followUps(ctx, card.id);
   if (!linked.length) return null;
+  // Under the standing order parts are cards like all others; the task only waits for them.
+  if (owned(m, p)) {
+    const open = linked.some(
+      (item) =>
+        !item.archived &&
+        item.role !== 'done' &&
+        ctx.repos.automation.byCard(item.id)?.intent.state !== 'done',
+    );
+    return open && (card.kind !== 'code' || !card.pr) ? 'children' : null;
+  }
   // A column is cosmetic. Only a verified child in this family can discharge a part.
   const pending = linked.filter((item) => {
     const part = ctx.repos.automation.byCard(item.id);
@@ -462,9 +506,10 @@ function parts(ctx: AppContext, m: Mandate, card: Card, p: AutomationPolicy, pre
  * The merge is the owner's word that the work is accepted, whatever the last run left open. Up to
  * the pull request nobody else merges; beyond it only the merge button of the owner counts.
  */
-function mergedByPerson(ctx: AppContext, c: Card, p: AutomationPolicy): boolean {
+function mergedByPerson(ctx: AppContext, m: Mandate, c: Card, p: AutomationPolicy): boolean {
   if (c.pr?.state !== 'merged' || p.goal === 'release') return false;
   return (
+    owned(m, p) ||
     p.goal === 'pr' ||
     handsFree(p) ||
     ctx.repos.cardEvents
@@ -479,6 +524,34 @@ function mergedByPerson(ctx: AppContext, c: Card, p: AutomationPolicy): boolean 
   );
 }
 
+/**
+ * Why no connected runner takes a queued run. Only without any runner it is just a matter of
+ * waiting; otherwise the owner has to do something.
+ */
+function noRunner(
+  ctx: AppContext,
+  run: { executor: Run['executor'] | null },
+  card: Card,
+): WorkReason {
+  const connected = ctx.repos.runners.list().filter((h) => h.status !== 'offline');
+  if (!connected.length) return 'offline';
+  const able = connected.filter(
+    (h) => !run.executor || h.capabilities.executors.includes(run.executor),
+  );
+  const cli = run.executor === 'claude-code' || run.executor === 'codex-cli';
+  const lack = (h: (typeof able)[number]): WorkReason | null => {
+    const info = h.capabilities;
+    if (cli && info.agent_auth?.[run.executor as 'claude-code'] !== 'ready') return 'agent_login';
+    const storage = info.storage;
+    if (cli && storage && storage.free_bytes !== null && storage.free_bytes < storage.min_bytes)
+      return 'disk_full';
+    if (card.kind === 'code' && !info.tools.includes('git')) return 'tools_missing';
+    return null;
+  };
+  const reasons = able.map(lack);
+  return (reasons.length && reasons.every(Boolean) && reasons[0]) || 'access_missing';
+}
+
 export function next(
   ctx: AppContext,
   m: Mandate,
@@ -488,6 +561,10 @@ export function next(
 ): Step {
   const project = ctx.repos.projects.get(c.project_id)!;
   const stop = preview ? null : guard(ctx, m, c, p);
+  const standingOrder = owned(m, p);
+  const hold: WorkReason | null =
+    stop === 'paused' || p.paused ? 'paused' : m.intent.held ? 'held' : null;
+  const unstopped = !stop || stop === 'paused';
   const r = m.intent.run_id ? ctx.repos.runs.get(m.intent.run_id) : undefined;
   if (m.intent.run_id && !r) return { state: 'decision', reason: 'result_missing' };
   if (!stop && m.intent.not_before && !r) {
@@ -496,34 +573,55 @@ export function next(
     if (delta > LATE_MS && !catchUp(ctx)) return { state: 'decision', reason: 'missed' };
   }
   if (m.intent.series && !stop) return { state: 'waiting', reason: 'scheduled' };
-  if (r && isFinalStatus(r.status) && m.origin !== 'plan' && mergedByPerson(ctx, c, p))
+  if (r && isFinalStatus(r.status) && m.origin !== 'plan' && mergedByPerson(ctx, m, c, p))
     return { state: 'done', reason: 'merged', effect: 'close' };
-  if (!stop && r && handsFree(p) && m.origin !== 'plan') {
+  // One more run was asked for.
+  if (m.intent.resume && unstopped && (!r || isFinalStatus(r.status)))
+    return hold
+      ? { state: 'waiting', reason: hold }
+      : { state: 'waiting', reason: 'queued', effect: 'enqueue' };
+  if (standingOrder && unstopped && r && isFinalStatus(r.status)) {
+    if (c.pr?.state === 'closed') return { state: 'decision', reason: 'pr_closed' };
+    if (namedPull(ctx, c, r))
+      return hold
+        ? { state: 'waiting', reason: hold }
+        : { state: 'review', reason: 'checks_pending', effect: 'link' };
+  }
+  if (unstopped && r && handsFree(p) && m.origin !== 'plan') {
     const step = pullStepsDecision(ctx, c, r);
+    if (step && step.action !== 'decision' && hold) return { state: 'waiting', reason: hold };
     if (step?.action === 'merge') return { state: 'review', reason: step.reason, effect: 'merge' };
     if (step) return { state: step.action === 'wait' ? 'review' : 'decision', reason: step.reason };
   }
-  const missing = !c.title.trim() || !c.body.trim() ? 'missing_fields' : scopedRepo(ctx, c, p);
+  const missing: WorkReason | null =
+    !c.title.trim() || !c.body.trim() ? 'missing_fields' : scopedRepo(ctx, c, p);
   const pending = unresolved(ctx.repos.cardEvents.listByCard(c.id));
-  const external = pending.length > 0;
+  // What the shell of a run did is part of its failure; only a plugin call needs its own answer.
+  const external = standingOrder
+    ? pending.some((e) => e.payload.tool !== SHELL_TOOL)
+    : pending.length > 0;
   const unfinished =
     r?.exit_reason === NOT_COMPLETED && pending.every((e) => e.payload.tool === SHELL_TOOL);
   const plan = m.origin === 'plan';
-  const deps = plan ? stepReady(ctx, c) : dependencies(ctx, c);
+  const deps = plan ? (stepReady(ctx, c) as WorkReason | null) : dependencies(ctx, c);
   if (!stop && deps && r && r.status !== 'cancelled' && r.status !== 'failed')
     return {
       state: deps === 'dependency' || deps === 'paused' ? 'waiting' : 'decision',
       reason: deps,
     };
-  const capacity =
+  const capacity: WorkReason | null =
     automationState(ctx).budget_exhausted || projectBudgetSpent(ctx, project) ? 'budget' : null;
   const children =
-    !stop && !external && r?.status === 'succeeded' && !(handsFree(p) && !plan)
+    !stop &&
+    !external &&
+    r?.status === 'succeeded' &&
+    !(standingOrder ? c.kind === 'code' : handsFree(p) && !plan)
       ? parts(ctx, m, c, p, preview)
       : null;
   const inputs = {
     policy: p,
-    stop: stop ?? (plan && deps === 'paused' ? 'paused' : null),
+    stop: stop ?? (plan && deps === 'paused' ? ('paused' as const) : null),
+    held: !!m.intent.held,
     status: r?.status ?? null,
     missing,
     unresolved: external,
@@ -533,7 +631,7 @@ export function next(
     children,
   };
   if (preview && !missing && !deps && !external && !stop && !r) {
-    const reason = classificationReason(ctx, c, p);
+    const reason = classificationReason(ctx, c, p) as WorkReason | null;
     if (reason) return { state: p.mode === 'observe' ? 'observed' : 'decision', reason };
   }
   const result = decide(inputs);
@@ -542,7 +640,7 @@ export function next(
     const pinned = plan && !accepted && pinnedHandoff(ctx, c, r, p);
     const quality =
       (accepted || pinned) && c.kind !== 'code'
-        ? { action: 'done' as const, reason: 'result_confirmed' }
+        ? { action: 'done' as const, reason: 'result_confirmed' as const }
         : evaluateQuality(ctx, c, r, p);
     if (
       plan &&
@@ -555,7 +653,7 @@ export function next(
       return { state: 'decision', reason: 'review_required' };
     return decide({ ...inputs, quality });
   }
-  if (r?.status === 'queued' && !stop && !capacity) {
+  if (r?.status === 'queued' && !stop && !hold && !capacity) {
     const parent = r.parent_run_id ? ctx.repos.runs.get(r.parent_run_id) : undefined;
     if (
       r.not_before &&
@@ -563,10 +661,14 @@ export function next(
       parent?.exit_reason === 'usage_limit'
     )
       return { state: 'queued', reason: 'usage_limit' };
+    if (standingOrder && limitLock(ctx, r)) return { state: 'queued', reason: 'usage_limit' };
     const hosts = ctx.repos.runners
       .list()
       .filter((h) => h.status !== 'offline' && runnerMatches(ctx, h, r, c, project));
-    if (!hosts.length) return { state: 'queued', reason: 'offline' };
+    if (!hosts.length)
+      return standingOrder
+        ? { state: 'queued', reason: noRunner(ctx, r, c) }
+        : { state: 'queued', reason: 'offline' };
     if (!hosts.some((h) => h.status === 'online')) return { state: 'queued', reason: 'busy' };
   }
   return result;
@@ -574,7 +676,19 @@ export function next(
 function record(ctx: AppContext, m: Mandate, s: Step) {
   const a = ctx.repos.automation;
   const latest = a.get(m.id)!;
-  const changed = latest.intent.state !== s.state || latest.intent.reason !== s.reason;
+  const differs = latest.intent.state !== s.state || latest.intent.reason !== s.reason;
+  const traced = ctx.repos.cardEvents
+    .listByCard(latest.card_id)
+    .findLast((e) => e.type === 'automation.status' || e.type === 'automation.commissioned');
+  // A pause and back is no step of the task: no history, no second notice.
+  const changed =
+    differs &&
+    s.reason !== 'paused' &&
+    !(
+      latest.intent.reason === 'paused' &&
+      traced?.payload.state === s.state &&
+      traced.payload.reason === s.reason
+    );
   const due =
     s.reason === 'scheduled' && m.intent.not_before
       ? new Date(m.intent.not_before).toISOString()
@@ -590,6 +704,13 @@ function record(ctx: AppContext, m: Mandate, s: Step) {
   };
   a.update(m.id, { intent, due });
   if (changed) trace(ctx, intent, 'system', 'status');
+  else if (differs)
+    ctx.events.publish({
+      type: 'automation.updated',
+      project_id: latest.project_id,
+      data: { card_id: latest.card_id },
+    });
+  placeCard(ctx, m.id);
   return intent;
 }
 
@@ -598,12 +719,18 @@ function record(ctx: AppContext, m: Mandate, s: Step) {
  * new settings. Any edit of the card itself still stops its order.
  */
 function followSettings(ctx: AppContext, m: Mandate, c: Card, p: AutomationPolicy): Mandate {
-  if (m.origin !== 'user' || !standing(p) || guard(ctx, m, c, p) !== 'changed') return m;
+  if (!owned(m, p) || guard(ctx, m, c, p) !== 'changed') return m;
   const events = ctx.repos.cardEvents.listByCard(c.id);
   const start = events.findLastIndex((e) => e.type === 'automation.commissioned');
   // The system only adds the criteria the task already names (`classification.ts`).
-  if (start < 0 || events.slice(start).some((e) => e.type === 'updated' && e.actor !== 'system'))
-    return m;
+  const task = (e: (typeof events)[number]) =>
+    e.type === 'updated' &&
+    e.actor !== 'system' &&
+    !isOwner(ctx, e.actor) &&
+    (e.payload.fields as string[] | undefined)?.some(
+      (f) => !['labels', 'priority', 'due_at', 'assignee'].includes(f),
+    );
+  if (start < 0 || events.slice(start).some(task)) return m;
   const scope_hash = scopeHash(ctx, c, ctx.repos.projects.get(c.project_id)!);
   const a = ctx.repos.automation;
   const op = m.intent.run_id && a.operation('run:' + m.intent.run_id);
@@ -619,7 +746,21 @@ function advance(ctx: AppContext, id: string) {
   if (!c) return;
   const p = getPolicy(ctx, c.project_id);
   m = followSettings(ctx, m, c, p);
-  const step = next(ctx, m, c, p);
+  // The merge accepts the work: rework and review that still wait or run are obsolete.
+  if (c.pr?.state === 'merged' && m.intent.run_id && m.origin !== 'plan' && owned(m, p)) {
+    cancelRuns(ctx, c.id, 'system');
+    m = a.get(id)!;
+  }
+  const last = m.intent.run_id ? ctx.repos.runs.get(m.intent.run_id) : undefined;
+  if (m.intent.edited && last && isFinalStatus(last.status)) {
+    const { edited: _, ...intent } = m.intent;
+    const worked = last.status === 'succeeded' || last.exit_reason === NOT_COMPLETED;
+    m = a.update(id, {
+      intent: worked ? { ...intent, resume: { text: EDITED } } : intent,
+    })!;
+  }
+  let step = next(ctx, m, c, p);
+  const waitsForMore = !!m.intent.held || p.paused;
   if (c.pr?.state === 'merged' && m.intent.run_id && !guard(ctx, m, c, p)) {
     const run = ctx.repos.runs.get(m.intent.run_id);
     const op =
@@ -658,9 +799,11 @@ function advance(ctx: AppContext, id: string) {
   }
   if (
     ['decision', 'review'].includes(step.state) &&
+    step.effect !== 'link' &&
     m.origin !== 'plan' &&
     m.intent.run_id &&
     standing(p) &&
+    !waitsForMore &&
     !guard(ctx, m, c, p)
   ) {
     const run = ctx.repos.runs.get(m.intent.run_id);
@@ -669,9 +812,28 @@ function advance(ctx: AppContext, id: string) {
   if (
     step.state === 'decision' &&
     ['external_unknown', 'failed'].includes(step.reason) &&
+    !waitsForMore &&
+    !(owned(m, p) && runsUsedUp(ctx, c.id, last ?? null)) &&
     resume(ctx, m, c, p)
   )
     return;
+  // Whatever still needs rework after that many runs is for the owner.
+  if (
+    step.state === 'decision' &&
+    owned(m, p) &&
+    [
+      'failed',
+      'tests_failed',
+      'checks_failed',
+      'review_findings',
+      'findings_open',
+      'open_points',
+    ].includes(step.reason) &&
+    runsUsedUp(ctx, c.id, last ?? null)
+  )
+    step = { state: 'decision', reason: 'run_limit' };
+  if (step.reason === 'review_pending' && !step.effect && owned(m, p) && m.intent.run_id)
+    retryReview(ctx, c, m.intent.run_id);
   if (
     m.intent.run_id &&
     ['changed', 'expired', 'policy_changed', 'revoked', 'source_changed'].includes(step.reason)
@@ -680,7 +842,26 @@ function advance(ctx: AppContext, id: string) {
     if (r?.status === 'queued') runService(ctx).cancel(r.id, 'system');
   }
   if (step.effect === 'enqueue') {
-    const reason = classifyOrder(ctx, m, c, p);
+    // A run is only made once there is a place for it, and what goes on comes before new cards.
+    if (owned(m, p) && !hasPlace(ctx, m)) {
+      record(ctx, m, { state: 'waiting', reason: 'project_limit' });
+      return;
+    }
+    const again = m.intent.resume;
+    if (owned(m, p)) confirmByStart(ctx, c.id, m.owner, 'durch die Automatik fortgesetzt');
+    if (again) {
+      const { resume: _, ...intent } = m.intent;
+      a.update(m.id, { intent });
+      const parent = last ?? ctx.repos.runs.listByCard(c.id).at(-1);
+      runService(ctx).enqueue(c.id, {
+        actor: 'system',
+        mandate: true,
+        ...(parent ? { parent, feedback: again.text } : {}),
+        ...(again.person ? { byPerson: true } : {}),
+      });
+      return;
+    }
+    const reason = classifyOrder(ctx, m, c, p) as WorkReason | null;
     if (reason) {
       record(ctx, m, {
         state: reason === 'classification_running' ? 'waiting' : 'decision',
@@ -760,6 +941,13 @@ function advance(ctx: AppContext, id: string) {
     };
   }
   const i = record(ctx, m, step);
+  if (step.effect === 'link') {
+    const r = ctx.repos.runs.get(m.intent.run_id!)!;
+    return async () => {
+      await linkPull(ctx, c, r, p);
+      a.update(id, { due: now() });
+    };
+  }
   if (step.effect === 'close' && i.run_id) {
     if (step.reason === 'merged') confirmByStart(ctx, c.id, m.owner, 'durch Merge bestätigt');
     followRun(ctx, c.id, i.run_id, 'done');
@@ -778,6 +966,47 @@ function advance(ctx: AppContext, id: string) {
         await processRelease(ctx, c, r, p);
       };
   }
+}
+
+/** Whether the project has room for another run, and nothing that goes on waits for it. */
+function hasPlace(ctx: AppContext, m: Mandate): boolean {
+  const limit = ctx.repos.projects.get(m.project_id)!.defaults.max_parallel_runs ?? 1;
+  const taken = ctx.repos.runs
+    .listByStatus(['queued', 'claimed', 'preparing', 'running'])
+    .filter((r) => {
+      const card = ctx.repos.cards.get(r.card_id);
+      return card?.project_id === m.project_id && card.id !== m.card_id && !isParked(ctx, r);
+    }).length;
+  if (taken >= limit) return false;
+  if (m.intent.resume || m.intent.run_id) return true;
+  return !ctx.repos.automation
+    .inProject(m.project_id)
+    .some((o) => o.id !== m.id && active(o.intent) && o.intent.resume && !o.intent.held);
+}
+
+/** A review without a result is repeated; if no agent can review, that is noted once. */
+function retryReview(ctx: AppContext, card: Card, runId: string) {
+  const run = ctx.repos.runs.get(runId);
+  if (!run || run.status !== 'succeeded') return;
+  const review = reviewOf(ctx, card, run);
+  if (review.state !== 'open') return;
+  const service = runService(ctx);
+  if (review.card_id && service.openRun(review.card_id)) return;
+  let started = false;
+  if (!review.card_id) return;
+  try {
+    service.enqueue(review.card_id, { actor: 'system' });
+    started = true;
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+  }
+  if (!started)
+    ctx.repos.cardEvents.create({
+      card_id: card.id,
+      actor: 'system',
+      type: REVIEW_UNAVAILABLE,
+      payload: { run_id: run.id },
+    });
 }
 
 // Every run and its operation receipt commit together. Network effects only follow
@@ -809,30 +1038,48 @@ export function tick(ctx: AppContext, limit = 40) {
         });
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      const reason =
-        error.code.startsWith('costs.') || error.code === 'automation.budget'
-          ? 'budget'
-          : error.code === 'planning.capacity'
-            ? 'busy'
-            : error.code === 'planning.paused'
-              ? 'paused'
-              : error.code === 'planning.budget'
+      const standingOrder = owned(m, getPolicy(ctx, m.project_id));
+      const reason: WorkReason =
+        error.code === 'automation.run_limit' ||
+        (standingOrder && error.code === 'runs.daily_limit')
+          ? 'run_limit'
+          : standingOrder && error.code === 'automation.budget'
+            ? 'order_budget'
+            : standingOrder && error.code.startsWith('costs.')
+              ? 'costs'
+              : error.code.startsWith('costs.') || error.code === 'automation.budget'
                 ? 'budget'
-                : error.code === 'planning.runner_unavailable' ||
-                    // Models are those of the connected runners: without one there is none to choose.
-                    (error.code === 'models.ineligible' &&
-                      ctx.repos.runners.list().every((r) => r.status === 'offline'))
-                  ? 'offline'
-                  : error.code === 'planning.dependencies'
-                    ? 'dependency'
-                    : error.code === 'runs.external_unknown'
-                      ? 'external_unknown'
-                      : 'configuration';
+                : error.code === 'planning.capacity'
+                  ? 'busy'
+                  : error.code === 'planning.paused'
+                    ? 'paused'
+                    : error.code === 'planning.budget'
+                      ? 'budget'
+                      : error.code === 'planning.runner_unavailable' ||
+                          // Models are those of the connected runners: without one there is none to choose.
+                          (error.code === 'models.ineligible' &&
+                            ctx.repos.runners.list().every((r) => r.status === 'offline'))
+                        ? 'offline'
+                        : error.code === 'planning.dependencies'
+                          ? 'dependency'
+                          : error.code === 'runs.external_unknown'
+                            ? 'external_unknown'
+                            : 'configuration';
+      // No model to choose is usually one thing the owner can fix on the runner.
+      const card = ctx.repos.cards.get(m.card_id);
+      const lacking =
+        standingOrder && card && reason === 'configuration' && error.code === 'models.ineligible'
+          ? noRunner(
+              ctx,
+              { executor: card.agent_config.executor ?? getPolicy(ctx, m.project_id).executor },
+              card,
+            )
+          : null;
       record(ctx, m, {
         state: ['dependency', 'budget', 'offline', 'busy', 'paused'].includes(reason)
           ? 'waiting'
           : 'decision',
-        reason,
+        reason: lacking && lacking !== 'access_missing' ? lacking : reason,
       });
     }
   }

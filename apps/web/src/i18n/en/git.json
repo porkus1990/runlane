@@ -8,6 +8,7 @@
     "merge_unknown": "GitHub did not confirm the merge. Refresh the PR status before trying again.",
     "no_webhook": "This connection has no webhook.",
     "bad_signature": "The webhook signature is invalid.",
-    "checks_required": "This project requires successful GitHub checks. Check CI and read permissions."
+    "checks_required": "This project requires successful GitHub checks. Check CI and read permissions.",
+    "merge_rework": "This cannot be merged yet. The agent is bringing the branch up to date."
   }
 }

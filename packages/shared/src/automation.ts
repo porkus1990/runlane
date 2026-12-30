@@ -81,6 +81,8 @@ export type AutomationIntent = {
   resume?: { text: string; person?: boolean };
   /** The task was edited while a run was open: exactly one follow-up run. */
   edited?: boolean;
+  /** The state the card was last moved for. */
+  placed?: string;
   /** Who changed the task, if it was not the owner. */
   changed_by?: string;
 };

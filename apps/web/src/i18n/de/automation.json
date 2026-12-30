@@ -25,6 +25,10 @@
     "active": "Diese Aufgabe hat bereits einen aktiven Auftrag oder Lauf.",
     "invalid": "Prüfe die Einstellungen der Auftragsautomatik.",
     "scope": "Die Freigabe deckt diesen Schritt nicht ab.",
-    "budget": "Für diesen Auftrag ist kein freies Budget vorhanden."
+    "budget": "Für diesen Auftrag ist kein freies Budget vorhanden.",
+    "run_limit": "Die Höchstzahl automatischer Läufe für diese Karte ist erreicht.",
+    "held": "Die Karte ist zurückgestellt.",
+    "confirm_complete": "Bitte bestätigen: Es läuft noch ein Agent oder der Pull Request ist offen.",
+    "merged": "Der Pull Request ist schon gemergt."
   }
 }

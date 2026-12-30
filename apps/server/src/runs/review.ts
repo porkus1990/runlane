@@ -12,7 +12,6 @@ import { cardRef } from '../board/common.ts';
 import { runRepo } from '../new-project/state.ts';
 import { RESTRICTABLE } from './common.ts';
 import { atomically } from './transitions.ts';
-import { followRun } from './movement.ts';
 import { reviewReworkAllowed, reworksAlone } from './repair.ts';
 import type { RunService } from './service.ts';
 
@@ -225,7 +224,6 @@ function reworkFindings(
       repair: 'review',
       feedback: `Eine Prüfung hat Befunde ergeben. Behebe sie oder begründe im Bericht, warum nicht.\n\n${serious.map((f) => renderSystemText('de', item(f))).join('\n')}`,
     });
-    followRun(ctx, target.id, reviewed.id, 'started');
     return true;
   } catch (error) {
     if (!(error instanceof AppError)) throw error;

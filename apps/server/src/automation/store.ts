@@ -12,6 +12,7 @@ import {
   type AutomationIntent,
 } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
+import type { WorkReason } from '@runlane/shared/work-state';
 import { AppError } from '../errors.ts';
 import { runRepo } from '../new-project/state.ts';
 
@@ -80,7 +81,12 @@ export function scopeHash(ctx: AppContext, c: Card, project: Project) {
     ...ruleFingerprint(ctx, c),
   ]);
 }
-export function guard(ctx: AppContext, m: Mandate, card: Card, p: AutomationPolicy): string | null {
+export function guard(
+  ctx: AppContext,
+  m: Mandate,
+  card: Card,
+  p: AutomationPolicy,
+): WorkReason | null {
   const project = ctx.repos.projects.get(m.project_id);
   if (
     !project ||
@@ -170,7 +176,7 @@ export function reservedMicros(ctx: AppContext, root: string) {
 // consume the same envelope as the initial attempt and all its required parts.
 export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commissioned: boolean) {
   const m = binding(ctx, c);
-  if (!m) return;
+  if (!m || m.intent.reason === 'switched_off') return;
   if (!active(m.intent)) {
     if (
       (r.parent_run_id && ctx.repos.automation.operation('run:' + r.parent_run_id)) ||
@@ -234,13 +240,15 @@ export function fundRun(ctx: AppContext, c: Card, r: Run, limit: number, commiss
     });
   return fake || reserved === 0 ? undefined : reserved / 1e6;
 }
-export function dependencies(ctx: AppContext, c: Card) {
+export function dependencies(ctx: AppContext, c: Card): WorkReason | null {
   for (const id of c.depends_on) {
     const other = ctx.repos.cards.get(id);
     if (!other || other.archived || other.project_id !== c.project_id) return 'dependency_missing';
     const prev = ctx.repos.automation.byCard(id);
     if (prev && prev.intent.state !== 'observed') {
       if (prev.intent.state !== 'done') return 'dependency';
+      // The owner's word that it is done counts, whatever became of its pull request.
+      if (prev.intent.reason === 'completed') continue;
       if (prev.scope_hash !== scopeHash(ctx, other, ctx.repos.projects.get(other.project_id)!))
         return 'dependency_missing';
     } else if (ctx.repos.columns.get(other.column_id)?.role !== 'done') return 'dependency';
@@ -259,6 +267,8 @@ export function claimAllowed(ctx: AppContext, c: Card, r: Run) {
     return false;
   const bound = ctx.repos.cards.get(m.card_id);
   const p = getPolicy(ctx, m.project_id);
+  // Put aside before an agent took it up.
+  if (m.intent.held && c.id === m.card_id) return false;
   if (
     c.id !== m.card_id &&
     (c.agent_config.profile !== 'reviewer' || !!classificationRequest(ctx, c)) &&

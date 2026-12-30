@@ -1,4 +1,5 @@
 import { claimAllowed } from '../automation/store.ts';
+import { limitLock } from './limit-lock.ts';
 import { systemLog } from '@runlane/shared';
 import { missingText } from './ready.ts';
 import { runAttachments } from '../attachments/service.ts';
@@ -89,11 +90,20 @@ export class RunClaims {
 
     const hub = runnerHub(ctx);
     // Bounded, ordered candidate list (HL-6); `claimQueued` below decides who gets a run.
-    for (const id of ctx.repos.runs.queuedCandidates(new Date().toISOString())) {
+    // What goes on with the work of an order comes before cards that have not started.
+    const candidates = ctx.repos.runs.queuedCandidates(new Date().toISOString());
+    const goesOn = new Set(
+      candidates.filter((id) => {
+        const run = ctx.repos.runs.get(id);
+        return !!run?.parent_run_id && !!ctx.repos.automation.operation('run:' + id);
+      }),
+    );
+    for (const id of [...goesOn, ...candidates.filter((c) => !goesOn.has(c))]) {
       const queued = ctx.repos.runs.get(id);
       if (queued?.status !== 'queued') continue;
       const card = ctx.repos.cards.get(queued.card_id)!;
       if (!claimAllowed(ctx, card, queued)) continue;
+      if (ctx.repos.automation.operation('run:' + queued.id) && limitLock(ctx, queued)) continue;
       const project = ctx.repos.projects.get(card.project_id)!;
       const planAttempt = ctx.repos.plans.attemptForRun(queued.id);
       // Only a strict plan run already holds its money.

@@ -2,6 +2,8 @@
 import type { AppContext } from '../context.ts';
 import { handsFree } from '../automation/hands-free.ts';
 import { getPolicy, isManaged, standing } from '../automation/store.ts';
+import { ownedCard } from '../automation/owner.ts';
+import { namedNumbers } from '../automation/pull-link.ts';
 import { levelOf } from './state.ts';
 import { type EnqueueOptions } from './common.ts';
 import { type GatewayConfig } from '@runlane/mcp-gateway';
@@ -117,6 +119,10 @@ export function buildRunPrompt(
             },
           }),
       comments: ctx.repos.cardComments.listByCard(card.id),
+      // The card names a pull request: the agent says which one it went on with.
+      ...(card.kind === 'code' && !card.pr && ownedCard(ctx, card) && namedNumbers(card).size
+        ? { namedPull: true }
+        : {}),
       ...(retried ? { previousAttempt: previousAttempt(ctx, retried) } : {}),
       ...(answer ? { answer } : {}),
       ...(approval && approval.status !== 'pending'

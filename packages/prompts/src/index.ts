@@ -80,6 +80,8 @@ export interface PromptInput {
   repo: Pick<ProjectRepo, 'default_branch'> | null;
   /** Set for actions and for research without a repository (PLAN 6.6). */
   action?: { planRequired: boolean; web: boolean; pullRequests?: boolean };
+  /** A code card that names a pull request which already exists. */
+  namedPull?: boolean;
   /** Confirmed project context resolved server-side. */
   knowledge?: readonly KnowledgeVersion[];
   /** Oldest first; system notices are left out. */
@@ -351,6 +353,12 @@ export function buildPrompt(input: PromptInput): string {
     input.action
       ? section('Ablauf', actionRules(input.action))
       : section('Arbeitsregeln', workRules(input)),
+    input.namedPull
+      ? section(
+          'Bestehender Pull Request',
+          'Nennt die Karte einen Pull Request, an dem du weiterarbeiten sollst, und hast du das getan, melde ihn in `report_result` unter `pull_requests` mit `number` und `action` `merge`.',
+        )
+      : '',
     section(
       'Abschluss',
       'Wenn die Werkzeuge `mcp__werkbank__*` verfügbar sind: Rufe am Ende `report_result` auf. ' +

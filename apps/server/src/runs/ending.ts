@@ -25,6 +25,7 @@ import { checkCriteria, deliverSuggestion } from './criteria.ts';
 import { cardRef } from '../board/common.ts';
 import { openFollowUps } from './follow-ups.ts';
 import { deliverReview, isReview, requestReview } from './review.ts';
+import { REVIEW_UNAVAILABLE } from '../automation/hands-free.ts';
 import { markRed, repairTests, repairUntested, testStop } from './repair.ts';
 import { dispatchHints, holdHints, pendingHints } from './messages.ts';
 import { atomically } from './transitions.ts';
@@ -194,8 +195,9 @@ export class RunEnding {
         (card.agent_config.review_after_success || autoReview) &&
         !card.archived
       ) {
+        let review: string | null = null;
         try {
-          atomically(this.#ctx, () =>
+          review = atomically(this.#ctx, () =>
             requestReview(
               this.#ctx,
               this.#service,
@@ -214,6 +216,14 @@ export class RunEnding {
         } catch {
           addSystemComment(this.#ctx, card.id, 'review.not_started');
         }
+        // A rule asks for a review that cannot be had: nothing is merged without the owner.
+        if (autoReview && !review)
+          this.#ctx.repos.cardEvents.create({
+            card_id: card.id,
+            actor: 'system',
+            type: REVIEW_UNAVAILABLE,
+            payload: { run_id: run.id },
+          });
       }
     } else if (run.exit_reason === NOT_COMPLETED) {
       this.#summary(card.id, run, actor);

@@ -1,35 +1,53 @@
 import type { AutomationIntent, AutomationPolicy } from '@runlane/shared/automation';
 import type { RunStatus } from '@runlane/shared';
+import type { WorkReason } from '@runlane/shared/work-state';
 
 export type Step = {
   state: AutomationIntent['state'];
-  reason: string;
-  effect?: 'enqueue' | 'verify' | 'merge' | 'close';
+  reason: WorkReason;
+  effect?: 'enqueue' | 'verify' | 'merge' | 'close' | 'link';
 };
 export interface Inputs {
   policy: AutomationPolicy;
-  stop: string | null;
+  stop: WorkReason | null;
+  /** The owner put the card aside. */
+  held?: boolean;
   unresolved: boolean;
   /** The agent itself said that the task is not done, and what is missing. */
   unfinished?: boolean;
   status: RunStatus | null;
-  missing: string | null;
-  dependencies: string | null;
-  children: string | null;
-  capacity: string | null;
-  quality?: { action: 'done' | 'wait' | 'decision' | 'merge'; reason: string };
+  missing: WorkReason | null;
+  dependencies: WorkReason | null;
+  children: WorkReason | null;
+  capacity: WorkReason | null;
+  quality?: { action: 'done' | 'wait' | 'decision' | 'merge'; reason: WorkReason };
 }
 // No clock, storage or provider I/O. Preview and the live worker share the same ordering.
 export function decide(x: Inputs): Step {
   const decision = evaluate(x);
   return x.policy.mode === 'observe' ? { state: 'observed', reason: decision.reason } : decision;
 }
+/**
+ * A pause, or a card put aside, stops everything that would start something. It hides neither a
+ * run, nor a question, nor finished work.
+ */
 function evaluate(x: Inputs): Step {
-  const decision = (reason: string): Step => ({ state: 'decision', reason });
-  const wait = (reason: string): Step => ({ state: 'waiting', reason });
-  if (x.stop) return x.stop === 'paused' ? wait(x.stop) : decision(x.stop);
-  if (x.policy.mode === 'off') return decision('policy_changed');
-  if (x.policy.paused) return wait('paused');
+  if (x.policy.mode === 'off') return { state: 'decision', reason: 'policy_changed' };
+  if (x.stop && x.stop !== 'paused') return { state: 'decision', reason: x.stop };
+  const hold: WorkReason | null =
+    x.stop === 'paused' || x.policy.paused ? 'paused' : x.held ? 'held' : null;
+  const step = proceed(x);
+  if (!hold) return step;
+  const shown =
+    step.state === 'running' ||
+    (!!x.status && step.state === 'decision') ||
+    step.effect === 'verify' ||
+    step.effect === 'close';
+  return shown ? step : { state: 'waiting', reason: hold };
+}
+function proceed(x: Inputs): Step {
+  const decision = (reason: WorkReason): Step => ({ state: 'decision', reason });
+  const wait = (reason: WorkReason): Step => ({ state: 'waiting', reason });
   if (x.status === 'needs_input') return decision('question');
   if (x.status === 'awaiting_approval') return decision('approval');
   if (x.status === 'queued') return { state: 'queued', reason: x.capacity ?? 'queued' };

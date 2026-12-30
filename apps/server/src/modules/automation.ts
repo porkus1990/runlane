@@ -12,7 +12,10 @@ import { findProject, findCard } from '../board/common.ts';
 import { accounting, active, getPolicy, policyHash, stale, guard } from '../automation/store.ts';
 import { savePolicy, command, commissionPlan, tick, next } from '../automation/service.ts';
 import { parse } from '../errors.ts';
+import { cardState, OWNER_RIGHTS } from '../automation/work-state.ts';
 type ById = { Params: { id: string } };
+/** What a member sees of the state on this page: the buttons of the card view decide themselves. */
+const MEMBER_RIGHTS = { owner: false, develop: false, review: false, answer: false };
 const owner = { config: { ownerOnly: true, sessionOnly: true } };
 const session = { config: { sessionOnly: true } };
 const canManage = (req: FastifyRequest) =>
@@ -74,6 +77,7 @@ const automation: FastifyPluginAsync = async (app) => {
       policy: getPolicy(ctx, card.project_id),
       can_manage: manage && card.agent_config.profile !== 'reviewer',
       intent: m?.intent ?? null,
+      state: cardState(ctx, card, m, manage ? OWNER_RIGHTS : MEMBER_RIGHTS),
       cost,
     };
   };

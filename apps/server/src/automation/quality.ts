@@ -6,15 +6,19 @@ import type { AutomationPolicy } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { gitService } from '../git/service.ts';
 import { unresolved } from '../runs/external.ts';
+import type { WorkReason } from '@runlane/shared/work-state';
 import { evaluateHandsFree, handsFree } from './hands-free.ts';
 import { criteriaDigest, evidenceFor, type Evidence } from './quality-evidence.ts';
 import { releaseBlocked, releaseStatus } from './release.ts';
 import { dependencies, getPolicy, guard, isManaged, reservedMicros, standing } from './store.ts';
 
-export type QualityDecision = { action: 'done' | 'wait' | 'decision' | 'merge'; reason: string };
-const decide = (reason: string): QualityDecision => ({ action: 'decision', reason });
-const wait = (reason: string): QualityDecision => ({ action: 'wait', reason });
-const done = (reason: string): QualityDecision => ({ action: 'done', reason });
+export type QualityDecision = {
+  action: 'done' | 'wait' | 'decision' | 'merge';
+  reason: WorkReason;
+};
+const decide = (reason: WorkReason): QualityDecision => ({ action: 'decision', reason });
+const wait = (reason: WorkReason): QualityDecision => ({ action: 'wait', reason });
+const done = (reason: WorkReason): QualityDecision => ({ action: 'done', reason });
 
 /** A free-text criterion requires an actual acceptance. Only exact, named checks may
  * close an objective criterion automatically. Labels never become executable commands. */
@@ -98,19 +102,7 @@ export function evaluateQuality(
   run: Run,
   policy: AutomationPolicy,
 ): QualityDecision {
-  const quality = evaluate(ctx, card, run, policy);
-  // The standing order up to the pull request: checks that never start or a note of the agent
-  // must not hide that only the merge is left.
-  if (
-    ['open_points', 'checks_pending'].includes(quality.reason) &&
-    card.kind === 'code' &&
-    card.pr &&
-    policy.goal === 'pr' &&
-    standing(policy) &&
-    !ctx.repos.plans.stepForCard(card.id)
-  )
-    return evaluateHandsFree(ctx, card, run, false);
-  return quality;
+  return evaluate(ctx, card, run, policy);
 }
 
 function evaluate(
@@ -132,11 +124,12 @@ function evaluate(
     return decide('result_missing');
   const events = ctx.repos.cardEvents.listByCard(card.id);
   if (unresolved(events).length) return decide('external_unknown');
+  // The standing order goes its own way: up to the merge of the owner, or through it.
   if (
-    (handsFree(policy) || (card.kind !== 'code' && standing(policy))) &&
+    (handsFree(policy) || (standing(policy) && (card.kind !== 'code' || policy.goal === 'pr'))) &&
     !ctx.repos.plans.stepForCard(card.id)
   )
-    return evaluateHandsFree(ctx, card, run);
+    return evaluateHandsFree(ctx, card, run, handsFree(policy) || card.kind !== 'code');
   if (run.result.missing || run.result.open_points?.length) return decide('open_points');
   if (run.result.completed === false) return decide('criteria_open');
   if (card.kind !== 'code') {

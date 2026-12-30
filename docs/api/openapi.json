@@ -4174,8 +4174,18 @@
                       "resume",
                       "revoke",
                       "cancel",
-                      "retry"
+                      "retry",
+                      "continue",
+                      "complete",
+                      "let_decide"
                     ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 20000
+                  },
+                  "confirm": {
+                    "type": "boolean"
                   },
                   "version": {
                     "type": "integer",
@@ -4848,6 +4858,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "confirm": {
+                    "type": "boolean"
                   }
                 },
                 "required": [

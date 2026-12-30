@@ -25,6 +25,10 @@
     "active": "This task already has an active assignment or run.",
     "invalid": "Check your task automation settings.",
     "scope": "This action is outside the authorised scope.",
-    "budget": "There is no remaining budget for this task."
+    "budget": "There is no remaining budget for this task.",
+    "run_limit": "This card has reached the maximum number of automatic runs.",
+    "held": "The card is set aside.",
+    "confirm_complete": "Please confirm: an agent is still running or the pull request is open.",
+    "merged": "The pull request is already merged."
   }
 }

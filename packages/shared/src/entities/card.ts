@@ -150,5 +150,7 @@ export const cardMoveSchema = z.object({
   column_id: idSchema,
   after_id: idSchema.nullable().default(null),
   before_id: idSchema.nullable().default(null),
+  /** Into "Done" with an order: a running agent or an open pull request was confirmed. */
+  confirm: z.boolean().optional(),
 });
 export type CardMove = z.input<typeof cardMoveSchema>;

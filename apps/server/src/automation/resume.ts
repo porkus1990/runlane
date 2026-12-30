@@ -8,14 +8,45 @@ import type { AutomationPolicy } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { confirmByStart, SHELL_TOOL, unresolved } from '../runs/external.ts';
 import { runService } from '../runs/service.ts';
+import { isTransientFailure } from '../runs/retry.ts';
+import { resetOf } from '../runs/limit-lock.ts';
+import { zeroPoint } from './owner.ts';
 import { guard, standing, type Mandate } from './store.ts';
 
 /** Broke off without a word of the agent about the task; limits of the owner are not among them. */
-const BROKEN_OFF = new Set(['publish_failed', 'external_unknown', 'runner_lost', 'network_error']);
+const BROKEN_OFF = new Set([
+  'publish_failed',
+  'external_unknown',
+  'runner_lost',
+  'runner_stopped',
+  'runner_restarted',
+  'self_fenced',
+  'network_error',
+]);
+/** The agent ran into a bound: one more try in the same session. Cost limits are never repeated. */
+const BOUNDED = new Set(['timed_out', 'turns_exceeded', 'tokens_exceeded', 'max_turns']);
 const ROUNDS = 2;
 /** A usage limit is nobody's mistake; this only stops a provider that never lets go. */
 const LIMIT_ROUNDS = 20;
-const LIMIT_PAUSE_MS = 15 * 60_000;
+
+type Kind = 'limit' | 'bounded' | 'broken';
+function kindOf(run: Run): Kind | null {
+  if (run.status === 'timed_out') return 'bounded';
+  if (run.status !== 'failed') return null;
+  const reason = run.exit_reason ?? '';
+  if (reason === 'usage_limit') return 'limit';
+  if (BOUNDED.has(reason)) return 'bounded';
+  return BROKEN_OFF.has(reason) || isTransientFailure(reason) ? 'broken' : null;
+}
+
+/** A provider that never lets go: no more waiting for this card. */
+export function limitExhausted(ctx: AppContext, run: Run): boolean {
+  const since = zeroPoint(ctx, run.card_id);
+  const earlier = ctx.repos.runs
+    .listByCard(run.card_id)
+    .filter((r) => r.id !== run.id && r.created_at >= since && kindOf(r) === 'limit');
+  return earlier.length >= LIMIT_ROUNDS;
+}
 
 /** Whether the standing order may go on after `run`; also asked for the notice about a limit. */
 export function resumes(
@@ -25,10 +56,9 @@ export function resumes(
   run: Run,
   p: AutomationPolicy,
 ): boolean {
-  const limited = run.exit_reason === 'usage_limit';
+  const kind = kindOf(run);
   if (
-    run.status !== 'failed' ||
-    !(limited || BROKEN_OFF.has(run.exit_reason ?? '')) ||
+    !kind ||
     m.origin === 'plan' ||
     m.origin === 'source' ||
     m.intent.run_id !== run.id ||
@@ -39,16 +69,11 @@ export function resumes(
   const events = ctx.repos.cardEvents.listByCard(card.id);
   // What a plugin did outside, such as a sent message, is never repeated on a guess.
   if (unresolved(events).some((e) => e.payload.tool !== SHELL_TOOL)) return false;
-  const since = events.findLast((e) => e.type === 'automation.commissioned')?.created_at ?? '';
+  const since = zeroPoint(ctx, card.id);
   const same = ctx.repos.runs
     .listByCard(card.id)
-    .filter(
-      (r) =>
-        r.created_at >= since &&
-        r.status === 'failed' &&
-        (limited ? r.exit_reason === 'usage_limit' : BROKEN_OFF.has(r.exit_reason ?? '')),
-    );
-  return same.length <= (limited ? LIMIT_ROUNDS : ROUNDS);
+    .filter((r) => r.created_at >= since && kindOf(r) === kind);
+  return same.length <= (kind === 'limit' ? LIMIT_ROUNDS : kind === 'bounded' ? 1 : ROUNDS);
 }
 
 function lastError(ctx: AppContext, run: Run): string {
@@ -80,13 +105,7 @@ export function resume(ctx: AppContext, m: Mandate, card: Card, p: AutomationPol
   if (!run || !resumes(ctx, m, card, run, p) || runService(ctx).openRun(card.id)) return false;
   let wait: { notBefore: string; limitedModel: string | null } | undefined;
   if (run.exit_reason === 'usage_limit') {
-    const reset = ctx.repos.cardEvents
-      .listByCard(card.id)
-      .findLast((e) => e.type === 'usage_limit' && e.payload.run_id === run.id)?.payload.reset_at;
-    const until =
-      typeof reset === 'string'
-        ? Date.parse(reset)
-        : Date.parse(run.finished_at ?? run.created_at) + LIMIT_PAUSE_MS;
+    const until = resetOf(ctx, run);
     if (until > Date.now())
       wait = { notBefore: new Date(until).toISOString(), limitedModel: run.model };
   }

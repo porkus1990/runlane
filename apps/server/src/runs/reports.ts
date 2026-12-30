@@ -33,6 +33,8 @@ import {
   prepareRetryDelay,
   retriesBefore,
 } from './retry.ts';
+import { ownedCard } from '../automation/owner.ts';
+import { limitExhausted } from '../automation/resume.ts';
 import { lateSuccessMarkers, RUN_RECOVERED } from './lost.ts';
 import { exceededLimit, spentTodayInProject } from './limits.ts';
 
@@ -333,6 +335,8 @@ export class RunReports {
   /** A run that would wait for days blocks its card: then a person decides, e.g. for another model. */
   #limitDelay(run: Run, retryAt: string): number | null {
     const delay = Math.max(0, Date.parse(retryAt) - Date.now());
+    if (ownedCard(this.#ctx, this.#ctx.repos.cards.get(run.card_id)!))
+      if (limitExhausted(this.#ctx, run)) return null;
     return delay <= LIMIT_WAIT_MS && retriesBefore(this.#ctx, run) < PREPARE_RETRIES ? delay : null;
   }
 

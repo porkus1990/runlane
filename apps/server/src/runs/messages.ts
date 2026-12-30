@@ -9,6 +9,7 @@
  * published. The owner's "now" is at the same time that check (for this interrupt only); for
  * everyone else the follow-up waits for the owner.
  */
+import { noteOwner } from '../automation/owner.ts';
 import { isFinalStatus, type Actor, type ApprovalLevel, type Run } from '@runlane/shared';
 import type { RunMessage, RunMessageInput } from '@runlane/shared';
 import { addSystemComment } from '../board/system-comments.ts';
@@ -153,6 +154,7 @@ export function sendHint(
       throw new AppError(409, 'runs.too_many_hints', 'Es warten schon zu viele Hinweise.', {
         limit: MAX_PENDING_HINTS,
       });
+    noteOwner(ctx, card.id, actor, 'hint');
     const message = ctx.repos.runMessages.create({
       run_id: run.id,
       author: actor,

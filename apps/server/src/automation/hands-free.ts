@@ -3,11 +3,13 @@
  * are green. Stricter rules (paths, a protected merge, checks of the host) stay the default; this
  * is a separate, explicit choice in the rules of a project.
  */
-import type { Card, CardEvent, Run } from '@runlane/shared';
+import type { Card, CardEvent, ReviewFinding, Run } from '@runlane/shared';
 import { isFinalStatus } from '@runlane/shared';
+import type { WorkReason } from '@runlane/shared/work-state';
 import type { AutomationPolicy } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import type { QualityDecision } from './quality.ts';
+import { zeroPoint } from './owner.ts';
 
 export const handsFree = (p: AutomationPolicy) =>
   p.mode === 'auto' && p.goal === 'merge' && p.trust_tests === true;
@@ -15,26 +17,41 @@ export const handsFree = (p: AutomationPolicy) =>
 export const MERGE_FAILED = 'automation.merge_failed';
 export const PULL_SETTLED = 'automation.pull_settled';
 
-const decide = (reason: string): QualityDecision => ({ action: 'decision', reason });
-const wait = (reason: string): QualityDecision => ({ action: 'wait', reason });
+const decide = (reason: WorkReason): QualityDecision => ({ action: 'decision', reason });
+const wait = (reason: WorkReason): QualityDecision => ({ action: 'wait', reason });
 
 /** GitHub needs a moment before the checks of a fresh commit show up. */
 const CHECKS_APPEAR_MS = 60_000;
 /** A failed attempt is repeated by itself, but not on every sweep. */
 const RETRY_MS = 10 * 60_000;
 
-/** The reason of an attempt that failed a short while ago. */
-function recentFailure(events: CardEvent[], run: Run): string | null {
-  const last = events.findLast((e) => e.type === MERGE_FAILED && e.payload.run_id === run.id);
-  if (!last || Date.now() - Date.parse(last.created_at) > RETRY_MS) return null;
-  return String(last.payload.reason);
-}
+/** A merge that keeps failing is tried this often, then the owner looks. */
+export const MERGE_ATTEMPTS = 3;
+/** A review without a usable result is repeated this often. */
+export const REVIEW_ATTEMPTS = 3;
 
-const attempt = (events: CardEvent[], run: Run): QualityDecision => {
-  const failed = recentFailure(events, run);
-  if (!failed) return { action: 'merge', reason: 'merge_ready' };
-  return failed === 'checks_pending' ? wait(failed) : decide(failed);
-};
+/** Whether to merge now, later, or not at all, after the failed attempts since the owner acted. */
+function attempt(ctx: AppContext, card: Card, run: Run): QualityDecision {
+  const since = zeroPoint(ctx, card.id);
+  const failed = ctx.repos.cardEvents
+    .listByCard(card.id)
+    .filter((e: CardEvent) => e.type === MERGE_FAILED && e.payload.run_id === run.id)
+    .filter((e) => e.created_at >= since);
+  const last = failed.at(-1);
+  if (!last) return { action: 'merge', reason: 'merge_ready' };
+  const reason = String(last.payload.reason);
+  // Waiting does not mend these.
+  if (reason === 'pr_changed' || reason === 'repository') return decide(reason);
+  const recent = Date.now() - Date.parse(last.created_at) <= RETRY_MS;
+  if (reason === 'checks_pending')
+    return recent ? wait(reason) : { action: 'merge', reason: 'merge_ready' };
+  if (failed.length >= MERGE_ATTEMPTS)
+    return decide(
+      reason === 'merge_conflict' || reason === 'checks_failed' ? reason : 'merge_failed',
+    );
+  // The next attempt comes by itself: nothing for the owner yet.
+  return recent ? wait('merge_ready') : { action: 'merge', reason: 'merge_ready' };
+}
 
 export type PullStep = NonNullable<NonNullable<Run['result']>['pull_requests']>[number];
 
@@ -65,7 +82,7 @@ export function openPullSteps(ctx: AppContext, card: Card, run: Run): PullStep[]
 export function pullStepsDecision(ctx: AppContext, card: Card, run: Run): QualityDecision | null {
   if (card.kind === 'code' || !isFinalStatus(run.status)) return null;
   if (!openPullSteps(ctx, card, run).length) return null;
-  return attempt(ctx.repos.cardEvents.listByCard(card.id), run);
+  return attempt(ctx, card, run);
 }
 
 /**
@@ -99,21 +116,57 @@ export function evaluateHandsFree(
   if (result.tests?.passed === false) return decide('tests_failed');
   if (pr.checks === 'failure') return decide('checks_failed');
   if (pr.checks === 'pending') return wait('checks_pending');
-  if (!result.tests && pr.checks !== 'success') return decide('tests_missing');
+  const project = ctx.repos.projects.get(card.project_id)!;
+  const command = project.defaults.test_command;
+  if (
+    (!result.tests && pr.checks !== 'success') ||
+    (command && result.tests && result.tests.command !== command)
+  )
+    return decide('tests_missing');
   if (
     pr.checks === 'none' &&
     Date.now() - Date.parse(run.finished_at ?? run.created_at) < CHECKS_APPEAR_MS
   )
     return wait('checks_pending');
+  const review = reviewOf(ctx, card, run);
+  if (review.state === 'open') return wait('review_pending');
+  if (review.state === 'unavailable') return decide('unreviewed');
+  // Findings went back to the agent as often as allowed; what is left is for the owner.
+  if (review.findings.some((f) => f.severity === 'blocker')) return decide('review_findings');
+  if (review.findings.some((f) => f.severity === 'major')) return decide('findings_open');
+  if (!merge) return decide('merge_yours');
+  return attempt(ctx, card, run);
+}
+
+/** Card event: no agent can review the result of this run. */
+export const REVIEW_UNAVAILABLE = 'automation.review_unavailable';
+
+/**
+ * The review of a run: still to come (`open`, also after a failed try), not to be had, or its
+ * findings. A review without a result never counts as passed.
+ */
+export function reviewOf(
+  ctx: AppContext,
+  card: Card,
+  run: Run,
+): {
+  state: 'open' | 'unavailable' | 'done';
+  findings: readonly ReviewFinding[];
+  card_id?: string;
+} {
   const events = ctx.repos.cardEvents.listByCard(card.id);
   const asked = events.findLast(
     (e) => e.type === 'review_requested' && e.payload.run_id === run.id,
   );
-  const review = asked && ctx.repos.runs.listByCard(String(asked.payload.review_card_id)).at(-1);
-  if (review && !isFinalStatus(review.status)) return wait('review_pending');
-  // Findings went back to the agent as often as allowed; what is left is noted on the card.
-  if (review?.result?.findings?.some((f) => f.severity === 'blocker'))
-    return decide('review_findings');
-  if (!merge) return decide('merge_yours');
-  return attempt(events, run);
+  const refused = events.some((e) => e.type === REVIEW_UNAVAILABLE && e.payload.run_id === run.id);
+  const none = { findings: [] };
+  if (!asked) return { state: refused ? 'unavailable' : 'done', ...none };
+  const card_id = String(asked.payload.review_card_id);
+  const runs = ctx.repos.runs.listByCard(card_id);
+  const last = runs.at(-1);
+  if (last && !isFinalStatus(last.status)) return { state: 'open', card_id, ...none };
+  const findings = last?.status === 'succeeded' ? last.result?.findings : undefined;
+  if (findings) return { state: 'done', findings, card_id };
+  const over = refused || runs.length >= REVIEW_ATTEMPTS;
+  return { state: over ? 'unavailable' : 'open', card_id, ...none };
 }

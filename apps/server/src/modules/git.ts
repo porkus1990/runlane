@@ -1,4 +1,5 @@
 import { allowsClosure } from '../automation/store.ts';
+import { ownedCard } from '../automation/owner.ts';
 /** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
 import { repairCi, repairConflict } from '../runs/repair.ts';
 import { warnLog } from '../log.ts';
@@ -208,7 +209,12 @@ const git: FastifyPluginAsync = async (app) => {
       body,
     );
     const { card } = findCard(app.ctx, request.params.id);
-    if (confirmation.acceptance !== undefined && runService(app.ctx).openRun(card.id))
+    // With an order the merge cancels what still runs; otherwise a run is in the way.
+    if (
+      confirmation.acceptance !== undefined &&
+      !ownedCard(app.ctx, card) &&
+      runService(app.ctx).openRun(card.id)
+    )
       throw new AppError(409, 'runs.active', 'Ein Lauf ist noch aktiv.');
     await service.mergeCardPr(request.params.id, actorOf(request), confirmation);
     return reply.status(204).send();

@@ -27,6 +27,7 @@ import type { Actor, Card, Project, ProjectRepo, Run, RunResult } from '@runlane
 import type { AutomationPolicy } from '@runlane/shared/automation';
 import { MERGE_FAILED, openPullSteps, PULL_SETTLED } from '../automation/hands-free.ts';
 import { allowsClosure, getPolicy, guard, isManaged } from '../automation/store.ts';
+import { noteOwner, ownedCard } from '../automation/owner.ts';
 import { collectEvidence, evidenceFor, saveEvidence } from '../automation/quality-evidence.ts';
 import { protectedProvider } from './protected.ts';
 import { moveCard } from '../board/cards.ts';
@@ -307,6 +308,7 @@ export class GitService {
       }
       this.#merging.add(pr.url);
     }
+    let base: string | undefined;
     try {
       const purpose = review ? 'git.review' : confirmation ? 'git.merge' : 'git.pr_status';
       const managed = isGithubApp(this.#ctx, connection.id);
@@ -324,6 +326,7 @@ export class GitService {
             undefined,
           );
       const found = await provider.getPullRequest(repo, pr.number);
+      base = found.base;
       if (
         found.state !== 'open' ||
         found.number !== pr.number ||
@@ -465,6 +468,12 @@ export class GitService {
             'git.merge_access',
             'GitHub verweigert den Zugriff. Verbindung und Schreibrechte prüfen.',
           );
+        if (error.code === 'rejected' && confirmation && this.#resolveConflict(card, actor, base))
+          throw new AppError(
+            409,
+            'git.merge_rework',
+            'Der Merge geht so nicht. Der Agent bringt den Branch auf den Stand des Ziels.',
+          );
         if (error.code === 'rejected')
           throw new AppError(
             409,
@@ -480,6 +489,14 @@ export class GitService {
     } finally {
       if (confirmation) this.#merging.delete(pr.url);
     }
+  }
+
+  /** After the owner clicked "merge": the agent takes over the target branch. */
+  #resolveConflict(card: Card, actor: Actor, base: string | undefined): boolean {
+    const run = this.#ctx.repos.runs.listByCard(card.id).at(-1);
+    if (!run || !base || !ownedCard(this.#ctx, card)) return false;
+    noteOwner(this.#ctx, card.id, actor, 'merge');
+    return this.onConflict(card.id, run.id, base);
   }
 
   async #appProvider(
@@ -881,9 +898,50 @@ export class GitService {
       }
     } else if (state === 'closed') {
       addSystemComment(this.#ctx, card.id, 'pr.closed', { number: current.pr.number });
-      this.#backToTodo(project, card.id);
+      // With a standing order the owner decides what happens next; the card stays.
+      const order = ownedCard(this.#ctx, card);
+      if (!order) this.#backToTodo(project, card.id);
+      else this.#ctx.repos.automation.update(order.id, { due: new Date().toISOString() });
     } else if (current.pr.state === 'closed' && state === 'open')
       followRun(this.#ctx, card.id, this.#lastRun(card.id), 'pr_opened');
+  }
+
+  /**
+   * Puts an existing pull request on a code card. Only the host says where it belongs: the card's
+   * repository, the target branch of the project, no copy of the repository.
+   */
+  async linkNamed(
+    cardId: string,
+    runId: string,
+    number: number,
+    named: string | undefined,
+    base: string,
+  ): Promise<boolean> {
+    const { card, project } = findCard(this.#ctx, cardId);
+    const repos = this.#reposOf(card);
+    const wanted = card.agent_config.repo_id;
+    const repo = named
+      ? repos.find((r) => `${r.owner}/${r.name}`.toLowerCase() === named.toLowerCase())
+      : (repos.find((r) => r.id === wanted) ?? (repos.length === 1 ? repos[0] : undefined));
+    const connection = repo && this.#connectionFor(repo);
+    if (!repo || !connection || !isHosted(repo.provider) || (wanted && repo.id !== wanted))
+      return false;
+    const provider = isGithubApp(this.#ctx, connection.id)
+      ? await this.#appProvider(connection.id, repo, 'system', 'git.automation', 'read')
+      : this.providerFor(connection.id, 'git.automation').provider;
+    const found = await provider.getPullRequest(repo, number);
+    const run = this.#ctx.repos.runs.get(runId);
+    const current = this.#ctx.repos.cards.get(cardId);
+    if (!run?.result || !current || current.archived || current.pr) return false;
+    if (found.state === 'closed' || found.base !== base || found.fork) return false;
+    const list = await provider.listChecks(repo, found.head_sha);
+    this.#ctx.repos.runs.update(run.id, { result: { ...run.result, revision: found.head_sha } });
+    this.#store(project, card.id, {
+      branch: found.head,
+      pr: { url: found.url, number, state: found.state, checks: rollupChecks(list) },
+    });
+    addSystemComment(this.#ctx, card.id, 'pr.opened', { number, url: found.url });
+    return true;
   }
 
   /** `branch` and `pr` are not editable through the card service, so they are written here. */

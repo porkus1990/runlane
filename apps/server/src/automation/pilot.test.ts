@@ -56,7 +56,7 @@ const cases: [Partial<Inputs>, string][] = [
     { status: 'succeeded', quality: { action: 'decision', reason: 'release_unhealthy' } },
     'release_unhealthy',
   ],
-  [{ status: 'succeeded', quality: { action: 'merge', reason: 'approved' } }, 'merge_forbidden'],
+  [{ status: 'succeeded', quality: { action: 'merge', reason: 'merge_ready' } }, 'merge_forbidden'],
 ];
 test.each(cases)('shadow decisions never grant an effect %#', (values, reason) => {
   const inputs: Inputs = {

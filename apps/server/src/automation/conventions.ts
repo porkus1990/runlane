@@ -15,6 +15,7 @@ import {
   standing,
   type Mandate,
 } from './store.ts';
+import { zeroPoint } from './owner.ts';
 
 // A question can request a named fact. Never infer consent from similar wording,
 // imported documentation or suggested options, even if they look equivalent.
@@ -181,7 +182,8 @@ export function letAgentDecide(ctx: AppContext, m: Mandate, c: Card, r: Run): bo
   const q = ctx.repos.cardComments
     .listByCard(c.id)
     .findLast((v) => v.kind === 'question' && v.author === 'agent:' + r.id);
-  const operation = 'decide:' + hash([m.root_id, c.id]);
+  // Once per new start of the counters.
+  const operation = 'decide:' + hash([m.root_id, c.id, zeroPoint(ctx, c.id)]);
   if (!q || ctx.repos.automation.operation(operation)) return false;
   runService(ctx).answer(r.id, DECIDE_ALONE, 'system', { question_id: q.id });
   ctx.repos.automation.operations.create({

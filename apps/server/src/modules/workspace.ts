@@ -9,6 +9,7 @@ import { cardRef } from '../board/common.ts';
 import { classify, toCard } from '../board/inbox.ts';
 import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
+import { cardState, mayAnswer, type Rights } from '../automation/work-state.ts';
 
 /** Cross-project view. Column names and automation settings remain project-specific. */
 const DUE_LOOKAHEAD_MS = 36 * 3_600_000;
@@ -45,12 +46,33 @@ const workspace: FastifyPluginAsync = async (app) => {
       : undefined;
     const pending = new Set(ctx.repos.jobs.listByType(TRIGGER_JOB).map((j) => j.payload.card_id));
     const withRepo = new Set(ctx.repos.projectRepos.list().map((r) => r.project_id));
+    const all = ctx.repos.automation.inProjects([...projects.keys()]);
     const orders = new Map(
-      ctx.repos.automation
-        .inProjects([...projects.keys()])
-        .filter((m) => currentOrder(m.intent))
-        .map((m) => [m.card_id, m.intent]),
+      all.filter((m) => currentOrder(m.intent)).map((m) => [m.card_id, m.intent]),
     );
+    // A stopped order is no longer current, but its card still has a state.
+    const mandates = new Map(all.map((m) => [m.card_id, m]));
+    const readOnly =
+      request.auth?.kind === 'token' && !request.auth.token.scopes.includes('api:write');
+    const userId = request.auth?.kind === 'session' ? request.auth.user.id : null;
+    const rightsOf = (project: string): Rights => {
+      const p = permissions(ctx, request.auth, project).permissions;
+      const owner = !readOnly && p.admin;
+      return {
+        owner,
+        develop: !readOnly && p.edit,
+        review: !readOnly && p.review,
+        answer: owner,
+      };
+    };
+    const stateOf = (id: string, project: string, queued?: Parameters<typeof cardState>[4]) => {
+      const m = mandates.get(id);
+      const card = m && ctx.repos.cards.get(id);
+      if (!card) return null;
+      const rights = rightsOf(project);
+      if (!rights.answer && !readOnly) rights.answer = mayAnswer(ctx, card, userId);
+      return cardState(ctx, card, m, rights, queued);
+    };
     const cards = rows.map((row) => {
       const { id, project_id, title, role, status, trigger, kind } = row;
       const project = projects.get(project_id)!;
@@ -88,6 +110,7 @@ const workspace: FastifyPluginAsync = async (app) => {
             !!trigger.require_ready &&
             !row.scheduled &&
             (!row.has_body || missingRepo)));
+      const state = view === 'counts' ? null : stateOf(id, project_id, queue?.queueReason);
       return {
         id,
         project_id,
@@ -95,6 +118,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         role,
         status,
         ...queue,
+        ...(state ? { state } : {}),
         ...(causeKey ? { causeKey } : {}),
         ...(order
           ? {
@@ -134,8 +158,6 @@ const workspace: FastifyPluginAsync = async (app) => {
         queued: cards.some((c) => c.status === 'queued'),
       };
     // Whether the caller may create cards in a project (never only hidden in the client).
-    const readOnly =
-      request.auth?.kind === 'token' && !request.auth.token.scopes.includes('api:write');
     const rights = [...projects.keys()].map((id) => ({
       id,
       can_create: !readOnly && permissions(ctx, request.auth, id).permissions.edit,
