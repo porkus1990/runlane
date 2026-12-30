@@ -203,6 +203,18 @@ test('a code card gets the repository its labels name', async () => {
   expect(h.runsOf(named.id)).toHaveLength(1);
 });
 
+test('a card that names several repositories starts in the main one', async () => {
+  const p = await project({ mode: 'pr', executor: 'fake' });
+  const id = p.repos.projects.findBySlug('demo')!.id;
+  const [main] = p.repos.projectRepos.listByProject(id);
+  const { id: _id, created_at: _c, updated_at: _u, ...rest } = main!;
+  p.repos.projectRepos.create({ ...rest, name: 'demo-app', primary: false });
+  const card = await h.card({ body: `Betrifft ${main!.name} und demo-app.` });
+  await p.sweep();
+  expect(p.repos.cards.get(card.id)!.agent_config.repo_id).toBe(main!.id);
+  expect(h.runsOf(card.id)).toHaveLength(1);
+});
+
 test('the agent gets its first question back to decide, a second one is for the owner', async () => {
   const p = await project({ mode: 'pr', executor: 'fake' });
   const card = await h.card();
@@ -221,6 +233,42 @@ test('the agent gets its first question back to decide, a second one is for the 
   await ask('Darf ich dafür 50 Euro ausgeben?');
   expect(h.runsOf(card.id)).toHaveLength(2);
   expect(p.intent(card.id)).toMatchObject({ state: 'decision', reason: 'question' });
+});
+
+test('after a usage limit the card waits for the reset and goes on by itself', async () => {
+  const p = await project({ mode: 'pr', executor: 'fake' });
+  const card = await h.card();
+  await p.sweep();
+  const host = h.host();
+  const run = (await h.service.claim(host))!.run;
+  await h.running(host, run);
+  // A real agent with a shell may have published something before.
+  p.repos.runs.update(run.id, { executor: 'claude-code' });
+  const retry_at = new Date(Date.now() + 3_600_000).toISOString();
+  await h.finish(host, run, { status: 'failed', exit_reason: 'usage_limit', retry_at });
+  expect(p.repos.cardEvents.listByCard(card.id).map((e) => e.type)).toContain('external_started');
+  p.repos.runs.update(run.id, { executor: 'fake' });
+  await p.sweep();
+  const next = h.runsOf(card.id).at(-1)!;
+  expect(h.runsOf(card.id)).toHaveLength(2);
+  expect(next).toMatchObject({ status: 'queued', not_before: retry_at, parent_run_id: run.id });
+  expect(p.intent(card.id)).toMatchObject({ state: 'queued', reason: 'usage_limit' });
+});
+
+test('a failed upload goes back to the agent twice, then it is for the owner', async () => {
+  const p = await project({ mode: 'pr', executor: 'fake' });
+  const card = await h.card();
+  const host = h.host();
+  await p.sweep();
+  for (let i = 1; i <= 3; i++) {
+    const run = (await h.service.claim(host))!.run;
+    if (i > 1) expect(run.prompt).toContain('nicht hochladen');
+    await h.running(host, run);
+    await h.finish(host, run, { status: 'failed', exit_reason: 'publish_failed' });
+    await p.sweep();
+    expect(h.runsOf(card.id)).toHaveLength(Math.min(i + 1, 3));
+  }
+  expect(p.intent(card.id)).toMatchObject({ state: 'decision', reason: 'failed' });
 });
 
 test('new rules apply to a finished pull request without another run', async () => {

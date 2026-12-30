@@ -44,6 +44,7 @@ import {
 } from './store.ts';
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
 import { nextPickup } from './pickup.ts';
+import { resume } from './resume.ts';
 import { decide, type Step } from './decision.ts';
 import { gitService } from '../git/service.ts';
 import { handsFree, pullStepsDecision } from './hands-free.ts';
@@ -554,6 +555,13 @@ export function next(
     return decide({ ...inputs, quality });
   }
   if (r?.status === 'queued' && !stop && !capacity) {
+    const parent = r.parent_run_id ? ctx.repos.runs.get(r.parent_run_id) : undefined;
+    if (
+      r.not_before &&
+      Date.parse(r.not_before) > Date.now() &&
+      parent?.exit_reason === 'usage_limit'
+    )
+      return { state: 'queued', reason: 'usage_limit' };
     const hosts = ctx.repos.runners
       .list()
       .filter((h) => h.status !== 'offline' && runnerMatches(ctx, h, r, c, project));
@@ -647,6 +655,12 @@ function advance(ctx: AppContext, id: string) {
     const run = ctx.repos.runs.get(m.intent.run_id);
     if (run && (answerConvention(ctx, m, c, run) || letAgentDecide(ctx, m, c, run))) return;
   }
+  if (
+    step.state === 'decision' &&
+    ['external_unknown', 'failed'].includes(step.reason) &&
+    resume(ctx, m, c, p)
+  )
+    return;
   if (
     m.intent.run_id &&
     ['changed', 'expired', 'policy_changed', 'revoked', 'source_changed'].includes(step.reason)

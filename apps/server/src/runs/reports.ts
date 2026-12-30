@@ -24,6 +24,7 @@ import { runnerHub } from '../runners/hub.ts';
 import { mergeUsage, withEstimatedCost } from './costs.ts';
 import { runActor } from './movement.ts';
 import { atomically } from './transitions.ts';
+import { getPolicy, isManaged, standing } from '../automation/store.ts';
 import { automationState, dayKey, spentToday } from './settings.ts';
 import {
   CONFIG_REASONS,
@@ -336,15 +337,19 @@ export class RunReports {
   }
 
   #noteUsageLimit(run: Run, resetAt: string | null, automatic: boolean): void {
+    const card = this.#ctx.repos.cards.get(run.card_id)!;
+    const goesOn =
+      automatic ||
+      (isManaged(this.#ctx, card.id) && standing(getPolicy(this.#ctx, card.project_id)));
     this.#ctx.repos.cardEvents.create({
       card_id: run.card_id,
       actor: 'system',
       type: 'usage_limit',
-      payload: { run_id: run.id, reset_at: resetAt, automatic },
+      payload: { run_id: run.id, reset_at: resetAt, automatic: goesOn },
     });
     addSystemComment(this.#ctx, run.card_id, 'usage.limit', {
       ...(resetAt && { when: { code: 'usage.reset', params: { time: resetAt } } }),
-      next: { code: automatic ? 'usage.next_automatic' : 'usage.next_manual' },
+      next: { code: goesOn ? 'usage.next_automatic' : 'usage.next_manual' },
     });
   }
 

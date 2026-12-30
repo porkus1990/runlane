@@ -92,6 +92,7 @@
   },
   "takeSchedule": "Der Auftrag übernimmt den einmaligen Termin. Bei Widerruf entfällt auch der Termin.",
   "badge": {
+    "usage_limit": "Wartet aufs Limit",
     "scheduled": "Geplant",
     "missed": "Termin verpasst",
     "other": "Auftrag",
@@ -118,6 +119,7 @@
     "question": "Frage an dich"
   },
   "reason": {
+    "usage_limit": "Das Nutzungslimit ist erreicht. Der Auftrag läuft nach dem Zurücksetzen von selbst weiter.",
     "scheduled": "Der Auftrag wartet auf den vorgesehenen Termin.",
     "missed": "Der Termin ist verstrichen. Prüfe, ob die Aufgabe noch aktuell ist.",
     "observing": "Die Regel wird nur ausgewertet. Kein Lauf wurde beauftragt.",

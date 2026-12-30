@@ -4,6 +4,7 @@
 
 ## Unveröffentlicht
 
+- Mit Automatik geht es nach einem Nutzungslimit, einem fehlgeschlagenen Hochladen oder einem abgebrochenen Lauf von selbst weiter. Nennt eine Karte mehrere Repositories, beginnt der Agent im Hauptrepository.
 - In Projekten mit Automatik entscheiden Agenten selbst und fragen nur noch bei Geld, Recht, Datenlöschung, Außenwirkung und Unumkehrbarem.
 - Die Automatik läuft weiter, wenn Projekteinstellungen geändert werden, nutzt die erlaubten parallelen Läufe und wählt bei mehreren Repositories das passende selbst.
 - Karten, bei denen nur ein Mensch weiterkommt, zeigen „Du bist dran“ statt „Entscheidung nötig“.

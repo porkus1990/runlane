@@ -85,7 +85,9 @@ function repository(ctx: AppContext, card: Card, only: string | null) {
     repos.find((r) => r.id === only) ??
     one((name) => labels.includes(name)) ??
     one((name) => words.has(name)) ??
-    cardRepository({ ...card, kind: 'code' }, repos);
+    cardRepository({ ...card, kind: 'code' }, repos) ??
+    // Several are named: the agent starts in the main one.
+    (card.pr ? undefined : (repos.find((r) => r.primary) ?? repos[0]));
   return repo ? { agent_config: { ...card.agent_config, repo_id: repo.id } } : {};
 }
 
@@ -97,11 +99,14 @@ function wanted(
 ): boolean {
   if (needsCode(ctx, card) || mayMergeNow(ctx, card, intent)) return true;
   const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
+  // Which repository is meant is decided here, also for a card that ran before without code.
+  if (intent?.state === 'decision' && intent.reason === 'repository' && !card.agent_config.repo_id)
+    return trusted(ctx, card);
   // New project rules void an order that never ran; the card is simply taken again.
   const open =
     !intent ||
     intent.state === 'observed' ||
-    (intent.state === 'decision' && ['policy_changed', 'repository'].includes(intent.reason));
+    (intent.state === 'decision' && intent.reason === 'policy_changed');
   if (!lastRun && open) return trusted(ctx, card);
   // A card that had its turn runs again only if a person puts it back into the ready column.
   if (role !== 'todo' && role !== 'ready') return false;
