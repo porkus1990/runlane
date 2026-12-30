@@ -66,7 +66,13 @@ export function attachmentNote(paths: readonly string[]): string {
   ].join('\n\n');
 }
 
+/** For the automation of a whole project: the owner wants results, not questions. */
+export const DECIDE_ALONE =
+  'Entscheide selbst: Nimm die einfachste vernünftige Lösung (hast du eine Empfehlung, dann diese), setze sie um und nenne die Entscheidung mit Grund in der Zusammenfassung. Frage mit `ask_user` nur, wenn es um Geld, Rechtliches, das Löschen von Daten, Nachrichten oder Veröffentlichungen nach außen oder etwas geht, das sich nicht zurücknehmen lässt.';
+
 export interface PromptInput {
+  /** The run belongs to the standing order for the project; see `DECIDE_ALONE`. */
+  decideAlone?: boolean;
   /** Displayed identifier, e.g. `DEMO-3`. */
   ref: string;
   card: Pick<Card, 'title' | 'body' | 'acceptance' | 'kind'> & Partial<Pick<Card, 'external_ref'>>;
@@ -350,7 +356,9 @@ export function buildPrompt(input: PromptInput): string {
       'Wenn die Werkzeuge `mcp__werkbank__*` verfügbar sind: Rufe am Ende `report_result` auf. ' +
         'Setze `completed: true` nur, wenn die Aufgabe wirklich erledigt ist (bei einem reinen Plan-Auftrag: wenn der Plan steht; nach einer Freigabe: wenn der freigegebene Plan ausgeführt ist). ' +
         'Konntest du sie nicht oder nur teilweise erledigen (z. B. fehlende Werkzeuge, Rechte oder Angaben), setze `completed: false` und nenne in `missing`, was fehlt. ' +
-        'Fehlt dir eine Entscheidung, rufe `ask_user` auf und beende danach deinen Zug, statt zu raten. ' +
+        (input.decideAlone
+          ? DECIDE_ALONE + ' Nach einer Frage beende deinen Zug. '
+          : 'Fehlt dir eine Entscheidung, rufe `ask_user` auf und beende danach deinen Zug, statt zu raten. ') +
         'Sonst schließe mit einer kurzen Zusammenfassung ab: was geändert wurde, wie getestet, was offen ist.',
     ),
   ]

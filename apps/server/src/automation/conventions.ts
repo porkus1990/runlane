@@ -1,10 +1,20 @@
+import { DECIDE_ALONE } from '@runlane/prompts';
 import { questionChoicesSchema, type Actor } from '@runlane/shared';
 import type { Card, Run } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
 import { assertRunKnowledgeCurrent, runKnowledgeEntries } from '../planning/context.ts';
 import { runService } from '../runs/service.ts';
 import { dialogOf, isParked, openQuestion } from '../runs/state.ts';
-import { active, getPolicy, guard, scopeError, hash, isOwner, type Mandate } from './store.ts';
+import {
+  active,
+  getPolicy,
+  guard,
+  scopeError,
+  hash,
+  isOwner,
+  standing,
+  type Mandate,
+} from './store.ts';
 
 // A question can request a named fact. Never infer consent from similar wording,
 // imported documentation or suggested options, even if they look equivalent.
@@ -149,4 +159,37 @@ export function checkAnswerAuthority(ctx: AppContext, r: Run, actor: Actor, ques
     (actor !== 'system' && !isOwner(ctx, actor) && actor !== decision.responsible)
   )
     throw scopeError();
+}
+
+/**
+ * A question in a project that works by itself goes back to the agent once: it decides, unless the
+ * matter needs a person. If it asks again, the question stays for the owner.
+ */
+export function letAgentDecide(ctx: AppContext, m: Mandate, c: Card, r: Run): boolean {
+  const p = getPolicy(ctx, c.project_id);
+  if (
+    m.origin !== 'user' ||
+    m.intent.run_id !== r.id ||
+    !active(m.intent) ||
+    !standing(p) ||
+    guard(ctx, m, c, p) ||
+    r.status !== 'needs_input' ||
+    !isParked(ctx, r) ||
+    !openQuestion(ctx, r.id)
+  )
+    return false;
+  const q = ctx.repos.cardComments
+    .listByCard(c.id)
+    .findLast((v) => v.kind === 'question' && v.author === 'agent:' + r.id);
+  const operation = 'decide:' + hash([m.root_id, c.id]);
+  if (!q || ctx.repos.automation.operation(operation)) return false;
+  runService(ctx).answer(r.id, DECIDE_ALONE, 'system', { question_id: q.id });
+  ctx.repos.automation.operations.create({
+    card_id: c.id,
+    root_id: m.root_id,
+    operation,
+    state: 'confirmed',
+    fingerprint: hash([q.id]),
+  });
+  return true;
 }

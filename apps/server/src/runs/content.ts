@@ -1,7 +1,7 @@
 /** What a run is given: repository, executor, prompt, plugin tools and secrets. */
 import type { AppContext } from '../context.ts';
 import { handsFree } from '../automation/hands-free.ts';
-import { getPolicy, isManaged } from '../automation/store.ts';
+import { getPolicy, isManaged, standing } from '../automation/store.ts';
 import { levelOf } from './state.ts';
 import { type EnqueueOptions } from './common.ts';
 import { type GatewayConfig } from '@runlane/mcp-gateway';
@@ -92,6 +92,9 @@ export function buildRunPrompt(
   return ctx.redactor.redact(
     buildPrompt({
       ref: cardRef(project, card),
+      ...(isManaged(ctx, card.id) && standing(getPolicy(ctx, project.id))
+        ? { decideAlone: true }
+        : {}),
       knowledge,
       card: profile ? { ...card, body: instructions[profile] + '\n\n' + card.body } : card,
       project: newProject ? { ...project, defaults: {}, rules: '' } : project,

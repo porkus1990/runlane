@@ -16,7 +16,14 @@ beforeEach(async () => {
     method: 'PUT',
     url: '/api/projects/demo/automation',
     cookies: h.cookies,
-    payload: { ...defaultAutomationPolicy, mode: 'pr', executor: 'fake', budget_usd: 2 },
+    payload: {
+      ...defaultAutomationPolicy,
+      // Without the standing order: there the agent first gets its question back.
+      pickup: false,
+      mode: 'pr',
+      executor: 'fake',
+      budget_usd: 2,
+    },
   });
   expect(update.statusCode, update.body).toBe(200);
 });

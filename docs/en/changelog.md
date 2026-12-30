@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- In projects with the automation agents decide by themselves and only ask about money, legal matters, deleting data, effects outside and what cannot be undone.
 - The automation goes on when project settings change, uses the allowed parallel runs and picks the matching repository itself in projects with several.
 - Cards only a person can continue show "Your turn" instead of "Decision needed".
 - New project rule "Merge by itself once the agent's tests are green": the automation goes all the way to the target branch, reworks findings and conflicts by itself and completes the card. It also merges and closes pull requests named in a card.

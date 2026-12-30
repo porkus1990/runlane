@@ -203,6 +203,26 @@ test('a code card gets the repository its labels name', async () => {
   expect(h.runsOf(named.id)).toHaveLength(1);
 });
 
+test('the agent gets its first question back to decide, a second one is for the owner', async () => {
+  const p = await project({ mode: 'pr', executor: 'fake' });
+  const card = await h.card();
+  const host = h.host();
+  const ask = async (question: string) => {
+    const run = (await h.service.claim(host))!.run;
+    expect(run.prompt).toContain('Entscheide selbst');
+    await h.running(host, run);
+    h.service.askUser(run.id, question);
+    await h.finish(host, run, { result: { summary: 'Frage gestellt' } });
+    await p.sweep();
+  };
+  await p.sweep();
+  await ask('Welcher Schweregrad?');
+  expect(h.runsOf(card.id)).toHaveLength(2);
+  await ask('Darf ich dafür 50 Euro ausgeben?');
+  expect(h.runsOf(card.id)).toHaveLength(2);
+  expect(p.intent(card.id)).toMatchObject({ state: 'decision', reason: 'question' });
+});
+
 test('new rules apply to a finished pull request without another run', async () => {
   const p = await project({ mode: 'pr', executor: 'fake' });
   const card = await h.card();

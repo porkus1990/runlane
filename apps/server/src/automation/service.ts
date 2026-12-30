@@ -5,7 +5,7 @@ import { evidenceFor } from './quality-evidence.ts';
 import { canIntegratePlan, pinnedHandoff, publishHandoff } from './plan-evidence.ts';
 import { catchUp, LATE_MS } from '../schedule/scheduler.ts';
 import { updateCard } from '../board/cards.ts';
-import { answerConvention } from './conventions.ts';
+import { answerConvention, letAgentDecide } from './conventions.ts';
 import { readRevision } from '../planning/service.ts';
 import { newId } from '@runlane/db';
 import type { Card, Actor, Project } from '@runlane/shared';
@@ -645,7 +645,7 @@ function advance(ctx: AppContext, id: string) {
   }
   if (step.reason === 'question' && m.intent.run_id) {
     const run = ctx.repos.runs.get(m.intent.run_id);
-    if (run && answerConvention(ctx, m, c, run)) return;
+    if (run && (answerConvention(ctx, m, c, run) || letAgentDecide(ctx, m, c, run))) return;
   }
   if (
     m.intent.run_id &&
