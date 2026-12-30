@@ -103,6 +103,7 @@ async function setup(
     ...defaultAutomationPolicy,
     version: 1,
     mode: 'auto',
+    pickup: false,
     goal,
     repo_id: repo.id,
     paths: ['docs/'],

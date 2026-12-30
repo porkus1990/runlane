@@ -113,7 +113,7 @@ test('ten projects, 1000 pre-existing cards, replay and two real server restarts
     idle(false);
     for (const project of projects) {
       const start = performance.now();
-      savePolicy(ctx, project, owner, { ...defaultAutomationPolicy, mode: 'pr' });
+      savePolicy(ctx, project, owner, { ...defaultAutomationPolicy, mode: 'pr', pickup: false });
       tick(ctx);
       samples.push(performance.now() - start);
     }

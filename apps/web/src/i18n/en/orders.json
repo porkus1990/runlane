@@ -180,5 +180,16 @@
   "expiredHint": "The project policy has expired. Check its validity in project settings.",
   "responsibility": "Assigned to the owner",
   "checkOnChange": "Runlane checks again after a change.",
-  "reauthorize": "New approval is required before the next step."
+  "reauthorize": "New approval is required before the next step.",
+  "pickup": "Start code cards from the ready column by itself",
+  "pickupHint": "Runlane takes them one after the other, important ones first. It does not start \"Action\" cards or cards in other columns by itself.",
+  "existingPickup": "After saving, Runlane begins with the code cards in the ready column.",
+  "line": {
+    "working": "Automation on · working on",
+    "blocked": "Automation on · needs you at",
+    "idle": "Automation on · nothing to do. Put a code card into the ready column and it starts by itself.",
+    "manual": "Automation on · you start cards with \"Assign to agent\".",
+    "paused": "Automation paused",
+    "waiting": "Automation on · next up is"
+  }
 }

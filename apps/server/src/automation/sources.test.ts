@@ -99,6 +99,7 @@ beforeEach(async () => {
       ...defaultAutomationPolicy,
       version: 1,
       mode: 'pr',
+      pickup: false,
       allow_sources: true,
       budget_usd: 1,
       repo_id: repo.id,

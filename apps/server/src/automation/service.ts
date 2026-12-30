@@ -38,6 +38,7 @@ import {
   type Mandate,
 } from './store.ts';
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
+import { nextPickup } from './pickup.ts';
 import { decide, type Step } from './decision.ts';
 import { evaluateQuality, mergeApproved } from './quality.ts';
 import { stepAccepted, dispatchStep, stepReady } from './steps.ts';
@@ -569,6 +570,16 @@ function advance(ctx: AppContext, id: string) {
 // Every run and its operation receipt commit together. Network effects only follow
 // the commit. A pending receipt is reconciled on the next sweep, never re-sent.
 export function tick(ctx: AppContext, limit = 40) {
+  for (const { project_id } of ctx.repos.automation.policies.list()) {
+    try {
+      atomically(ctx, () => {
+        const found = nextPickup(ctx, project_id);
+        if (found) create(ctx, found.card, found.owner, found.policy, 'user');
+      });
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+    }
+  }
   for (const m of ctx.repos.automation.due(now(), limit)) {
     try {
       const send = atomically(ctx, () => advance(ctx, m.id));

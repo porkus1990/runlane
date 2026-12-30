@@ -15811,6 +15811,9 @@
                   "review": {
                     "type": "boolean"
                   },
+                  "pickup": {
+                    "type": "boolean"
+                  },
                   "handoff_ci": {
                     "type": "boolean"
                   },
@@ -16016,6 +16019,9 @@
                     ]
                   },
                   "review": {
+                    "type": "boolean"
+                  },
+                  "pickup": {
                     "type": "boolean"
                   },
                   "handoff_ci": {

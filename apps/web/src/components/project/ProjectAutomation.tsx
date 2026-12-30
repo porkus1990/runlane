@@ -120,6 +120,16 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
                 onChange={(paused) => change({ paused })}
               />
               <p className="text-sm text-muted">{t('pauseHint')}</p>
+              {draft.mode !== 'observe' && (
+                <>
+                  <Check
+                    checked={draft.pickup !== false}
+                    label={t('pickup')}
+                    onChange={(pickup) => change({ pickup })}
+                  />
+                  <p className="text-sm text-muted">{t('pickupHint')}</p>
+                </>
+              )}
               {draft.mode === 'auto' && (
                 <Select
                   label={t('goalLabel')}
@@ -278,7 +288,13 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
             <div className="flex flex-col gap-3 rounded-panel border border-border bg-surface-2 p-3">
               <h4 className="font-semibold">{t('preview')}</h4>
               <p>{t('previewCounts', result.preview)}</p>
-              <p className="text-sm text-muted">{t('existing')}</p>
+              <p className="text-sm text-muted">
+                {t(
+                  issuing(result.policy) && result.policy.pickup !== false
+                    ? 'existingPickup'
+                    : 'existing',
+                )}
+              </p>
               {!!active.length && (
                 <>
                   <p className="text-sm text-warning">{t('changedPolicy')}</p>

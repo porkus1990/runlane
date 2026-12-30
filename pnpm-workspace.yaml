@@ -7,5 +7,7 @@ allowBuilds:
 overrides:
   # GHSA-fchq-xxfc-3c5m: pulled in through the Agent SDK.
   'hono@<4.13.26': ^4.13.26
+  # GHSA-p9q2-3w37-w9wr: pulled in through @fastify/static.
+  'minimatch@>=11.0.0 <11.0.25': ^11.0.25
   # GHSA-67mh-4wv8-2f99: drizzle-kit still pulls an old esbuild through @esbuild-kit.
   '@esbuild-kit/core-utils>esbuild': ^0.25.0

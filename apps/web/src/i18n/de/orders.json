@@ -180,5 +180,16 @@
   "expiredHint": "Die Projektregel ist abgelaufen. Prüfe die Gültigkeit in den Projekteinstellungen.",
   "responsibility": "Zuständig ist der Besitzer",
   "checkOnChange": "Runlane prüft nach einer Änderung erneut.",
-  "reauthorize": "Vor dem nächsten Schritt ist eine neue Freigabe nötig."
+  "reauthorize": "Vor dem nächsten Schritt ist eine neue Freigabe nötig.",
+  "pickup": "Code-Karten aus „Bereit“ selbst starten",
+  "pickupHint": "Runlane nimmt sie der Reihe nach, wichtige zuerst. Karten vom Typ „Aktion“ und Karten in anderen Spalten startet es nicht von selbst.",
+  "existingPickup": "Nach dem Speichern beginnt Runlane mit den Code-Karten in „Bereit“.",
+  "line": {
+    "working": "Automatik an · arbeitet an",
+    "blocked": "Automatik an · braucht dich bei",
+    "idle": "Automatik an · nichts zu tun. Lege eine Code-Karte in „Bereit“, dann startet sie von selbst.",
+    "manual": "Automatik an · Karten startest du mit „Umsetzen lassen“.",
+    "paused": "Automatik pausiert",
+    "waiting": "Automatik an · vorgemerkt ist"
+  }
 }

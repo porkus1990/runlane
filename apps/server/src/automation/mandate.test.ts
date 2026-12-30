@@ -19,7 +19,7 @@ afterEach(async () => {
 const path = '/api/projects/demo/automation';
 const endpoint = (id: string) => '/api/cards/' + id + '/automation';
 async function policy(patch: Partial<AutomationPolicy> = {}, status = 200) {
-  const payload = { ...defaultAutomationPolicy, mode: 'pr', ...patch };
+  const payload = { ...defaultAutomationPolicy, mode: 'pr', pickup: false, ...patch };
   const r = await h.app.inject({ method: 'PUT', url: path, payload, cookies: h.cookies });
   expect(r.statusCode, r.body).toBe(status);
   return r.json();
@@ -279,6 +279,32 @@ test('a pinned agent cannot be replaced by an idle provider and a 70 + 70 alloca
   expect(h.runsOf(second.id)).toHaveLength(0);
   expect(db.spending(root.root_id).reduce((s, v) => s + v.reserved, 0)).toBe(70000000);
   expect((await h.api('GET', endpoint(first.id))).cost.reserved).toBe(70000000);
+});
+test('the ready column is worked off by itself, one code card after the other', async () => {
+  const { ctx } = h.app;
+  const low = await h.card({ title: 'Später', priority: 'niedrig' });
+  const high = await h.card({ title: 'Zuerst', priority: 'hoch' });
+  const action = await h.card({ kind: 'action' });
+  const idea = await h.card({ column_id: h.column('Ideen') });
+  const foreign = await h.card({ title: 'Vom Agenten', priority: 'hoch' });
+  const created = h.events(foreign.id).find((e) => e.type === 'created')!;
+  ctx.repos.cardEvents.update(created.id, { actor: 'agent:x' });
+  await policy({ mode: 'observe', pickup: true });
+  tick(ctx);
+  expect(ctx.repos.runs.list()).toHaveLength(0);
+  await policy({ version: 1, pickup: undefined });
+  tick(ctx);
+  tick(ctx);
+  expect(h.runsOf(high.id)).toHaveLength(1);
+  expect(ctx.repos.runs.list()).toHaveLength(1);
+  const host = h.host();
+  const run = (await h.service.claim(host))!.run;
+  await h.running(host, run);
+  await h.finish(host, run, { status: 'failed', exit_reason: 'error', result: null });
+  refresh();
+  refresh();
+  expect(h.runsOf(low.id)).toHaveLength(1);
+  for (const c of [action, idea, foreign]) expect(h.runsOf(c.id)).toHaveLength(0);
 });
 test('no budget means no limit, a budget of 0 stops paid runs', async () => {
   const { ctx } = h.app;

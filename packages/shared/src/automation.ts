@@ -9,6 +9,8 @@ export const automationPolicySchema = z.strictObject({
   max_children: z.number().int().min(0).max(10),
   executor: z.string().trim().min(1).max(100).nullable(),
   review: z.boolean(),
+  /** Take the code cards of the ready column without a commission per card. Absent means yes. */
+  pickup: z.boolean().optional(),
   handoff_ci: z.boolean().optional(),
   dual_cli: z.boolean().optional(),
   allow_sources: z.boolean(),

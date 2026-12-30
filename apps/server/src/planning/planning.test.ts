@@ -829,6 +829,7 @@ test('an order on the exact revision serializes writers and does not adopt other
   const configured = await call('PUT', '/api/projects/local/automation', {
     ...defaultAutomationPolicy,
     mode: 'pr',
+    pickup: false,
     budget_usd: 1,
   });
   expect(configured.statusCode, configured.body).toBe(200);

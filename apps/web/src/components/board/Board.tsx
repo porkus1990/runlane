@@ -21,6 +21,7 @@ import type { BoardCard, BoardData } from '../../board/types.ts';
 import { errorText } from '../../lib/api.ts';
 import { Dialog } from '../Dialog.tsx';
 import { Icon } from '../Icon.tsx';
+import { AutomationLine } from '../../automation/AutomationLine.tsx';
 import { FilterBar } from './FilterBar.tsx';
 import { BulkBar } from './BulkBar.tsx';
 import { useSelection } from './useSelection.ts';
@@ -304,6 +305,7 @@ export function Board({
           </>
         }
       />
+      <AutomationLine board={board} />
       {children}
       {filters.archived && (
         <ArchiveList slug={slug} filters={filters} canEdit={canEdit} onOpen={onOpen} />

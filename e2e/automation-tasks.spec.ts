@@ -70,7 +70,7 @@ test('one order waits, pauses and resumes on mobile, then follows its predecesso
   const { card, policyUrl } = await project(page, slug);
   const { policy } = await (await page.request.get(policyUrl)).json();
   const update = await page.request.put(policyUrl, {
-    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2 },
+    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2, pickup: false },
   });
   expect(update.ok(), await update.text()).toBe(true);
   const a = await card('Vorbereitung');
@@ -81,7 +81,9 @@ test('one order waits, pauses and resumes on mobile, then follows its predecesso
   });
   await page.goto('/projects/' + slug + '/' + b.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
-  await expect(page.getByText('Der Auftrag wartet auf seine Vorgänger.')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByText('Der Auftrag wartet auf seine Vorgänger.'),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Pausieren', exact: true }).click();
   await expect(page.getByText('Auftrag pausiert')).toBeVisible();
   await page.evaluate(() => localStorage.setItem('runlane.language', 'en'));
@@ -112,7 +114,7 @@ test('a human question stays in the ticket and resumes the same run exactly once
   const { card, policyUrl } = await project(page, slug);
   const { policy } = await (await page.request.get(policyUrl)).json();
   const update = await page.request.put(policyUrl, {
-    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2 },
+    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2, pickup: false },
   });
   expect(update.ok(), await update.text()).toBe(true);
   const ticket = await card('Kriterien prüfen', [], 'Auch Bedienbarkeit prüfen?');
@@ -149,7 +151,7 @@ test('the owner sees the shared reservation in the project overlay and can revok
   const path = '/api/projects/' + project.id + '/automation';
   const { policy } = await (await page.request.get(path)).json();
   await page.request.put(path, {
-    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2 },
+    data: { ...policy, mode: 'pr', executor: 'fake', budget_usd: 2, pickup: false },
   });
   const card = async (title: string, body: string, extra: object = {}) =>
     (
@@ -182,7 +184,9 @@ test('the owner sees the shared reservation in the project overlay and can revok
   );
   await page.goto('/projects/' + slug + '/' + t.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
-  await expect(page.getByText('Der Auftrag wartet auf seine Vorgänger.')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByText('Der Auftrag wartet auf seine Vorgänger.'),
+  ).toBeVisible();
   await expect(page.getByText(/Gesamtauftrag · gemeldet/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('order-1440.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -190,7 +194,9 @@ test('the owner sees the shared reservation in the project overlay and can revok
   await page.goto('/projects/' + slug + '/' + scheduled.ref);
   await expect(page.getByText(/Der Auftrag übernimmt den einmaligen Termin/)).toBeVisible();
   await page.getByRole('button', { name: 'Umsetzen lassen' }).tap();
-  await expect(page.getByText('Der Auftrag wartet auf den vorgesehenen Termin.')).toBeVisible();
+  await expect(
+    page.getByRole('dialog').getByText('Der Auftrag wartet auf den vorgesehenen Termin.'),
+  ).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Auftrag widerrufen' }).tap();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Auftrag widerrufen' }).tap();
@@ -217,4 +223,47 @@ test('two providers require explicit permission in the project policy', async ({
   await expect(dialog.getByText('Auftragsautomatik gespeichert.')).toBeVisible();
   const { policy } = await (await page.request.get(policyUrl)).json();
   expect(policy).toMatchObject({ dual_cli: true, executor: 'claude-code' });
+});
+
+test('with the automation on, a code card in the ready column starts without a click', async ({
+  page,
+}) => {
+  const slug = 'selbstlauf';
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const { policyUrl } = await project(page, slug);
+  await page.request.post('/api/projects/' + slug + '/repos', {
+    data: { provider: 'local', name: 'demo', local_path: '/srv/fehlt' },
+  });
+  await page.goto('/projects/' + slug);
+  await expect(page.getByText('Automatik an')).toHaveCount(0);
+  const { policy } = await (await page.request.get(policyUrl)).json();
+  const saved = await page.request.put(policyUrl, {
+    data: { ...policy, mode: 'pr', executor: 'fake' },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  await page.reload();
+  const line = page.getByRole('status').filter({ hasText: 'Automatik an' });
+  await expect(line).toContainText('nichts zu tun');
+  const shots = process.env.NEXT_STEP_SHOTS;
+  if (shots) await page.screenshot({ path: shots + '/automatik-leer.png' });
+  const { columns } = await (await page.request.get('/api/projects/' + slug + '/board')).json();
+  const made = await page.request.post('/api/projects/' + slug + '/cards', {
+    data: {
+      title: 'Fehler beheben',
+      body: 'x',
+      kind: 'code',
+      column_id: columns.find((c: { role: string }) => c.role === 'todo').id,
+    },
+  });
+  const { card } = await made.json();
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get('/api/cards/' + card.id + '/runs')).json()).runs.length,
+      { timeout: 15000 },
+    )
+    .toBe(1);
+  await page.reload();
+  await expect(line).toContainText('Fehler beheben');
+  if (shots) await page.screenshot({ path: shots + '/automatik-karte.png' });
 });
