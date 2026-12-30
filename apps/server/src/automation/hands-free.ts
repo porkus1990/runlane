@@ -9,6 +9,7 @@ import type { WorkReason } from '@runlane/shared/work-state';
 import type { AutomationPolicy } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import type { QualityDecision } from './quality.ts';
+import { NOT_COMPLETED } from '../runs/common.ts';
 import { zeroPoint } from './owner.ts';
 
 export const handsFree = (p: AutomationPolicy) =>
@@ -29,6 +30,18 @@ const RETRY_MS = 10 * 60_000;
 export const MERGE_ATTEMPTS = 3;
 /** A review without a usable result is repeated this often. */
 export const REVIEW_ATTEMPTS = 3;
+const REVIEW_LIMIT_WAITS = 20;
+
+/**
+ * What a finished review found. A reviewer that could not finish its task still counts if it found
+ * something serious; without such a finding its silence proves nothing.
+ */
+export function reviewFindings(run: Run): readonly ReviewFinding[] | undefined {
+  const findings = run.result?.findings;
+  if (run.status === 'succeeded') return findings;
+  if (run.exit_reason !== NOT_COMPLETED) return undefined;
+  return findings?.some((f) => f.severity !== 'minor') ? findings : undefined;
+}
 
 /** Whether to merge now, later, or not at all, after the failed attempts since the owner acted. */
 function attempt(ctx: AppContext, card: Card, run: Run): QualityDecision {
@@ -99,13 +112,15 @@ export function evaluateHandsFree(
   if (run.status !== 'succeeded' || !result) return decide('result_missing');
   if (result.completed === false || result.missing) return decide('open_points');
   if (result.criteria?.some((c) => c.status === 'not_met')) return decide('criteria_open');
-  if (card.kind !== 'code')
+  // Whatever its type: a card with an open pull request is not done before the merge.
+  if (card.kind !== 'code' && card.pr?.state !== 'open')
     return result.completed && result.summary.trim()
       ? { action: 'done', reason: 'result_confirmed' }
       : decide('result_missing');
   const { pr } = card;
   if (!pr)
-    return result.completed && result.no_changes
+    // A pull request it names but that could not be linked is not merged yet.
+    return result.completed && result.no_changes && !result.pull_requests?.length
       ? { action: 'done', reason: 'result_confirmed' }
       : decide('pr_missing');
   if (pr.state === 'merged') return { action: 'done', reason: 'merged' };
@@ -165,8 +180,10 @@ export function reviewOf(
   const runs = ctx.repos.runs.listByCard(card_id);
   const last = runs.at(-1);
   if (last && !isFinalStatus(last.status)) return { state: 'open', card_id, ...none };
-  const findings = last?.status === 'succeeded' ? last.result?.findings : undefined;
+  const findings = last && reviewFindings(last);
   if (findings) return { state: 'done', findings, card_id };
-  const over = refused || runs.length >= REVIEW_ATTEMPTS;
+  // Waiting for a usage limit is no attempt, but it must not go on for ever either.
+  const limited = runs.filter((r) => r.exit_reason === 'usage_limit').length;
+  const over = refused || runs.length - limited >= REVIEW_ATTEMPTS || limited >= REVIEW_LIMIT_WAITS;
   return { state: over ? 'unavailable' : 'open', card_id, ...none };
 }

@@ -51,6 +51,12 @@ const item = (f: ReviewFinding): SystemText => ({
 export const isReview = (ctx: AppContext, cardId: string) =>
   ctx.repos.cardEvents.listByCard(cardId).some((e) => e.type === REVIEW_OF);
 
+/** The card a review card looks at. */
+export function reviewedCard(ctx: AppContext, cardId: string): Card | undefined {
+  const origin = ctx.repos.cardEvents.listByCard(cardId).find((e) => e.type === REVIEW_OF);
+  return origin && ctx.repos.cards.get(String(origin.payload.card_id));
+}
+
 /** Queues a second, read-only agent for the result of `run`; its findings come back to the card. */
 export function requestReview(
   ctx: AppContext,

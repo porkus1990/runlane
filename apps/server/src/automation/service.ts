@@ -58,7 +58,7 @@ import {
   standing,
 } from './store.ts';
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
-import { nextPickup } from './pickup.ts';
+import { nextPickup, returnToReady } from './pickup.ts';
 import { resume } from './resume.ts';
 import { reworkOpenFindings } from '../runs/review.ts';
 import { decide, type Step } from './decision.ts';
@@ -833,7 +833,7 @@ function advance(ctx: AppContext, id: string) {
   )
     step = { state: 'decision', reason: 'run_limit' };
   if (step.reason === 'review_pending' && !step.effect && owned(m, p) && m.intent.run_id)
-    retryReview(ctx, c, m.intent.run_id);
+    retryReview(ctx, c, m.intent.run_id, m.owner);
   if (
     m.intent.run_id &&
     ['changed', 'expired', 'policy_changed', 'revoked', 'source_changed'].includes(step.reason)
@@ -985,7 +985,7 @@ function hasPlace(ctx: AppContext, m: Mandate): boolean {
 }
 
 /** A review without a result is repeated; if no agent can review, that is noted once. */
-function retryReview(ctx: AppContext, card: Card, runId: string) {
+function retryReview(ctx: AppContext, card: Card, runId: string, owner: Actor) {
   const run = ctx.repos.runs.get(runId);
   if (!run || run.status !== 'succeeded') return;
   const review = reviewOf(ctx, card, run);
@@ -995,6 +995,8 @@ function retryReview(ctx: AppContext, card: Card, runId: string) {
   let started = false;
   if (!review.card_id) return;
   try {
+    // A reviewer only reads: whatever its shell left open is safe to repeat.
+    confirmByStart(ctx, review.card_id, owner, 'durch die Automatik wiederholt');
     service.enqueue(review.card_id, { actor: 'system' });
     started = true;
   } catch (error) {
@@ -1015,6 +1017,7 @@ export function tick(ctx: AppContext, limit = 40) {
   for (const { project_id } of ctx.repos.automation.policies.list()) {
     try {
       atomically(ctx, () => {
+        returnToReady(ctx, project_id);
         const found = nextPickup(ctx, project_id);
         if (!found) return;
         const { owner, policy, patch } = found;

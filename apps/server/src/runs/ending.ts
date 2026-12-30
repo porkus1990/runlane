@@ -5,6 +5,7 @@ import { CONFIRMED_KINDS, NOT_COMPLETED } from './common.ts';
 import { closeCost } from './run-costs.ts';
 import type { RunJournal } from './journal.ts';
 import {
+  type Card,
   canTransition,
   isFinalStatus,
   type Actor,
@@ -24,8 +25,9 @@ import { followRun, hasColumnFor, runActor, type Movement } from './movement.ts'
 import { checkCriteria, deliverSuggestion } from './criteria.ts';
 import { cardRef } from '../board/common.ts';
 import { openFollowUps } from './follow-ups.ts';
-import { deliverReview, isReview, requestReview } from './review.ts';
-import { REVIEW_UNAVAILABLE } from '../automation/hands-free.ts';
+import { deliverReview, isReview, requestReview, reviewedCard } from './review.ts';
+import { REVIEW_UNAVAILABLE, reviewFindings } from '../automation/hands-free.ts';
+import { ownedCard } from '../automation/owner.ts';
 import { markRed, repairTests, repairUntested, testStop } from './repair.ts';
 import { dispatchHints, holdHints, pendingHints } from './messages.ts';
 import { atomically } from './transitions.ts';
@@ -236,6 +238,7 @@ export class RunEnding {
         { rest: missing },
       );
       if (dispatchHints(this.#ctx, this.#service, run, level)) return;
+      if (this.#reviewEnded(card, run)) return;
       // A refused plan is no failure (PLAN 6.6); without a column for failures the owner is asked.
       const waits = this.#planRefused(run.id) || !hasColumnFor(this.#ctx, card.id, 'failed');
       followRun(this.#ctx, card.id, run.id, waits ? 'waiting' : 'failed');
@@ -257,8 +260,21 @@ export class RunEnding {
         attempt: run.attempt,
         why: logged && run.status !== 'timed_out' ? logged : why,
       });
+      if (this.#reviewEnded(card, run)) return;
       followRun(this.#ctx, card.id, run.id, 'failed');
     }
+  }
+
+  /**
+   * A review for the standing order that did not finish: serious findings count all the same, and
+   * a new try is up to the reviewed card. The review itself never waits for the owner.
+   */
+  #reviewEnded(card: Card, run: Run): boolean {
+    const target = reviewedCard(this.#ctx, card.id);
+    if (!target || !ownedCard(this.#ctx, target)) return false;
+    followRun(this.#ctx, card.id, run.id, 'done');
+    if (reviewFindings(run)) deliverReview(this.#ctx, this.#service, card, run);
+    return true;
   }
 
   /** The agent's report, or the runner's fallback words with their code. */

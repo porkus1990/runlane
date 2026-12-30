@@ -40,7 +40,8 @@ import type { ExpectedCard, Position } from './schemas.ts';
  * Why a card changed its column. Automation ignores `column_deleted`; a `bulk` move never starts a
  * run (`board/bulk.ts`).
  */
-export type MoveReason = 'move' | 'column_deleted' | 'bulk';
+/** `pickup`: the standing order put a card back among those that start by themselves. */
+export type MoveReason = 'move' | 'column_deleted' | 'bulk' | 'pickup';
 
 function transaction<T>(ctx: AppContext, work: (repos: Repositories) => T): T {
   return ctx.db.transaction((tx) => work(createRepositories(tx)));

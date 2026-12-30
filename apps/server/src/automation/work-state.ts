@@ -88,3 +88,12 @@ export function cardState(
 export function mayAnswer(ctx: AppContext, card: Card, userId: string | null) {
   return !!userId && decisionDetails(ctx, card)?.responsible === 'user:' + userId;
 }
+
+/** The state of a card without an order that the standing order takes by itself. */
+export const upcomingState = (held: 'queued' | 'paused'): CardState => ({
+  id: held === 'paused' ? 'hold' : 'wait',
+  code: held,
+  primary: null,
+  secondary: [],
+  needsYou: false,
+});

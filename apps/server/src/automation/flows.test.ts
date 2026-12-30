@@ -419,3 +419,80 @@ test('pause and back leaves no history and hides neither a run nor a finished re
   expect((await p.state(waiting.id)).id).toBe('wait');
   expect(history()).toBeLessThanOrEqual(before + 1);
 });
+
+test('a review that did not finish: its serious findings count, the review asks nobody', async () => {
+  const p = await automationProject(h, { ...upToPr, review: true });
+  const card = await h.card();
+  const url = await p.open('runlane/a');
+  await p.work({ pr_url: url, revision: sha, tests });
+  const review = await p.start();
+  await p.end(review, {
+    status: 'failed',
+    exit_reason: 'not_completed',
+    result: {
+      summary: 'x',
+      completed: false,
+      missing: 'Karte nicht lesbar',
+      findings: [finding('major')],
+    },
+  });
+  await p.sweep();
+  expect(h.columnOf(review.card_id)).toBe('Erledigt');
+  expect(h.runsOf(card.id)).toHaveLength(2);
+});
+
+test('a review whose shell broke off is tried again', async () => {
+  const p = await automationProject(h, { ...upToPr, review: true });
+  await h.card();
+  const url = await p.open('runlane/a');
+  await p.work({ pr_url: url, revision: sha, tests });
+  const review = await p.start();
+  p.repos.cardEvents.create({
+    card_id: review.card_id,
+    actor: 'system',
+    type: 'external_started',
+    payload: { run_id: review.id, tool: 'runner.shell-or-git', fingerprint: 'x' },
+  });
+  await p.end(review, { status: 'failed', exit_reason: 'not_completed', result: null });
+  await p.sweep();
+  expect(h.runsOf(review.card_id)).toHaveLength(2);
+});
+
+test('a pull request that could not be linked never counts as done', async () => {
+  const p = await automationProject(h);
+  const card = await h.card({ body: 'Prüfe #77' });
+  await p.work({
+    no_changes: true,
+    pull_requests: [{ number: 77, action: 'merge' }],
+  });
+  await p.sweep();
+  expect(await p.state(card.id)).toMatchObject({ id: 'you', code: 'pr_missing' });
+});
+
+test('a card without a place yet says so and leaves the column of the owner', async () => {
+  const p = await automationProject(h);
+  await h.card();
+  await p.start();
+  const next = await h.card({ column_id: h.column('Wartet auf dich') });
+  p.repos.cardEvents.create({
+    card_id: next.id,
+    actor: 'system',
+    type: 'moved',
+    payload: { to_column_id: h.column('Wartet auf dich') },
+  });
+  await p.sweep();
+  expect(h.columnOf(next.id)).toBe('Bereit');
+  expect(await p.state(next.id)).toMatchObject({ id: 'wait', needsYou: false });
+  await p.save({ ...upToPr, paused: true });
+  expect(await p.state(next.id)).toMatchObject({ id: 'hold', code: 'paused' });
+});
+
+test('a task that is no code but opened a pull request waits for its merge', async () => {
+  const p = await automationProject(h);
+  const card = await h.card({ kind: 'action' });
+  const url = await p.open('runlane/a');
+  await p.work({ pr_url: url, revision: sha, tests });
+  await p.sweep();
+  expect(await p.state(card.id)).toMatchObject({ id: 'merge', code: 'merge_yours' });
+  expect(h.columnOf(card.id)).toBe('Review');
+});

@@ -9,7 +9,8 @@ import { cardRef } from '../board/common.ts';
 import { classify, toCard } from '../board/inbox.ts';
 import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
-import { cardState, mayAnswer, type Rights } from '../automation/work-state.ts';
+import { awaitingPickup } from '../automation/pickup.ts';
+import { cardState, mayAnswer, upcomingState, type Rights } from '../automation/work-state.ts';
 
 /** Cross-project view. Column names and automation settings remain project-specific. */
 const DUE_LOOKAHEAD_MS = 36 * 3_600_000;
@@ -52,6 +53,9 @@ const workspace: FastifyPluginAsync = async (app) => {
     );
     // A stopped order is no longer current, but its card still has a state.
     const mandates = new Map(all.map((m) => [m.card_id, m]));
+    const upcoming = new Map(
+      view === 'counts' ? [] : [...projects.keys()].flatMap((id) => [...awaitingPickup(ctx, id)]),
+    );
     const readOnly =
       request.auth?.kind === 'token' && !request.auth.token.scopes.includes('api:write');
     const userId = request.auth?.kind === 'session' ? request.auth.user.id : null;
@@ -67,6 +71,8 @@ const workspace: FastifyPluginAsync = async (app) => {
     };
     const stateOf = (id: string, project: string, queued?: Parameters<typeof cardState>[4]) => {
       const m = mandates.get(id);
+      const next = m ? undefined : upcoming.get(id);
+      if (next) return upcomingState(next);
       const card = m && ctx.repos.cards.get(id);
       if (!card) return null;
       const rights = rightsOf(project);

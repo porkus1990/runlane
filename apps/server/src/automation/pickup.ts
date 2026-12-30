@@ -5,6 +5,7 @@
 import { cardRepository, isFinalStatus, type Card, type ColumnRole } from '@runlane/shared';
 import type { AutomationIntent } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
+import { moveCard } from '../board/cards.ts';
 import { originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
 import { handsFree } from './hands-free.ts';
@@ -129,16 +130,68 @@ function wanted(
   );
 }
 
-/** The next card to commission in a project, or `null` if there is none or work is under way. */
-export function nextPickup(ctx: AppContext, projectId: string) {
+/** The standing order of a project that is in force, also while it is paused. */
+function standingOrder(ctx: AppContext, projectId: string) {
   const row = ctx.repos.automation.policies.get(projectId);
-  const p = getPolicy(ctx, projectId);
-  if (!row || p.paused || !standing(p)) return null;
-  if (p.valid_until && Date.parse(p.valid_until) <= Date.now()) return null;
-  if (ctx.repos.settings.getValue('automation_paused')) return null;
+  const policy = getPolicy(ctx, projectId);
+  if (!row || !standing(policy)) return null;
+  if (policy.valid_until && Date.parse(policy.valid_until) <= Date.now()) return null;
   if (ctx.repos.projects.get(projectId)?.archived !== false) return null;
   if (!isOwner(ctx, row.activated_by)) return null;
-  const orders = new Map(ctx.repos.automation.inProject(projectId).map((m) => [m.card_id, m]));
+  return { policy, owner: row.activated_by };
+}
+
+/**
+ * The cards the standing order takes by itself, in the order it does so. `only` sorts out cards
+ * before the costly part.
+ */
+function* upcoming(
+  ctx: AppContext,
+  projectId: string,
+  only: (id: string, role: ColumnRole, order: AutomationIntent | undefined) => boolean = () => true,
+) {
+  const orders = new Map(
+    ctx.repos.automation.inProject(projectId).map((m) => [m.card_id, m.intent]),
+  );
+  const roles = new Map(
+    ctx.repos.columns
+      .listByProject(projectId)
+      .filter((c) => OPEN[c.role] !== undefined)
+      .map((c) => [c.id, c.role]),
+  );
+  if (!roles.size) return;
+  const rank = (columnId: string) => OPEN[roles.get(columnId)!]!;
+  // Cards the order itself moved to "ready" keep their turn behind those a person put there.
+  const turn = (card: { id: string; column_id: string }) => {
+    const moved = ctx.repos.cardEvents.listByCard(card.id).findLast((e) => e.type === 'moved');
+    return moved?.payload.reason === 'pickup' ? OPEN.waiting! : rank(card.column_id);
+  };
+  const open = ctx.repos.cards
+    .openIn(projectId, [...roles.keys()])
+    .filter((card) => only(card.id, roles.get(card.column_id)!, orders.get(card.id)));
+  const turns = new Map(open.map((card) => [card.id, turn(card)]));
+  const candidates = open.sort(
+    (a, b) =>
+      turns.get(a.id)! - turns.get(b.id)! ||
+      RANK[a.priority] - RANK[b.priority] ||
+      (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0),
+  );
+  for (const { id, column_id } of candidates) {
+    const card = ctx.repos.cards.get(id);
+    if (!card || card.agent_config.profile === 'reviewer' || ctx.repos.plans.stepForCard(id))
+      continue;
+    const order = orders.get(id);
+    if ((!order || order.state === 'observed') && putAside(ctx, id)) continue;
+    const role = roles.get(column_id)!;
+    if (wanted(ctx, card, role, order) && sourceGuard(ctx, card)) yield { card };
+  }
+}
+
+/** The next card to commission in a project, or `null` if there is none or work is under way. */
+export function nextPickup(ctx: AppContext, projectId: string) {
+  const found = standingOrder(ctx, projectId);
+  if (!found || found.policy.paused || ctx.repos.settings.getValue('automation_paused'))
+    return null;
   // A card that runs, waits for its run or is about to get one takes a place.
   const taken = new Set<string>();
   for (const run of ctx.repos.runs.listByStatus(['queued', 'claimed', 'preparing', 'running'])) {
@@ -146,7 +199,7 @@ export function nextPickup(ctx: AppContext, projectId: string) {
     if (card?.project_id === projectId && !isParked(ctx, run)) taken.add(card.id);
   }
   const elsewhere = ['dependency', 'scheduled', 'children', 'held'];
-  for (const { card_id, intent } of orders.values()) {
+  for (const { card_id, intent } of ctx.repos.automation.inProject(projectId)) {
     if (['queued', 'running'].includes(intent.state)) taken.add(card_id);
     // Checks of a pull request may take for ever; only a review by an agent occupies a runner.
     if (intent.state === 'review' && intent.reason === 'review_pending') taken.add(card_id);
@@ -155,41 +208,44 @@ export function nextPickup(ctx: AppContext, projectId: string) {
   }
   // As many at once as the project allows.
   const limit = ctx.repos.projects.get(projectId)!.defaults.max_parallel_runs ?? 1;
-  const roles = new Map(
-    ctx.repos.columns
-      .listByProject(projectId)
-      .filter((c) => OPEN[c.role] !== undefined)
-      .map((c) => [c.id, c.role]),
-  );
-  if (!roles.size) return null;
-  const rank = (columnId: string) => OPEN[roles.get(columnId)!]!;
-  const candidates = ctx.repos.cards
-    .openIn(projectId, [...roles.keys()])
-    .sort(
-      (a, b) =>
-        rank(a.column_id) - rank(b.column_id) ||
-        RANK[a.priority] - RANK[b.priority] ||
-        (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0),
-    );
-  for (const { id, column_id } of candidates) {
-    const card = ctx.repos.cards.get(id);
-    if (!card || card.agent_config.profile === 'reviewer' || ctx.repos.plans.stepForCard(id))
-      continue;
-    // The card itself does not count against its own start.
-    if (taken.size - (taken.has(id) ? 1 : 0) >= limit) continue;
-    const order = orders.get(id)?.intent;
-    if ((!order || order.state === 'observed') && putAside(ctx, id)) continue;
-    if (wanted(ctx, card, roles.get(column_id)!, orders.get(id)?.intent) && sourceGuard(ctx, card))
-      return {
-        card,
-        owner: row.activated_by,
-        policy: p,
-        patch: {
-          ...(needsCode(ctx, card) ? { kind: 'code' as const } : {}),
-          ...repository(ctx, card, p.repo_id),
-          ...(card.body.trim() ? {} : { body: card.title }),
-        },
-      };
+  if (taken.size > limit) return null;
+  // With all places taken only a card that holds one itself can start.
+  const free = (id: string) => taken.size < limit || taken.has(id);
+  for (const { card } of upcoming(ctx, projectId, free)) {
+    return {
+      card,
+      owner: found.owner,
+      policy: found.policy,
+      patch: {
+        ...(needsCode(ctx, card) ? { kind: 'code' as const } : {}),
+        ...repository(ctx, card, found.policy.repo_id),
+        ...(card.body.trim() ? {} : { body: card.title }),
+      },
+    };
   }
   return null;
+}
+
+/** The cards without an order that are taken as soon as there is a place, and what holds them. */
+export function awaitingPickup(ctx: AppContext, projectId: string) {
+  const cards = new Map<string, 'queued' | 'paused'>();
+  const found = standingOrder(ctx, projectId);
+  if (!found) return cards;
+  const paused = found.policy.paused || !!ctx.repos.settings.getValue('automation_paused');
+  for (const { card } of upcoming(ctx, projectId, (_id, _role, order) => !order))
+    cards.set(card.id, paused ? 'paused' : 'queued');
+  return cards;
+}
+
+/** A card that starts by itself does not stay among those that wait for the owner. */
+export function returnToReady(ctx: AppContext, projectId: string) {
+  const found = standingOrder(ctx, projectId);
+  if (!found || found.policy.paused || ctx.repos.settings.getValue('automation_paused')) return;
+  const columns = ctx.repos.columns.listByProject(projectId);
+  const target = columns.find((c) => c.role === 'ready') ?? columns.find((c) => c.role === 'todo');
+  if (!target || target.trigger?.on_enter === 'start_run') return;
+  const stuck = (_id: string, role: ColumnRole, order: AutomationIntent | undefined) =>
+    !order && (role === 'waiting' || role === 'blocked');
+  for (const { card } of [...upcoming(ctx, projectId, stuck)])
+    moveCard(ctx, card.id, { column_id: target.id }, 'system', 'pickup');
 }

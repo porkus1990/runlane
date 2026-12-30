@@ -129,7 +129,7 @@ function evaluate(
     (handsFree(policy) || (standing(policy) && (card.kind !== 'code' || policy.goal === 'pr'))) &&
     !ctx.repos.plans.stepForCard(card.id)
   )
-    return evaluateHandsFree(ctx, card, run, handsFree(policy) || card.kind !== 'code');
+    return evaluateHandsFree(ctx, card, run, handsFree(policy));
   if (run.result.missing || run.result.open_points?.length) return decide('open_points');
   if (run.result.completed === false) return decide('criteria_open');
   if (card.kind !== 'code') {

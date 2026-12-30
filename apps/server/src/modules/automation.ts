@@ -12,7 +12,8 @@ import { findProject, findCard } from '../board/common.ts';
 import { accounting, active, getPolicy, policyHash, stale, guard } from '../automation/store.ts';
 import { savePolicy, command, commissionPlan, tick, next } from '../automation/service.ts';
 import { parse } from '../errors.ts';
-import { cardState, OWNER_RIGHTS } from '../automation/work-state.ts';
+import { awaitingPickup } from '../automation/pickup.ts';
+import { cardState, OWNER_RIGHTS, upcomingState } from '../automation/work-state.ts';
 type ById = { Params: { id: string } };
 /** What a member sees of the state on this page: the buttons of the card view decide themselves. */
 const MEMBER_RIGHTS = { owner: false, develop: false, review: false, answer: false };
@@ -69,6 +70,7 @@ const automation: FastifyPluginAsync = async (app) => {
       ? (ctx.repos.plans.revisions.get(step.revision_id)?.plan_id ?? null)
       : null;
     const m = db.byCard(card.id);
+    const upcoming = m ? undefined : awaitingPickup(ctx, card.project_id).get(card.id);
     const cost = m && manage ? accounting(ctx, m.root_id) : null;
     return {
       plan_id,
@@ -77,7 +79,9 @@ const automation: FastifyPluginAsync = async (app) => {
       policy: getPolicy(ctx, card.project_id),
       can_manage: manage && card.agent_config.profile !== 'reviewer',
       intent: m?.intent ?? null,
-      state: cardState(ctx, card, m, manage ? OWNER_RIGHTS : MEMBER_RIGHTS),
+      state: upcoming
+        ? upcomingState(upcoming)
+        : cardState(ctx, card, m, manage ? OWNER_RIGHTS : MEMBER_RIGHTS),
       cost,
     };
   };
