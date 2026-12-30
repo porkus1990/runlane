@@ -8,7 +8,14 @@
     "merge": "Bereit zum Mergen",
     "ask": "Frage an dich",
     "you": "Du bist dran",
-    "done": "Erledigt"
+    "done": "Erledigt",
+    "limitUntil": "Wartet aufs Limit (bis {{time}})",
+    "approval": "Freigabe nötig",
+    "scheduled": "Geplant",
+    "waitsFor": "Wartet auf {{card}}",
+    "waitsCard": "Wartet auf eine Karte",
+    "followUps": "Wartet auf Folgekarten",
+    "handover": "Wartet auf Übergabe"
   },
   "action": {
     "view_run": "Lauf ansehen",
@@ -163,5 +170,33 @@
     "exit_turns_exceeded": "Die Höchstzahl an Schritten wurde erreicht.",
     "exit_usage_limit": "Das Nutzungslimit wurde zu oft erreicht.",
     "exit_unknown": "Der Lauf ist aus unbekanntem Grund fehlgeschlagen."
+  },
+  "with": {
+    "detail": "Noch offen: {{detail}}",
+    "dependency": "Wartet auf {{card}}.",
+    "changed": "{{name}} hat die Aufgabe geändert."
+  },
+  "more": "mehr",
+  "less": "weniger",
+  "continue": {
+    "label": "Was soll der Agent noch beachten? (freiwillig)",
+    "send": "Weitermachen lassen"
+  },
+  "confirm": {
+    "title": "Als erledigt markieren?",
+    "yes": "Trotzdem erledigen",
+    "running": "Ein Agent arbeitet noch. Er wird abgebrochen.",
+    "openPr": "Der Pull Request ist noch offen und bleibt offen.",
+    "both": "Ein Agent arbeitet noch und wird abgebrochen. Der Pull Request bleibt offen.",
+    "stop": "Die Automatik lässt diese Karte dann liegen. Ein laufender Agent wird abgebrochen oder arbeitet noch zu Ende. Weitermachen kannst du jederzeit.",
+    "bulk_one": "Bei {{count}} Karte läuft noch ein Agent oder der Pull Request ist offen. Agenten werden abgebrochen, Pull Requests bleiben offen.",
+    "bulk_other": "Bei {{count}} Karten läuft noch ein Agent oder der Pull Request ist offen. Agenten werden abgebrochen, Pull Requests bleiben offen.",
+    "bulkButton_one": "{{count}} Karte trotzdem erledigen",
+    "bulkButton_other": "{{count}} Karten trotzdem erledigen"
+  },
+  "external": {
+    "check": "Sieh beim Dienst nach, ob „{{tool}}“ wirklich ausgeführt wurde.",
+    "mail": "Eine gesendete E-Mail lässt sich nicht für eine Wiederholung freigeben. Prüfe den Versand und wähle „Ausgeführt“.",
+    "reason": "Woran hast du das gesehen? (mindestens 8 Zeichen)"
   }
 }

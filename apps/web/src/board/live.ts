@@ -5,6 +5,17 @@ import type { ServerEvent } from '@runlane/shared';
 import { useServerEvent } from '../lib/events.ts';
 import type { BoardData, CardDetail } from './types.ts';
 
+function concerns(event: ServerEvent, cardId: unknown) {
+  if (!/^(run|card|approval)\./.test(event.type)) return false;
+  const data = event.data as {
+    card_id?: string;
+    card?: { id?: string };
+    run?: { card_id?: string };
+  } | null;
+  const id = data?.card?.id ?? data?.card_id ?? data?.run?.card_id;
+  return !id || id === cardId;
+}
+
 export function batchChanges(client: QueryClient) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const pending: ServerEvent[] = [];
@@ -28,6 +39,8 @@ export function batchChanges(client: QueryClient) {
         const [area, section] = query.queryKey;
         if (area === 'task-automation') {
           const id = query.queryKey[2];
+          // The state of a card also changes with its runs, approvals and pull request.
+          if (section === 'card' && batch.some((event) => concerns(event, id))) return true;
           return orders.some((event) => {
             const card = (event.data as { card_id?: string } | undefined)?.card_id;
             if (section === 'project') return !event.project_id || id === event.project_id;
@@ -81,4 +94,5 @@ export function useLiveBoard(): void {
   useServerEvent('project', updates.add);
   useServerEvent('run', updates.add);
   useServerEvent('runner', updates.add);
+  useServerEvent('approval', updates.add);
 }

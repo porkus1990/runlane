@@ -43,6 +43,8 @@ function indexWork(cards: WorkCard[]) {
 /** The same rule as the inbox: a card that merely waits in a column is not "needs you". */
 export function lane(c: WorkCard) {
   if (needsYou(c)) return 'attention';
+  // With a state, only a working agent counts as being worked on.
+  if (c.state) return c.state.id === 'run' ? 'running' : c.role === 'done' ? 'done' : 'open';
   if (c.status && (isWorking(c.status) || c.status === 'queued')) return 'running';
   return c.role === 'done' ? 'done' : 'open';
 }

@@ -4,6 +4,7 @@ import type {
   AutomationPolicy,
   AutomationCommand,
 } from '@runlane/shared/automation';
+import type { CardState } from '@runlane/shared/work-state';
 import { api } from '../lib/api.ts';
 import { isPractice } from '../lib/practice.ts';
 
@@ -39,6 +40,8 @@ export interface TicketAutomation {
     } | null;
   };
 
+  /** The one state of the card; missing with an older server or without an order. */
+  state?: CardState | null;
   cost?: { spent: number; reserved: number; uncertain: boolean } | null;
   plan_id?: string | null;
   policy: AutomationPolicy;

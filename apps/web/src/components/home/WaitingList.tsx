@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import type { ProjectSummary } from '../../board/types.ts';
 import type { WorkCard } from '../../board/workspace.ts';
 import { Glyph } from '../Glyph.tsx';
+import { stateLabel } from '../../automation/state/cardState.ts';
+import { StateSentence } from '../../automation/state/StateView.tsx';
 
 const SHOWN = 100;
 
@@ -46,12 +48,22 @@ export function WaitingList({
               >
                 <div className="entry">
                   <div className="kicker">
-                    <b>{t(c.role === 'blocked' ? 'blocked' : 'waiting')}</b> <span>·</span>{' '}
-                    {project.name} <span className="ref">{c.ref}</span>
+                    <b>
+                      {c.state
+                        ? stateLabel(t, c.state)
+                        : t(c.role === 'blocked' ? 'blocked' : 'waiting')}
+                    </b>{' '}
+                    <span>·</span> {project.name} <span className="ref">{c.ref}</span>
                   </div>
                   <h3>{c.title}</h3>
                   <div className="muted">
-                    {c.intentReason ? intentLabel(t, c.intentReason) : t('noDecision')}
+                    {c.state ? (
+                      <StateSentence state={c.state} projectId={c.project_id} clamp />
+                    ) : c.intentReason ? (
+                      intentLabel(t, c.intentReason)
+                    ) : (
+                      t('noDecision')
+                    )}
                   </div>
                 </div>
               </Link>

@@ -31,7 +31,10 @@ import { NoChanges, RunResults, RunWarnings } from './RunNotes.tsx';
 import { NewProjectFields } from './NewProjectFields.tsx';
 import { ScheduleFields } from './ScheduleFields.tsx';
 import { Section } from './Section.tsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { workspaceQuery } from '../../board/workspace.ts';
+import { focusAnswer, takeAnswerWish } from '../../automation/state/focus.ts';
+import { StateFooter } from './StateFooter.tsx';
 import { ExternalReview } from './ExternalReview.tsx';
 import { Result, StartOver } from './AfterRun.tsx';
 import { openLinks } from './FollowUps.tsx';
@@ -65,10 +68,28 @@ export function TaskEditor({
   const { card } = detail;
   const order = useQuery(orderQuery(card.id));
   const managed = activeOrder(order.data?.intent);
+  const work = useQuery({
+    ...workspaceQuery,
+    select: (rows) => rows.byId.get(card.id)?.state,
+  }).data;
+  // The card's one state. Members get their buttons from the workspace, which knows their rights.
+  const state = (order.data?.can_manage ? null : work) ?? order.data?.state ?? undefined;
+  // Plan steps and series keep their own commands; they only get the new words.
+  const stated = !!state && !order.data?.plan_id && !order.data?.intent?.series;
+  const offers = (action: 'answer' | 'resume_approval') => stated && state.primary === action;
   const BodyView = card.external_ref?.provider === 'sync' ? ImportedText : MarkdownView;
   const returning = useReviewReturn();
   const [tab, setTab] = useState(returning ? 1 : 0);
   const { waiting, question } = useQuestion(detail);
+  const answerCard = () => {
+    setTab(0);
+    focusAnswer();
+  };
+  // "Answer" was pressed on the tile: the field is there as soon as the open question is known.
+  const waitingId = waiting?.id;
+  useEffect(() => {
+    if (waitingId && takeAnswerWish(card.ref)) focusAnswer();
+  }, [waitingId, card.ref]);
   const { save, error: saveError, conflicts, resolve } = useCardSave(card);
   const agent = useUpdateAgentConfig(card.ref);
   const runs = useQuery(cardRunsQuery(card.ref));
@@ -100,6 +121,15 @@ export function TaskEditor({
   };
   const error = saveError ?? agent.error;
   const scheduleKey = JSON.stringify(card.schedule);
+  const showChanges = () => {
+    setTab(1);
+    requestAnimationFrame(() => {
+      const changes = document.getElementById('card-changes');
+      changes?.querySelector<HTMLElement>('button[aria-expanded="false"]')?.click();
+      changes?.scrollIntoView({ block: 'start' });
+      changes?.focus({ preventScroll: true });
+    });
+  };
   const cost = runs.data?.cost;
   const names = [t('drawer.overview'), t('runs:list.title'), t('drawer.activity')];
   return (
@@ -112,7 +142,11 @@ export function TaskEditor({
             <TaskTitle title={card.title} cardRef={card.ref} save={save} />
           )}
           {!!detail.external_pending?.length && (
-            <ExternalReview detail={detail} owner={rights.admin} />
+            <ExternalReview
+              detail={detail}
+              owner={rights.admin}
+              elsewhere={stated && !!state.primary?.startsWith('confirm_')}
+            />
           )}
           <div className="tk-tabs" role="tablist" aria-label={card.ref}>
             {names.map((name, i) => (
@@ -166,6 +200,15 @@ export function TaskEditor({
           ))}
           <div className="tk-layout">
             <div className="tk-main">
+              {state && order.data && (
+                <OrderStatus
+                  code={card.kind === 'code'}
+                  order={order.data}
+                  state={state}
+                  projectId={card.project_id}
+                  parts={detail.follow_ups}
+                />
+              )}
               {!readOnly && (waiting || question) && (
                 <section
                   aria-label={t('comment.question')}
@@ -177,18 +220,11 @@ export function TaskEditor({
                     <DecisionGuide projectId={card.project_id} decision={order.data.decision} />
                   )}
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button
-                      className="brand"
-                      disabled={restricted}
-                      onClick={() => {
-                        setTab(0);
-                        requestAnimationFrame(() =>
-                          document.getElementById('card-message')?.focus(),
-                        );
-                      }}
-                    >
-                      {t('comment.write')}
-                    </Button>
+                    {!offers('answer') && (
+                      <Button className="brand" disabled={restricted} onClick={answerCard}>
+                        {t('comment.write')}
+                      </Button>
+                    )}
                     {waiting && (
                       <Link className="tool text-sm" to={`/runs/${waiting.id}`}>
                         {t('comment.run')}
@@ -198,19 +234,19 @@ export function TaskEditor({
                 </section>
               )}
 
-              <CardApprovals cardRef={card.ref} />
+              <CardApprovals cardRef={card.ref} noResume={offers('resume_approval')} />
               {order.data?.sources && (
                 <OrderEvidence sources={order.data.sources} slug={board.project.slug} />
               )}
               {order.error && <Recovery error={order.error} />}
-              {order.data && (
+              {order.data && !state && (
                 <OrderStatus
                   code={card.kind === 'code'}
                   order={order.data}
                   parts={detail.follow_ups}
                 />
               )}
-              {!card.archived && runs.data && <StartProblem data={runs.data} />}
+              {!card.archived && !stated && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-0" role="tabpanel" aria-labelledby="tk-tab-0" hidden={tab !== 0}>
                 {finished && latest && !card.archived && (
                   <Result
@@ -300,7 +336,13 @@ export function TaskEditor({
                 )}
               </div>
               <div id="tk-panel-1" role="tabpanel" aria-labelledby="tk-tab-1" hidden={tab !== 1}>
-                <CardRuns managed={managed} card={card} board={board} readOnly={readOnly} />
+                <CardRuns
+                  managed={managed || stated}
+                  stated={!!state}
+                  card={card}
+                  board={board}
+                  readOnly={readOnly}
+                />
               </div>
               <div id="tk-panel-2" role="tabpanel" aria-labelledby="tk-tab-2" hidden={tab !== 2}>
                 {tab === 2 && <History events={detail.events} />}
@@ -308,6 +350,7 @@ export function TaskEditor({
               {!readOnly && (
                 <>
                   {!card.archived &&
+                    !stated &&
                     runs.data &&
                     !finished &&
                     (!running || latest?.status === 'queued') && (
@@ -325,7 +368,7 @@ export function TaskEditor({
                   {runs.data?.cost_error && (
                     <p role="alert">{t('planning:errors.' + runs.data.cost_error)}</p>
                   )}
-                  {!running && !finished && !card.archived && cost && (
+                  {!stated && !running && !finished && !card.archived && cost && (
                     <Section
                       title={t('drawer.costs')}
                       open={!!costBlocksStart(cost) || cost.strict}
@@ -370,9 +413,11 @@ export function TaskEditor({
                         />
                       </Section>
 
-                      {!managed && finished && !running && !card.archived && (
-                        <StartOver card={card} />
-                      )}
+                      {!managed &&
+                        (!state || state.id === 'done') &&
+                        finished &&
+                        !running &&
+                        !card.archived && <StartOver card={card} />}
                       <Button variant="secondary" onClick={archive}>
                         {card.archived ? t('restore') : t('archive')}
                       </Button>
@@ -381,29 +426,55 @@ export function TaskEditor({
                 </>
               )}
             </div>
-            <TaskProperties managed={managed} card={card} board={board} save={save} />
+            <TaskProperties
+              // The owner may move a card with a state wherever they like.
+              managed={managed && !(stated && order.data?.can_manage)}
+              card={card}
+              board={board}
+              save={save}
+            />
           </div>
         </div>
       </div>
-      <RunFooter
-        order={order.data}
-        orderUnavailable={order.isLoading || !!order.error}
-        externalPending={!!detail.external_pending?.length}
-        card={card}
-        board={board}
-        close={onClose}
-        followUps={detail.follow_ups}
-        onKind={() => void save({ kind: 'code' }).catch(() => undefined)}
-        onChanges={() => {
-          setTab(1);
-          requestAnimationFrame(() => {
-            const changes = document.getElementById('card-changes');
-            changes?.querySelector<HTMLElement>('button[aria-expanded="false"]')?.click();
-            changes?.scrollIntoView({ block: 'start' });
-            changes?.focus({ preventScroll: true });
-          });
-        }}
-      />
+      {stated ? (
+        <StateFooter
+          card={card}
+          board={board}
+          state={state}
+          close={onClose}
+          onAnswer={answerCard}
+          onDecide={() => {
+            const panel = document.getElementById('card-approvals');
+            panel?.scrollIntoView({ block: 'start' });
+            panel?.focus({ preventScroll: true });
+          }}
+          onChanges={showChanges}
+        />
+      ) : order.isLoading ? (
+        // No buttons of the old kind while the card's state is still on its way.
+        <footer className="tk-footer">
+          <div className="tk-actions">
+            <span className="tk-cap" />
+            {onClose && (
+              <button className="btn tk-dismiss" onClick={onClose}>
+                {t('common:close')}
+              </button>
+            )}
+          </div>
+        </footer>
+      ) : (
+        <RunFooter
+          order={order.data}
+          orderUnavailable={order.isLoading || !!order.error}
+          externalPending={!!detail.external_pending?.length}
+          card={card}
+          board={board}
+          close={onClose}
+          followUps={detail.follow_ups}
+          onKind={() => void save({ kind: 'code' }).catch(() => undefined)}
+          onChanges={showChanges}
+        />
+      )}
     </section>
   );
 }

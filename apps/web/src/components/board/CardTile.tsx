@@ -9,11 +9,19 @@ import { useQuery } from '@tanstack/react-query';
 import { workspaceQuery } from '../../board/workspace.ts';
 import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { CardState } from '@runlane/shared/work-state';
 import type { BoardCard } from '../../board/types.ts';
 import { WorkBadge } from '../home/Overview.tsx';
 import { BoardRunStatus } from '../run/BoardRunStatus.tsx';
 import { CardOriginTile } from '../sync/CardOrigin.tsx';
 import { MergeButton } from '../card/MergeButton.tsx';
+import { StateActions } from '../../automation/state/StateActions.tsx';
+import { StateBadge, StateSentence } from '../../automation/state/StateView.tsx';
+import { wantAnswer } from '../../automation/state/focus.ts';
+import { resolvePermissions } from '../../lib/permissions.ts';
+import { boardQuery } from '../../board/api.ts';
+import { Elapsed } from '../run/Elapsed.tsx';
+import { projectRunsQuery } from '../../runs/api.ts';
 import { Assignee } from './Assignee.tsx';
 
 const CHECK_STYLES = {
@@ -67,7 +75,7 @@ export function CardFace({
           </span>
         )}
         {card.due_at && <DueBadge dueAt={card.due_at} done={done} />}
-        {blocked && <span className="text-warning">{t('card.blocked')}</span>}
+        {blocked && !work?.state && <span className="text-warning">{t('card.blocked')}</span>}
         {card.pr && (
           <span className={CHECK_STYLES[card.pr.checks]}>
             {t('card.pr', { number: card.pr.number, checks: t(`checks.${card.pr.checks}`) })}
@@ -83,7 +91,9 @@ export function CardFace({
       {card.external_ref?.provider === 'sync' && (
         <CardOriginTile card={card} canManage={canManage} />
       )}
-      {work?.intentReason ? (
+      {work?.state ? (
+        <CardStateLine card={card} state={work.state} />
+      ) : work?.intentReason ? (
         <WorkBadge card={work} />
       ) : work?.blocked ? (
         <span className="self-start ws-badge red">{t('workspace:unstarted')}</span>
@@ -105,8 +115,63 @@ export function CardFace({
   );
 }
 
+/** Badge and, where a person is needed, the sentence; a working agent with its time. */
+function CardStateLine({ card, state }: { card: BoardCard; state: CardState }) {
+  const run = useQuery({
+    ...projectRunsQuery(card.project_id),
+    select: (latest) => latest[card.id],
+    enabled: state.id === 'run',
+  }).data;
+  return (
+    <span className="flex min-w-0 flex-col items-start gap-1 text-xs">
+      <StateBadge state={state} />
+      {state.id === 'run' && run && (
+        <span className="block break-all text-muted">
+          {run.executor} {run.model} · <Elapsed run={run} />
+        </span>
+      )}
+      {state.needsYou && (
+        <StateSentence state={state} projectId={card.project_id} clamp className="text-muted" />
+      )}
+    </span>
+  );
+}
+
 export const CARD_CLASS =
   'flex flex-col gap-2 rounded-control border border-border bg-surface p-3 text-left shadow-xs select-none';
+
+/** The main button of the card's state; without a state the merge offer as before. */
+function TileButtons({ card, onOpen }: { card: BoardCard; onOpen: (ref: string) => void }) {
+  const state = useQuery({
+    ...workspaceQuery,
+    select: (rows) => rows.byId.get(card.id)?.state,
+  }).data;
+  const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
+  const permissions = useQuery({
+    ...boardQuery(slug),
+    select: (board) => board.permissions,
+    enabled: !!state,
+  }).data;
+  if (!state) return <MergeButton card={card} className="mt-1 w-full" />;
+  if (!state.needsYou || !state.primary) return null;
+  const rights = resolvePermissions(permissions);
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <StateActions
+        card={card}
+        state={state}
+        mayReview={rights.admin || rights.review}
+        primaryOnly
+        className="w-full"
+        onAnswer={() => {
+          wantAnswer(card.ref);
+          onOpen(card.ref);
+        }}
+        onChanges={() => onOpen(card.ref)}
+      />
+    </div>
+  );
+}
 
 export const CardTile = memo(function CardTile({
   canEdit,
@@ -186,7 +251,7 @@ export const CardTile = memo(function CardTile({
           <Icon name="more" />
         </button>
       )}
-      {!onToggle && <MergeButton card={card} className="mt-1 w-full" />}
+      {!onToggle && <TileButtons card={card} onOpen={onOpen} />}
       {quick && (
         <QuickActions
           card={card}

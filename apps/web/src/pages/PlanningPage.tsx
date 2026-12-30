@@ -22,6 +22,8 @@ import {
   usePlanningAction,
 } from '../planning/api.ts';
 import { PlanEditor } from '../planning/PlanEditor.tsx';
+import { workspaceQuery } from '../board/workspace.ts';
+import { StateBadge, StateSentence } from '../automation/state/StateView.tsx';
 import { HandoffForm } from '../planning/HandoffForm.tsx';
 
 export default function PlanningPage() {
@@ -103,6 +105,7 @@ export default function PlanningPage() {
   const orderPath = planId && planPath(planId) + '/automation';
   const submitted = commission.variables?.path === orderPath;
   const orders = new Map(automation?.intents.map((i) => [i.card_id, i]));
+  const states = useQuery({ ...workspaceQuery, enabled: !!view?.cards.length }).data?.byId;
   const commissioned = view?.cards.some((c) => activeOrder(orders.get(c.card_id)));
   const estimate = view?.preview.estimate;
   const cost = (min: number | null, max: number | null) =>
@@ -575,10 +578,20 @@ export default function PlanningPage() {
                         )}
                       </p>
                     )}
-                    {order && (
-                      <p className="text-sm text-muted">
-                        {t('orders:state.' + order.state)} · {intentLabel(t, order.reason)}
-                      </p>
+                    {card && states?.get(card.card_id)?.state ? (
+                      <div className="flex min-w-0 flex-col items-start gap-1 text-sm">
+                        <StateBadge state={states.get(card.card_id)!.state!} />
+                        <StateSentence
+                          state={states.get(card.card_id)!.state!}
+                          className="text-muted"
+                        />
+                      </div>
+                    ) : (
+                      order && (
+                        <p className="text-sm text-muted">
+                          {t('orders:state.' + order.state)} · {intentLabel(t, order.reason)}
+                        </p>
+                      )
                     )}
                     {card?.handoff && (
                       <p>

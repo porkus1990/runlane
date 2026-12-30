@@ -19,6 +19,7 @@ import { droppedLane, LaneTabs, usePhone } from '../components/board/LaneTabs.ts
 import { OverviewLane, OverviewTicket } from '../components/board/OverviewLanes.tsx';
 import { remaining, shownCount, WINDOW_STEP } from '../components/board/window.ts';
 import { useConfirm } from '../components/Confirmation.tsx';
+import { confirmedComplete } from '../automation/state/confirmComplete.ts';
 import { Glyph } from '../components/Glyph.tsx';
 import { NewTask } from '../components/home/NewTask.tsx';
 import { StaleBanner } from '../components/StaleBanner.tsx';
@@ -96,11 +97,18 @@ export default function Workspace() {
       if (board.cards.find((c) => c.id === card.id)?.column_id === column.id)
         return notify(t('boardMove.stays', { column: column.name }));
       if (column.trigger?.on_enter === 'start_run' && !(await ask(t('card:quick.trigger')))) return;
-      await api(`/cards/${card.ref}/move`, {
-        method: 'POST',
-        body: { column_id: column.id, after_id: null, before_id: null },
-      });
-      notify(t('boardMove.done', { ref: card.ref, column: column.name }));
+      const moved = await confirmedComplete(t, ask, card.ref, (confirm) =>
+        api(`/cards/${card.ref}/move`, {
+          method: 'POST',
+          body: {
+            column_id: column.id,
+            after_id: null,
+            before_id: null,
+            ...(confirm && { confirm }),
+          },
+        }),
+      );
+      if (moved) notify(t('boardMove.done', { ref: card.ref, column: column.name }));
     },
     onSettled: () =>
       Promise.all(

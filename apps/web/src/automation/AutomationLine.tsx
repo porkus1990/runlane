@@ -5,10 +5,13 @@ import { useTranslation } from 'react-i18next';
 import type { BoardData } from '../board/types.ts';
 import { policyExpired, policyQuery } from './api.ts';
 import { intentLabel } from './reasons.ts';
+import { workspaceQuery } from '../board/workspace.ts';
+import { stateLabel } from './state/cardState.ts';
 
 export function AutomationLine({ board }: { board: BoardData }) {
   const { t } = useTranslation('orders');
   const { data } = useQuery({ ...policyQuery(board.project.id), refetchInterval: 10_000 });
+  const work = useQuery(workspaceQuery).data?.byId;
   if (!data || !['pr', 'auto'].includes(data.policy.mode)) return null;
   const { policy, intents } = data;
   const open = intents.flatMap((intent) => {
@@ -17,8 +20,16 @@ export function AutomationLine({ board }: { board: BoardData }) {
       ? [{ intent, card }]
       : [];
   });
-  const working = open.find(({ intent }) => ['queued', 'running', 'review'].includes(intent.state));
-  const blocked = open.find(({ intent }) => intent.state === 'decision');
+  // The card's state decides where there is one; the order's own fields only for an old server.
+  const stateOf = (card: { id: string }) => work?.get(card.id)?.state;
+  const working = open.find(({ intent, card }) => {
+    const state = stateOf(card);
+    return state ? state.id === 'run' : ['queued', 'running', 'review'].includes(intent.state);
+  });
+  const blocked = open.find(({ intent, card }) => {
+    const state = stateOf(card);
+    return state ? state.needsYou : intent.state === 'decision';
+  });
   const shown = working ?? blocked ?? open[0];
   const halted = policy.paused || policyExpired(policy);
   const text = halted
@@ -44,7 +55,11 @@ export function AutomationLine({ board }: { board: BoardData }) {
           >
             {shown.card.ref} · {shown.card.title}
           </Link>{' '}
-          <span className="text-muted">{intentLabel(t, shown.intent.reason)}</span>
+          <span className="text-muted">
+            {stateOf(shown.card)
+              ? stateLabel(t, stateOf(shown.card)!)
+              : intentLabel(t, shown.intent.reason)}
+          </span>
         </>
       )}
     </p>

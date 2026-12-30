@@ -18,6 +18,8 @@ import {
   type TicketAutomation,
 } from './api.ts';
 import { intentLabel } from './reasons.ts';
+import type { CardState } from '@runlane/shared/work-state';
+import { StateBadge, StateSentence } from './state/StateView.tsx';
 
 type Ticket = Pick<CardDetail['card'], 'id' | 'ref' | 'updated_at'>;
 
@@ -28,6 +30,14 @@ function PartStatus({ part, parent }: { part: CardLink; parent: string }) {
   if (!order.data) return <p>{t('common:loading')}</p>;
   const { intent } = order.data;
   if (!intent || intent.parent_id !== parent) return <span>{t('separate')}</span>;
+  // With a state the part is handled in its own card.
+  if (order.data.state)
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <StateBadge state={order.data.state} />
+        <StateSentence state={order.data.state} />
+      </div>
+    );
   return (
     <>
       <p>{intentLabel(t, intent.reason)}</p>
@@ -69,10 +79,14 @@ export function OrderStatus({
   order,
   code,
   parts = [],
+  state,
+  projectId,
 }: {
   order: TicketAutomation;
   code: boolean;
   parts?: CardLink[] | undefined;
+  state?: CardState | undefined;
+  projectId?: string;
 }) {
   const { t } = useTranslation('orders');
   const { policy, intent } = order;
@@ -83,21 +97,33 @@ export function OrderStatus({
       className="mb-4 flex min-w-0 flex-col gap-2 rounded-panel border border-border bg-surface-2 p-4 text-sm"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Glyph name="Activity" size={16} />
-        <strong>
-          {t(
-            ['open_points', 'question', 'merge_yours', 'usage_limit'].includes(intent.reason)
-              ? 'badge.' + intent.reason
-              : 'state.' + intent.state,
-          )}
-        </strong>
+        {state ? (
+          <StateBadge state={state} />
+        ) : (
+          <>
+            <Glyph name="Activity" size={16} />
+            <strong>
+              {t(
+                ['open_points', 'question', 'merge_yours', 'usage_limit'].includes(intent.reason)
+                  ? 'badge.' + intent.reason
+                  : 'state.' + intent.state,
+              )}
+            </strong>
+          </>
+        )}
         <span className="text-muted">{code ? t('goal.' + intent.goal) : t('researchGoal')}</span>
       </div>
-      <p role="status">
-        {intent.state === 'observed' && intent.reason === 'queued'
-          ? t('wouldQueue')
-          : intentLabel(t, intent.reason)}
-      </p>
+      {state ? (
+        <div role="status">
+          <StateSentence state={state} {...(projectId && { projectId })} />
+        </div>
+      ) : (
+        <p role="status">
+          {intent.state === 'observed' && intent.reason === 'queued'
+            ? t('wouldQueue')
+            : intentLabel(t, intent.reason)}
+        </p>
+      )}
       {order.cost && intent.state !== 'observed' && (
         <p className="text-muted">
           {t('costs', {
@@ -110,13 +136,15 @@ export function OrderStatus({
         </p>
       )}
       {intent.series && activeOrder(intent) && <p>{t('takeSeries')}</p>}
-      {intent.next_at && (
+      {intent.next_at && (!state || state.id === 'wait' || state.id === 'hold') && (
         <p className="text-muted">{t('next', { time: formatDateTime(intent.next_at) })}</p>
       )}
       {activeOrder(intent) && (
         <>
-          {policy.paused && <p className="text-warning">{t('pauseHint')}</p>}
-          <p className="text-muted">{t('editWarning')}</p>
+          {policy.paused && (!state || state.id === 'run') && (
+            <p className="text-warning">{t('pauseHint')}</p>
+          )}
+          {!state && <p className="text-muted">{t('editWarning')}</p>}
         </>
       )}
       {parts.length > 0 && <Parts items={parts} parent={intent.card_id} />}

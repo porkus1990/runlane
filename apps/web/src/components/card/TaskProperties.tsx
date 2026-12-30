@@ -1,3 +1,4 @@
+import { useConfirmedComplete } from '../../automation/state/confirmComplete.ts';
 import { useQuery, useIsMutating } from '@tanstack/react-query';
 import {
   cardRepository,
@@ -73,7 +74,7 @@ export function TaskProperties({
   const me = useQuery(meQuery).data;
   const runs = useQuery(cardRunsQuery(card.ref)).data;
   const latest = runs?.runs.at(-1);
-  const move = useMoveCard(board.project.slug);
+  const move = useMoveCard(board.project.slug, useConfirmedComplete());
   const agent = useUpdateAgentConfig(card.ref);
   const saving = useIsMutating({ mutationKey: ['agent-config', card.ref] }) > 0;
   const rights = resolvePermissions(board.permissions);

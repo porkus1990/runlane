@@ -7,7 +7,16 @@ import { isFinalStatus } from '@runlane/shared';
 import type { CardDetail } from '../../board/types.ts';
 import { cardRunsQuery } from '../../runs/api.ts';
 import { Recovery } from '../Recovery.tsx';
-export function ExternalReview({ detail, owner }: { detail: CardDetail; owner: boolean }) {
+export function ExternalReview({
+  detail,
+  owner,
+  elsewhere = false,
+}: {
+  detail: CardDetail;
+  owner: boolean;
+  /** The buttons of the card's state decide; this only says what is open. */
+  elsewhere?: boolean;
+}) {
   const { t } = useTranslation('workspace');
   const ask = useConfirm();
   const client = useQueryClient();
@@ -34,7 +43,7 @@ export function ExternalReview({ detail, owner }: { detail: CardDetail; owner: b
                 {op.tool} · {op.id}
               </p>
               <p>{owner ? t('checkProvider') : t('owner')}</p>
-              {owner && (
+              {owner && !(elsewhere && op.tool !== 'runner.shell-or-git') && (
                 <>
                   <label className="grid gap-1">
                     {t('externalDecisionReason')}

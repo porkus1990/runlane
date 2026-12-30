@@ -44,7 +44,7 @@ export function MergeButton({
   );
 }
 
-function MergeDialog({
+export function MergeDialog({
   cardId,
   pr,
   onClose,

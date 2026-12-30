@@ -10,6 +10,9 @@ import { APPROVAL_LIMIT, openApprovalsQuery, useLiveApprovals } from '../../appr
 import type { ProjectSummary } from '../../board/types.ts';
 import { attention, lane, type WorkCard } from '../../board/workspace.ts';
 import { inboxQuery, needsYou } from './inbox.ts';
+import type { CardState } from '@runlane/shared/work-state';
+import { STATE_TONE, stateLabel } from '../../automation/state/cardState.ts';
+import { StateBadge, StateSentence } from '../../automation/state/StateView.tsx';
 import { WaitingList } from './WaitingList.tsx';
 import { OverdueList } from './OverdueList.tsx';
 import { StaleSync } from '../sync/StaleSync.tsx';
@@ -53,6 +56,19 @@ const signals = {
   gmailDelivery: ['amber', 'CircleAlert', 'check'],
 } as const;
 
+const stateSignal = (state: CardState) =>
+  [
+    STATE_TONE[state.id],
+    state.id === 'merge'
+      ? 'GitPullRequest'
+      : state.code === 'question'
+        ? 'MessageCircleQuestion'
+        : state.id === 'ask'
+          ? 'ShieldCheck'
+          : 'CircleAlert',
+    'openCard',
+  ] as const;
+
 export function Badge({ text, color }: { text: string; color: string }) {
   return (
     <span className={'pill ' + color}>
@@ -63,6 +79,7 @@ export function Badge({ text, color }: { text: string; color: string }) {
 }
 export function WorkBadge({ card }: { card: WorkCard }) {
   const { t } = useTranslation('workspace');
+  if (card.state) return <StateBadge state={card.state} />;
   if (card.status === 'queued' && card.queueReason)
     return <Badge text={t('queue.' + card.queueReason)} color="amber" />;
   if (card.intentReason && card.status !== 'needs_input' && card.status !== 'awaiting_approval') {
@@ -121,18 +138,19 @@ export function Overview({
     const project = projectMap.get(c.project_id);
     if (!reason || !project) return [];
     const open = reason === 'gmailDelivery' ? undefined : approvalsByCard.get(c.id);
-    const actionable =
-      open?.can_decide !== false &&
-      (owner ||
-        (c.queueReason !== 'external_check' &&
-          !(c.intentState === 'decision' && reason === 'unstarted'))) &&
-      (owner ||
-        (reason !== 'gmailDelivery' &&
-          Boolean(
-            open || reason === 'approval' || reason === 'review'
-              ? project.permissions?.review
-              : project.permissions?.edit,
-          )));
+    const actionable = c.state
+      ? !!c.state.primary && open?.can_decide !== false
+      : open?.can_decide !== false &&
+        (owner ||
+          (c.queueReason !== 'external_check' &&
+            !(c.intentState === 'decision' && reason === 'unstarted'))) &&
+        (owner ||
+          (reason !== 'gmailDelivery' &&
+            Boolean(
+              open || reason === 'approval' || reason === 'review'
+                ? project.permissions?.review
+                : project.permissions?.edit,
+            )));
     const to = '/tasks/' + project.slug + '/' + c.ref;
     return [
       {
@@ -149,7 +167,8 @@ export function Overview({
   const now = new Date();
   const greeting = now.getHours() < 11 ? 'morning' : now.getHours() < 18 ? 'day' : 'evening';
   const visible = entries.filter(
-    (e) => (!filter || e.reason !== 'review') && (!mine || e.actionable),
+    (e) =>
+      (!filter || (e.reason !== 'review' && e.c.state?.id !== 'merge')) && (!mine || e.actionable),
   );
   const grouped = groupCauses(visible, (e) => e.c);
   const rows = (
@@ -172,7 +191,11 @@ export function Overview({
       {grouped.map((group) => (
         <CauseGroup key={group.first.to} first={group.first.c} count={group.items.length}>
           {group.items.map(({ c, reason, project, to, actionable }) => {
-            const [tone, symbol, action] = signals[reason];
+            const state = c.state;
+            // `state` is the reason of exactly the cards that have one.
+            const [tone, symbol, action] = state
+              ? stateSignal(state)
+              : signals[reason as keyof typeof signals];
             const detail =
               c.missingBody && c.missingRepo
                 ? c.missingRunner
@@ -196,25 +219,39 @@ export function Overview({
                 <div className="entry">
                   <div className="kicker">
                     <b className={tone}>
-                      {c.intentState === 'decision' && reason === 'unstarted'
-                        ? t('orders:state.decision')
-                        : t(reason)}
+                      {state
+                        ? stateLabel(t, state)
+                        : c.intentState === 'decision' && reason === 'unstarted'
+                          ? t('orders:state.decision')
+                          : t(reason)}
                     </b>{' '}
                     <span>·</span> {project.name} <span className="ref">{c.ref}</span>
                   </div>
                   <h3>{c.title}</h3>
                   <div className="muted">
-                    {reason === 'gmailDelivery'
-                      ? t('gmailDeliveryHint')
-                      : c.queueReason
-                        ? queueText(t, c)
-                        : c.intentReason && reason === 'unstarted'
-                          ? intentLabel(t, c.intentReason)
-                          : c.hint || (c.intentReason ? intentLabel(t, c.intentReason) : t(detail))}
+                    {state ? (
+                      state.code === 'question' && c.hint ? (
+                        c.hint
+                      ) : (
+                        <StateSentence state={state} projectId={c.project_id} clamp />
+                      )
+                    ) : reason === 'gmailDelivery' ? (
+                      t('gmailDeliveryHint')
+                    ) : c.queueReason ? (
+                      queueText(t, c)
+                    ) : c.intentReason && reason === 'unstarted' ? (
+                      intentLabel(t, c.intentReason)
+                    ) : (
+                      c.hint || (c.intentReason ? intentLabel(t, c.intentReason) : t(detail))
+                    )}
                   </div>
                 </div>
                 <span className="go">
-                  {t(actionable ? action : 'openCard')}
+                  {state
+                    ? actionable && state.primary
+                      ? t('state:action.' + state.primary)
+                      : t('openCard')
+                    : t(actionable ? action : 'openCard')}
                   <Glyph name="ArrowRight" size={15} />
                 </span>
               </Link>
@@ -382,13 +419,15 @@ export function RunRow({ run: r, queue }: { run: Entry; queue?: WorkCard | undef
       <h4>{r.card.title}</h4>
       <em>
         {isWorking(r.status) && <span className="live" />}
-        {r.status === 'queued' && queue?.queueReason
-          ? queueText(t, queue)
-          : r.status === 'preparing'
-            ? t('workspace:preparingRun')
-            : r.activity
-              ? t('workspace:' + r.activity)
-              : t('runs:status.' + r.status)}
+        {queue?.state && queue.state.id !== 'run'
+          ? stateLabel(t, queue.state)
+          : r.status === 'queued' && queue?.queueReason
+            ? queueText(t, queue)
+            : r.status === 'preparing'
+              ? t('workspace:preparingRun')
+              : r.activity
+                ? t('workspace:' + r.activity)
+                : t('runs:status.' + r.status)}
       </em>
     </Link>
   );

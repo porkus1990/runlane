@@ -1,3 +1,4 @@
+import { useConfirmedComplete } from '../../automation/state/confirmComplete.ts';
 import {
   DndContext,
   DragOverlay,
@@ -66,7 +67,7 @@ export function Board({
 }) {
   const { t } = useTranslation('board');
   const { edit: canEdit, manage: canManage } = useProjectPermissions(slug);
-  const moveCard = useMoveCard(slug);
+  const moveCard = useMoveCard(slug, useConfirmedComplete());
   const changeColumn = useColumnChange(slug);
   const [dragged, setDragged] = useState<{ id: string; lists: Lists } | null>(null);
   const [adding, setAdding] = useState<string | null>(null);

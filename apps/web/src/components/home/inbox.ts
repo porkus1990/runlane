@@ -25,10 +25,13 @@ export type Reason =
   | 'unstarted'
   | 'startBlocked'
   | 'review'
-  | 'gmailDelivery';
+  | 'gmailDelivery'
+  /** The server's one state of the card says that a person is needed. */
+  | 'state';
 
 /** The server's `attention_kind` decides; `waiting` never needs the owner. */
 export function needsYou(card: Marked): Reason | null {
+  if (card.state && !card.gmailPending) return card.state.needsYou ? 'state' : null;
   switch (card.attention_kind) {
     case 'waiting':
       return null;
@@ -63,6 +66,14 @@ export function splitWork(
   total?: number,
   due: WorkCard[] = [],
 ) {
+  // A state that needs a person wins over the column the card sits in.
+  const asked = (listed ?? []).filter((c) => c.state?.needsYou);
+  if (listed && asked.length) {
+    const known = new Set(cards.map((c) => c.id));
+    cards = [...cards, ...asked.filter((c) => !known.has(c.id))];
+    listed = listed.filter((c) => !c.state?.needsYou);
+    if (total !== undefined) total -= asked.length;
+  }
   const waiting =
     listed ??
     cards.filter((c) => {

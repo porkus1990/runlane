@@ -66,7 +66,15 @@ function initialValues(shown: Preview, request: Record<string, unknown>) {
 }
 
 /** One request with its preview and the three answers. */
-export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?: boolean }) {
+export function ApprovalItem({
+  approval,
+  link,
+  noResume = false,
+}: {
+  approval: ApiApproval;
+  link?: boolean;
+  noResume?: boolean;
+}) {
   const { t, i18n } = useTranslation('approvals');
   const { request: stored } = approval;
   const request = localizedRequest(stored, t, i18n.resolvedLanguage ?? i18n.language);
@@ -232,7 +240,7 @@ export function ApprovalItem({ approval, link }: { approval: ApiApproval; link?:
               : t(`status.${approval.status}`)}
             {approval.note ? `: ${approval.note}` : ''}
           </p>
-          {approval.paused && owner && (
+          {approval.paused && owner && !noResume && (
             <Button disabled={resume.isPending} onClick={() => resume.mutate()}>
               {t('resume')}
             </Button>

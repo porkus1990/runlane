@@ -1,3 +1,4 @@
+import { useConfirmedComplete } from '../../automation/state/confirmComplete.ts';
 import { policyExpired, activeOrder, type TicketAutomation } from '../../automation/api.ts';
 import { OrderActions } from '../../automation/OrderStatus.tsx';
 import { useConfirm } from '../Confirmation.tsx';
@@ -62,11 +63,14 @@ export function CardRuns({
   board,
   readOnly = false,
   managed = false,
+  stated = false,
 }: {
   card: ApiCard;
   board: BoardData;
   readOnly?: boolean;
   managed?: boolean;
+  /** The card's state says what it waits for; nothing here says it again. */
+  stated?: boolean;
 }) {
   const { t } = useTranslation('runs');
   const data = useQuery({
@@ -104,7 +108,7 @@ export function CardRuns({
           {t('list.waitingFor', { refs: data.data.waiting_for.join(', ') })}
         </p>
       )}
-      {latest?.status === 'queued' && work?.queueReason && (
+      {!stated && latest?.status === 'queued' && work?.queueReason && (
         <p className="text-sm text-warning">{queueText(t, work)}</p>
       )}
       {owner && (
@@ -113,11 +117,14 @@ export function CardRuns({
           waiting={latest?.status === 'queued' && work?.queueReason === 'project_limit'}
         />
       )}
-      {!open && automation.data?.paused && <p className="text-sm text-warning">{t('paused')}</p>}
-      {!open && automation.data?.budget_exhausted && (
+      {!stated && !open && automation.data?.paused && (
+        <p className="text-sm text-warning">{t('paused')}</p>
+      )}
+      {!stated && !open && automation.data?.budget_exhausted && (
         <p className="text-sm text-warning">{t('budgetExhausted')}</p>
       )}
-      {latest?.status === 'queued' &&
+      {!stated &&
+        latest?.status === 'queued' &&
         !data.data?.last_failure &&
         latest.not_before &&
         Date.parse(latest.not_before) > Date.now() && (
@@ -217,7 +224,7 @@ export function RunFooter({
     ...workspaceQuery,
     enabled: latest?.status === 'queued',
   }).data?.byId.get(card.id);
-  const move = useMoveCard(board.project.slug);
+  const move = useMoveCard(board.project.slug, useConfirmedComplete());
   const doneColumn = board.columns.find(
     (c) => c.role === 'done' && c.trigger?.on_enter !== 'start_run',
   );

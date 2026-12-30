@@ -8,7 +8,14 @@
     "merge": "Ready to merge",
     "ask": "A question for you",
     "you": "Your turn",
-    "done": "Done"
+    "done": "Done",
+    "limitUntil": "Waiting for the limit (until {{time}})",
+    "approval": "Approval needed",
+    "scheduled": "Scheduled",
+    "waitsFor": "Waiting for {{card}}",
+    "waitsCard": "Waiting for a card",
+    "followUps": "Waiting for follow-up cards",
+    "handover": "Waiting for handover"
   },
   "action": {
     "view_run": "View run",
@@ -163,5 +170,33 @@
     "exit_turns_exceeded": "The maximum number of turns was reached.",
     "exit_usage_limit": "The usage limit was reached too often.",
     "exit_unknown": "The run failed for an unknown reason."
+  },
+  "with": {
+    "detail": "Still open: {{detail}}",
+    "dependency": "Waiting for {{card}}.",
+    "changed": "{{name}} changed the task."
+  },
+  "more": "more",
+  "less": "less",
+  "continue": {
+    "label": "Anything the agent should keep in mind? (optional)",
+    "send": "Let it go on"
+  },
+  "confirm": {
+    "title": "Mark as done?",
+    "yes": "Mark as done anyway",
+    "running": "An agent is still working. It will be cancelled.",
+    "openPr": "The pull request is still open and stays open.",
+    "both": "An agent is still working and will be cancelled. The pull request stays open.",
+    "stop": "The automation then leaves this card alone. A running agent is cancelled or finishes its work. You can go on at any time.",
+    "bulk_one": "{{count}} card still has a working agent or an open pull request. Agents are cancelled, pull requests stay open.",
+    "bulk_other": "{{count}} cards still have a working agent or an open pull request. Agents are cancelled, pull requests stay open.",
+    "bulkButton_one": "Mark {{count}} card as done anyway",
+    "bulkButton_other": "Mark {{count}} cards as done anyway"
+  },
+  "external": {
+    "check": "Check with the service whether “{{tool}}” was really carried out.",
+    "mail": "A sent mail cannot be released for a repeat. Check the delivery and choose “Carried out”.",
+    "reason": "How did you see that? (at least 8 characters)"
   }
 }

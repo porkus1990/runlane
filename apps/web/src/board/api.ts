@@ -8,6 +8,7 @@ import type {
   ColumnUpdate,
   ProjectCreate,
 } from '@runlane/shared';
+import type { CompleteAsker } from '../automation/state/confirmComplete.ts';
 import { api, ApiRequestError } from '../lib/api.ts';
 import { meQuery } from '../lib/auth.ts';
 import { fetchPagedList } from '../lib/paged.ts';
@@ -125,12 +126,22 @@ export function useUpdateAgentConfig(ref: string) {
   });
 }
 
-export function useMoveCard(slug: string) {
+export function useMoveCard(
+  slug: string,
+  /** Asks before "Done" ends a working agent or leaves a pull request open. */
+  confirmed: CompleteAsker = (_ref, send) => send(false),
+) {
   const client = useQueryClient();
   return useMutation({
     scope: { id: `board:${slug}` },
+    // Into "Done" with a working agent or an open pull request asks first; "no" puts the card back.
     mutationFn: ({ card, target }: { card: BoardCard; target: MoveTarget }) =>
-      api(`/cards/${card.ref}/move`, { method: 'POST', body: target }),
+      confirmed(card.ref, (confirm) =>
+        api(`/cards/${card.ref}/move`, {
+          method: 'POST',
+          body: confirm ? { ...target, confirm } : target,
+        }),
+      ),
     // Not async: the card has to be at its new place in the same frame in which the drag ends.
     onMutate: ({ card, target }) => {
       const { queryKey } = boardQuery(slug);

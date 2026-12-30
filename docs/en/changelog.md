@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- A card with an order has exactly one state everywhere: on the tile, in the card, under “Needs you”, with the agents and in planning. It says in one sentence what is going on and highlights one next step: “Merge”, “Answer”, “Decide”, “Done” or “View run”. New are “Let the agent go on” with an optional note and a confirmation when “Done” cancels a working agent or leaves a pull request open, also when dragging and for several cards. Help: “Automation and states”.
 - With the automation the agent also fixes the findings of the review when the goal is the pull request. The card then shows “Ready to merge”. Follow-up cards of agents are worked off as well.
 - With the automation, work goes on by itself after a usage limit, a failed upload or a run that broke off. If a card names several repositories, the agent starts in the main one.
 - In projects with the automation agents decide by themselves and only ask about money, legal matters, deleting data, effects outside and what cannot be undone.

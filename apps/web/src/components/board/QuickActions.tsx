@@ -1,3 +1,4 @@
+import { useConfirmedComplete } from '../../automation/state/confirmComplete.ts';
 import { activeOrder, orderQuery } from '../../automation/api.ts';
 import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
@@ -25,8 +26,11 @@ export function QuickActions({
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
   const order = useQuery(orderQuery(card.id));
   const managed = activeOrder(order.data?.intent);
+  // With a state the card's own buttons act; the owner may still move it anywhere.
+  const stated = !!order.data?.state;
+  const locked = managed && !(stated && order.data?.can_manage);
   const board = useQuery(boardQuery(slug));
-  const move = useMoveCard(slug);
+  const move = useMoveCard(slug, useConfirmedComplete());
   const runs = useQuery(cardRunsQuery(card.ref));
   const latest = runs.data?.runs.at(-1);
   const start = useRunAction();
@@ -41,7 +45,7 @@ export function QuickActions({
       <Select
         label={t('column')}
         value={card.column_id}
-        disabled={managed || order.isLoading || !!order.error || move.isPending}
+        disabled={locked || order.isLoading || !!order.error || move.isPending}
         onChange={async (e) => {
           const column_id = e.target.value;
           if (
@@ -62,10 +66,14 @@ export function QuickActions({
           </option>
         ))}
       </Select>
-      {!managed && !order.isLoading && !order.error && !order.data?.plan_id && latest && (
-        <RunActions key={latest.id} run={latest} onStarted={close} />
-      )}
       {!managed &&
+        !stated &&
+        !order.isLoading &&
+        !order.error &&
+        !order.data?.plan_id &&
+        latest && <RunActions key={latest.id} run={latest} onStarted={close} />}
+      {!managed &&
+        !stated &&
         !order.data?.plan_id &&
         (!order.data?.can_manage || order.data.policy.mode === 'off') &&
         !order.isLoading &&

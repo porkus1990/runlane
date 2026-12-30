@@ -23,6 +23,7 @@ const topicIcons: Record<string, string> = {
   plugins: 'Blocks',
   benachrichtigungen: 'Bell',
   codex: 'SquareTerminal',
+  automatik: 'Zap',
 };
 
 /** Links within the app stay in the tab; everything else opens a new one. */
