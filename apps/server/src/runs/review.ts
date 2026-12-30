@@ -13,7 +13,7 @@ import { runRepo } from '../new-project/state.ts';
 import { RESTRICTABLE } from './common.ts';
 import { atomically } from './transitions.ts';
 import { followRun } from './movement.ts';
-import { reviewReworkAllowed } from './repair.ts';
+import { reviewReworkAllowed, reworksAlone } from './repair.ts';
 import type { RunService } from './service.ts';
 
 /** Card event of the review card: which run it looks at. Written only by the server. */
@@ -200,7 +200,8 @@ export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run
   const serious = findings?.filter((f) => f.severity !== 'minor') ?? [];
   if (!inspected && isManaged(ctx, target.id)) return;
   const project = ctx.repos.projects.get(target.project_id)!;
-  if (!serious.length || project.defaults.review_rework !== true || project.archived) return;
+  const rework = project.defaults.review_rework === true || reworksAlone(ctx, target);
+  if (!serious.length || !rework || project.archived) return;
   if (ctx.repos.columns.get(target.column_id)?.role === 'done' || runs.openRun(target.id)) return;
   // Only the state that was reviewed; a newer run has its own review.
   if (ctx.repos.runs.listByCard(target.id).at(-1)?.id !== reviewed.id) return;

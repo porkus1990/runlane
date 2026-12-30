@@ -146,6 +146,16 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
               {draft.mode === 'auto' && draft.goal !== 'pr' && (
                 <p className="text-sm text-warning">{t('goalWarning')}</p>
               )}
+              {draft.mode === 'auto' && draft.goal === 'merge' && (
+                <>
+                  <Check
+                    checked={draft.trust_tests ?? false}
+                    label={t('trustTests')}
+                    onChange={(trust_tests) => change({ trust_tests })}
+                  />
+                  <p className="text-sm text-muted">{t('trustTestsHint')}</p>
+                </>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
                 <Select
                   label={t('repo')}

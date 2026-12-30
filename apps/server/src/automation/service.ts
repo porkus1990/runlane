@@ -44,6 +44,8 @@ import {
 import { sourceGuard, isSourceMandateCurrent } from './sources.ts';
 import { nextPickup } from './pickup.ts';
 import { decide, type Step } from './decision.ts';
+import { gitService } from '../git/service.ts';
+import { handsFree, pullStepsDecision } from './hands-free.ts';
 import { evaluateQuality, mergeApproved } from './quality.ts';
 import { stepAccepted, dispatchStep, stepReady } from './steps.ts';
 
@@ -97,6 +99,7 @@ export function savePolicy(
     if (input.mode === 'pr' && input.goal !== 'pr') throw scopeError();
     const policy = { ...input, version: old.version + 1 };
     const changed = policyHash(old) !== policyHash(input);
+    const before = authority(ctx, project.id);
     const rec = {
       project_id: project.id,
       policy,
@@ -123,7 +126,17 @@ export function savePolicy(
     });
     for (const row of ctx.repos.automation.inProject(project.id)) {
       if (!active(row.intent)) continue;
-      ctx.repos.automation.update(row.id, { due: now() });
+      // The standing order covers the whole project: the owner's new rules apply to its cards too.
+      const keeps =
+        input.pickup !== false &&
+        ['pr', 'auto'].includes(input.mode) &&
+        row.origin === 'user' &&
+        row.policy_hash === before &&
+        isOwner(ctx, actor);
+      ctx.repos.automation.update(row.id, {
+        due: now(),
+        ...(keeps ? { policy_hash: authority(ctx, project.id) } : {}),
+      });
     }
     ctx.events.publish({ type: 'automation.updated', project_id: project.id, data: {} });
     return policy;
@@ -451,6 +464,7 @@ function mergedByPerson(ctx: AppContext, c: Card, p: AutomationPolicy): boolean 
   if (c.pr?.state !== 'merged' || p.goal === 'release') return false;
   return (
     p.goal === 'pr' ||
+    handsFree(p) ||
     ctx.repos.cardEvents
       .listByCard(c.id)
       .some(
@@ -482,6 +496,11 @@ export function next(
   if (m.intent.series && !stop) return { state: 'waiting', reason: 'scheduled' };
   if (r && isFinalStatus(r.status) && m.origin !== 'plan' && mergedByPerson(ctx, c, p))
     return { state: 'done', reason: 'merged', effect: 'close' };
+  if (!stop && r && handsFree(p) && m.origin !== 'plan') {
+    const step = pullStepsDecision(ctx, c, r);
+    if (step?.action === 'merge') return { state: 'review', reason: step.reason, effect: 'merge' };
+    if (step) return { state: step.action === 'wait' ? 'review' : 'decision', reason: step.reason };
+  }
   const missing = !c.title.trim() || !c.body.trim() ? 'missing_fields' : scopedRepo(ctx, c, p);
   const pending = unresolved(ctx.repos.cardEvents.listByCard(c.id));
   const external = pending.length > 0;
@@ -497,7 +516,9 @@ export function next(
   const capacity =
     automationState(ctx).budget_exhausted || projectBudgetSpent(ctx, project) ? 'budget' : null;
   const children =
-    !stop && !external && r?.status === 'succeeded' ? parts(ctx, m, c, p, preview) : null;
+    !stop && !external && r?.status === 'succeeded' && !(handsFree(p) && !plan)
+      ? parts(ctx, m, c, p, preview)
+      : null;
   const inputs = {
     policy: p,
     stop: stop ?? (plan && deps === 'paused' ? 'paused' : null),
@@ -639,6 +660,24 @@ function advance(ctx: AppContext, id: string) {
     }
   } else if (step.effect === 'merge') {
     const r = ctx.repos.runs.get(m.intent.run_id!)!;
+    if (handsFree(p) && m.origin !== 'plan') {
+      record(ctx, m, step);
+      return async () => {
+        await gitService(ctx).mergeHandsFree(c, r, p, () => {
+          const current = a.get(id);
+          const card = ctx.repos.cards.get(c.id);
+          return (
+            !!current &&
+            !!card &&
+            current.intent.run_id === r.id &&
+            active(current.intent) &&
+            !guard(ctx, current, card, getPolicy(ctx, c.project_id))
+          );
+        });
+        const current = a.get(id);
+        if (current?.root_id === m.root_id && active(current.intent)) a.update(id, { due: now() });
+      };
+    }
     const key = 'merge:' + hash([c.project_id, c.id, r.result?.revision, c.pr?.url, p.branch]);
     if (a.operation(key)) {
       record(ctx, m, { state: 'decision', reason: 'merge_unverified' });

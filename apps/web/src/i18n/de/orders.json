@@ -177,7 +177,8 @@
     "classification_review": "Prüfe die vorgeschlagenen Kriterien im Ticket.",
     "classification_conflict": "Kläre den Widerspruch zwischen Auftrag und Projektwissen.",
     "classification_unclear": "Kläre das Ziel oder die fehlende Berechtigung.",
-    "classification_budget": "Prüfe das Kostenlimit und die Freigabe des Agenten."
+    "classification_budget": "Prüfe das Kostenlimit und die Freigabe des Agenten.",
+    "merge_conflict": "Der Pull Request lässt sich nicht ohne Weiteres mergen. Runlane versucht es weiter."
   },
   "planStart": "Plan umsetzen lassen",
   "planHint": "Die Freigabe gilt für diese Planversion. Runlane koordiniert bereite Schritte und wartet auf erforderliche Übergaben.",
@@ -232,5 +233,7 @@
     "action": "Aktion",
     "read": "Lesezugriff"
   },
-  "handoffDigest": "Schreibgeschützte Plan- und Testschritte mit vorab bestätigter SHA-256-Prüfsumme automatisch übergeben"
+  "handoffDigest": "Schreibgeschützte Plan- und Testschritte mit vorab bestätigter SHA-256-Prüfsumme automatisch übergeben",
+  "trustTests": "Selbst mergen, sobald die Tests des Agenten grün sind",
+  "trustTestsHint": "Runlane merged ohne Rückfrage und setzt die Karte auf „Erledigt“. Bei roten Tests, Befunden oder Konflikten bessert der Agent nach. Prüfungen von GitHub gelten, wenn es welche gibt; ohne sie genügen die Tests des Agenten. Pull Requests, die in einer Karte stehen, merged oder schließt Runlane ebenfalls. Wird der Zielbranch automatisch ausgeliefert, geht die Änderung damit live."
 }

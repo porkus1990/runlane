@@ -7,6 +7,7 @@ import type { AutomationIntent } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
+import { handsFree } from './hands-free.ts';
 import { getPolicy, isOwner } from './store.ts';
 
 const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
@@ -48,13 +49,29 @@ function trusted(ctx: AppContext, card: Card): boolean {
 }
 const byUser = (actor: string) => actor.startsWith('user:');
 
+/** A card about pull requests that gave up before the owner let Runlane merge gets another try. */
+function mayMergeNow(ctx: AppContext, card: Card, intent: AutomationIntent | undefined): boolean {
+  const row = ctx.repos.automation.policies.get(card.project_id);
+  if (!row || !handsFree(row.policy) || card.kind !== 'action') return false;
+  const last = ctx.repos.runs.listByCard(card.id).at(-1);
+  return (
+    intent?.state === 'decision' &&
+    intent.reason === 'open_points' &&
+    !!last &&
+    isFinalStatus(last.status) &&
+    last.created_at < row.activated_at &&
+    /\bPRs?\b|pull request/i.test(card.title + '\n' + card.body) &&
+    /#\d|\/pull\/\d/.test(card.title + '\n' + card.body)
+  );
+}
+
 function wanted(
   ctx: AppContext,
   card: Card,
   role: ColumnRole,
   intent: AutomationIntent | undefined,
 ): boolean {
-  if (needsCode(ctx, card)) return true;
+  if (needsCode(ctx, card) || mayMergeNow(ctx, card, intent)) return true;
   const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
   // New project rules void an order that never ran; the card is simply taken again.
   const open =

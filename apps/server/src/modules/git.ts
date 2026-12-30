@@ -1,6 +1,6 @@
 import { allowsClosure } from '../automation/store.ts';
 /** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
-import { repairCi } from '../runs/repair.ts';
+import { repairCi, repairConflict } from '../runs/repair.ts';
 import { warnLog } from '../log.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -222,6 +222,12 @@ const git: FastifyPluginAsync = async (app) => {
     } catch (error) {
       app.log.warn({ err: error }, 'CI-Nacharbeit nicht gestartet');
     }
+  };
+  service.onConflict = (cardId, runId, base) => {
+    const card = app.ctx.repos.cards.get(cardId);
+    const run = app.ctx.repos.runs.listByCard(cardId).at(-1);
+    if (!card || run?.id !== runId) return false;
+    return repairConflict(app.ctx, runService(app.ctx), card, run, base);
   };
   app.addHook('onReady', async () => {
     unsubscribe = app.ctx.events.subscribe({

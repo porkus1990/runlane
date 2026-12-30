@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Neue Projektregel „Selbst mergen, sobald die Tests des Agenten grün sind“: Die Automatik läuft damit bis auf den Zielbranch durch, bessert bei Befunden und Konflikten selbst nach und schließt die Karte ab. Sie merged und schließt auch Pull Requests, die in einer Karte genannt sind.
+- Eine geänderte Projektregel hält beauftragte Karten nicht mehr an, wenn die Automatik das ganze Projekt abarbeitet.
 - Ein gemergter Pull Request schließt die Karte auch in der Automatik ab: Sie geht sofort nach „Erledigt“.
 - Jede Karte mit offenem Pull Request hat einen Knopf „Mergen“, auf dem Board und unten in der Karte. Hat GitHub die Checks nicht gestartet, kann der Besitzer nach einem Hinweis trotzdem mergen.
 - Automatik an heißt: Runlane arbeitet alle offenen Karten des Projekts von selbst ab, unabhängig von Spalte und Typ. Braucht eine „Aktion“ Codeänderungen, stellt Runlane sie um und macht weiter. Fehlende Kriterien halten eine Karte nicht mehr an, wenn kein Vorschlag möglich ist.

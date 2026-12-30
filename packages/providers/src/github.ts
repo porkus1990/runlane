@@ -168,6 +168,12 @@ const toPr = (p: RawPr): PrInfo => ({
   head_sha: p.head.sha,
   ...previewLabel(p.body),
   base: p.base.ref,
+  ...(p.draft ? { draft: true as const } : {}),
+  ...(p.head.repo !== undefined &&
+  p.base.repo &&
+  p.head.repo?.full_name.toLowerCase() !== p.base.repo.full_name.toLowerCase()
+    ? { fork: true as const }
+    : {}),
 });
 
 const toIssue = (i: RawIssue): IssueInfo => ({

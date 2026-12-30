@@ -73,7 +73,7 @@ export interface PromptInput {
   project: Pick<Project, 'name' | 'rules' | 'defaults'>;
   repo: Pick<ProjectRepo, 'default_branch'> | null;
   /** Set for actions and for research without a repository (PLAN 6.6). */
-  action?: { planRequired: boolean; web: boolean };
+  action?: { planRequired: boolean; web: boolean; pullRequests?: boolean };
   /** Confirmed project context resolved server-side. */
   knowledge?: readonly KnowledgeVersion[];
   /** Oldest first; system notices are left out. */
@@ -190,13 +190,22 @@ function decision({ approval }: PromptInput): string {
   );
 }
 
-function actionRules({ planRequired, web }: NonNullable<PromptInput['action']>): string {
+function actionRules({
+  planRequired,
+  web,
+  pullRequests,
+}: NonNullable<PromptInput['action']>): string {
   const steps = [
     'Braucht die Aufgabe Änderungen am Code oder an Dateien, plane nichts und lege dafür keine Folgekarten an. Melde sie als nicht erledigt (`completed: false`) mit `missing`: „Diese Karte braucht den Typ Code.“ Sie wird dann umgestellt und neu gestartet.',
     ...(planRequired
       ? [
           'Erstelle zuerst einen Plan und rufe `mcp__werkbank__request_approval` mit `kind: "plan"`, einem kurzen `title` und dem Plan als `text` auf (konkret: Empfänger, Betreff, Text, Termin). Führe vorher nichts aus.',
           'Beende danach sofort deinen Zug; die Entscheidung kommt als neue Nachricht. Bei Ablehnung oder Ablauf führe nichts aus: Verlangt der Hinweis Änderungen, lege den geänderten Plan erneut vor, sonst beende mit einem Bericht.',
+        ]
+      : []),
+    ...(pullRequests
+      ? [
+          'Verlangt die Karte, Pull Requests zu mergen oder zu schließen, brauchst du dafür kein Werkzeug und keine Freigabe: Nenne sie in `report_result` unter `pull_requests` mit `number` und `action` (`merge` oder `close`), genau wie in der Karte beschrieben. Runlane prüft und führt es nach deinem Bericht aus; schon erledigte sind kein Problem. Bleibt sonst nichts zu tun, melde `completed: true`.',
         ]
       : []),
     'Führe die Aufgabe nur mit den bereitgestellten Werkzeugen aus. Fehlt eines, suche keinen Umweg, sondern melde die Aufgabe als nicht erledigt (`completed: false`).',

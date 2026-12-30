@@ -16,6 +16,8 @@ export const automationPolicySchema = z.strictObject({
   suggest_missing: z.boolean().optional(),
   source_feedback: z.boolean().optional(),
   dual_cli: z.boolean().optional(),
+  /** With the goal `merge`: green tests of the agent are enough, without checks of the host. */
+  trust_tests: z.boolean().optional(),
   allow_sources: z.boolean(),
   repo_id: z.string().min(1).max(100).nullable(),
   branch: z

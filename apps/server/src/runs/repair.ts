@@ -11,7 +11,8 @@ import { projectBudgetSpent } from './limits.ts';
 import { followRun } from './movement.ts';
 import type { RunService } from './service.ts';
 import { automationState } from './settings.ts';
-import { isManaged } from '../automation/store.ts';
+import { getPolicy, isManaged } from '../automation/store.ts';
+import { handsFree } from '../automation/hands-free.ts';
 import { isTransientFailure } from './retry.ts';
 
 export const DEFAULT_REPAIR_ROUNDS = 2;
@@ -20,7 +21,11 @@ export const CHECKS_FAILED = 'checks_failed';
 export const CI_REPAIR = 'ci_repair';
 const OUTPUT_TAIL = 4000;
 
-export type RepairSource = 'tests' | 'ci' | 'review';
+export type RepairSource = 'tests' | 'ci' | 'review' | 'conflict';
+
+/** Nobody is asked in between, so the agent gets its result back by itself. */
+export const reworksAlone = (ctx: AppContext, card: Card) =>
+  isManaged(ctx, card.id) && handsFree(getPolicy(ctx, card.project_id));
 export type RepairStop = 'off' | 'limit' | 'budget' | 'refused';
 
 /** The automatic runs up to `run` since the last one a person or a column started. */
@@ -46,11 +51,14 @@ function overBudget(ctx: AppContext, card: Card, project: Project, chain: Run[])
   return automationState(ctx).budget_exhausted || projectBudgetSpent(ctx, project);
 }
 
-/** A review may send its findings back once per chain (P4-5). */
+/** A review may send its findings back once per chain (P4-5), without a person twice. */
 export function reviewReworkAllowed(ctx: AppContext, card: Card, run: Run): boolean {
   const project = ctx.repos.projects.get(card.project_id)!;
   const { chain, repairs } = chainOf(ctx, card, run);
-  return !repairs.includes('review') && !overBudget(ctx, card, project, chain);
+  const rounds = reworksAlone(ctx, card) ? 2 : 1;
+  return (
+    repairs.filter((r) => r === 'review').length < rounds && !overBudget(ctx, card, project, chain)
+  );
 }
 
 /** Why the red result of `run` cannot be repaired automatically now, or `null`. */
@@ -122,7 +130,12 @@ function start(
     if (!(error instanceof AppError)) throw error;
     return 'refused';
   }
-  addSystemComment(ctx, card.id, source === 'tests' ? 'repair.started_tests' : 'repair.started_ci');
+  if (source !== 'conflict')
+    addSystemComment(
+      ctx,
+      card.id,
+      source === 'tests' ? 'repair.started_tests' : 'repair.started_ci',
+    );
   return null;
 }
 
@@ -149,6 +162,30 @@ export function repairTests(ctx: AppContext, runs: RunService, card: Card, run: 
   return stop === null;
 }
 
+/** The target branch moved on; the agent takes it over and the merge is tried again. */
+export function repairConflict(
+  ctx: AppContext,
+  runs: RunService,
+  card: Card,
+  run: Run,
+  base: string,
+): boolean {
+  const project = ctx.repos.projects.get(card.project_id)!;
+  if (card.archived || project.archived || runs.openRun(card.id)) return false;
+  const feedback = `Der Pull Request lässt sich nicht nach \`${base}\` mergen. Hole den aktuellen Stand von \`origin/${base}\` in deinen Branch (merge, kein rebase), löse die Konflikte und lass die Tests erneut laufen.`;
+  return start(ctx, runs, card, project, run, 'conflict', feedback) === null;
+}
+
+/** A result without any tests: nothing would show that it may be merged. */
+export function repairUntested(ctx: AppContext, runs: RunService, card: Card, run: Run): boolean {
+  const project = ctx.repos.projects.get(card.project_id)!;
+  if (card.kind !== 'code' || !run.result?.pr_url || run.result.tests) return false;
+  if (card.archived || project.archived || !reworksAlone(ctx, card)) return false;
+  const feedback =
+    'Zu deinem Ergebnis fehlt ein Testnachweis. Führe die Tests des Projekts aus (gibt es keine, eine passende Prüfung wie Build, Typprüfung oder Lint) und melde Befehl und Ergebnis in `tests`.';
+  return start(ctx, runs, card, project, run, 'tests', feedback) === null;
+}
+
 /** Why the red tests of `run` stay red (for the mark after `repairTests` said no). */
 export function testStop(ctx: AppContext, card: Card, run: Run): RepairStop {
   const project = ctx.repos.projects.get(card.project_id)!;
@@ -166,7 +203,7 @@ export function repairCi(
   const card = ctx.repos.cards.get(cardId);
   if (!card || card.archived || card.kind !== 'code') return;
   const project = ctx.repos.projects.get(card.project_id)!;
-  if (project.defaults.ci_repair !== true) return;
+  if (project.defaults.ci_repair !== true && !reworksAlone(ctx, card)) return;
   if (project.archived || ctx.repos.columns.get(card.column_id)?.role === 'done') return;
   if (runs.openRun(card.id)) return;
   const history = ctx.repos.cardEvents.listByCard(card.id);

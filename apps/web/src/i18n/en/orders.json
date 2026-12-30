@@ -177,7 +177,8 @@
     "classification_review": "Review the proposed criteria on the ticket.",
     "classification_conflict": "Resolve the conflict between the task and project knowledge.",
     "classification_unclear": "Clarify the goal or missing permission.",
-    "classification_budget": "Check the cost limit and authorized executor."
+    "classification_budget": "Check the cost limit and authorized executor.",
+    "merge_conflict": "The pull request cannot be merged as it is. Runlane keeps trying."
   },
   "planStart": "Assign plan",
   "planHint": "Approval applies to this plan revision. Runlane coordinates ready steps and waits for required handoffs.",
@@ -232,5 +233,7 @@
     "action": "Action",
     "read": "Read access"
   },
-  "handoffDigest": "Automatically hand off read-only planning and test steps with a pre-approved SHA-256 checksum"
+  "handoffDigest": "Automatically hand off read-only planning and test steps with a pre-approved SHA-256 checksum",
+  "trustTests": "Merge by itself once the agent's tests are green",
+  "trustTestsHint": "Runlane merges without asking and moves the card to \"Done\". With red tests, findings or conflicts the agent reworks its result. Checks of GitHub count if there are any; without them the agent's tests are enough. Runlane also merges or closes pull requests named in a card. If the target branch is deployed automatically, the change goes live with it."
 }

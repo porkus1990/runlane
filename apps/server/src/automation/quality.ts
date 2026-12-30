@@ -6,6 +6,7 @@ import type { AutomationPolicy } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { gitService } from '../git/service.ts';
 import { unresolved } from '../runs/external.ts';
+import { evaluateHandsFree, handsFree } from './hands-free.ts';
 import { criteriaDigest, evidenceFor, type Evidence } from './quality-evidence.ts';
 import { releaseBlocked, releaseStatus } from './release.ts';
 import { dependencies, getPolicy, guard, isManaged, reservedMicros } from './store.ts';
@@ -110,6 +111,8 @@ export function evaluateQuality(
     return decide('result_missing');
   const events = ctx.repos.cardEvents.listByCard(card.id);
   if (unresolved(events).length) return decide('external_unknown');
+  if (handsFree(policy) && !ctx.repos.plans.stepForCard(card.id))
+    return evaluateHandsFree(ctx, card, run);
   if (run.result.missing || run.result.open_points?.length) return decide('open_points');
   if (run.result.completed === false) return decide('criteria_open');
   if (card.kind !== 'code') {

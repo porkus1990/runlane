@@ -16067,6 +16067,9 @@
                   "dual_cli": {
                     "type": "boolean"
                   },
+                  "trust_tests": {
+                    "type": "boolean"
+                  },
                   "allow_sources": {
                     "type": "boolean"
                   },
@@ -16284,6 +16287,9 @@
                     "type": "boolean"
                   },
                   "dual_cli": {
+                    "type": "boolean"
+                  },
+                  "trust_tests": {
                     "type": "boolean"
                   },
                   "allow_sources": {
@@ -25815,6 +25821,36 @@
                                     "required": [
                                       "message",
                                       "code"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "pull_requests": {
+                                  "maxItems": 50,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "number": {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "action": {
+                                        "type": "string",
+                                        "enum": [
+                                          "merge",
+                                          "close"
+                                        ]
+                                      },
+                                      "repo": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      }
+                                    },
+                                    "required": [
+                                      "number",
+                                      "action"
                                     ],
                                     "additionalProperties": false
                                   }

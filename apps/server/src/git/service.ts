@@ -25,6 +25,7 @@ import {
 } from '@runlane/providers';
 import type { Actor, Card, Project, ProjectRepo, Run, RunResult } from '@runlane/shared';
 import type { AutomationPolicy } from '@runlane/shared/automation';
+import { MERGE_FAILED, openPullSteps, PULL_SETTLED } from '../automation/hands-free.ts';
 import { allowsClosure, getPolicy, guard, isManaged } from '../automation/store.ts';
 import { collectEvidence, evidenceFor, saveEvidence } from '../automation/quality-evidence.ts';
 import { protectedProvider } from './protected.ts';
@@ -76,6 +77,8 @@ export class GitService {
   onIssueEvent: (repo: RepoRef) => void = () => {};
   /** Red checks on a card's open pull request (P4-4). */
   onCiFailure: (cardId: string, head: string, failed: CheckInfo[]) => void = () => {};
+  /** The host refused an automatic merge; `true` if the agent takes over the target branch. */
+  onConflict: (cardId: string, runId: string, base: string) => boolean = () => false;
   #webhookSecrets = new Map<string, { updated_at: string; secret: string }>();
   /**
    * Replay protection for GitHub: delivery ids already seen, newest last. In memory is enough
@@ -588,6 +591,138 @@ export class GitService {
       if (project) this.#applyPr(project, card, 'merged', 'success');
     } finally {
       this.#merging.delete(pr.url);
+    }
+  }
+
+  /**
+   * The owner's rule "merge without me" (`hands-free.ts`): the pull request of a code card, or those
+   * another card asks to merge or close. Everything is read from the host right before the write;
+   * a failed attempt is noted on the card and repeated later.
+   */
+  async mergeHandsFree(card: Card, run: Run, policy: AutomationPolicy, allowed: () => boolean) {
+    const { cardEvents, auditLog, projects, projectRepos } = this.#ctx.repos;
+    const project = projects.get(card.project_id);
+    if (!project) return;
+    const fail = (reason: string, number: number) =>
+      void cardEvents.create({
+        card_id: card.id,
+        actor: 'system',
+        type: MERGE_FAILED,
+        payload: { run_id: run.id, number, reason },
+      });
+    const own = card.kind === 'code' && card.pr?.state === 'open' ? card.pr : null;
+    const repos = projectRepos.listByProject(project.id).filter((r) => r.provider === 'github');
+    const steps = own
+      ? [{ number: own.number, action: 'merge' as const }]
+      : openPullSteps(this.#ctx, card, run);
+    for (const step of steps) {
+      const { number, action } = step;
+      const wanted = 'repo' in step ? step.repo?.toLowerCase() : undefined;
+      const repo = own
+        ? this.#matchPr(this.#reposOf(card), own.url)?.repo
+        : wanted
+          ? repos.find((r) => `${r.owner}/${r.name}`.toLowerCase() === wanted)
+          : repos.length === 1
+            ? repos[0]
+            : undefined;
+      const conn = repo && this.#connectionFor(repo);
+      if (!repo || !conn || repo.provider !== 'github') return fail('repository', number);
+      const key = own?.url ?? `https://github.com/${repo.owner}/${repo.name}/pull/${number}`;
+      if (this.#merging.has(key) || !allowed()) return;
+      this.#merging.add(key);
+      try {
+        const managed = isGithubApp(this.#ctx, conn.id);
+        const provider = managed
+          ? await this.#appProvider(conn.id, repo, 'system', 'git.automation', 'merge')
+          : this.#factory(
+              this.#ctx.connections.getSecret(conn.id, {
+                actor: 'system',
+                purpose: 'git.automation',
+              }),
+              'github',
+              undefined,
+            );
+        const found = await provider.getPullRequest(repo, number);
+        const settled = () =>
+          own
+            ? undefined
+            : cardEvents.create({
+                card_id: card.id,
+                actor: 'system',
+                type: PULL_SETTLED,
+                payload: {
+                  run_id: run.id,
+                  number,
+                  action,
+                  repo: ('repo' in step && step.repo) || null,
+                },
+              });
+        if (found.state !== 'open') {
+          // Someone was faster. A pull request to merge that was closed instead is not done.
+          if (own) this.#applyPr(project, card, found.state, own.checks);
+          else if (action === 'close' || found.state === 'merged') settled();
+          else return fail('pr_changed', number);
+          continue;
+        }
+        if (action === 'merge') {
+          if (found.base !== policy.branch || found.fork || found.draft)
+            return fail('pr_changed', number);
+          if (own && found.head_sha !== run.result?.revision) return fail('pr_changed', number);
+          const list = await provider.listChecks(repo, found.head_sha);
+          const checks = rollupChecks(list);
+          if (checks === 'failure' || checks === 'pending') {
+            if (own) this.#applyPr(project, card, 'open', checks);
+            if (own && checks === 'failure')
+              this.onCiFailure(
+                card.id,
+                found.head_sha,
+                list.filter((c) => c.state === 'failure'),
+              );
+            if (!own) fail(checks === 'failure' ? 'checks_failed' : 'checks_pending', number);
+            return;
+          }
+          if (!provider.mergePullRequest) return fail('merge_forbidden', number);
+          if (!allowed()) return;
+          if (managed) appSelection(this.#ctx, conn.id, repo);
+          try {
+            await provider.mergePullRequest(repo, number, found.head_sha, 'merge');
+          } catch (error) {
+            // A lost answer: only the state on the host tells whether it was merged.
+            const after = await provider.getPullRequest(repo, number);
+            if (after.state !== 'merged') {
+              const rejected = error instanceof ProviderError && error.code === 'rejected';
+              if (own && rejected && this.onConflict(card.id, run.id, found.base)) return;
+              if (!(error instanceof ProviderError)) throw error;
+              return fail(rejected ? 'merge_conflict' : 'merge_forbidden', number);
+            }
+          }
+          auditLog.create({
+            action: 'git.automation_merged',
+            target: card.id,
+            actor: 'system',
+            details: { number, sha: found.head_sha, base: found.base, checks, run_id: run.id },
+          });
+          if (own) this.#applyPr(project, card, 'merged', checks);
+        } else {
+          if (!allowed()) return;
+          if (managed) appSelection(this.#ctx, conn.id, repo);
+          await provider.updatePullRequest(repo, number, { state: 'closed' });
+          auditLog.create({
+            action: 'git.automation_closed',
+            target: card.id,
+            actor: 'system',
+            details: { number, run_id: run.id },
+          });
+        }
+        settled();
+      } catch (error) {
+        this.#log(`Merge von ${repo.owner}/${repo.name}#${number}`, error);
+        const denied =
+          error instanceof ProviderError && ['forbidden', 'unauthorized'].includes(error.code);
+        return fail(denied ? 'merge_forbidden' : 'merge_unverified', number);
+      } finally {
+        this.#merging.delete(key);
+      }
     }
   }
 

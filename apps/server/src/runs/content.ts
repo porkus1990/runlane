@@ -1,6 +1,7 @@
 /** What a run is given: repository, executor, prompt, plugin tools and secrets. */
 import type { AppContext } from '../context.ts';
-import { isManaged } from '../automation/store.ts';
+import { handsFree } from '../automation/hands-free.ts';
+import { getPolicy, isManaged } from '../automation/store.ts';
 import { levelOf } from './state.ts';
 import { type EnqueueOptions } from './common.ts';
 import { type GatewayConfig } from '@runlane/mcp-gateway';
@@ -108,6 +109,7 @@ export function buildRunPrompt(
                 level !== 'none' &&
                 !(level === 'external' && isManaged(ctx, card.id)) &&
                 !(continued && planApproved(ctx, parent!)),
+              pullRequests: isManaged(ctx, card.id) && handsFree(getPolicy(ctx, card.project_id)),
               web: level !== 'every_step' && builtinToolsFor(card, project).length > 0,
             },
           }),

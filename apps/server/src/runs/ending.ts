@@ -25,7 +25,7 @@ import { checkCriteria, deliverSuggestion } from './criteria.ts';
 import { cardRef } from '../board/common.ts';
 import { openFollowUps } from './follow-ups.ts';
 import { deliverReview, isReview, requestReview } from './review.ts';
-import { markRed, repairTests, testStop } from './repair.ts';
+import { markRed, repairTests, repairUntested, testStop } from './repair.ts';
 import { dispatchHints, holdHints, pendingHints } from './messages.ts';
 import { atomically } from './transitions.ts';
 import { getRun, levelOf } from './state.ts';
@@ -156,6 +156,7 @@ export class RunEnding {
       const red = run.result?.tests?.passed === false;
       // A rework that follows right away: the card stays where it is.
       if (red && repairTests(this.#ctx, this.#service, card, run)) return;
+      if (repairUntested(this.#ctx, this.#service, card, run)) return;
       if (red) markRed(this.#ctx, card, run, 'tests', testStop(this.#ctx, card, run));
       const needsNoReview = [...CONFIRMED_KINDS, 'new_project'].includes(card.kind);
       let movement: Movement =

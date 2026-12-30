@@ -38,6 +38,14 @@ export const criterionResultSchema = z.object({
 });
 export type CriterionResult = z.infer<typeof criterionResultSchema>;
 
+/** A pull request named in the card that the server merges or closes for the agent. */
+export const pullStepSchema = z.object({
+  number: z.number().int().positive(),
+  action: z.enum(['merge', 'close']),
+  /** `owner/name`; needed only if the project has several repositories. */
+  repo: z.string().max(300).optional(),
+});
+
 export const runResultSchema = z.object({
   summary: z.string(),
   /** The agent's own verdict (`report_result`): was the task carried out? */
@@ -72,6 +80,7 @@ export const runResultSchema = z.object({
     .max(60)
     .optional()
     .catch(undefined),
+  pull_requests: z.array(pullStepSchema).max(50).optional(),
   /** Result of a review run (P4-5). */
   findings: z.array(reviewFindingSchema).max(100).optional(),
   /** Answers to the card's acceptance criteria (P4-6). */

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- New project rule "Merge by itself once the agent's tests are green": the automation goes all the way to the target branch, reworks findings and conflicts by itself and completes the card. It also merges and closes pull requests named in a card.
+- Changed project rules no longer stop commissioned cards while the automation works off the whole project.
 - A merged pull request completes the card in the automation too: it goes to "Done" at once.
 - Every card with an open pull request has a "Merge" button, on the board and at the bottom of the card. If GitHub did not start the checks, the owner can merge anyway after a notice.
 - Automation on means: Runlane works off all open cards of the project by itself, whatever their column and type. If an "Action" needs code changes, Runlane switches it and goes on. Missing criteria no longer stop a card when no suggestion can be made.

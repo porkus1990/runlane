@@ -91,6 +91,9 @@ export interface PrInfo {
   previewPath?: string;
   previewSize?: { width: number; height: number };
   base: string;
+  /** Set only if it applies: not ready to merge, or from a copy of the repository. */
+  draft?: true;
+  fork?: true;
 }
 
 /** Snapshot for automation, never inferred from the PR description or webhook payload. */
@@ -169,7 +172,7 @@ export interface GitProvider {
   updatePullRequest(
     repo: RepoRef,
     number: number,
-    patch: { title?: string; body?: string },
+    patch: { title?: string; body?: string; state?: 'closed' },
   ): Promise<PrInfo>;
   getPullRequest(repo: RepoRef, number: number): Promise<PrInfo>;
   pullProof?(repo: RepoRef, number: number): Promise<PullProof>;
