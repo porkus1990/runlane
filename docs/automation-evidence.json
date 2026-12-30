@@ -1,0 +1,501 @@
+[
+  {
+    "auftrag": "RA08",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA06", "RA07"],
+    "dateien": [
+      "apps/server/src/automation/service.ts",
+      "apps/server/src/schedule/scheduler.ts",
+      "apps/server/src/modules/runs.ts",
+      "apps/server/src/automation/mandate.test.ts",
+      "apps/server/src/automation/pickup.ts",
+      "packages/db/src/repositories/cards.ts",
+      "e2e/automation-tasks.spec.ts"
+    ],
+    "pruefungen": ["apps/server/src/automation/mandate.test.ts", "e2e/automation-tasks.spec.ts"],
+    "ergebnisse": [
+      "Termin, manueller Start und API verwenden denselben Auftrag. Eine Serie braucht eine eigene Freigabe und hat pro Termin einen eindeutigen Beleg. Einzelne berechtigte Übernahmen aus „Bereit“ erzeugen einen Lauf. Sammelverschieben und Sortieren starten keine Arbeit."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Neuvergabe pausieren, Aufträge aufbewahren und bekannte Wirkungen abgleichen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA14",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA13"],
+    "dateien": [
+      "apps/server/src/automation/source-evidence.ts",
+      "apps/server/src/sync/engine/pull.ts",
+      "apps/server/src/issues/service.ts",
+      "apps/server/src/sync/connectors/git-files/cockpit-profile.test.ts",
+      "apps/server/src/automation/sources.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/sync/connectors/git-files/cockpit-profile.test.ts",
+      "apps/server/src/automation/sources.test.ts"
+    ],
+    "ergebnisse": [
+      "Cockpit und Issues behalten ihre Quellkennung. Eindeutige Verweise verknüpfen die Belege im Projekt und verhindern eine zweite Beauftragung. Konflikte bleiben sichtbar."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Quelle pausieren, Eingangsprotokoll erhalten und während der Pause keine Aufträge nachholen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA16",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA13", "RA14"],
+    "dateien": [
+      "apps/server/src/automation/feedback.ts",
+      "apps/server/src/flows/outbox.ts",
+      "apps/server/src/flows/links.ts",
+      "apps/server/src/automation/feedback.test.ts"
+    ],
+    "pruefungen": ["apps/server/src/automation/feedback.test.ts"],
+    "ergebnisse": [
+      "[38 Anbindungen](automation-sources.md) mit getrennten Rechten. Jira und Linear unterstützen beleggebundene Rückmeldungen. Unklare Zustellungen bleiben gesperrt."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Quelle pausieren, Eingangsprotokoll erhalten und während der Pause keine Aufträge nachholen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA17",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA09", "RA13"],
+    "dateien": [
+      "apps/server/src/automation/classification.ts",
+      "apps/server/src/automation/store.ts",
+      "apps/server/src/automation/classification.test.ts"
+    ],
+    "pruefungen": ["apps/server/src/automation/classification.test.ts"],
+    "ergebnisse": [
+      "Verbindliche Vorgaben und Kriterien gehen vor. Ein optionaler, budgetierter Modellvorschlag erhält kein Ausführungsrecht. Widersprüche ergeben eine Rückfrage."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": null,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Die automatische Auswahl deaktivieren und explizite Einstellungen unverändert lassen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA20",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA17", "RA18", "RA19"],
+    "dateien": [
+      "apps/server/src/automation/conventions.ts",
+      "apps/server/src/runs/dialogs.ts",
+      "apps/server/src/automation/mandate.test.ts",
+      "apps/web/src/components/run/RunActions.tsx",
+      "e2e/automation-tasks.spec.ts"
+    ],
+    "pruefungen": ["apps/server/src/automation/mandate.test.ts", "e2e/automation-tasks.spec.ts"],
+    "ergebnisse": [
+      "Bestätigte Sachregeln, Auswahl mit Begründung und persönlicher Zuständigkeit. Eine veraltete Antwort erteilt keine weitere Freigabe."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Die automatische Auswahl deaktivieren und explizite Einstellungen unverändert lassen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA23",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA22"],
+    "dateien": [
+      "apps/server/src/automation/plan-evidence.ts",
+      "apps/server/src/automation/quality.ts",
+      "apps/server/src/planning/planning.test.ts",
+      "apps/server/src/automation/quality.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/planning/planning.test.ts",
+      "apps/server/src/automation/quality.test.ts"
+    ],
+    "ergebnisse": [
+      "CI und Revisionen sichern Entwicklerübergaben. Für Planung und Test wird ein vorab festgelegter Inhalt geprüft. Widerruf entwertet den Nachweis."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": null,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Keine weiteren Kindaufträge vergeben. Resultate und bereits freigegebene Übergaben bewahren.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA30",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA29"],
+    "dateien": [
+      "apps/server/src/git/protected.ts",
+      "apps/server/src/git/service.ts",
+      "apps/server/src/automation/quality-socket.ts",
+      "apps/server/src/automation/quality-faults.test.ts",
+      "apps/server/src/automation/release-pilot.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/automation/quality-faults.test.ts",
+      "apps/server/src/automation/release-pilot.test.ts"
+    ],
+    "ergebnisse": [
+      "Geschützte Integration mit einmaligem Ticket und Abgleich nach Antwortverlust. Die einfache GitHub-REST-Anbindung erfordert weiterhin einen manuellen Merge."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Automatischen Merge und Releases getrennt deaktivieren. Externe Wirkungen anhand des tatsächlichen Stands abgleichen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA31",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA28", "RA30"],
+    "dateien": [
+      "apps/server/src/automation/release-worker.ts",
+      "apps/server/src/automation/release-protocol.ts",
+      "apps/server/src/automation/release-io.ts",
+      "apps/server/src/automation/release-faults.test.ts",
+      "apps/server/src/automation/release-pilot.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/automation/release-faults.test.ts",
+      "apps/server/src/automation/release-pilot.test.ts"
+    ],
+    "ergebnisse": [
+      "Ein getrennter Prozess prüft Staging, Freigabe, unverändertes Artefakt und Messwerte. Die Testziele laufen lokal."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Automatischen Merge und Releases getrennt deaktivieren. Externe Wirkungen anhand des tatsächlichen Stands abgleichen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA32",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA15", "RA16", "RA24", "RA31"],
+    "dateien": [
+      "apps/server/src/automation/release.ts",
+      "apps/server/src/automation/release-worker.ts",
+      "apps/server/src/automation/release-faults.test.ts",
+      "apps/server/src/automation/release-pilot.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/automation/release-faults.test.ts",
+      "apps/server/src/automation/release-pilot.test.ts"
+    ],
+    "ergebnisse": [
+      "Regressionen stoppen weitere Auslieferungen. Nur eine ausdrücklich erlaubte Rückkehr ohne Datenmigration wird automatisch ausgeführt und nachgeprüft."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Automatischen Merge und Releases getrennt deaktivieren. Externe Wirkungen anhand des tatsächlichen Stands abgleichen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA36",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA20", "RA33"],
+    "dateien": [
+      "apps/server/src/notify/orders.ts",
+      "apps/server/src/notify/delivery.ts",
+      "apps/server/src/notify/prefs.ts",
+      "apps/server/src/notify/orders.test.ts",
+      "apps/web/src/components/account/MyNotifications.tsx"
+    ],
+    "pruefungen": ["apps/server/src/notify/orders.test.ts"],
+    "ergebnisse": [
+      "Persönliche Benachrichtigungen, erneute Rechteprüfung, dringende Risiken, UTC-Ruhezeiten und optionale Tagesübersicht."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Neue Ansichten ausblenden. Alle Entscheidungen bleiben serverseitig verfügbar.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA37",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA04", "RA07"],
+    "dateien": [
+      "apps/server/src/app.ts",
+      "apps/server/src/automation/uptime.test.ts",
+      "docs/betrieb.md"
+    ],
+    "pruefungen": ["apps/server/src/automation/uptime.test.ts"],
+    "ergebnisse": [
+      "Der zweite Server wurde abgewiesen. Bei zu wenig Speicher meldete die Bereitschaftsprüfung 503. Nach hartem Prozessabbruch blieb dieselbe Laufkennung ohne Browser erhalten."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": null,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Vergabe sperren, Runner abmelden, Zugang widerrufen und persistente Daten sichern.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA38",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA18", "RA28", "RA37"],
+    "dateien": [
+      "apps/server/src/runners/hub.ts",
+      "apps/server/src/runs/capacity.ts",
+      "apps/server/src/runs/claim.ts",
+      "apps/server/src/automation/mandate.test.ts",
+      "packages/runner-core/src/runner.ts"
+    ],
+    "pruefungen": ["apps/server/src/automation/mandate.test.ts"],
+    "ergebnisse": [
+      "Zwei simulierte Runner pro CLI. Nur ein angemeldetes und projektgebundenes Ersatzgerät mit Kapazität darf übernehmen. Veraltete Rückmeldungen werden abgelehnt."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Vergabe sperren, Runner abmelden, Zugang widerrufen und persistente Daten sichern.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA41",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA08", "RA16", "RA24", "RA28", "RA30", "RA39"],
+    "dateien": [
+      "apps/server/src/automation/resilience.test.ts",
+      "apps/server/src/automation/quality-faults.test.ts",
+      "apps/server/src/automation/release-faults.test.ts",
+      "apps/server/src/automation/feedback.test.ts",
+      "apps/server/src/automation/sources.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/automation/resilience.test.ts",
+      "apps/server/src/automation/quality-faults.test.ts",
+      "apps/server/src/automation/release-faults.test.ts",
+      "apps/server/src/automation/feedback.test.ts",
+      "apps/server/src/automation/sources.test.ts"
+    ],
+    "ergebnisse": [
+      "Je 100 Wiederholungen für Transaktionsabbruch, erneutes Öffnen, Sperren, Rechte, Budget, unbekannte Zustellungen, CI, Integrations- und Auslieferungsfehler. Keine doppelte Wirkung in diesen Fällen."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Fehlgeschlagene Prüfungen blockieren die Freigabe. Beispiele und Testdaten bleiben getrennt.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA42",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA12", "RA32", "RA34", "RA35", "RA36", "RA39"],
+    "dateien": [
+      "e2e/automation-journeys.spec.ts",
+      "e2e/automation-sentry.spec.ts",
+      "e2e/automation-tasks.spec.ts"
+    ],
+    "pruefungen": [
+      "e2e/automation-journeys.spec.ts",
+      "e2e/automation-sentry.spec.ts",
+      "e2e/automation-tasks.spec.ts"
+    ],
+    "ergebnisse": [
+      "[Browserprotokoll](automation-pilot.md) für Auftrag, Eingang, Serie, Aufteilung und Rückfrage. Deutsch, Englisch, Tastatur, Touch, Direktlink und Overlay."
+    ],
+    "manuelle_bewegungen": 0,
+    "einzelstarts_teilaufgaben": 0,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Fehlgeschlagene Prüfungen blockieren die Freigabe. Beispiele und Testdaten bleiben getrennt.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA43",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA19", "RA36", "RA40", "RA41"],
+    "dateien": [
+      "apps/server/src/automation/resilience.test.ts",
+      "apps/server/src/automation/mandate.test.ts",
+      "e2e/large-board.spec.ts",
+      "packages/db/src/repositories/crud.ts",
+      "apps/server/src/runs/queue.test.ts",
+      "apps/server/src/costs.test.ts",
+      "apps/server/src/workspace.test.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/automation/resilience.test.ts",
+      "apps/server/src/automation/mandate.test.ts",
+      "e2e/large-board.spec.ts",
+      "apps/server/src/runs/queue.test.ts",
+      "apps/server/src/costs.test.ts",
+      "apps/server/src/workspace.test.ts"
+    ],
+    "ergebnisse": [
+      "Zehn Projekte mit je 100 Karten und zehn gleichzeitig fälligen Eingängen. Vergleich mit und ohne Auftragsautomatik, Prüfung auf getrennte Projekte und einmalige Reservierung.",
+      {
+        "platform": "linux",
+        "arch": "x64",
+        "cpu": 4,
+        "enabled": false,
+        "batches": 24,
+        "p50": 236.89432900000247,
+        "p95": 352.16039300000557,
+        "max": 686.5084459999998,
+        "slowest": [352.16039300000557, 686.5084459999998],
+        "unit": "ms"
+      },
+      {
+        "platform": "linux",
+        "arch": "x64",
+        "cpu": 4,
+        "enabled": true,
+        "batches": 24,
+        "p50": 394.6781320000009,
+        "p95": 752.9425830000037,
+        "max": 769.9116470000008,
+        "slowest": [752.9425830000037, 769.9116470000008],
+        "unit": "ms"
+      }
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Fehlgeschlagene Prüfungen blockieren die Freigabe. Beispiele und Testdaten bleiben getrennt.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA44",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA37", "RA39", "RA40", "RA41"],
+    "dateien": [
+      "apps/server/src/backup/recovery.ts",
+      "apps/server/src/backup/restore.ts",
+      "apps/server/src/backup/rehearsal.test.ts",
+      "apps/server/src/backup/backup.test.ts",
+      "packages/db/src/backup.ts"
+    ],
+    "pruefungen": [
+      "apps/server/src/backup/rehearsal.test.ts",
+      "apps/server/src/backup/backup.test.ts"
+    ],
+    "ergebnisse": [
+      "Eine zurückgespielte Datenbank bleibt vor dem Laden der Dienste gesperrt. Der Abgleich verlangt Einzelbelege, passende Schlüssel und eine Prüfung des Zeitraums seit der Sicherung."
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Fehlgeschlagene Prüfungen blockieren die Freigabe. Beispiele und Testdaten bleiben getrennt.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA45",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA40", "RA41", "RA42", "RA43", "RA44"],
+    "dateien": ["apps/server/src/automation/replay.test.ts", "docs/automation-pilot.md"],
+    "pruefungen": ["apps/server/src/automation/replay.test.ts"],
+    "ergebnisse": [
+      "48 synthetische Verläufe und drei gespeicherte Regelversionen. Keine verbotene Aktion, keine Vergabe im Beobachtungsmodus. [Ergebnisse](automation-pilot.md)"
+    ],
+    "manuelle_bewegungen": null,
+    "einzelstarts_teilaufgaben": null,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Auf die letzte freigegebene Stufe wechseln. Fremdsysteme vor erneuter Aktivierung abgleichen.",
+    "status": "lokal geprüft"
+  },
+  {
+    "auftrag": "RA46",
+    "basis": "6df88fe18fb3e9164f05cfd67550dcfd642d0fcb",
+    "ergebnis_commit": "16c11bfd601b3e30ce6c02563bf4838832857a73",
+    "vorgaenger": ["RA45"],
+    "dateien": [
+      "apps/server/src/automation/release-pilot.test.ts",
+      "e2e/automation-journeys.spec.ts",
+      "docs/automation-quality.md"
+    ],
+    "pruefungen": [
+      "apps/server/src/automation/release-pilot.test.ts",
+      "e2e/automation-journeys.spec.ts"
+    ],
+    "ergebnisse": [
+      "[Pilot](automation-pilot.md) mit privater Datenbank, Testausführer, geschütztem Testanbieter, Staging, Produktionssimulation und Rücknahme. Keine Live-Zugänge oder externen Kosten."
+    ],
+    "manuelle_bewegungen": 0,
+    "einzelstarts_teilaufgaben": 0,
+    "doppelte_wirkungen": 0,
+    "externe_kosten": 0,
+    "freigabe_beleg": "Lokale Prüfung mit synthetischen Testdaten. Kein produktiver Zugriff.",
+    "offen": [],
+    "rueckweg": "Auf die letzte freigegebene Stufe wechseln. Fremdsysteme vor erneuter Aktivierung abgleichen.",
+    "status": "lokal geprüft"
+  }
+]

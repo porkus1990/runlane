@@ -1,14 +1,35 @@
 # Abnahme der Auftragsautomatik
 
-Der Plan basiert auf `961a829`. Die zweite Prüfrunde ab `211d958` ergänzt die 18 zuvor teilweise umgesetzten Pakete. Die Ausführung erfolgt im regulären Arbeitsbereich mit der Migration 0014. Die erste Aktivierung ist eine Entscheidung pro Projekt. Kein vorhandenes Projekt wurde umgestellt, keine kostenpflichtige Ausführung oder externe Zustellung wurde getestet. Die Live-Nachweise V01–V38 sind offen.
+Der Plan basiert auf `961a829`. Die zweite Prüfrunde ab `211d958` ergänzt die 18 zuvor teilweise umgesetzten Pakete und berücksichtigt die Änderungen auf `main` bis `6df88fe`. Alle Tests verwenden synthetische Daten auf einem Linux-Testrechner. Es wurde kein privates Projekt umgestellt. Die beiden Live-Abnahmen RA47 und RA48 einschließlich der Nachweise zu echten Verbindungen bleiben offen.
 
 ## Lokale Ergebnisse
 
-- Im Produktionsbuild unter Chromium durchlief ein Ticket den Weg vom Auftrag über eine Abhängigkeit bis zum bestätigten Ergebnis. Der Browser zählte **null manuelle Kartenbewegungen** und genau einen Lauf für die Folgeaufgabe. Weitere Fälle decken Beobachtung, Pause, Fortsetzung, Rückfrage, Einmaltermin, Widerruf, Direktlink, Tastatur, Touch und deutsche sowie englische Texte ab. [Desktop](media/workspace/de/order-1440.png) und [Mobil](media/workspace/de/order-390.png) zeigen den Testausführer `fake`.
-- Zehn Projekte mit je 100 bestehenden Karten, zwei Neustarts aus einer Datenbankkopie und 100 Wiederholungen eines Auftrags erzeugten nur den erlaubten Lauf. Das 95. Perzentil der lokalen Regelaktivierung und wiederholten Einzelprüfung lag beim Abschlusslauf bei **34,1 ms** und das Maximum bei **96,0 ms**. Die Leerlaufprüfung bei gleichem Bestand lag im 95. Perzentil bei 2,19 ms mit ausgeschalteter und 2,38 ms mit eingeschalteter Regel. Der Test misst die Serverlogik auf dem lokalen Linux-Testsystem mit vier CPU-Kernen. Er misst weder Reaktionszeit eines echten Anbieters noch 1.000 gleichzeitig aktive Aufträge.
-- Nach Entzerrung der Testläufe bestanden die vorhandenen Grenztests für 5.000 wartende Läufe und für den Import von 10.000 Einträgen. Der Importlauf brauchte rund 94 Sekunden einschließlich Teststart. Der erste parallele Versuch überschritt das Zeitlimit. Die Grenzwerte der beiden Leistungstests blieben unverändert.
-- Die Integrationsrunde mit 107 Tests und die Sicherungsrunde mit 52 Tests überschnitten sich. Beide bestanden. Auch die Rollenmatrix für eigene und fremde Projekte, TypeScript für Server und Web, ESLint für geänderte TypeScript-Dateien und der Web-Build bestanden. Die Prüfung umfasst die betroffenen Bereiche. Eine vollständige Ausführung aller Tests dieses Monorepos auf allen Zielsystemen steht aus.
-- Simuliert wurden Ausführer und Kosten, Sentry-Antworten, Git-Provider, CI, Auslieferungsdienst und Messwerte. SQLite, die lokale HTTP-Schicht, der Serverneustart, Browser, lokale Git-Repositories und Dateisystemübergabe liefen tatsächlich.
+- Im regulären Arbeitsbereich öffnen Besitzer die **Auftragsautomatik** direkt im Projektboard. [Browserprotokoll und Regelvergleich](automation-pilot.md) dokumentieren Auslöser, Bedienhandlungen, Sperren, externe Kosten und verwendete Testdienste.
+- Die auf `main` hinzugekommene Übernahme aus **Bereit** ändert das Verhalten gegenüber dem ursprünglichen Plan. Die Vorschau und der ausgeschaltete Modus starten nichts. Bei aktiver Übernahme werden auch bereits vorhandene, zulässige Code-Karten in **Bereit** bearbeitet. Wer jedes Ticket einzeln beauftragen möchte, schaltet die Übernahme aus. Ein leeres Budget hat keine Auftragsgrenze. Ein Budget von 0 sperrt bezahlte Läufe.
+- Bei Unterbrechungen vor und nach dem Speichern, mehrfacher Zustellung, verlorenen Bestätigungen, Entzug von Rechten und ungeklärten Außenwirkungen prüfen die [Fehlerreihen](../apps/server/src/automation/resilience.test.ts) und [Adaptertests](automation-quality.md) jeweils den tatsächlichen Zustand der lokalen Ziele. Der Neustarttest startet einen eigenen Server ohne Browser, verweigert einen zweiten Schreiber und prüft nach einem erzwungenen Abbruch die erhaltene Laufkennung.
+- Die [Wiederherstellungsprobe](../apps/server/src/backup/rehearsal.test.ts) läuft in einem getrennten Verzeichnis. Nach einer Rücksicherung bleibt der Start bis zum [Abgleich](betrieb.md#abgleich-nach-dem-zurückspielen) gesperrt. Der Test mit einer nach dem Sicherungszeitpunkt bestätigten Zustellung weist eine fälschliche Freigabe zur Wiederholung ab.
+- Echt ausgeführt wurden SQLite, Browser, Loopback-HTTP, lokale Git-Repositories, Unix-Sockets, Serverneustart und Dateisystemübergabe. Simuliert wurden externe Laufanbieter und Kosten, Sentry-Antworten, Git-Provider, CI, Auslieferungsziele und Messwerte. Für den geschützten Merge wird ein Host mit atomarer Versionsprüfung benötigt. Weitere Einzelheiten stehen in den [Anforderungen an Git und Auslieferung](automation-quality.md).
+
+### Laufzeit und Abdeckung
+
+Der [Lasttest](../apps/server/src/automation/resilience.test.ts) verwendet zehn Projekte mit je 100 Karten und zehn gleichzeitig fälligen Eingängen. Pro Modus werden 24 Gruppen gemessen. Die Reihenfolge wechselt jeweils, nach jeder Gruppe wird der gleiche Ausgangsstand wiederhergestellt. Gemessen wird vom Eingang der Aufträge bis zu zehn eindeutigen Laufvergaben einschließlich des Spaltenauslösers. Der Grenzwert für das 95. Perzentil beträgt zwei Sekunden bei verfügbarer Kapazität. Die Messung umfasst keine Anbieterzeit.
+
+Messung vom 30.12.2026 auf dem Stand `16c11bf` mit Linux x64 und vier verfügbaren CPU-Kernen (Intel Xeon Platinum 8370C). Die Werte sind auf Millisekunden gerundet. Bei 24 Gruppen liegen die beiden langsamsten Messungen am 95. Perzentil und am Maximum.
+
+| Auftragsautomatik | Median | 95. Perzentil | Maximum |
+| --- | ---: | ---: | ---: |
+| Aus | 237 ms | 352 ms | 687 ms |
+| An | 395 ms | 753 ms | 770 ms |
+
+Beim ersten Gesamtlauf mit drei parallelen Testprozessen und gemeinsamem Prozesszustand lag das 95. Perzentil mit Automatik bei 2.236 ms und damit über dem Ziel. Im separaten Nachlauf waren es 483 ms, in der abschließenden Einzelmessung mit den festgeschriebenen Paketversionen 753 ms. Das Ziel ist für den isolierten Test erfüllt. Eine Zusage für gleichzeitig ausgelastete Rechner lässt sich daraus nicht ableiten.
+
+### Testumfang
+
+Der erste Gesamtlauf vor dem Zusammenführen umfasste 2.949 Tests in 274 Dateien. 2.904 bestanden, 30 schlugen fehl und 15 wurden übersprungen. Die 17 betroffenen Dateien liefen anschließend isoliert. Nach Aktualisierung der OpenAPI-Beschreibung bestanden auch die Prüfungen der letzten betroffenen Datei. Der übernommene Budgettest prüft jetzt zusätzlich die Ablehnung eines nicht angemeldeten Runners.
+
+Auf dem zusammengeführten Stand mit den im Lockfile festgelegten Paketversionen bestanden Build, Paketgrößenprüfung (164,1 von 173,8 kB gzip), Typprüfung, Lint, Formatprüfung, 53 gezielte Tests, zwei separate Fehler- und Lasttests sowie 16 Browserfälle in Chromium. Die Browsertests verwendeten für den Testserver einen freien Mindestspeicher von 1 %. Die Prüfung des regulären Speicherstopps lief getrennt. Es gab nach der Zusammenführung keinen zweiten vollständigen Durchlauf über alle Testdateien.
+
+Die [Einzelnachweise der 18 Arbeitspakete](automation-evidence.json) enthalten den geprüften Code-Stand, Voraussetzungen, Dateien, Ergebnisse, externe Kosten und Rückwege.
 
 ## Abgleich mit den 48 Paketen
 
@@ -19,7 +40,7 @@ Der Plan basiert auf `961a829`. Die zweite Prüfrunde ab `211d958` ergänzt die 
 | RA01 | Lokal | Die [Startwege](auftragsautomatik.md) und die bestehenden Import-, Termin-, Trigger- und Sammeltests erfassen getrennte Auslöser. |
 | RA02 | Lokal | Import- und Starthinweise sind auf Deutsch und Englisch angepasst. |
 | RA03 | Lokal | Versionierte Projektregel, Prüfung der Besitzersitzung und Konflikt bei veraltetem Stand. |
-| RA04 | Lokal | Aktivierung übernimmt keine Bestandskarte. Der Pilot enthält 1.000 Karten. |
+| RA04 | Lokal | Ohne Übernahme bleiben Bestandskarten unberührt. Die auf main ergänzte Übernahme von Code-Karten in „Bereit“ wird vor dem Speichern ausgewiesen. Der Pilot enthält 1.000 Karten. |
 | RA05 | Lokal | Dauerhafte Aufträge, eindeutige Vorgänge und Abgleich des Inhalts bei Wiederholung. |
 | RA06 | Lokal | Gemeinsame Entscheidung für Vorschau und Ausführung. Die Vorschau erzeugt keinen Lauf. |
 | RA07 | Lokal | Fällige Aufträge überstehen einen Neustart. Nicht bestätigte externe Wirkungen bleiben im Abgleich. |
@@ -34,7 +55,7 @@ Der Plan basiert auf `961a829`. Die zweite Prüfrunde ab `211d958` ergänzt die 
 | RA16 | Lokal | [38 Anbindungen](automation-sources.md) mit getrennten Rechten. Jira und Linear unterstützen beleggebundene Rückmeldungen. Unklare Zustellungen bleiben gesperrt. |
 | RA17 | Lokal | Verbindliche Vorgaben und Kriterien gehen vor. Ein optionaler, budgetierter Modellvorschlag erhält kein Ausführungsrecht. Widersprüche ergeben eine Rückfrage. |
 | RA18 | Lokal | Kartenwahl hat Vorrang. Nur bei ausdrücklicher Freigabe für beide CLI-Anbieter werden für neue Code-Aufträge verfügbare, befugte Ausführer nach Modellpreis und Last ausgewählt. |
-| RA19 | Lokal | Gemeinsame Reservierungen und Sperre bei unklarer Abrechnung. Der 70-plus-70-Fall bei einem Budget von 100 ist abgedeckt. Strikte Ausführung erfordert eine durchsetzbare Grenze. |
+| RA19 | Lokal | Bei gesetztem Limit gelten gemeinsame Reservierungen und eine Sperre bei unklarer Abrechnung. Der 70-plus-70-Fall bei einem Budget von 100 ist abgedeckt. Strikte Ausführung erfordert eine durchsetzbare Grenze. |
 | RA20 | Lokal | Bestätigte Sachregeln, Auswahl mit Begründung und persönlicher Zuständigkeit. Eine veraltete Antwort erteilt keine weitere Freigabe. |
 | RA21 | Lokal | Pflichtteile, unabhängige Ideen, Tiefe, Herkunft und Budget werden getrennt geprüft. |
 | RA22 | Lokal | Separate Vergabe der bestätigten Revision. Überschneidende Schreibpfade warten. |

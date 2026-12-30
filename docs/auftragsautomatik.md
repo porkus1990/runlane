@@ -2,15 +2,26 @@
 
 **Einmal beauftragen, dann den Fortschritt im Board sehen.** Die Projektautomatik läuft im Server des normalen Arbeitsbereichs. Sie merkt sich, welche Aufgabe bis zu welchem Ziel ausgeführt werden darf. Das Schließen des Browsers unterbricht einen Auftrag nicht. Ist der einzige Server oder passende Runner auf einem ausgeschalteten PC, kann dieser keine Arbeit ausführen.
 
+Als **Besitzer** öffnest du das Projektboard und klickst neben dem Projektnamen auf **Auftragsautomatik**. Wähle **Automatisch**, prüfe die Übernahme aus „Bereit“, Ziel, Agent und Budget. Scrolle im Dialog bis **Auswirkungen prüfen** und bestätige erst nach der Vorschau mit **Regel bestätigen und speichern**.
+
+Die Bildschirmfotos zeigen ein Testprojekt im regulären Arbeitsbereich.
+
+| Ansicht | Projektboard | Auftragsautomatik |
+| --- | --- | --- |
+| Desktop | [Schaltfläche neben dem Projektnamen](media/workspace/de/automatic-board-1440.png) | [Dialog und Ziel](media/workspace/de/automatic-settings-1440.png) |
+| Smartphone | [Schaltfläche oben im Board](media/workspace/de/automatic-board-390.png) | [Dialog und Übernahme](media/workspace/de/automatic-settings-390.png) |
+
 ## Karten aus „Bereit“
 
-In den Stufen **Bis zum Pull Request** und **Automatisch** nimmt Runlane die Code-Karten aus der Spalte „Bereit“ selbst, eine nach der anderen, wichtige zuerst. Ein Klick je Karte ist nicht nötig. Ausgenommen sind Karten mit einem früheren Lauf, mit Termin, vom Typ „Aktion“ oder „Recherche“ sowie Karten, die ein Agent oder eine fremde Quelle angelegt hat: Sie startet Runlane erst, wenn ein Mensch sie nach „Bereit“ zieht. Abschalten lässt sich das mit **Code-Karten aus „Bereit“ selbst starten**.
+In den Stufen **Bis zum Pull Request** und **Automatisch** arbeitet Runlane zugelassene Code-Karten in „Bereit“ der Reihe nach ab, wichtige zuerst. Die Option **Code-Karten aus „Bereit“ selbst starten** ist standardmäßig aktiv. Sie erfasst auch bereits vorhandene Code-Karten. Wer nur einzelne Aufträge vergeben möchte, entfernt vor dem Speichern das Häkchen.
+
+Eine von einer Person in „Bereit“ angelegte oder dorthin einzeln verschobene Karte kann starten. Das gilt auch für zulässige Git-Datei-Importe aus dem angebundenen Repository. Karten von Agenten oder aus fremden Issues benötigen eine persönliche Übernahme. Karten mit früherem Lauf, Termin oder Planbindung sowie Aktionen und Recherchen bleiben von dieser Regel ausgenommen. Ein leeres Budget setzt keine Auftragsgrenze. Für einen Test ohne kostenpflichtige Läufe ausdrücklich `0` eingeben.
 
 ## In fünf Minuten ausprobieren
 
 1. Als Besitzer im regulären Projektboard neben dem Projektnamen **Auftragsautomatik** öffnen. Unter **Automatik für dieses Projekt** zunächst **Beobachten** wählen. Derselbe Bereich ist über die Projekteinstellungen erreichbar. Über **Auswirkungen prüfen** die Vorschau ansehen und bestätigen. Die Vorschau zählt Karten, aktive Aufträge und bereitstehende Neuvergaben. Beobachten beauftragt keine Karte.
 2. Eine neue Recherche als Idee speichern. In der Karte **Ablauf prüfen** wählen. Das Ticket zeigt die Entscheidung ohne Auftrag an einen Runner. Der Beobachter startet auch nach einem Moduswechsel keine beobachteten Karten von selbst.
-3. Für das erste freigegebene Projekt **Bis zum Pull Request** wählen. Agent, Zielbranch, gegebenenfalls Repository, Ablaufdatum und Gesamtbudget festlegen. Ein leeres Budget bedeutet: keine Grenze. Mit 0 startet kein kostenpflichtiger Lauf. Für lokale Tests nur den isolierten Testausführer verwenden. Eine Code-Aufgabe braucht ein eindeutiges Repository.
+3. Für das erste freigegebene Projekt **Bis zum Pull Request** wählen. Agent, Zielbranch, gegebenenfalls Repository, Ablaufdatum und Gesamtbudget festlegen. Ein leeres Budget setzt keine Kostengrenze. Mit 0 startet kein kostenpflichtiger Lauf. Für lokale Tests nur den isolierten Testausführer verwenden. Eine Code-Aufgabe braucht ein eindeutiges Repository.
 4. Eine zweite Aufgabe anlegen und die erste als Vorgänger wählen. Im zweiten Ticket **Umsetzen lassen** wählen. Ohne Freigabe der ersten Karte bleibt die zweite vorgemerkt. Den ersten Auftrag erteilen. Nach erfüllter Abhängigkeit vergibt Runlane die Folgearbeit. Bei zwei Code-Aufträgen muss eine Vorarbeit mit PR integriert sein. Ein lokales Ja ersetzt diesen Nachweis nicht.
 5. In **Braucht dich** echte Fragen und Freigaben bearbeiten. Für Wartezeit, Auftragshistorie, Teilaufgaben und Kosten das Ticket öffnen. Ein explizit gewählter Agent bleibt gebunden. Ist Claude Code ausgewählt und nur Codex verfügbar, wartet der Auftrag. Die Projektvorgabe greift bei fehlender Kartenwahl.
 
@@ -24,7 +35,7 @@ Vor der Vergabe berücksichtigt Runlane nur zugeordnete, verfügbare Runner mit 
 
 | Auslöser | Auswirkung |
 | --- | --- |
-| Code-Karte in „Bereit“ | Runlane erteilt den Auftrag im Namen des Besitzers, der die Automatik eingeschaltet hat. |
+| Code-Karte in „Bereit“ | Bei aktiver Übernahme erteilt Runlane den Auftrag im Namen des Besitzers. Sammelverschieben, Sortieren und Löschen einer anderen Spalte erteilen keine Freigabe. |
 | Idee, Import, Beschriftung, Synchronisation oder Sammeländerung | Kein neuer Automatikauftrag. Die bestehenden separaten Auslöser für reguläre Einzelbewegungen und Zeitpläne bleiben erhalten. |
 | Bestätigter Auftrag | Der Server speichert Auftrag, Regelstand, Umfang und Vorgangsschlüssel. Neue Vergaben prüfen diese Bindung erneut. Eine fehlende Beschreibung kann der beauftragende Besitzer nachreichen. |
 | Einmaliger Termin | Bei expliziter Übernahme durch den Auftrag wechselt der Zeitpunkt vom bisherigen Zeitplan zum Auftrag. Beim Widerruf entfällt auch der Termin. Eine verspätete Ausführung hängt von der Nachholregel ab. |

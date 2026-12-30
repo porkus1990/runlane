@@ -55,14 +55,14 @@ Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `RUNLANE_*
 
 ## Aufgaben ohne Kartenverschieben
 
-Öffne als Besitzer das Projektboard und klicke neben dem Projektnamen auf **Auftragsautomatik**. Wähle **Beobachten** für eine Vorschau oder **Automatisch** für freigegebene Aufträge. Bestätige die Regel nach der Vorschau. Vorhandene Karten behalten ihren bisherigen Status. Mit **Umsetzen lassen** vergibst du eine Aufgabe direkt im Ticket. Runlane wartet auf Vorgänger, den passenden Runner und freies Budget. Im aufgeklappten Ticket siehst du die nächste Prüfung, die Kosten und offene Entscheidungen. Bestehende Projekte starten mit ausgeschalteter Auftragsautomatik.
+Öffne als Besitzer das Projektboard und klicke neben dem Projektnamen auf **Auftragsautomatik**. Wähle **Beobachten** für eine Vorschau oder **Automatisch** für freigegebene Aufträge. Bei aktiver Option **Code-Karten aus „Bereit“ selbst starten** nimmt Runlane auch vorhandene geeignete Code-Karten der Reihe nach. Ein leeres Budget lässt die Kosten unbegrenzt. Mit `0` sperrst du kostenpflichtige Läufe. Prüfe die Vorschau, bevor du die Regel bestätigst. Mit **Umsetzen lassen** vergibst du eine Aufgabe direkt im Ticket. Runlane wartet auf Vorgänger, den passenden Runner und freies Budget. Im aufgeklappten Ticket siehst du die nächste Prüfung, die Kosten und offene Entscheidungen. Bestehende Projekte starten mit ausgeschalteter Auftragsautomatik.
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/media/workspace/de/order-390.png">
   <img src="docs/media/workspace/de/order-1440.png" alt="Ein Auftrag wartet auf seinen Vorgänger. Im Ticket sind Reservierung, Agent und Pause sichtbar.">
 </picture>
 
-Lokaler Test mit Beispieldaten im regulären Arbeitsbereich. [Einrichtung und Grenzen](docs/auftragsautomatik.md) · [Prüfstand](docs/abnahme-automatik.md) · [Quellen und Rechte](docs/automation-sources.md)
+Lokaler Test mit Beispieldaten im regulären Arbeitsbereich. [Projektboard](docs/media/workspace/de/automatic-board-1440.png) · [Automatik-Dialog](docs/media/workspace/de/automatic-settings-1440.png) · [Einrichtung und Grenzen](docs/auftragsautomatik.md) · [Prüfstand](docs/abnahme-automatik.md) · [Quellen und Rechte](docs/automation-sources.md)
 
 ## Lokal starten
 

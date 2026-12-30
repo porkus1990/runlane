@@ -1,6 +1,6 @@
 # Lokaler Pilot der Auftragsautomatik
 
-Ausgangspunkt ist `211d958` mit den zu diesem Bericht gehörenden Änderungen. Die Tests laufen in eigenen Datenbanken mit synthetischen Konten, Tickets, Ereignissen und Prüfergebnissen. Der Browser öffnet den regulären Arbeitsbereich. Der Testausführer `fake` verwendet im Aufteilungstest den lokalen MCP-Zugang eines echten Laufs.
+Ausgangspunkt ist `211d958`. Die abschließende Prüfung berücksichtigt auch die auf `main` hinzugekommenen Änderungen bis `6df88fe`. Die Tests laufen in eigenen Datenbanken mit synthetischen Konten, Tickets, Ereignissen und Prüfergebnissen. Der Browser öffnet den regulären Arbeitsbereich. Der Testausführer `fake` verwendet im Aufteilungstest den lokalen MCP-Zugang eines echten Laufs.
 
 ## RA45 · Entscheidungen wiederholen
 
@@ -50,6 +50,8 @@ Die hier gemessenen Projekte nutzen Version 1 im Modus „Bis zum PR“ mit 2 US
 [automation-sentry.spec.ts](../e2e/automation-sentry.spec.ts) startet den Server auf einem zufälligen lokalen Port mit einer eigenen Datenbank im Arbeitsspeicher. [Die Testquelle](../apps/server/src/testing/sentry-browser.ts) beantwortet ausschließlich die beiden erwarteten Leseanfragen für Projekt und Gruppe. Die sieben Bedienhandlungen umfassen das Öffnen, vier Feldeingaben, die Freigabe und das erneute Öffnen nach dem Neuladen. Nach der Freigabe von Gruppe 33 für `build-40` erzeugen zwei Prüfungen genau einen Auftrag ohne Startklick. Der Test prüft den anschließenden Entzug der Freigabe außerhalb des Zählfensters. Die Beobachtung endet bei der Beauftragung. Einen produktiven Sentry-Zugang und einen echten Code-Fix setzt dieser Test nicht voraus.
 
 [automation-tasks.spec.ts](../e2e/automation-tasks.spec.ts) prüft im Overlay und über den Direktlink den Wechsel zwischen Deutsch und Englisch, 390 und 1440 Pixel, Touch, Pause, Fortsetzung, Rückfrage, einmaligen Termin und Widerruf. [automation-journeys.spec.ts](../e2e/automation-journeys.spec.ts) prüft Formulare, eine veraltete Regelvorschau, die mobile Serie sowie die Quellen- und Teilaufgabenpfade. Der signierte Webhook liefert einen Entwurf. Die Person wählt vor der Beauftragung die Tätigkeit Recherche. Für die Serie ist eine zusätzliche Bestätigung erforderlich. Der Test lässt den ersten Termin in der Zukunft. Die Zeitsteuerung hat eigene Servertests.
+
+Der zusätzliche [Browsertest für „Bereit“](../e2e/automation-tasks.spec.ts) aktiviert die Übernahme im Modus „Bis zum PR“ mit dem Testausführer `fake`. Das Projekt zeigt zuerst „nichts zu tun“. Der Test legt eine Code-Karte direkt in „Bereit“ an. Ohne manuelles Verschieben und ohne Startklick entsteht ein Lauf. Nach Neuladen zeigt die Statuszeile den Kartentitel. Der Test belegt den Start. Er verwendet keine echten Zugangsdaten und veröffentlicht keinen Pull Request.
 
 Der [lokale Auslieferungstest](../apps/server/src/automation/release-pilot.test.ts) prüft separat die geschützte Integration und die Auslieferung mit dem simulierten Git-Anbieter und lokalen Adaptern. Er unterscheidet den gesunden Verlauf vom Rücknahmefall. Die Browserfahrten und die Tests der Anbietergrenzen sind getrennte Nachweise. Produktive Anbieter, kostenpflichtige Modelle, echte Nachrichten, öffentliche Deployments und ein produktiver Rollback bleiben offen.
 
