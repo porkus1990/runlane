@@ -29,6 +29,7 @@ import { issueGitGrant, RUNNER_GIT_PATH } from '../git/runner-grant.ts';
 import { gitService } from '../git/service.ts';
 import { newProjectPrompt } from '../new-project/service.ts';
 import { runRepo } from '../new-project/state.ts';
+import { followUps } from './follow-ups.ts';
 import { runActor } from './movement.ts';
 import { mayRelease, readKeyScope, recordRelease, type KeyCaller } from './key-scope.ts';
 
@@ -97,6 +98,9 @@ export function buildRunPrompt(
       ...(isManaged(ctx, card.id) && standing(getPolicy(ctx, project.id))
         ? { decideAlone: true }
         : {}),
+      ...(isManaged(ctx, card.id) && handsFree(getPolicy(ctx, project.id))
+        ? { handsFree: true, doneParts: doneParts(ctx, card, project) }
+        : {}),
       knowledge,
       card: profile ? { ...card, body: instructions[profile] + '\n\n' + card.body } : card,
       project: newProject ? { ...project, defaults: {}, rules: '' } : project,
@@ -143,6 +147,12 @@ export function buildRunPrompt(
         : { rework: { feedback, previousSummary: parent?.result?.summary ?? null } }),
     }),
   );
+}
+
+function doneParts(ctx: AppContext, card: Card, project: Project): string[] {
+  return followUps(ctx, card.id)
+    .filter((part) => part.role === 'done' && !part.archived)
+    .map((part) => `${cardRef(project, part)} · ${part.title}`);
 }
 
 function previousAttempt(ctx: AppContext, run: Run) {

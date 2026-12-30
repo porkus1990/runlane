@@ -2,14 +2,21 @@
  * With the automation of a project switched on, the whole project is worked off: every open card,
  * whatever its column and type, one after the other and without a step by a person.
  */
-import { cardRepository, isFinalStatus, type Card, type ColumnRole } from '@runlane/shared';
+import {
+  cardRepository,
+  isFinalStatus,
+  type Card,
+  type ColumnRole,
+  type Run,
+} from '@runlane/shared';
 import type { AutomationIntent } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { moveCard } from '../board/cards.ts';
-import { originOf } from '../runs/follow-ups.ts';
+import { followUps, originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
 import { handsFree } from './hands-free.ts';
 import { putAside } from './handling.ts';
+import { namedNumbers } from './pull-link.ts';
 import { isParked } from '../runs/state.ts';
 import { getPolicy, isOwner, setAside, standing } from './store.ts';
 
@@ -24,17 +31,22 @@ const OPEN: Partial<Record<ColumnRole, number>> = {
   blocked: 2,
 };
 
-/** Whether an agent that may not change code found out that this card needs it (`actionRules`). */
+/** What an agent without files and shell says when it needs them (`actionRules`). */
+const NEEDS_CODE = /\bTyp Code\b/i;
+const NEEDS_TOOLS = /\b(?:Bash|Shell|Terminal|Git|Repo(?:sitory)?s?|Worktree)\b|werkzeug/i;
+
+/** Whether an agent that may not change code found out that this card needs it. */
 function needsCode(ctx: AppContext, card: Card): boolean {
-  if (card.kind !== 'action' || !ctx.repos.projectRepos.listByProject(card.project_id).length)
-    return false;
+  if (card.kind === 'code' || card.fields.runlane_read_only === true) return false;
+  if (!ctx.repos.projectRepos.listByProject(card.project_id).length) return false;
   const last = ctx.repos.runs.listByCard(card.id).at(-1);
-  return (
-    !!last &&
-    isFinalStatus(last.status) &&
-    last.result?.completed === false &&
-    /\bTyp Code\b/i.test(last.result.missing ?? '')
-  );
+  if (!last || !isFinalStatus(last.status) || last.result?.completed !== false) return false;
+  const missing = last.result.missing ?? '';
+  if (card.kind === 'action' && NEEDS_CODE.test(missing)) return true;
+  if (!handsFree(getPolicy(ctx, card.project_id))) return false;
+  // Pull requests it names are merged for it; as code it would have to open one of its own.
+  if (card.kind === 'action' && namedNumbers(card).size) return false;
+  return NEEDS_CODE.test(missing) || NEEDS_TOOLS.test(missing);
 }
 
 /**
@@ -55,20 +67,28 @@ function trusted(ctx: AppContext, card: Card): boolean {
 const MAX_LINKS = 4;
 const byUser = (actor: string) => actor.startsWith('user:');
 
-/** A card about pull requests that gave up before the owner let Runlane merge gets another try. */
-function mayMergeNow(ctx: AppContext, card: Card, intent: AutomationIntent | undefined): boolean {
+/**
+ * What was left open before the owner let Runlane work without them gets one more try: the agent
+ * may do more now.
+ */
+function mayDoMore(ctx: AppContext, card: Card, intent: AutomationIntent | undefined): boolean {
   const row = ctx.repos.automation.policies.get(card.project_id);
-  if (!row || !handsFree(row.policy) || card.kind !== 'action') return false;
+  if (!row || !handsFree(row.policy)) return false;
+  if (intent?.state !== 'decision' || intent.reason !== 'open_points') return false;
   const last = ctx.repos.runs.listByCard(card.id).at(-1);
-  return (
-    intent?.state === 'decision' &&
-    intent.reason === 'open_points' &&
-    !!last &&
-    isFinalStatus(last.status) &&
-    last.created_at < row.activated_at &&
-    /\bPRs?\b|pull request/i.test(card.title + '\n' + card.body) &&
-    /#\d|\/pull\/\d/.test(card.title + '\n' + card.body)
-  );
+  if (!last || !isFinalStatus(last.status)) return false;
+  return last.created_at < row.activated_at || partsDone(ctx, card, last);
+}
+
+/** The parts the last run left to cards of their own are all done since: the rest can follow. */
+function partsDone(ctx: AppContext, card: Card, last: Run): boolean {
+  const parts = followUps(ctx, card.id).filter((part) => !part.archived);
+  if (!parts.length || parts.some((part) => part.role !== 'done')) return false;
+  // Both times are the server's; the clock of a runner may differ.
+  return parts.some((part) => {
+    const done = ctx.repos.cardEvents.placements(part.id).findLast((e) => e.type === 'moved');
+    return !!done && done.created_at > last.created_at;
+  });
 }
 
 const NAMED = /^[\s>*-]*(?:ziel-)?repo(?:sitory)?[\s*]*:[\s*`]*(?:[\w.-]+\/)?([\w.-]*\w)/im;
@@ -133,7 +153,7 @@ function wanted(
   role: ColumnRole,
   intent: AutomationIntent | undefined,
 ): boolean {
-  if (needsCode(ctx, card) || mayMergeNow(ctx, card, intent)) return true;
+  if (needsCode(ctx, card) || mayDoMore(ctx, card, intent)) return true;
   if (misplaced(ctx, card)) return trusted(ctx, card);
   const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
   // Which repository is meant is decided here, also for a card that ran before without code.

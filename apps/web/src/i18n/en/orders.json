@@ -42,6 +42,7 @@
   "preview": "Preview impact",
   "previewCounts": "Active orders {{active}} · Ready to start {{eligible}} · Total cards {{existing}}",
   "existing": "Existing cards receive no new assignment. New entries require matching authorisation.",
+  "changedPolicyAuto": "Tasks under way go on by themselves under the new rules. If Runlane may merge by itself, cards with open points get another try.",
   "changedPolicy": "Changes to these rules require fresh approval of affected tasks. Pausing alone keeps their approval.",
   "unknownCard": "Task in project",
   "save": "Confirm and save rule",
@@ -242,5 +243,5 @@
   },
   "handoffDigest": "Automatically hand off read-only planning and test steps with a pre-approved SHA-256 checksum",
   "trustTests": "Merge by itself once the agent's tests are green",
-  "trustTestsHint": "Runlane merges without asking and moves the card to \"Done\". With red tests, findings or conflicts the agent reworks its result. Checks of GitHub count if there are any; without them the agent's tests are enough. Runlane also merges or closes pull requests named in a card. If the target branch is deployed automatically, the change goes live with it."
+  "trustTestsHint": "Runlane merges without asking and moves the card to \"Done\". With red tests, findings or conflicts the agent reworks its result. Runlane does not wait for the checks of GitHub; only one that is already red goes back to the agent. Runlane also merges or closes pull requests named in a card. If the target branch is deployed automatically, the change goes live with it."
 }

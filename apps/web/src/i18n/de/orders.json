@@ -42,6 +42,7 @@
   "preview": "Auswirkungen prüfen",
   "previewCounts": "Aktive Aufträge {{active}} · Davon startbereit {{eligible}} · Karten insgesamt {{existing}}",
   "existing": "Bestehende Karten erhalten keinen neuen Auftrag. Neue Eingänge brauchen eine passende Freigabe.",
+  "changedPolicyAuto": "Laufende Aufträge arbeiten unter den neuen Regeln von selbst weiter. Darf Runlane selbst mergen, bekommen Karten mit offenen Punkten einen neuen Versuch.",
   "changedPolicy": "Wenn du die Regeln änderst, musst du betroffene Aufträge neu freigeben. Eine reine Pause behält die Freigabe bei.",
   "unknownCard": "Auftrag im Projekt",
   "save": "Regel bestätigen und speichern",
@@ -242,5 +243,5 @@
   },
   "handoffDigest": "Schreibgeschützte Plan- und Testschritte mit vorab bestätigter SHA-256-Prüfsumme automatisch übergeben",
   "trustTests": "Selbst mergen, sobald die Tests des Agenten grün sind",
-  "trustTestsHint": "Runlane merged ohne Rückfrage und setzt die Karte auf „Erledigt“. Bei roten Tests, Befunden oder Konflikten bessert der Agent nach. Prüfungen von GitHub gelten, wenn es welche gibt; ohne sie genügen die Tests des Agenten. Pull Requests, die in einer Karte stehen, merged oder schließt Runlane ebenfalls. Wird der Zielbranch automatisch ausgeliefert, geht die Änderung damit live."
+  "trustTestsHint": "Runlane merged ohne Rückfrage und setzt die Karte auf „Erledigt“. Bei roten Tests, Befunden oder Konflikten bessert der Agent nach. Auf die Prüfungen von GitHub wartet Runlane nicht; nur eine schon rote geht an den Agenten zurück. Pull Requests, die in einer Karte stehen, merged oder schließt Runlane ebenfalls. Wird der Zielbranch automatisch ausgeliefert, geht die Änderung damit live."
 }

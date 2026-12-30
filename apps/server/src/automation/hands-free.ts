@@ -1,7 +1,8 @@
 /**
  * "Up to the target branch without me": the owner lets Runlane merge once the tests of the agent
  * are green. Stricter rules (paths, a protected merge, checks of the host) stay the default; this
- * is a separate, explicit choice in the rules of a project.
+ * is a separate, explicit choice in the rules of a project. Nobody waits for the checks of the host
+ * then: only a check that already ended red goes back to the agent.
  */
 import type { Card, CardEvent, ReviewFinding, Run } from '@runlane/shared';
 import { isFinalStatus } from '@runlane/shared';
@@ -21,8 +22,6 @@ export const PULL_SETTLED = 'automation.pull_settled';
 const decide = (reason: WorkReason): QualityDecision => ({ action: 'decision', reason });
 const wait = (reason: WorkReason): QualityDecision => ({ action: 'wait', reason });
 
-/** GitHub needs a moment before the checks of a fresh commit show up. */
-const CHECKS_APPEAR_MS = 60_000;
 /** A failed attempt is repeated by itself, but not on every sweep. */
 const RETRY_MS = 10 * 60_000;
 
@@ -143,7 +142,6 @@ export function evaluateHandsFree(
   if (merge && needsSecondPerson(ctx, card)) return decide('merge_forbidden');
   if (result.tests?.passed === false) return decide('tests_failed');
   if (pr.checks === 'failure') return decide('checks_failed');
-  if (pr.checks === 'pending') return wait('checks_pending');
   const project = ctx.repos.projects.get(card.project_id)!;
   const command = project.defaults.test_command;
   if (
@@ -151,11 +149,6 @@ export function evaluateHandsFree(
     (command && result.tests && result.tests.command !== command)
   )
     return decide('tests_missing');
-  if (
-    pr.checks === 'none' &&
-    Date.now() - Date.parse(run.finished_at ?? run.created_at) < CHECKS_APPEAR_MS
-  )
-    return wait('checks_pending');
   const review = reviewOf(ctx, card, run);
   if (review.state === 'open') return wait('review_pending');
   if (review.state === 'unavailable') return decide('unreviewed');

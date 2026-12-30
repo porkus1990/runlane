@@ -687,15 +687,16 @@ export class GitService {
           if (own && found.head_sha !== run.result?.revision) return fail('pr_changed', number);
           const list = await provider.listChecks(repo, found.head_sha);
           const checks = rollupChecks(list);
-          if (checks === 'failure' || checks === 'pending') {
-            if (own) this.#applyPr(project, card, 'open', checks);
-            if (own && checks === 'failure')
+          // The tests of the agent decide; checks that still run hold up nothing.
+          if (checks === 'failure') {
+            if (own) {
+              this.#applyPr(project, card, 'open', checks);
               this.onCiFailure(
                 card.id,
                 found.head_sha,
                 list.filter((c) => c.state === 'failure'),
               );
-            if (!own) fail(checks === 'failure' ? 'checks_failed' : 'checks_pending', number);
+            } else fail('checks_failed', number);
             return;
           }
           if (!provider.mergePullRequest) return fail('merge_forbidden', number);
@@ -708,6 +709,8 @@ export class GitService {
             const after = await provider.getPullRequest(repo, number);
             if (after.state !== 'merged') {
               const rejected = error instanceof ProviderError && error.code === 'rejected';
+              // A protected branch insists on the checks: only then they are waited for.
+              if (checks === 'pending') return fail('checks_pending', number);
               if (own && rejected && this.onConflict(card.id, run.id, found.base)) return;
               if (!(error instanceof ProviderError)) throw error;
               return fail(rejected ? 'merge_conflict' : 'merge_forbidden', number);

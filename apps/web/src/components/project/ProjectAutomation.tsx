@@ -326,7 +326,13 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
               </p>
               {!!active.length && (
                 <>
-                  <p className="text-sm text-warning">{t('changedPolicy')}</p>
+                  <p className="text-sm text-warning">
+                    {t(
+                      result.policy.pickup !== false && ['pr', 'auto'].includes(result.policy.mode)
+                        ? 'changedPolicyAuto'
+                        : 'changedPolicy',
+                    )}
+                  </p>
                   <ul className="max-h-44 overflow-y-auto text-sm">
                     {active.map((i) => (
                       <li key={i.card_id} className="break-words">

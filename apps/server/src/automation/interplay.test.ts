@@ -1,4 +1,5 @@
 /** Pause, putting aside, switching off and changes by others must not lose or block a card. */
+import { ProviderError } from '@runlane/providers';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { createCard, updateCard } from '../board/cards.ts';
 import { settleEndedReviews } from './place.ts';
@@ -413,4 +414,92 @@ test('a card put aside stays aside, whatever its last run said', async () => {
   });
   for (let i = 0; i < 3; i++) await p.sweep();
   expect(h.runsOf(card.id)).toHaveLength(1);
+});
+
+test('running checks of the host hold up no merge, red ones do', async () => {
+  const p = await automationProject(h, toMerge);
+  const card = await h.card();
+  const url = await p.open('runlane/a');
+  p.provider.setChecks(sha, [{ name: 'ci', url: null, state: 'pending' }]);
+  await p.work({ pr_url: url, revision: sha, tests });
+  await p.work({ findings: [] });
+  await p.sweep();
+  expect(p.merged).toEqual([1]);
+  expect(p.intent(card.id).state).toBe('done');
+});
+
+test('a protected branch that insists on running checks is tried again later', async () => {
+  const p = await automationProject(h, toMerge);
+  const card = await h.card();
+  const url = await p.open('runlane/a');
+  p.provider.setChecks(sha, [{ name: 'ci', url: null, state: 'pending' }]);
+  p.provider.mergePullRequest = async () => {
+    throw new ProviderError('rejected', 'required checks', 405);
+  };
+  await p.work({ pr_url: url, revision: sha, tests });
+  await p.work({ findings: [] });
+  await p.sweep();
+  expect(p.merged).toEqual([]);
+  // Neither a conflict for the agent nor a question for the owner.
+  expect(h.runsOf(card.id)).toHaveLength(1);
+  expect(p.intent(card.id)).toMatchObject({ state: 'review', reason: 'checks_pending' });
+});
+
+test('research that lacks a terminal goes on as code, once, and only hands-free', async () => {
+  for (const [policy, runs] of [
+    [upToPr, 1],
+    [toMerge, 2],
+  ] as const) {
+    const p = await automationProject(h, policy);
+    const card = await h.card({ kind: 'research' });
+    await p.work({ completed: false, missing: 'Bash ist in dieser Sitzung deaktiviert.' });
+    for (let i = 0; i < 3; i++) await p.sweep();
+    expect(h.runsOf(card.id)).toHaveLength(runs);
+    if (runs === 1) {
+      p.repos.cards.update(card.id, { archived: true });
+      continue;
+    }
+    expect(p.repos.cards.get(card.id)!.kind).toBe('code');
+    await p.work({ completed: false, missing: 'Terminal: Zahlung fehlt' });
+    for (let i = 0; i < 3; i++) await p.sweep();
+    expect(h.runsOf(card.id)).toHaveLength(2);
+  }
+});
+
+test('open points get one more try when Runlane may do more', async () => {
+  const p = await automationProject(h);
+  const card = await h.card();
+  await p.work({ completed: false, missing: 'Handtest' });
+  for (let i = 0; i < 2; i++) await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(1);
+  await p.save(toMerge);
+  const again = await p.work({ completed: false, missing: 'Zahlung' });
+  expect(again.card_id).toBe(card.id);
+  expect(again.prompt).toContain('Alles selbst erledigen');
+  for (let i = 0; i < 3; i++) await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(2);
+});
+
+test('a card goes on once the part it left to another card is done', async () => {
+  const p = await automationProject(h, toMerge);
+  const card = await h.card();
+  const run = await p.start();
+  const part = createCard(
+    p.ctx,
+    p.repos.projects.get(p.id)!,
+    { title: 'App-Teil', body: 'Tu den Teil.', column_id: h.column('Ideen') },
+    `agent:${run.id}`,
+  );
+  await p.end(run, { result: { summary: 'F', completed: false, missing: 'App-Teil' } });
+  await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(1);
+  const done = await p.work({ no_changes: true });
+  expect(done.card_id).toBe(part.id);
+  const again = await p.start();
+  expect(again.card_id).toBe(card.id);
+  expect(again.prompt).toContain('App-Teil');
+  expect(again.prompt).toContain('Schon erledigte Folgekarten');
+  await p.end(again, { result: { summary: 'F', completed: false, missing: 'Zahlung' } });
+  for (let i = 0; i < 3; i++) await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(2);
 });

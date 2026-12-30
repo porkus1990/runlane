@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Where Runlane merges by itself, it no longer waits for the checks of GitHub. The tests of the agent and the review by a second agent count; only a check that is already red goes back for rework.
+- In such projects research and action cards also get a terminal and the repository if they need them. The agent does everything within its reach and only names what really takes a person.
+- Cards with open points go on by themselves once their follow-up cards are done or the rules of the project allow more.
 - If a card names its repository in a line such as “Repository: app”, the agent works there. Follow-up cards that started in the wrong repository go on in the right one by themselves.
 - While the automation is paused, questions can be answered and approvals given; the agent goes on afterwards. Results that come in during the pause are reviewed and reworked after it.
 - If a project requires the approval of a second person, Runlane no longer merges the pull requests named in a card by itself either.

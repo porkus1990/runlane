@@ -4,6 +4,9 @@
 
 ## Unveröffentlicht
 
+- Merged Runlane selbst, wartet es nicht mehr auf die Prüfungen von GitHub. Es zählen die Tests des Agenten und die Prüfung durch einen zweiten Agenten; nur eine schon rote Prüfung geht zur Nacharbeit zurück.
+- In solchen Projekten bekommen auch Recherche- und Aktionskarten Terminal und Repository, wenn sie es brauchen. Der Agent erledigt alles Erreichbare selbst und nennt nur noch, was wirklich ein Mensch tun muss.
+- Karten mit offenen Punkten laufen von selbst weiter, wenn ihre Folgekarten fertig sind oder die Regeln des Projekts mehr erlauben.
 - Nennt eine Karte ihr Repository in einer Zeile wie „Repository: app“, arbeitet der Agent dort. Folgekarten, die im falschen Repository gestartet sind, laufen von selbst im richtigen weiter.
 - Während einer Pause der Automatik lassen sich Fragen beantworten und Freigaben erteilen; der Agent macht danach weiter. Ergebnisse, die während der Pause eintreffen, werden danach geprüft und nachgebessert.
 - Verlangt ein Projekt die Freigabe durch eine zweite Person, merged Runlane auch die in einer Karte genannten Pull Requests nicht mehr selbst.
