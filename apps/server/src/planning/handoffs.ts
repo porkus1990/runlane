@@ -1,3 +1,4 @@
+import { receiptCurrent as automatedReceipt } from '../automation/plan-evidence.ts';
 import { createHash } from 'node:crypto';
 import type { Repositories } from '@runlane/db';
 import type { PlanHandoffEvidence, PlanHandoffInput, Run } from '@runlane/shared';
@@ -94,12 +95,18 @@ export function handoffGraph(ctx: AppContext, projectId: string, revisionId: str
     const reviewer =
       handoff?.released_by.startsWith('user:') && repos.users.get(handoff.released_by.slice(5));
     const role = reviewer && repos.access.membership(reviewer.id, projectId)?.role;
+    const machine =
+      handoff?.released_by === 'system' &&
+      !!run &&
+      !!card &&
+      automatedReceipt(ctx, card, run, handoff.id, handoff.evidence);
     if (
       !handoff ||
       handoff.revoked_at ||
-      !reviewer ||
-      repos.access.identity(reviewer.id)?.disabled ||
-      (reviewer.role !== 'owner' && role !== 'lead' && role !== 'reviewer') ||
+      (!machine &&
+        (!reviewer ||
+          repos.access.identity(reviewer.id)?.disabled ||
+          (reviewer.role !== 'owner' && role !== 'lead' && role !== 'reviewer'))) ||
       !attempt ||
       attempt.plan_step_id !== step.id ||
       !run ||

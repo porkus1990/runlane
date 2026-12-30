@@ -269,9 +269,9 @@
     "triggerState": "Release for columns with a trigger: {{state}}",
     "triggerOn": "granted",
     "triggerOff": "not granted",
-    "triggerWarning": "Synced cards in columns with a trigger can start agent runs, even though their content comes from a foreign system. Release this only if you trust the external system.",
+    "triggerWarning": "This permission maps synced cards to a column. Syncing alone does not start an agent run.",
     "triggerRows": "These status values target columns with a trigger; without the release the server refuses the mapping.",
-    "confirmTrigger": "Synced cards may then land in columns with a trigger and start agent runs. The release is logged. Release it?",
+    "confirmTrigger": "Synced cards may enter columns with triggers. This will not start agent runs. The permission is logged. Allow this mapping?",
     "confirmTriggerLabel": "Grant release",
     "save": "Save mapping",
     "problems": {

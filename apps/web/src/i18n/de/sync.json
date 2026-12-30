@@ -267,9 +267,9 @@
     "triggerState": "Freigabe für Spalten mit Auslöser: {{state}}",
     "triggerOn": "erteilt",
     "triggerOff": "nicht erteilt",
-    "triggerWarning": "Abgeglichene Karten in Spalten mit Auslöser können Agentenläufe starten, auch wenn der Inhalt aus einem fremden System stammt. Nur freigeben, wenn du dem externen System vertraust.",
+    "triggerWarning": "Die Freigabe ordnet abgeglichene Karten einer Spalte zu. Der Abgleich allein startet keinen Agentenlauf.",
     "triggerRows": "Diese Statuswerte zielen auf Spalten mit Auslöser; ohne Freigabe lehnt der Server die Zuordnung ab.",
-    "confirmTrigger": "Abgeglichene Karten dürfen dann in Spalten mit Auslöser landen und Agentenläufe starten. Die Freigabe wird protokolliert. Wirklich freigeben?",
+    "confirmTrigger": "Abgeglichene Karten dürfen in Spalten mit Auslöser gelangen. Agentenläufe starten dadurch nicht. Die Freigabe wird protokolliert. Zuordnung erlauben?",
     "confirmTriggerLabel": "Freigabe erteilen",
     "save": "Zuordnung speichern",
     "problems": {

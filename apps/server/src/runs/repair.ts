@@ -11,6 +11,8 @@ import { projectBudgetSpent } from './limits.ts';
 import { followRun } from './movement.ts';
 import type { RunService } from './service.ts';
 import { automationState } from './settings.ts';
+import { isManaged } from '../automation/store.ts';
+import { isTransientFailure } from './retry.ts';
 
 export const DEFAULT_REPAIR_ROUNDS = 2;
 export const CHECKS_FAILED = 'checks_failed';
@@ -53,12 +55,34 @@ export function reviewReworkAllowed(ctx: AppContext, card: Card, run: Run): bool
 
 /** Why the red result of `run` cannot be repaired automatically now, or `null`. */
 function blocked(ctx: AppContext, card: Card, project: Project, run: Run): RepairStop | null {
-  const rounds = project.defaults.repair_rounds ?? DEFAULT_REPAIR_ROUNDS;
+  const managed = isManaged(ctx, card.id);
+  const configured = project.defaults.repair_rounds ?? DEFAULT_REPAIR_ROUNDS;
+  const rounds = managed ? Math.min(DEFAULT_REPAIR_ROUNDS, configured) : configured;
   if (rounds === 0) return 'off';
   const { chain, repairs } = chainOf(ctx, card, run);
   if (repairs.filter((r) => r !== 'review').length >= rounds) return 'limit';
+  if (managed && run.result?.tests?.passed === false) {
+    const tests = run.result.tests;
+    if (isTransientFailure(tests.output) || infrastructure(tests.output ?? '')) return 'refused';
+    if (
+      chain.some(
+        (prev) =>
+          prev.id !== run.id &&
+          prev.result?.revision === run.result?.revision &&
+          prev.result?.tests?.passed === false &&
+          prev.result.tests.command === tests.command &&
+          prev.result.tests.output?.trim() === tests.output?.trim(),
+      )
+    )
+      return 'limit';
+  }
   return overBudget(ctx, card, project, chain) ? 'budget' : null;
 }
+
+const infrastructure = (reason: string) =>
+  /\b(?:billing|spending limit|cancel+ed|timeout|timed out|quota|out of space|runner unavailable|no space left|service unavailable)\b/i.test(
+    reason,
+  );
 
 /** Says clearly that the result is not clean. */
 export function markRed(
@@ -154,6 +178,17 @@ export function repairCi(
     return;
   const run = ctx.repos.runs.listByCard(card.id).at(-1);
   if (run?.status !== 'succeeded') return;
+  if (isManaged(ctx, card.id)) {
+    // Neither a review of a different SHA nor a provider outage is a reason to edit code.
+    if (!head || run.result?.revision !== head || card.pr?.state !== 'open') return;
+    if (
+      !failed.length ||
+      failed.some((f) => isTransientFailure(f.name) || infrastructure(f.name))
+    ) {
+      markRed(ctx, card, run, 'ci', 'refused', { head });
+      return;
+    }
+  }
   const list = failed
     .slice(0, 20)
     .map((c) => `- ${c.name.slice(0, 200)}${c.url ? ` ${c.url.slice(0, 500)}` : ''}`)

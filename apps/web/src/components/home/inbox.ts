@@ -1,3 +1,4 @@
+import { groupCauses } from '../../automation/group.ts';
 /**
  * "Needs you" holds decisions only: questions, open approvals, failures, blocked starts and
  * finished reviews. Cards that merely sit in a waiting or blocked column are listed separately and
@@ -83,7 +84,10 @@ export function splitWork(
     waiting,
     due,
     waitingCount: total ?? waiting.length,
-    count: cards.filter((c) => needsYou(c)).length,
+    count: groupCauses(
+      cards.filter((c) => needsYou(c)),
+      (c) => c,
+    ).length,
     queued: cards.some((c) => c.status === 'queued'),
   };
 }

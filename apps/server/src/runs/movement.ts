@@ -1,3 +1,4 @@
+import { allowsClosure } from '../automation/store.ts';
 /** Cards follow their runs (PLAN 7.2). */
 import type { ColumnRole, ProjectDefaults } from '@runlane/shared';
 import { moveCard } from '../board/cards.ts';
@@ -32,7 +33,7 @@ export function followRun(
   movement: Movement,
 ): void {
   const card = ctx.repos.cards.get(cardId);
-  if (!card || card.archived) return;
+  if (!card || card.archived || (movement === 'done' && !allowsClosure(ctx, cardId))) return;
   const project = ctx.repos.projects.get(card.project_id)!;
   const role = project.defaults.card_movement?.[movement] ?? DEFAULT_ROLES[movement];
   if (ctx.repos.columns.get(card.column_id)?.role === role) return;

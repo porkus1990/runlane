@@ -1,3 +1,5 @@
+import { automationPolicySchema, automationCommandSchema } from '@runlane/shared/automation';
+import { sentryWatchInput } from '../automation/sources.ts';
 /**
  * Schema assignment for the OpenAPI document (HA-1): which Zod schema describes the body, query
  * and success answer of a route. Keyed `METHOD /api/path` (the unversioned pattern, as registered).
@@ -106,6 +108,38 @@ export const ROUTE_SCHEMAS: Record<string, RouteSchemas> = {
     response: ok(
       z.object({ entries: z.array(auditLogSchema), next_cursor: z.string().nullable() }),
     ),
+  },
+  'GET /api/projects/:id/automation': { summary: 'Read project automation and orders' },
+  'POST /api/projects/:id/automation/preview': {
+    summary: 'Preview a policy without dispatch',
+    body: automationPolicySchema,
+  },
+  'PUT /api/projects/:id/automation': {
+    summary: 'Save a versioned project policy',
+    body: automationPolicySchema,
+  },
+  'GET /api/cards/:id/automation': { summary: 'Read the current order' },
+  'POST /api/cards/:id/automation': {
+    summary: 'Commission, pause, resume or revoke an order',
+    body: automationCommandSchema,
+  },
+  'POST /api/plans/:id/automation': {
+    summary: 'Delegate an approved plan revision',
+    body: z.strictObject({
+      revision: z.number().int().positive(),
+      policy_version: z.number().int().nonnegative(),
+      operation_id: z.string().min(1).max(128),
+    }),
+  },
+  'GET /api/projects/:id/automation/sentry': { summary: 'List project regression monitors' },
+  'POST /api/projects/:id/automation/sentry': {
+    summary: 'Monitor a named Sentry group and release',
+    body: sentryWatchInput,
+    response: ok(z.object({}).passthrough(), 201),
+  },
+  'DELETE /api/projects/:id/automation/sentry/:watchId': {
+    summary: 'Revoke regression monitor',
+    response: ok(z.null(), 204),
   },
   'GET /api/projects': { summary: 'List projects', response: list('projects', projectSchema) },
   'POST /api/projects': {

@@ -1,0 +1,281 @@
+import { automationMetrics } from './metrics.ts';
+import { scheduler } from '../schedule/scheduler.ts';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { defaultAutomationPolicy, type AutomationPolicy } from '@runlane/shared/automation';
+import { createRunHarness, type RunHarness } from '../testing/runs.ts';
+import { runService } from '../runs/service.ts';
+import { tick } from './service.ts';
+import { createCard, updateCard } from '../board/cards.ts';
+import { cardCreateSchema, type Card } from '@runlane/shared';
+
+let h: RunHarness;
+beforeEach(async () => {
+  h = await createRunHarness({ RUNLANE_EMBEDDED_RUNNER: '0' });
+});
+afterEach(async () => {
+  await h.close();
+});
+const path = '/api/projects/demo/automation';
+const endpoint = (id: string) => '/api/cards/' + id + '/automation';
+async function policy(patch: Partial<AutomationPolicy> = {}, status = 200) {
+  const payload = { ...defaultAutomationPolicy, mode: 'pr', ...patch };
+  const r = await h.app.inject({ method: 'PUT', url: path, payload, cookies: h.cookies });
+  expect(r.statusCode, r.body).toBe(status);
+  return r.json();
+}
+const start = (c: Card, operation_id = 'start', policy_version = 1) => ({
+  action: 'start',
+  policy_version,
+  operation_id,
+  version: 0,
+  updated_at: c.updated_at,
+});
+function refresh() {
+  const { ctx } = h.app;
+  for (const m of ctx.repos.automation.inProject(ctx.repos.projects.findBySlug('demo')!.id)) {
+    if (m.due) ctx.repos.automation.update(m.id, { due: '2000' });
+  }
+  tick(ctx);
+}
+test('off by default and observe do not spend, adopt old cards, or grant rights through bulk operations', async () => {
+  const c = await h.card();
+  const initial = await h.api('GET', path);
+  expect(initial.policy.mode).toBe('off');
+  await h.api('POST', endpoint(c.id), start(c, 'old', 0), 409);
+  const { policy: active } = await policy({ mode: 'observe' });
+  await policy({}, 409);
+  const result = await h.api('POST', endpoint(c.id), start(c));
+  expect(result.intent.state).toBe('observed');
+  const { preview } = await h.api('POST', path + '/preview', { ...active, mode: 'pr' });
+  expect(preview.active).toBe(0);
+  await policy({ ...active, mode: 'pr' });
+  refresh();
+  expect(h.app.ctx.repos.runs.list()).toHaveLength(0);
+});
+test('a command survives repeated requests and a simultaneous legacy start, intervention stops an offered run', async () => {
+  const c = await h.card();
+  await policy();
+  const request = start(c);
+  for (let i = 0; i < 100; i++) await h.api('POST', endpoint(c.id), request);
+  const { ctx } = h.app;
+  expect(ctx.repos.runs.listByCard(c.id)).toHaveLength(1);
+  await h.api('POST', endpoint(c.id), { ...request, action: 'pause' }, 409);
+  await h.api('POST', '/api/cards/' + c.id + '/runs', {}, 409);
+  const { intent } = await h.api('POST', endpoint(c.id), {
+    ...request,
+    action: 'pause',
+    version: 1,
+    operation_id: 'pause',
+  });
+  expect(intent.state).toBe('paused');
+  const host = h.host();
+  expect(await runService(ctx).claim(host)).toBeNull();
+  await h.api('POST', endpoint(c.id), {
+    ...request,
+    action: 'resume',
+    version: 2,
+    operation_id: 'resume',
+  });
+  expect((await runService(ctx).claim(host))?.run.card_id).toBe(c.id);
+  await h.api('POST', endpoint(c.id), {
+    ...request,
+    action: 'cancel',
+    version: 3,
+    operation_id: 'cancel',
+  });
+  refresh();
+  expect(ctx.repos.runs.listByCard(c.id)[0]?.status).toBe('cancelled');
+  expect(ctx.repos.automation.byCard(c.id)?.intent.state).toBe('revoked');
+}, 30000);
+test('B waits on A and starts exactly once after evidenced completion without manual moves', async () => {
+  const a = await h.card({ kind: 'research' });
+  const b = await h.card({ depends_on: [a.id] });
+  await policy();
+  const host = h.host();
+  const ctx = h.app.ctx;
+  const { intent } = await h.api('POST', endpoint(b.id), start(b, 'B'));
+  expect(intent.reason).toBe('dependency');
+  await h.api('POST', endpoint(a.id), start(a, 'A'));
+  const r = (await runService(ctx).claim(host))?.run;
+  expect(r?.card_id).toBe(a.id);
+  await h.running(host, r!);
+  await h.finish(host, r!, { result: { completed: true, summary: 'Quellen geprüft.' } });
+  refresh();
+  refresh();
+  expect(ctx.repos.automation.byCard(a.id)?.intent.state).toBe('done');
+  expect(automationMetrics(ctx)).toContain('runlane_automation_unattended_completions 1');
+  expect(ctx.repos.runs.listByCard(b.id)).toHaveLength(1);
+  expect((await runService(ctx).claim(host))?.run.card_id).toBe(b.id);
+});
+test('a missing body is only filled under the same owner grant, later task changes invalidate dispatch', async () => {
+  const c = await h.card({ body: '' });
+  await policy();
+  const { intent } = await h.api('POST', endpoint(c.id), start(c));
+  expect(intent.reason).toBe('missing_fields');
+  const ctx = h.app.ctx;
+  const a = ctx.repos.automation;
+  updateCard(ctx, c.id, { body: 'Nachgereicht' }, a.byCard(c.id)!.owner);
+  refresh();
+  expect(ctx.repos.runs.listByCard(c.id)).toHaveLength(1);
+  updateCard(ctx, c.id, { body: 'Andere Aufgabe' }, a.byCard(c.id)!.owner);
+  expect(await runService(ctx).claim(h.host())).toBeNull();
+  refresh();
+  expect(a.byCard(c.id)?.intent.reason).toBe('changed');
+});
+test('an archive and a newer policy cannot silently release a waiting run', async () => {
+  const a = await h.card();
+  const b = await h.card({ depends_on: [a.id] });
+  await policy();
+  await h.api('POST', endpoint(b.id), start(b));
+  const ctx = h.app.ctx;
+  ctx.repos.cards.update(a.id, { archived: true });
+  refresh();
+  expect(ctx.repos.automation.byCard(b.id)?.intent.reason).toBe('dependency_missing');
+  await policy({ version: 1, executor: 'claude-code' });
+  refresh();
+  expect(ctx.repos.automation.byCard(b.id)?.intent.reason).toBe('policy_changed');
+  expect(ctx.repos.runs.listByCard(b.id)).toHaveLength(0);
+});
+test('no provider can start without an order budget or when the policy has been withdrawn', async () => {
+  const c = await h.card({ agent_config: { executor: 'claude-code' } });
+  await policy();
+  await h.api('POST', endpoint(c.id), start(c));
+  const ctx = h.app.ctx;
+  expect(ctx.repos.automation.byCard(c.id)?.intent.reason).toBe('budget');
+  expect(ctx.repos.runs.listByCard(c.id)).toHaveLength(0);
+  await policy({ mode: 'off', version: 1 });
+  refresh();
+  expect(ctx.repos.automation.byCard(c.id)?.intent.reason).toBe('policy_changed');
+});
+test('a confirmed convention continues once and leaves consequential questions open', async () => {
+  const question = 'Welchen Paketmanager verwendet das Projekt?';
+  const url = '/api/projects/demo/knowledge';
+  const { entry } = await h.api('POST', url, {
+    operation_id: 'new',
+    action: 'create',
+    content: {
+      type: 'coding',
+      mandatory: true,
+      source: { type: 'manual', reference: 'Team' },
+      title: 'FAQ: ' + question,
+      text: 'pnpm',
+    },
+  });
+  await h.api('POST', url, {
+    operation_id: 'confirm',
+    action: 'confirm',
+    entry_id: entry.entry_id,
+    base_version: 1,
+  });
+  const c = await h.card({ kind: 'research' });
+  await policy({ mode: 'auto' });
+  await h.api('POST', endpoint(c.id), start(c));
+  const host = h.host();
+  for (const text of [question, 'Kann ich dafür ein kostenpflichtiges Abo aktivieren?']) {
+    const r = (await h.service.claim(host))!.run;
+    await h.running(host, r);
+    h.service.askUser(r.id, text);
+    await h.finish(host, r);
+    refresh();
+    refresh();
+    expect(h.runsOf(c.id)).toHaveLength(2);
+  }
+  expect(h.comments(c.id).filter((s) => s === 'pnpm')).toHaveLength(1);
+  expect(h.app.ctx.repos.automation.byCard(c.id)?.intent.reason).toBe('question');
+});
+test('only required parts inherit a grant and the parent waits for both', async () => {
+  const c = await h.card({ kind: 'research' });
+  const { ctx } = h.app;
+  const project = ctx.repos.projects.get(c.project_id)!;
+  await policy();
+  await h.api('POST', endpoint(c.id), start(c));
+  const host = h.host();
+  const r = (await h.service.claim(host))!.run;
+  await h.running(host, r);
+  const children = ['A', 'B', 'aside'].map((title) => {
+    const actor = 'agent:' + r.id;
+    const part = createCard(
+      ctx,
+      project,
+      cardCreateSchema.parse({
+        title,
+        kind: 'research',
+        body: 'Dokumentation',
+        column_id: h.columns[0]!.id,
+      }),
+      actor,
+    );
+    ctx.repos.cardEvents.create({
+      card_id: c.id,
+      actor,
+      type: 'follow_up_created',
+      payload: { part_of_task: title !== 'aside', card_id: part.id },
+    });
+    return part.id;
+  });
+  const result = { completed: true, summary: 'Geprüft.' };
+  await h.finish(host, r, { result });
+  refresh();
+  refresh();
+  expect(ctx.repos.automation.byCard(c.id)?.intent.reason).toBe('children');
+  expect(ctx.repos.automation.byCard(children[2]!)).toBeFalsy();
+  for (let i = 0; i < 2; i++) {
+    const run = (await h.service.claim(host))!.run;
+    expect(children.slice(0, 2)).toContain(run.card_id);
+    await h.running(host, run);
+    await h.finish(host, run, { result });
+    refresh();
+    refresh();
+    expect(ctx.repos.automation.byCard(c.id)?.intent.state).toBe(i === 0 ? 'waiting' : 'done');
+  }
+  expect(h.runsOf(children[2]!)).toHaveLength(0);
+});
+test('a one-time appointment and a concurrent click are a single order', async () => {
+  const { ctx } = h.app;
+  const date = Date.now() + 120000;
+  const c = await h.card({ kind: 'research', schedule: { at: new Date(date).toISOString() } });
+  const schedule = scheduler(ctx);
+  schedule.sync();
+  await policy();
+  const request = start(c);
+  await Promise.all([
+    h.api('POST', endpoint(c.id), request),
+    h.api('POST', endpoint(c.id), request),
+  ]);
+  expect(ctx.repos.automation.byCard(c.id)?.intent.reason).toBe('scheduled');
+  expect(h.runsOf(c.id)).toHaveLength(0);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(date);
+    schedule.tick();
+    refresh();
+    schedule.tick();
+    refresh();
+    expect(h.runsOf(c.id)).toHaveLength(1);
+    expect(h.events(c.id).filter((e) => e.type === 'schedule_fired')).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+test('a pinned agent cannot be replaced by an idle provider and a 70 + 70 allocation cannot spend 100 twice', async () => {
+  const { ctx } = h.app;
+  const config = { executor: 'claude-code', max_cost_usd: 70 };
+  h.defaults({ max_cost_usd: 100 });
+  await policy({ executor: 'codex', budget_usd: 100 });
+  const first = await h.card({ agent_config: config });
+  const second = await h.card({ agent_config: config, body: '' });
+  await h.api('POST', endpoint(first.id), start(first, 'first'));
+  await h.api('POST', endpoint(second.id), start(second, 'second'));
+  const db = ctx.repos.automation;
+  const root = db.byCard(first.id)!;
+  const part = db.byCard(second.id)!;
+  db.update(part.id, { root_id: root.root_id });
+  expect(h.runsOf(first.id)[0]?.executor).toBe('claude-code');
+  expect(await h.service.claim(h.host(['codex']))).toBeNull();
+  updateCard(ctx, second.id, { body: 'Zweiter Teil' }, part.owner);
+  refresh();
+  expect(db.byCard(second.id)?.intent.reason).toBe('budget');
+  expect(h.runsOf(second.id)).toHaveLength(0);
+  expect(db.spending(root.root_id).reduce((s, v) => s + v.reserved, 0)).toBe(70000000);
+  expect((await h.api('GET', endpoint(first.id))).cost.reserved).toBe(70000000);
+});

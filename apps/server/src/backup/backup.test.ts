@@ -1,3 +1,4 @@
+import { defaultAutomationPolicy } from '@runlane/shared/automation';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,6 +53,33 @@ afterEach(() => {
 });
 
 describe('backup and restore', () => {
+  it('restoring an enabled project fences earlier grants before the first worker sweep', async () => {
+    seed();
+    const db = database();
+    const repos = createRepositories(db);
+    const project = repos.projects.create({ name: 'Recovery', slug: 'recovery', sort: 'a0' });
+    const activated_at = '2025-01-01T00:00:00.000Z';
+    repos.automation.policies.create({
+      id: project.id,
+      project_id: project.id,
+      activated_at,
+      activated_by: 'user:test',
+      policy: { ...defaultAutomationPolicy, mode: 'auto', version: 3 },
+    });
+    db.$client.close();
+    const backup = await createBackup({ dataDir, backupDir, kind: 'manual' });
+    restoreBackup({ source: backup.path, dataDir, envKey: null, requireKey: true });
+    const restored = database();
+    try {
+      const data = createRepositories(restored);
+      expect(data.settings.getValue('automation_paused')).toBe(true);
+      const policy = data.automation.policies.get(project.id)!;
+      expect(policy.policy).toMatchObject({ paused: true, version: 4 });
+      expect(policy.activated_at).not.toBe(activated_at);
+    } finally {
+      restored.$client.close();
+    }
+  });
   it('restores database and folders and keeps the previous data', async () => {
     seed();
     const backup = await createBackup({ dataDir, backupDir, kind: 'manual' });

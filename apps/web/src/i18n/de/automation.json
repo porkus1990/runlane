@@ -18,5 +18,13 @@
   "available": "Verfügbar {{amount}}",
   "maxTurns": "Schrittgrenze je Lauf",
   "maxTokens": "Token-Grenze je Lauf",
-  "capHint": "Obergrenze, auch für Karten. Leer: keine Grenze."
+  "capHint": "Obergrenze, auch für Karten. Leer: keine Grenze.",
+  "errors": {
+    "stale": "Die Regel oder der Auftrag wurde geändert. Lade die aktuelle Fassung und prüfe sie erneut.",
+    "off": "Die Auftragsautomatik ist ausgeschaltet.",
+    "active": "Diese Aufgabe hat bereits einen aktiven Auftrag oder Lauf.",
+    "invalid": "Prüfe die Einstellungen der Auftragsautomatik.",
+    "scope": "Die Freigabe deckt diesen Schritt nicht ab.",
+    "budget": "Für diesen Auftrag ist kein freies Budget vorhanden."
+  }
 }

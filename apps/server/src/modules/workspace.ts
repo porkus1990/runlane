@@ -1,3 +1,4 @@
+import { active as currentOrder, hash } from '../automation/store.ts';
 import type { FastifyPluginAsync } from 'fastify';
 import { isFinalStatus, type RunStatus } from '@runlane/shared';
 import { packWork } from '@runlane/shared/workspace';
@@ -44,11 +45,35 @@ const workspace: FastifyPluginAsync = async (app) => {
       : undefined;
     const pending = new Set(ctx.repos.jobs.listByType(TRIGGER_JOB).map((j) => j.payload.card_id));
     const withRepo = new Set(ctx.repos.projectRepos.list().map((r) => r.project_id));
+    const orders = new Map(
+      ctx.repos.automation
+        .inProjects([...projects.keys()])
+        .filter((m) => currentOrder(m.intent))
+        .map((m) => [m.card_id, m.intent]),
+    );
     const cards = rows.map((row) => {
       const { id, project_id, title, role, status, trigger, kind } = row;
       const project = projects.get(project_id)!;
       const working = active(status);
       const queue = status === 'queued' ? reasons?.get(id) : undefined;
+      const order = orders.get(id);
+      const reason = queue?.queueReason ?? order?.reason;
+      const runner =
+        reason === 'offline'
+          ? (ctx.repos.cards.get(id)?.agent_config.runner_selector?.runner_id ??
+            project.defaults.runner ??
+            ctx.repos.settings.getValue('default_runner'))
+          : null;
+      const causeKey =
+        reason === 'offline' && runner
+          ? 'runner:' + hash(runner).slice(0, 20)
+          : reason === 'project_budget'
+            ? 'project_budget:' + project.id
+            : reason === 'budget' && queue
+              ? 'budget'
+              : reason === 'paused' && queue
+                ? 'paused'
+                : null;
       const missingRepo = kind === 'code' && !withRepo.has(project_id);
       const automatic =
         trigger?.on_enter === 'start_run' &&
@@ -70,6 +95,14 @@ const workspace: FastifyPluginAsync = async (app) => {
         role,
         status,
         ...queue,
+        ...(causeKey ? { causeKey } : {}),
+        ...(order
+          ? {
+              intentReason: order.reason,
+              intentState: order.state,
+              ...(order.next_at ? { intentNextAt: order.next_at } : {}),
+            }
+          : {}),
         blocked,
         pending: !working && pending.has(id),
         scheduled: !!row.scheduled,
@@ -95,7 +128,8 @@ const workspace: FastifyPluginAsync = async (app) => {
     const waiting = entries.filter((e) => e.bucket === 'waiting' && !active(e.status));
     if (view === 'counts')
       return {
-        count: entries.filter((e) => e.bucket === 'action').length,
+        count: new Set(entries.filter((e) => e.bucket === 'action').map((e) => e.causeKey ?? e.id))
+          .size,
         waiting_count: waiting.length,
         queued: cards.some((c) => c.status === 'queued'),
       };

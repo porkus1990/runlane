@@ -477,3 +477,37 @@ describe('together with the sync engine', () => {
     expect(service.summary()).toEqual({ truncated: false, paused_until: null });
   });
 });
+
+test('overlapping pages bind each issue ID once, identical titles remain separate', async () => {
+  await connect();
+  await addRepo();
+  await addIssue();
+  await addIssue();
+  provider.syncIssues = async () =>
+    page({ issues: [issue(), { ...issue() }, provider.issues[1]!], loaded: 3 });
+  await setMode('import');
+  expect(
+    cards()
+      .map((c) => c.external_ref?.id)
+      .sort(),
+  ).toEqual(['octo/demo#1', 'octo/demo#2']);
+});
+
+test('withdrawing the write direction during the read blocks an old push', async () => {
+  await connect();
+  await addRepo();
+  await addIssue();
+  await setMode('two_way');
+  await call('PATCH', '/api/cards/' + card().id, { body: 'local change' });
+  provider.syncIssues = async () => {
+    const project = app.ctx.repos.projects.list()[0]!;
+    app.ctx.repos.projects.update(project.id, {
+      defaults: { ...project.defaults, issue_sync: 'import' },
+    });
+    return page({ issues: [issue()], loaded: 1 });
+  };
+  const result = await service.sync();
+  expect(result.errors.join(' ')).toContain('Freigabe');
+  expect(issue().body).toBe('Text');
+  expect(card().body).toBe('local change');
+});

@@ -47,6 +47,15 @@ export function newProjectRepo(ctx: AppContext, cardId: string): ProjectRepo | n
 export function runRepo(ctx: AppContext, card: Card): ProjectRepo | null {
   if (card.kind === 'new_project') return newProjectRepo(ctx, card.id);
   const repos = ctx.repos.projectRepos.listByProject(card.project_id);
+  if (card.kind === 'research' && card.fields.runlane_review) {
+    // Review cards are read-only research cards. Their source may have used a
+    // secondary repository. Only the server-issued binding may select that repo.
+    const binding = ctx.repos.cardEvents
+      .listByCard(card.id)
+      .find((e) => e.type === 'review_of' && e.actor === 'system');
+    const linked = binding?.payload.repo_id;
+    if (linked) return repos.find((repo) => repo.id === linked) ?? null;
+  }
   if (card.kind === 'code' && card.agent_config.repo_id) return cardRepository(card, repos);
   const ref = card.external_ref;
   if (ref?.provider === 'github' && ref.type === 'issue') {

@@ -3,7 +3,7 @@ import type { Actor, CardComment, Job, Run, ServerEvent } from '@runlane/shared'
 import { z } from 'zod';
 import { randomToken } from '../auth/tokens.ts';
 import { createCard } from '../board/cards.ts';
-import { apiCard, cardRef, type ApiCard } from '../board/common.ts';
+import { cardRef, type ApiCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { AppError, notFound } from '../errors.ts';
 import { revision } from '../flows/http.ts';
@@ -209,21 +209,15 @@ export function receive(
         body: ctx.redactor.redact(event.body),
       },
       ISSUE_SYNC_ACTOR,
+      // Bind origin before the first event is visible (even to synchronous listeners).
+      { provider: 'webhook', type: 'draft', id: event.id, endpoint_id: id },
     );
-    const linked = ctx.repos.cards.update(card.id, {
-      external_ref: { provider: 'webhook', type: 'draft', id: event.id },
-    })!;
     ctx.repos.eventMarks.add(key, { card_id: card.id, digest }, INBOX_DAYS);
     ctx.repos.auditLog.create({
       actor: 'system',
       action: 'automation-webhook.received',
       target: card.id,
       details: { endpoint_id: id, project_id: project.id, event_id: event.id },
-    });
-    ctx.events.publish({
-      type: 'card.updated',
-      project_id: project.id,
-      data: { card: apiCard(project, linked), actor: ISSUE_SYNC_ACTOR },
     });
     return { card_id: card.id, duplicate: false };
   });

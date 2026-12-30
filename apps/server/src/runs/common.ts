@@ -54,6 +54,8 @@ export type RunSummary = Omit<Run, 'prompt'>;
 export const runSummary = ({ prompt: _prompt, ...run }: Run): RunSummary => run;
 
 export interface EnqueueOptions {
+  /** Explicit internal dispatch. Never derived from request fields. */
+  mandate?: boolean;
   actor: Actor;
   planAssignment?: { operation_id: string; revision: number; runner_id: string };
   /** Run this one continues: rework (with `feedback`) or retry. */

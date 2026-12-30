@@ -1,3 +1,4 @@
+import { requestId } from '../lib/request-id.ts';
 import { useRef } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
@@ -75,7 +76,7 @@ export function usePlanningAction<T>(slug: string, success?: (data: T) => void) 
     }) => {
       const payload = JSON.stringify([path, body, method]);
       if (operation.current?.payload !== payload) {
-        operation.current = { payload, id: crypto.randomUUID() };
+        operation.current = { payload, id: requestId() };
       }
       return api<T>(path, {
         method,

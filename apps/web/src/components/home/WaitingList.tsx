@@ -1,3 +1,6 @@
+import { groupCauses } from '../../automation/group.ts';
+import { CauseGroup } from '../../automation/CauseGroup.tsx';
+import { intentLabel } from '../../automation/reasons.ts';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import type { ProjectSummary } from '../../board/types.ts';
@@ -30,26 +33,32 @@ export function WaitingList({
         <b className="count">{Math.max(count, known.length)}</b>
       </summary>
       <p className="muted">{t('waitingIntro')}</p>
-      {known.slice(0, SHOWN).map((c) => {
-        const project = projects.get(c.project_id)!;
-        return (
-          <Link
-            key={c.id}
-            to={'/tasks/' + project.slug + '/' + c.ref}
-            state={{ fromWorkspace: from }}
-            className="row"
-          >
-            <div className="entry">
-              <div className="kicker">
-                <b>{t(c.role === 'blocked' ? 'blocked' : 'waiting')}</b> <span>·</span>{' '}
-                {project.name} <span className="ref">{c.ref}</span>
-              </div>
-              <h3>{c.title}</h3>
-              <div className="muted">{t('noDecision')}</div>
-            </div>
-          </Link>
-        );
-      })}
+      {groupCauses(known.slice(0, SHOWN), (c) => c).map((group) => (
+        <CauseGroup key={group.first.id} count={group.items.length} first={group.first}>
+          {group.items.map((c) => {
+            const project = projects.get(c.project_id)!;
+            return (
+              <Link
+                key={c.id}
+                to={'/tasks/' + project.slug + '/' + c.ref}
+                state={{ fromWorkspace: from }}
+                className="row"
+              >
+                <div className="entry">
+                  <div className="kicker">
+                    <b>{t(c.role === 'blocked' ? 'blocked' : 'waiting')}</b> <span>·</span>{' '}
+                    {project.name} <span className="ref">{c.ref}</span>
+                  </div>
+                  <h3>{c.title}</h3>
+                  <div className="muted">
+                    {c.intentReason ? intentLabel(t, c.intentReason) : t('noDecision')}
+                  </div>
+                </div>
+              </Link>
+            );
+          })}
+        </CauseGroup>
+      ))}
       {rest > 0 && <p className="muted">{t('waitingMore', { count: rest })}</p>}
     </details>
   );

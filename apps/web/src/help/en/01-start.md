@@ -40,9 +40,15 @@ An agent profile adds guidance on how to work. Permissions stay unchanged. On Co
 
 ## Running a card
 
+Open a card and choose **Start run** or **Add to queue**. The card can stay in its column. A direct individual start requires all fields and completed dependencies.
+
+Under **Project settings → Task automation**, the owner can allow an order to span multiple steps. **Save idea** creates a draft. With **Assign to agent**, Runlane remembers the task and checks when it can start. **Observe** displays the recommendation without execution. The ticket explains why it is waiting and when it will be checked.
+
+Imports, synchronisation and bulk changes do not commission a task. This also applies to columns with triggers. An approved source needs its own rule.
+
 A new project has the columns "Ideen" (ideas), "Bereit" (ready), "Umsetzung" (in progress), "Wartet auf dich" (waiting for you), "Review" and "Erledigt" (done). Moving a card into **"Umsetzung"** starts a run. The card needs a title and a description, a Code card also a repository in the project. If something is missing, the card stays there and gets a comment naming it. A card that waits for another one ("Dependencies") starts only when that one is in "Erledigt".
 
-In a Code run the agent works in its own Git worktree on its own branch. Then the runner runs the test command of the project (if there is one), pushes the branch and opens a pull request. The card moves to "Review", after the merge to "Erledigt". You merge yourself.
+In a Code run the agent works in its own Git worktree on its own branch. Then the runner runs the test command of the project (if there is one), pushes the branch and opens a pull request. The card moves to "Review", after the merge to "Erledigt". By default, you confirm the merge yourself. Automatic merging requires explicit approval for the project, target branch and task. Runlane stops when evidence is missing or a decision is required.
 
 The easiest way is **"Review changes"** in the card: there **"Accept and merge"** merges the pull request and completes the card, after a confirmation. If GitHub did not start the checks at all (payment, spending limit), the agent's green tests for exactly this commit are enough.
 

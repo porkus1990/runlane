@@ -34,6 +34,8 @@ import { recordRun } from './stats.ts';
 import type { SyncPreview } from '../api-ports.ts';
 import type { EngineDeps, RunOptions, RunOutcome } from './types.ts';
 import { sourceCredentials } from '../credentials.ts';
+import { revision } from '../../flows/http.ts';
+import { hashValue } from './mapping.ts';
 
 export const SYNC_JOB = 'sync.run';
 const DEFAULT_LEASE_MS = 2 * 60_000;
@@ -116,17 +118,46 @@ export class SyncEngine {
     }
   }
 
-  /** A person paused the link or its source (possibly while a run is under way). */
-  #isPaused(linkId: string): boolean {
-    const link = this.#ctx.repos.syncLinks.get(linkId);
-    if (!link || link.status === 'paused') return true;
-    return this.#ctx.repos.syncSources.get(link.source_id)?.status === 'paused';
+  /** A pull or an earlier batch can be in flight while an owner changes the
+   * direction, mapping, project access or destination. Check the effective right
+   * to write immediately before each batch and comment, not only at job start. */
+  #canWrite(link: SyncLinkRow, source: SyncSourceRow, stamp: string | null): boolean {
+    const { repos } = this.#ctx;
+    const current = repos.syncLinks.get(link.id);
+    const src = repos.syncSources.get(source.id);
+    if (
+      !current ||
+      !src ||
+      current.direction !== 'two_way' ||
+      current.status !== 'active' ||
+      src.status !== 'active' ||
+      current.project_id !== link.project_id ||
+      current.board_id !== link.board_id ||
+      current.source_id !== source.id ||
+      src.connection_id !== source.connection_id ||
+      current.conflict_rule !== link.conflict_rule ||
+      this.#held(current) ||
+      repos.projects.get(link.project_id)?.archived !== false ||
+      hashValue(current.mapping) !== hashValue(link.mapping) ||
+      hashValue(src.config) !== hashValue(source.config)
+    )
+      return false;
+    if (src.connection_id) {
+      const conn = repos.connections.get(src.connection_id);
+      if (!conn?.secret_ref || conn.status === 'error' || revision(this.#ctx, conn.id) !== stamp)
+        return false;
+    }
+    return true;
   }
 
-  /** The connector for the push phase: once the link is paused, nothing is sent any more. */
-  #stopWhenPaused(connector: Connector, linkId: string): Connector {
+  #stopWhenPaused(
+    connector: Connector,
+    link: SyncLinkRow,
+    source: SyncSourceRow,
+    stamp: string | null,
+  ): Connector {
     const check = () => {
-      if (this.#isPaused(linkId)) throw new LinkPaused();
+      if (!this.#canWrite(link, source, stamp)) throw new LinkPaused();
     };
     return {
       describe: () => connector.describe(),
@@ -236,10 +267,15 @@ export class SyncEngine {
         const abort = this.#abortSignal();
         try {
           let connector: Connector;
+          let stamp: string | null;
           let connectorContext: ConnectorContext;
           const pullEnv = { ctx: this.#ctx, now: () => this.#now, signal: abort.signal, heartbeat };
           let pulled: RunOutcome;
           try {
+            stamp =
+              source.connection_id && repos.connections.get(source.connection_id)?.secret_ref
+                ? revision(this.#ctx, source.connection_id)
+                : null;
             connector = await this.#connector(source);
             connectorContext = this.#connectorContext(source, abort.signal, 'sync.pull');
             const pull = () => pullLink(pullEnv, link, source, board, connector, connectorContext);
@@ -271,8 +307,8 @@ export class SyncEngine {
               'pull',
             );
           }
-          if (link.direction !== 'two_way' || this.#isPaused(link.id)) return pulled;
-          const sender = this.#stopWhenPaused(connector, link.id);
+          if (link.direction !== 'two_way' || !this.#canWrite(link, source, stamp)) return pulled;
+          const sender = this.#stopWhenPaused(connector, link, source, stamp);
 
           // Push phase: its own run record, so its failures and counters are visible apart from the pull.
           const pushRun = repos.syncRuns.start(

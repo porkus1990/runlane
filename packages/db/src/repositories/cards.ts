@@ -150,6 +150,7 @@ export function cardRepository(db: Db) {
             inArray(columns.role, ['review', 'waiting', 'blocked']),
             sql`${latest.status} is null and json_extract(${columns.trigger}, '$.on_enter') = 'start_run'`,
             sql`${lastAction} = 'start_blocked'`,
+            sql`exists(select 1 from work_intents w where w.card_id = ${cards.id} and w.due is not null)`,
             gmailPending,
             dueBefore
               ? and(sql`${columns.role} <> 'done'`, lt(cards.due_at, dueBefore))

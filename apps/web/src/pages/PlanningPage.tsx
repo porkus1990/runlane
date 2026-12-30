@@ -1,4 +1,7 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { policyExpired, activeOrder, policyQuery, refreshOrders } from '../automation/api.ts';
+import { intentLabel } from '../automation/reasons.ts';
+import { useConfirm } from '../components/Confirmation.tsx';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,7 +30,8 @@ export default function PlanningPage() {
   const source = useSearch({ strict: false })['source'];
   const sourceId = typeof source === 'string' ? source : '';
   const path = projectPath(slug);
-  const [selected, select] = useState('');
+  const requested = useSearch({ strict: false })['plan'];
+  const [selected, select] = useState(typeof requested === 'string' ? requested : '');
   const [revision, setRevision] = useState<number>();
   const [editing, edit] = useState(false);
   const [imported, setImported] = useState<PlanDraft>();
@@ -85,6 +89,21 @@ export default function PlanningPage() {
   const view = detail.data;
   const known = knowledge.data;
   const control = plans.data?.permissions;
+  const client = useQueryClient();
+  const confirm = useConfirm();
+  const policyView = useQuery({
+    ...policyQuery(
+      plan?.project_id ?? '',
+      !!control?.manage && current && plan?.state === 'started',
+    ),
+    refetchInterval: 10000,
+  });
+  const automation = policyView.data;
+  const commission = usePlanningAction<{ count: number }>(slug, () => void refreshOrders(client));
+  const orderPath = planId && planPath(planId) + '/automation';
+  const submitted = commission.variables?.path === orderPath;
+  const orders = new Map(automation?.intents.map((i) => [i.card_id, i]));
+  const commissioned = view?.cards.some((c) => activeOrder(orders.get(c.card_id)));
   const estimate = view?.preview.estimate;
   const cost = (min: number | null, max: number | null) =>
     min === null || max === null
@@ -360,6 +379,63 @@ export default function PlanningPage() {
             </div>
             {view.preview.blocked && <p role="status">{t('errors.' + view.preview.blocked)}</p>}
             {view.revision.approved_by && <p>{t('approvedVersion')}</p>}
+            {current &&
+              plan?.state === 'started' &&
+              control?.manage &&
+              view.revision.approved_by &&
+              automation?.can_manage &&
+              ['pr', 'auto'].includes(automation.policy.mode) && (
+                <div className="flex flex-col items-start gap-2">
+                  {submitted && commission.data && (
+                    <p role="status">
+                      {t('orders:planAssigned', { count: commission.data.count })}
+                    </p>
+                  )}
+                  {submitted && commission.error && (
+                    <p role="alert" className="text-danger">
+                      {errorText(t, commission.error)}
+                    </p>
+                  )}
+                  {!commissioned && !(submitted && commission.data) && (
+                    <>
+                      <p className="text-sm text-muted">{t('orders:planHint')}</p>
+                      <Button
+                        disabled={
+                          commission.isPending ||
+                          dispatch.isPending ||
+                          view.paused ||
+                          automation.policy.paused ||
+                          policyExpired(automation.policy) ||
+                          !view.cards.length ||
+                          !!policyView.error
+                        }
+                        onClick={async () => {
+                          if (
+                            !(await confirm({
+                              message: t('orders:planConfirm', {
+                                count: view.cards.length,
+                                revision: view.revision.revision,
+                              }),
+                              confirmLabel: t('orders:planStart'),
+                              destructive: false,
+                            }))
+                          )
+                            return;
+                          commission.mutate({
+                            path: orderPath,
+                            body: {
+                              revision: view.revision.revision,
+                              policy_version: automation.policy.version,
+                            },
+                          });
+                        }}
+                      >
+                        {t('orders:planStart')}
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
             {current && plan?.state === 'started' && control?.manage && (
               <Button
                 className="justify-self-start"
@@ -478,6 +554,7 @@ export default function PlanningPage() {
               const selection = planId + ':' + key;
               const runnerId = runnerIds[selection] ?? '';
               const blocked = card?.inputs_ready === false;
+              const order = card && orders.get(card.card_id);
               return (
                 <li key={key}>
                   <Panel className="grid gap-2 break-words">
@@ -496,6 +573,11 @@ export default function PlanningPage() {
                           'dispatchStatus.' +
                             (card.status === 'pending' && blocked ? 'blocked' : card.status),
                         )}
+                      </p>
+                    )}
+                    {order && (
+                      <p className="text-sm text-muted">
+                        {t('orders:state.' + order.state)} · {intentLabel(t, order.reason)}
                       </p>
                     )}
                     {card?.handoff && (
@@ -547,6 +629,8 @@ export default function PlanningPage() {
                     {current &&
                       control?.manage &&
                       !blocked &&
+                      !activeOrder(order) &&
+                      !commission.isPending &&
                       !view.paused &&
                       plans.data?.enabled &&
                       card &&

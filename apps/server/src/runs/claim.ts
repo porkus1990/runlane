@@ -1,3 +1,4 @@
+import { claimAllowed } from '../automation/store.ts';
 import { systemLog } from '@runlane/shared';
 import { missingText } from './ready.ts';
 import { runAttachments } from '../attachments/service.ts';
@@ -92,6 +93,7 @@ export class RunClaims {
       const queued = ctx.repos.runs.get(id);
       if (queued?.status !== 'queued') continue;
       const card = ctx.repos.cards.get(queued.card_id)!;
+      if (!claimAllowed(ctx, card, queued)) continue;
       const project = ctx.repos.projects.get(card.project_id)!;
       const planAttempt = ctx.repos.plans.attemptForRun(queued.id);
       // Only a strict plan run already holds its money.
@@ -198,6 +200,7 @@ export class RunClaims {
               repos.settings.getValue('automation_paused')
             )
               return;
+            if (!claimAllowed({ ...ctx, repos }, currentCard, fresh)) return;
             const job = repos.jobs.findByRun(fresh.id);
             if (!job) return;
             assertRunKnowledgeCurrent({ ...ctx, repos }, fresh.id, currentCard);
@@ -365,6 +368,10 @@ export class RunClaims {
       } catch (error) {
         if (!(error instanceof AppError)) throw error;
         this.#ending.fail(run, error.code);
+        continue;
+      }
+      if (!claimAllowed(ctx, currentCard, run)) {
+        this.#ending.fail(run, 'automation.stale');
         continue;
       }
       if (!issueCost(this.#ctx, run, currentProject, hold, plugins.config !== null)) {

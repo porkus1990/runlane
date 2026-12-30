@@ -27,6 +27,7 @@ import { addSystemComment } from '../board/system-comments.ts';
 import { apiCard } from '../board/common.ts';
 import type { AppContext } from '../context.ts';
 import { AppError } from '../errors.ts';
+import { revision } from '../flows/http.ts';
 import {
   appSelection,
   githubAppProviderFetch,
@@ -244,12 +245,41 @@ export class IssueSyncService {
           continue;
         }
         try {
+          const stamp = connectionId ? revision(this.#ctx, connectionId) : null;
           const provider = await this.#provider(providers, repo, mode);
           if (!provider) {
             result.errors.push(`${repo.owner}/${repo.name}: Keine GitHub-Verbindung gewählt.`);
             continue;
           }
-          await this.#syncRepo(provider, project, repo, mode, result);
+          // An owner can disable mirroring, change the target or rotate a token
+          // while a page or comment is in transit. Discard stale reads and never
+          // use the old authority for another write.
+          const check = () => {
+            const live = this.#ctx.repos.projects.get(project.id);
+            const target = this.#ctx.repos.projectRepos.get(repo.id);
+            if (
+              !live ||
+              live.archived ||
+              live.defaults.issue_sync !== mode ||
+              !target ||
+              target.project_id !== project.id ||
+              target.provider !== 'github' ||
+              target.owner !== repo.owner ||
+              target.name !== repo.name ||
+              this.owns(live, target) ||
+              !connectionId ||
+              this.#connectionId(target) !== connectionId ||
+              this.#ctx.repos.connections.get(connectionId)?.status === 'error' ||
+              revision(this.#ctx, connectionId) !== stamp
+            )
+              throw new AppError(
+                409,
+                'issues.source_changed',
+                'Die Freigabe für den Issue-Abgleich hat sich geändert.',
+              );
+          };
+          check();
+          await this.#syncRepo(provider, project, repo, mode, result, check);
         } catch (error) {
           const message = this.#ctx.redactor.redact(
             `${repo.owner}/${repo.name}: ${(error as Error).message}`,
@@ -372,13 +402,14 @@ export class IssueSyncService {
       return createGithubProvider({ token, fetcher: githubAppProviderFetch(this.#ctx, id, repo) });
     }
     if (this.#ctx.repos.connections.get(id)?.type !== 'github') return null;
-    let provider = cache.get(id);
+    const credential = revision(this.#ctx, id);
+    let provider = cache.get(credential);
     if (!provider) {
       const token = this.#ctx.connections.getSecret(id, {
         actor: 'system',
         purpose: 'git.issues',
       });
-      cache.set(id, (provider = this.#factory(token)));
+      cache.set(credential, (provider = this.#factory(token)));
     }
     return provider;
   }
@@ -389,12 +420,14 @@ export class IssueSyncService {
     repo: ProjectRepo,
     mode: 'import' | 'two_way',
     result: SyncResult,
+    check: () => void,
   ): Promise<void> {
     const scope = mode === 'import' ? 'open' : 'all';
     let state = this.#loadRepo(project, repo);
     if (state?.scope !== scope) state = freshRepoState(scope);
     state = { ...state, backoff_until: null };
     const page = await this.#fetchIssues(provider, project, repo, mode, state);
+    check();
     if (page.notModified) {
       this.#saveRepo(project, repo, state);
       return;
@@ -406,17 +439,26 @@ export class IssueSyncService {
       const key = linkedIssue(card);
       if (key) linked.set(key, card.id);
     }
+    // Overlapping pages can contain the same issue twice. Never treat a duplicate
+    // as a new authority or replay the first copy into a later one.
+    const seen = new Set<number>();
     // Oldest first, so that card numbers follow issue numbers.
     for (const issue of issues.toSorted((a, b) => a.number - b.number)) {
+      if (seen.has(issue.number)) continue;
+      seen.add(issue.number);
       const cardId = linked.get(issueKey(repo.owner, repo.name, issue.number));
       if (!cardId) {
         if (issue.state !== 'open') continue;
         const created = this.#import(project, repo, issue);
         if (!created) continue;
         result.imported++;
-        if (mode === 'two_way') await this.#comments(provider, repo, issue, created);
+        if (mode === 'two_way') {
+          await this.#comments(provider, repo, issue, created, check);
+          check();
+        }
       } else if (mode === 'two_way') {
-        await this.#mirror(provider, project, repo, issue, cardId);
+        await this.#mirror(provider, project, repo, issue, cardId, check);
+        check();
       }
     }
     // Saved only after the issues are processed: a failure repeats the same part next time.
@@ -528,20 +570,18 @@ export class IssueSyncService {
     const column =
       openColumn(columns) ?? columns.find((c) => c.trigger?.on_enter !== 'start_run') ?? columns[0];
     if (!column) return null;
-    const created = createCard(
+    const card = createCard(
       this.#ctx,
       project,
       { column_id: column.id, title: cardTitle(issue), body: issue.body, labels: issue.labels },
       ISSUE_SYNC_ACTOR,
-    );
-    const card = this.#ctx.repos.cards.update(created.id, {
-      external_ref: {
+      {
         provider: 'github',
         type: 'issue',
         id: `${repo.owner}/${repo.name}#${issue.number}`,
         url: issue.url,
       },
-    })!;
+    );
     this.#save(card.id, {
       issue: { title: issue.title, body: issue.body, state: issue.state },
       card: { title: card.title, body: card.body, done: false },
@@ -550,7 +590,6 @@ export class IssueSyncService {
       remoteComments: [],
       localComments: [],
     });
-    this.#publish(project, card);
     return card.id;
   }
 
@@ -560,6 +599,7 @@ export class IssueSyncService {
     repo: ProjectRepo,
     issue: IssueInfo,
     cardId: string,
+    check: () => void,
   ): Promise<void> {
     const card = this.#ctx.repos.cards.get(cardId);
     if (!card || card.archived) return;
@@ -634,7 +674,9 @@ export class IssueSyncService {
 
     // Push first: if it fails, nothing has changed here and the next pass tries again.
     if (Object.keys(push).length > 0) {
+      check();
       const updated = await provider.updateIssue(repo, issue.number, push);
+      check();
       for (const field of ['title', 'body'] as const) {
         if (push[field] === undefined) continue;
         state.issue[field] = updated[field];
@@ -681,7 +723,7 @@ export class IssueSyncService {
       });
     }
     if (conflicts.length > 0) this.#publish(project, this.#ctx.repos.cards.get(card.id)!);
-    await this.#comments(provider, repo, issue, card.id);
+    await this.#comments(provider, repo, issue, card.id, check);
   }
 
   async #comments(
@@ -689,12 +731,16 @@ export class IssueSyncService {
     repo: ProjectRepo,
     issue: IssueInfo,
     cardId: string,
+    check: () => void,
   ): Promise<void> {
     const state = this.#load(cardId);
     if (!state || !provider.listIssueComments) return;
     // A new comment changes `updated_at`, so unchanged issues cost no request.
     if (!issue.updated_at || issue.updated_at !== state.commentsAt) {
-      for (const comment of await provider.listIssueComments(repo, issue.number)) {
+      check();
+      const comments = await provider.listIssueComments(repo, issue.number);
+      check();
+      for (const comment of comments) {
         if (state.remoteComments.includes(comment.id)) continue;
         const added = addSystemComment(
           this.#ctx,
@@ -714,6 +760,7 @@ export class IssueSyncService {
       // `system` covers notices of the Runlane and what came from GitHub.
       if (comment.author === 'system' || state.localComments.includes(comment.id)) continue;
       const body = this.#ctx.redactor.redact(comment.body);
+      check();
       const posted = await provider.commentIssue(repo, issue.number, body);
       if (posted) state.remoteComments.push(posted.id);
       state.localComments.push(comment.id);

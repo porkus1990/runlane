@@ -1,3 +1,4 @@
+import { scopeHash, isManaged } from '../automation/store.ts';
 /**
  * Card service. Every change of a card goes through these functions, so that history
  * (`card_events`) and live updates stay complete; runs, scheduler and imports use them too.
@@ -160,6 +161,9 @@ export function moveCard(
   }
   const moved = transaction(ctx, (repos) => {
     const to = columnOfProject(repos, target.column_id, project.id);
+    if (to.role === 'done' && to.id !== card.column_id && isManaged(ctx, card.id)) {
+      throw new AppError(409, 'automation.active', 'Der Abschluss dieses Auftrags wird geprüft.');
+    }
     const siblings = repos.cards.listByColumn(to.id).filter((c) => c.id !== card.id);
     const updated = repos.cards.update(card.id, {
       column_id: to.id,
@@ -307,6 +311,24 @@ export function updateCard(
     })!;
     const event = (type: string, payload: JsonRecord = {}) =>
       repos.cardEvents.create({ card_id: card.id, type, actor, payload });
+    const pending = repos.automation.byCard(card.id);
+    // Filling the one explicitly missing field is allowed only for the owner
+    // who commissioned this exact version. All other scope changes stay blocked.
+    if (
+      pending?.owner === actor &&
+      pending.origin === 'user' &&
+      !pending.intent.run_id &&
+      !card.body.trim() &&
+      row.body.trim() &&
+      fields.length === 1 &&
+      fields[0] === 'body' &&
+      pending.scope_hash === scopeHash(ctx, card, project)
+    ) {
+      repos.automation.update(pending.id, {
+        scope_hash: scopeHash(ctx, row, project),
+        due: new Date().toISOString(),
+      });
+    }
     if (fields.length > 0) event('updated', { fields });
     if (values.archived !== undefined) event(values.archived ? 'archived' : 'restored');
     return row;

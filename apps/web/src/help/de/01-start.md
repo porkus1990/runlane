@@ -40,9 +40,15 @@ Ein Agentenprofil ergänzt den Auftrag um Hinweise zur Arbeitsweise. Die Berecht
 
 ## Eine Karte ausführen
 
+Öffne eine Karte und wähle **Lauf starten** oder **In Warteschlange stellen**. Die Karte kann in ihrer Spalte bleiben. Beim direkten Einzelstart müssen die nötigen Angaben vollständig und die Vorgänger erledigt sein.
+
+Unter **Projekt-Einstellungen → Auftragsautomatik** kann der Besitzer einen Auftrag über mehrere Schritte zulassen. **Idee speichern** erstellt einen Entwurf. Mit **Umsetzen lassen** merkt sich Runlane den Auftrag und prüft selbst, wann er starten kann. Bei **Beobachten** siehst du die Empfehlung ohne Ausführung. Im Ticket stehen der Grund für eine Wartezeit und die nächste Prüfung.
+
+Ein Import, ein Abgleich oder eine Sammeländerung erteilt keinen Auftrag. Das gilt auch für Spalten mit Auslöser. Eine freigegebene Quelle braucht ihre eigene Regel.
+
 Ein neues Projekt hat die Spalten „Ideen“, „Bereit“, „Umsetzung“, „Wartet auf dich“, „Review“ und „Erledigt“. Schiebst du eine Karte nach **„Umsetzung“**, startet ein Lauf. Dafür braucht die Karte einen Titel und eine Beschreibung, eine Code-Karte außerdem ein Repository im Projekt. Fehlt etwas, bleibt sie dort liegen und bekommt einen Kommentar, was fehlt. Wartet sie auf eine andere Karte („Abhängigkeiten“), startet sie erst, wenn diese in „Erledigt“ liegt.
 
-Bei einem Code-Lauf arbeitet der Agent in einem eigenen Git-Worktree auf einem eigenen Branch. Danach führt der Runner den Testbefehl des Projekts aus (falls einer hinterlegt ist), pusht den Branch und öffnet einen Pull Request. Die Karte geht nach „Review“, nach dem Merge nach „Erledigt“. Mergen musst du selbst.
+Bei einem Code-Lauf arbeitet der Agent in einem eigenen Git-Worktree auf einem eigenen Branch. Danach führt der Runner den Testbefehl des Projekts aus (falls einer hinterlegt ist), pusht den Branch und öffnet einen Pull Request. Die Karte geht nach „Review“, nach dem Merge nach „Erledigt“. Standardmäßig bestätigst du den Merge selbst. Eine automatische Zusammenführung setzt eine ausdrückliche Freigabe für das Projekt, den Zielbranch und den Auftrag voraus. Fehlen Nachweise oder ist eine Entscheidung nötig, hält Runlane an.
 
 Am einfachsten geht es über **„Änderungen prüfen“** in der Karte: Dort mergt **„Abnehmen und mergen“** den Pull Request und schließt die Karte, nach einer Rückfrage. Hat GitHub die Checks gar nicht gestartet (Zahlung, Ausgabenlimit), genügen die grünen Tests des Agenten für genau diesen Commit.
 

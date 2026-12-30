@@ -1,0 +1,21 @@
+{
+  "title": "Sentry regressions",
+  "connection": "Sentry connection",
+  "group": "Numeric group ID",
+  "release": "Deployed release",
+  "deployed": "Deployment time",
+  "hint": "Confirm the release containing the fix. Runlane checks every five minutes. A new regression of this group in the exact release can start a single code task that may incur costs.",
+  "check": "Required CI check (optional)",
+  "checkHint": "Enter the exact name of the automated check. Leave it blank to require personal acceptance of the criteria.",
+  "seen": "Last seen {{date}}",
+  "revoke": "Revoke approval",
+  "enable": "Monitor regressions and allow one task",
+  "noConnection": "Link a Sentry project to this project under Integrations.",
+  "state": {
+    "watching": "Watching",
+    "commissioned": "Task requested",
+    "pending": "Task pending",
+    "blocked": "Blocked. Check the project rule and connection",
+    "error": "Refresh failed. Check the connection"
+  }
+}

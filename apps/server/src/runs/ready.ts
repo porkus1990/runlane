@@ -46,7 +46,18 @@ export function openDependencies(ctx: AppContext, card: Card): string[] {
   const project = ctx.repos.projects.get(card.project_id)!;
   return card.depends_on.flatMap((id) => {
     const other = ctx.repos.cards.get(id);
-    if (!other || ctx.repos.columns.get(other.column_id)?.role === 'done') return [];
+    if (!other) return [];
+    const order = ctx.repos.automation.byCard(id)?.intent;
+    if (
+      order?.state === 'done' &&
+      !(other.kind === 'code' && card.kind === 'code' && other.pr?.state !== 'merged')
+    )
+      return [];
+    if (
+      ctx.repos.columns.get(other.column_id)?.role === 'done' &&
+      (!order || order.state === 'observed')
+    )
+      return [];
     return [cardRef(project, other)];
   });
 }

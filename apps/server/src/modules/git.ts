@@ -1,3 +1,4 @@
+import { allowsClosure } from '../automation/store.ts';
 /** Pull request status: webhook endpoint and polling fallback every 5 minutes (PLAN 6.5, 8.1). */
 import { repairCi } from '../runs/repair.ts';
 import { warnLog } from '../log.ts';
@@ -161,8 +162,9 @@ const git: FastifyPluginAsync = async (app) => {
       .find((c) => c.role === 'done' && c.trigger?.on_enter !== 'start_run');
     if (!done)
       throw new AppError(409, 'board.no_done', 'Keine Abschlussspalte ohne Automatik vorhanden.');
-    if (card.column_id !== done.id) {
-      moveCard(app.ctx, card.id, { column_id: done.id }, actor);
+    if (card.column_id !== done.id || !allowsClosure(app.ctx, card.id)) {
+      if (allowsClosure(app.ctx, card.id))
+        moveCard(app.ctx, card.id, { column_id: done.id }, actor);
       app.ctx.repos.cardEvents.create({
         card_id: card.id,
         actor,

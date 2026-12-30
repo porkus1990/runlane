@@ -186,7 +186,24 @@ function checkDatabase(
       );
       keyStatus = keys.length === 0 ? 'missing' : opens ? 'ok' : 'wrong';
     }
-    repos.auditLog.create({ actor: 'system', action: 'backup.restored', details: {} });
+    // A snapshot can predate an already completed send, merge or deployment.
+    // Keep every restored automation project paused until the operator reconciles it.
+    const policies = repos.automation.policies.list().filter((row) => row.policy.mode !== 'off');
+    if (policies.length) {
+      repos.settings.setValue('automation_paused', true);
+      for (const row of policies)
+        repos.automation.policies.update(row.id, {
+          policy: { ...row.policy, version: row.policy.version + 1, paused: true },
+          activated_at: new Date(
+            Math.max(Date.now(), Date.parse(row.activated_at) + 1),
+          ).toISOString(),
+        });
+    }
+    repos.auditLog.create({
+      actor: 'system',
+      action: 'backup.restored',
+      details: { paused_projects: policies.length },
+    });
     return { keyStatus, secretCount: secrets.length };
   } finally {
     db.$client.close();

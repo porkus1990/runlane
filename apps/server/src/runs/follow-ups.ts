@@ -1,3 +1,4 @@
+import { allowsClosure } from '../automation/store.ts';
 /**
  * Cards an agent created while working on another one. As long as such a part of the task is open,
  * the first card is not done: what was asked for has only been moved, not carried out.
@@ -51,7 +52,7 @@ export const openFollowUps = (ctx: AppContext, cardId: string) =>
 export function settleOrigin(ctx: AppContext, cardId: string, columnId: string): void {
   if (ctx.repos.columns.get(columnId)?.role !== 'done') return;
   const origin = originOf(ctx, cardId);
-  if (!origin || origin.archived) return;
+  if (!origin || origin.archived || !allowsClosure(ctx, origin.id)) return;
   if (ctx.repos.columns.get(origin.column_id)?.role !== 'waiting') return;
   const last = ctx.repos.runs.listByCard(origin.id).at(-1);
   if (last?.status !== 'succeeded' || last.result?.completed !== true) return;

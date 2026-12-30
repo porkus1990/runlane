@@ -51,6 +51,10 @@ The signed-in workspace with sample data. Open the board to assign tasks or revi
 
 Existing installations use the same `RUNLANE_*` configuration names and `runlane` Compose service.
 
+## Assign tasks without moving cards
+
+Project owners can preview automation rules and assign tasks in the ticket. Runlane waits for dependencies, a compatible runner and available budget, then updates the board. The order panel shows reported costs, reservations and decisions that need attention. Automation is off by default. [Setup and operator guide in German](docs/auftragsautomatik.md) · [Local checks and remaining work](docs/abnahme-automatik.md)
+
 ## Start locally
 
 Open **Runlane Start** in the [Solo package](docs/solo-install.md). Open **Runlane Runner** to set up a separate runner account with OS administrator consent, then confirm the device code for your project in the web app. Local Git checks require no model account. The Linux x64 package has passed local tests. Windows, macOS, and WSL device checks are pending.

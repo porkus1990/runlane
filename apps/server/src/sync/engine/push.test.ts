@@ -157,6 +157,20 @@ const pushRuns = (w: World) =>
   app.ctx.repos.syncRuns.latestByLink(w.linkId, 20).filter((r) => r.kind === 'push');
 
 describe('push', () => {
+  test('an import-only change during a pull withdraws an earlier right to send', async () => {
+    const w = await world();
+    updateCard(app.ctx, w.cardId, { title: 'Private change' }, user);
+    const calls = system.callCount('push');
+    await run(w, {
+      onStart: () => {
+        app.ctx.repos.syncLinks.update(w.linkId, { direction: 'import' });
+      },
+    });
+    expect(system.callCount('push')).toBe(calls);
+    expect(extItem(w).fields['title']).toBe('Alpha');
+    expect(card(w).title).toBe('Private change');
+  });
+
   test('local changes (title, status) reach the external system, the base moves along, and a second run changes nothing', async () => {
     const w = await world();
     updateCard(app.ctx, w.cardId, { title: 'Alpha lokal' }, user);

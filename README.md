@@ -53,6 +53,17 @@ Der angemeldete Arbeitsbereich mit Beispieldaten. Öffne das Board, um Aufgaben 
 
 Bestehende Installationen verwenden weiterhin die Konfigurationsnamen `RUNLANE_*` und den Compose-Dienst `runlane`.
 
+## Aufgaben ohne Kartenverschieben
+
+Unter **Projekteinstellungen → Auftragsautomatik** kannst du zuerst beobachten, was Runlane tun würde. Mit **Umsetzen lassen** vergibst du eine Aufgabe direkt im Ticket. Runlane wartet auf Vorgänger, den passenden Runner und freies Budget. Im aufgeklappten Ticket siehst du die nächste Prüfung, die Kosten und offene Entscheidungen. Bestehende Projekte starten mit ausgeschalteter Auftragsautomatik.
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/media/workspace/de/order-390.png">
+  <img src="docs/media/workspace/de/order-1440.png" alt="Ein Auftrag wartet auf seinen Vorgänger. Im Ticket sind Reservierung, Agent und Pause sichtbar.">
+</picture>
+
+Lokaler Test mit Beispieldaten im regulären Arbeitsbereich. [Einrichtung und Grenzen](docs/auftragsautomatik.md) · [Prüfstand](docs/abnahme-automatik.md) · [Quellen und Rechte](docs/automation-sources.md)
+
 ## Lokal starten
 
 Öffne **Runlane Start** im [Solo-Paket](docs/solo-install.md), um die Web-App auf deinem Rechner zu starten. **Runlane Runner** richtet nach Administratorfreigabe ein getrenntes Konto ein. Bestätige den Gerätecode für dein Projekt in der Web-App. Der lokale Git-Prüflauf benötigt keinen Modellzugang. Linux x64 ist lokal geprüft. Die Abnahme auf Windows, macOS und WSL steht aus.

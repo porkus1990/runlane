@@ -1,3 +1,4 @@
+import { automationRepository } from './automation.ts';
 import { costRepository } from './costs.ts';
 import { eventMarkRepository } from './event-marks.ts';
 import { accessRepository } from './access.ts';
@@ -48,6 +49,7 @@ import { userRepository } from './users.ts';
 /** All repositories bound to one database (or transaction). */
 export function createRepositories(db: Db) {
   return {
+    automation: automationRepository(db),
     access: accessRepository(db),
     apiTokens: apiTokenRepository(db),
     approvals: approvalRepository(db),

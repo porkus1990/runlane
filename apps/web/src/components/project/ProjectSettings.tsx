@@ -25,6 +25,7 @@ import { LimitsForm } from './ProjectLimits.tsx';
 import { ProjectParallel } from './ProjectParallel.tsx';
 import { ProjectDanger } from './ProjectDanger.tsx';
 import { ProjectGeneral } from './ProjectGeneral.tsx';
+import { ProjectAutomation } from './ProjectAutomation.tsx';
 
 const PROVIDERS = ['github', 'gitea', 'gitlab', 'local'] as const;
 
@@ -483,6 +484,7 @@ export function ProjectSettings({ project, repos }: { project: Project; repos: P
       {open && (
         <Dialog title={t('title')} onClose={() => setOpen(false)}>
           <ProjectGeneral project={project} />
+          <ProjectAutomation project={project} repos={repos} />
           <Repositories project={project} repos={repos} />
           <Commands project={project} />
           <ProjectParallel project={project} />

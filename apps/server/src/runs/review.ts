@@ -1,6 +1,8 @@
 /** Automatic review (P4-5): what the review card is told, and where its findings go. */
 import type { Actor, Card, ReviewFinding, Run } from '@runlane/shared';
-import { REVIEW_FIELD } from '@runlane/runner-core/review';
+import { REVIEW_FIELD, reviewHead } from '@runlane/runner-core/review';
+import { criteriaDigest } from '../automation/quality-evidence.ts';
+import { isManaged } from '../automation/store.ts';
 import { renderSystemText, type SystemText } from '@runlane/shared';
 import { addSystemComment } from '../board/system-comments.ts';
 import type { AppContext } from '../context.ts';
@@ -74,7 +76,12 @@ export function requestReview(
     addSystemComment(ctx, card.id, 'review.needs_restricted_executor');
     return null;
   }
-  const code = runRepo(ctx, card) ? reviewRequest(run, executor) : null;
+  const repo = runRepo(ctx, card);
+  const code = repo ? reviewRequest(run, executor) : null;
+  if (!code && isManaged(ctx, card.id) && actor === 'system') {
+    addSystemComment(ctx, card.id, 'review.needs_restricted_executor');
+    return null;
+  }
   const report = createCard(
     ctx,
     project,
@@ -111,7 +118,12 @@ export function requestReview(
     card_id: report.id,
     actor: 'system',
     type: REVIEW_OF,
-    payload: { card_id: card.id, run_id: run.id },
+    payload: {
+      card_id: card.id,
+      run_id: run.id,
+      criteria: criteriaDigest(card),
+      ...(code && repo && { repo_id: repo.id, head: run.result!.revision!, executor }),
+    },
   });
   ctx.repos.cardEvents.create({
     card_id: card.id,
@@ -157,14 +169,36 @@ export function deliverReview(ctx: AppContext, runs: RunService, card: Card, run
     const rest = run.result.summary;
     addSystemComment(ctx, target.id, 'review.unstructured', undefined, { rest });
   } else addSystemComment(ctx, target.id, 'review.no_report');
+  const inspected =
+    !!origin.payload.head &&
+    origin.payload.head === reviewed.result?.revision &&
+    origin.payload.head === reviewHead(card.fields) &&
+    card.fields.runlane_read_only === true &&
+    card.kind === 'research' &&
+    run.executor === origin.payload.executor &&
+    origin.payload.repo_id === runRepo(ctx, card)?.id &&
+    origin.payload.repo_id === runRepo(ctx, target)?.id &&
+    origin.payload.criteria === criteriaDigest(target) &&
+    CODE_REVIEWERS.includes(run.executor);
   ctx.repos.cardEvents.create({
     card_id: target.id,
     actor: 'system',
     type: REVIEW_RESULT,
-    payload: { run_id: reviewed.id, review_card_id: card.id, findings: findings ?? null },
+    payload: {
+      run_id: reviewed.id,
+      review_card_id: card.id,
+      review_run_id: run.id,
+      findings: findings ?? null,
+      ...(inspected && {
+        head: origin.payload.head,
+        repo_id: origin.payload.repo_id,
+        criteria: origin.payload.criteria,
+      }),
+    },
   });
 
   const serious = findings?.filter((f) => f.severity !== 'minor') ?? [];
+  if (!inspected && isManaged(ctx, target.id)) return;
   const project = ctx.repos.projects.get(target.project_id)!;
   if (!serious.length || project.defaults.review_rework !== true || project.archived) return;
   if (ctx.repos.columns.get(target.column_id)?.role === 'done' || runs.openRun(target.id)) return;

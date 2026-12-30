@@ -11,7 +11,10 @@ export function batchChanges(client: QueryClient) {
   function flush() {
     timer = undefined;
     const batch = pending.splice(0);
-    const changes = batch.filter((e) => !e.type.startsWith('run'));
+    const orders = batch.filter((e) => e.type.startsWith('automation.'));
+    const changes = batch.filter(
+      (e) => !e.type.startsWith('run') && !e.type.startsWith('automation.'),
+    );
     const projects = new Set(changes.map((e) => e.project_id));
     const affected = (id: string) => projects.has(null) || projects.has(id);
     const changedCards = new Set(
@@ -23,6 +26,14 @@ export function batchChanges(client: QueryClient) {
     const target: QueryFilters = {
       predicate: (query) => {
         const [area, section] = query.queryKey;
+        if (area === 'task-automation') {
+          const id = query.queryKey[2];
+          return orders.some((event) => {
+            const card = (event.data as { card_id?: string } | undefined)?.card_id;
+            if (section === 'project') return !event.project_id || id === event.project_id;
+            return !card || card === id;
+          });
+        }
         if (area === 'projects') {
           if (section === 'workspace' || section === 'counts') return true;
           return !!changes.length;
@@ -64,6 +75,7 @@ export function useLiveBoard(): void {
   const client = useQueryClient();
   const updates = useMemo(() => batchChanges(client), [client]);
   useEffect(() => updates.cancel, [updates]);
+  useServerEvent('automation', updates.add);
   useServerEvent('card', updates.add);
   useServerEvent('column', updates.add);
   useServerEvent('project', updates.add);

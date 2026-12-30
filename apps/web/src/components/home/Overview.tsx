@@ -1,3 +1,6 @@
+import { groupCauses } from '../../automation/group.ts';
+import { CauseGroup } from '../../automation/CauseGroup.tsx';
+import { badgeTone, intentLabel } from '../../automation/reasons.ts';
 import landscape from './mountains.svg?url';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -62,6 +65,19 @@ export function WorkBadge({ card }: { card: WorkCard }) {
   const { t } = useTranslation('workspace');
   if (card.status === 'queued' && card.queueReason)
     return <Badge text={t('queue.' + card.queueReason)} color="amber" />;
+  if (card.intentReason && card.status !== 'needs_input' && card.status !== 'awaiting_approval') {
+    const tone = badgeTone(card.intentReason);
+    return (
+      <Badge
+        color={tone}
+        text={t('orders:badge.' + card.intentReason, {
+          defaultValue: card.intentState
+            ? t('orders:state.' + card.intentState, { defaultValue: t('orders:badge.other') })
+            : t('orders:badge.other'),
+        })}
+      />
+    );
+  }
   const found = attention(card);
   const reason = found === 'failed' && card.unfinished ? 'unfinished' : found;
   const col = lane(card);
@@ -107,7 +123,9 @@ export function Overview({
     const open = reason === 'gmailDelivery' ? undefined : approvalsByCard.get(c.id);
     const actionable =
       open?.can_decide !== false &&
-      (owner || c.queueReason !== 'external_check') &&
+      (owner ||
+        (c.queueReason !== 'external_check' &&
+          !(c.intentState === 'decision' && reason === 'unstarted'))) &&
       (owner ||
         (reason !== 'gmailDelivery' &&
           Boolean(
@@ -133,6 +151,7 @@ export function Overview({
   const visible = entries.filter(
     (e) => (!filter || e.reason !== 'review') && (!mine || e.actionable),
   );
+  const grouped = groupCauses(visible, (e) => e.c);
   const rows = (
     <div className="panel">
       {failure && (
@@ -150,44 +169,59 @@ export function Overview({
           {loading ? t('common:loading') : filter ? t('filtered') : t('clear')}
         </p>
       )}
-      {visible.map(({ c, reason, project, to, actionable }) => {
-        const [tone, symbol, action] = signals[reason];
-        const detail =
-          c.missingBody && c.missingRepo
-            ? c.missingRunner
-              ? 'allMissing'
-              : 'bothMissing'
-            : c.missingRepo
-              ? 'repoMissing'
-              : c.missingBody
-                ? 'bodyMissing'
-                : reason + 'Hint';
-        return (
-          <Link key={to} to={to} state={{ fromWorkspace: inbox ? '/inbox' : '/' }} className="row">
-            <div className={'signal ' + tone}>
-              <Glyph name={symbol} size={21} />
-            </div>
-            <div className="entry">
-              <div className="kicker">
-                <b className={tone}>{t(reason)}</b> <span>·</span> {project.name}{' '}
-                <span className="ref">{c.ref}</span>
-              </div>
-              <h3>{c.title}</h3>
-              <div className="muted">
-                {reason === 'gmailDelivery'
-                  ? t('gmailDeliveryHint')
-                  : c.queueReason
-                    ? queueText(t, c)
-                    : c.hint || t(detail)}
-              </div>
-            </div>
-            <span className="go">
-              {t(actionable ? action : 'openCard')}
-              <Glyph name="ArrowRight" size={15} />
-            </span>
-          </Link>
-        );
-      })}
+      {grouped.map((group) => (
+        <CauseGroup key={group.first.to} first={group.first.c} count={group.items.length}>
+          {group.items.map(({ c, reason, project, to, actionable }) => {
+            const [tone, symbol, action] = signals[reason];
+            const detail =
+              c.missingBody && c.missingRepo
+                ? c.missingRunner
+                  ? 'allMissing'
+                  : 'bothMissing'
+                : c.missingRepo
+                  ? 'repoMissing'
+                  : c.missingBody
+                    ? 'bodyMissing'
+                    : reason + 'Hint';
+            return (
+              <Link
+                key={to}
+                to={to}
+                state={{ fromWorkspace: inbox ? '/inbox' : '/' }}
+                className="row"
+              >
+                <div className={'signal ' + tone}>
+                  <Glyph name={symbol} size={21} />
+                </div>
+                <div className="entry">
+                  <div className="kicker">
+                    <b className={tone}>
+                      {c.intentState === 'decision' && reason === 'unstarted'
+                        ? t('orders:state.decision')
+                        : t(reason)}
+                    </b>{' '}
+                    <span>·</span> {project.name} <span className="ref">{c.ref}</span>
+                  </div>
+                  <h3>{c.title}</h3>
+                  <div className="muted">
+                    {reason === 'gmailDelivery'
+                      ? t('gmailDeliveryHint')
+                      : c.queueReason
+                        ? queueText(t, c)
+                        : c.intentReason && reason === 'unstarted'
+                          ? intentLabel(t, c.intentReason)
+                          : c.hint || (c.intentReason ? intentLabel(t, c.intentReason) : t(detail))}
+                  </div>
+                </div>
+                <span className="go">
+                  {t(actionable ? action : 'openCard')}
+                  <Glyph name="ArrowRight" size={15} />
+                </span>
+              </Link>
+            );
+          })}
+        </CauseGroup>
+      ))}
     </div>
   );
   const waiting = (from: '/' | '/inbox') => (
@@ -229,7 +263,7 @@ export function Overview({
               ? t('unavailable')
               : loading
                 ? t('common:loading')
-                : t('todo', { count: entries.length }) + ' ' + t('jobs', { count })}
+                : t('todo', { count: workspace.data?.count ?? 0 }) + ' ' + t('jobs', { count })}
           </p>
         </div>
       </div>
@@ -246,7 +280,7 @@ export function Overview({
               >
                 {t('attention')}
               </button>{' '}
-              <b className="count">{visible.length}</b>
+              <b className="count">{grouped.length}</b>
               {filter && <em>{t('hideReviews')}</em>}
             </h2>
             <Link to="/inbox" className="quiet">

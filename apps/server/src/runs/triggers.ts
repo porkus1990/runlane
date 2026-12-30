@@ -1,3 +1,4 @@
+import { isManaged } from '../automation/store.ts';
 /**
  * Column triggers (PLAN 7.1). A card entering a column is first stored as a `card.entered` job, so
  * a restart or open dependencies lose nothing; processing the job starts the run.
@@ -64,7 +65,7 @@ export class Triggers {
     for (const job of ctx.repos.jobs.listByType(TRIGGER_JOB)) {
       if (payloadOf(job).card_id === card.id) ctx.repos.jobs.delete(job.id);
     }
-    if (ctx.repos.plans.stepForCard(card.id)) return;
+    if (isManaged(ctx, card.id) || ctx.repos.plans.stepForCard(card.id)) return;
     const trigger = ctx.repos.columns.get(to_column_id)?.trigger;
     if (trigger?.on_enter !== 'start_run') {
       this.#withdraw(card.id, from_column_id, actor);
@@ -111,7 +112,7 @@ export class Triggers {
     const done = () => void ctx.repos.jobs.delete(job.id);
     if (!card || card.archived || card.column_id !== column_id) return done();
     // A scheduled card waits for its time (PLAN 7.3); the scheduler triggers it.
-    if (card.schedule) return done();
+    if (card.schedule || isManaged(ctx, card.id)) return done();
     if (trigger?.on_enter !== 'start_run' || this.#runs.openRun(card.id)) return done();
 
     const note = (code: SystemCode, params?: Record<string, SystemParam>) =>

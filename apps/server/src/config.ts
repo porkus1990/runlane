@@ -98,6 +98,8 @@ const envSchema = z.object({
   RUNLANE_SETUP_TOKEN: optional(z.string().min(16)),
   RUNLANE_WEB_DIST: optional(z.string()),
   RUNLANE_BROWSER_EVIDENCE: optional(z.string()),
+  RUNLANE_RELEASE_EVIDENCE_DIR: optional(z.string()),
+  RUNLANE_RELEASE_REQUEST_DIR: optional(z.string()),
   /** `/ready` fails below this free space (0 disables the check). */
   RUNLANE_READY_MIN_FREE_MB: optional(z.coerce.number().int().min(0).max(10_000_000)),
   RUNLANE_READY_MIN_FREE_PERCENT: optional(z.coerce.number().min(0).max(100)),
@@ -240,6 +242,8 @@ export interface Config {
   /** Built web app; served only if it contains an index.html. */
   webDist: string;
   browserEvidenceDir?: string;
+  releaseEvidenceDir?: string;
+  releaseRequestDir?: string;
   readyMinFreeMb: number;
   readyMinFreePercent: number;
   tokenMaxDays: number;
@@ -398,6 +402,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     setupToken: e.RUNLANE_SETUP_TOKEN ?? null,
     ...(e.RUNLANE_BROWSER_EVIDENCE
       ? { browserEvidenceDir: resolve(ROOT, e.RUNLANE_BROWSER_EVIDENCE) }
+      : {}),
+    ...(e.RUNLANE_RELEASE_EVIDENCE_DIR
+      ? { releaseEvidenceDir: resolve(ROOT, e.RUNLANE_RELEASE_EVIDENCE_DIR) }
+      : {}),
+    ...(e.RUNLANE_RELEASE_REQUEST_DIR
+      ? { releaseRequestDir: resolve(ROOT, e.RUNLANE_RELEASE_REQUEST_DIR) }
       : {}),
     webDist: resolve(ROOT, e.RUNLANE_WEB_DIST ?? 'apps/web/dist'),
     readyMinFreeMb: e.RUNLANE_READY_MIN_FREE_MB ?? 500,

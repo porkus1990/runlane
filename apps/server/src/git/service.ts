@@ -23,7 +23,10 @@ import {
   type RepoRef,
   type WebhookRequest,
 } from '@runlane/providers';
-import type { Actor, Card, Project, ProjectRepo, RunResult } from '@runlane/shared';
+import type { Actor, Card, Project, ProjectRepo, Run, RunResult } from '@runlane/shared';
+import type { AutomationPolicy } from '@runlane/shared/automation';
+import { allowsClosure, getPolicy, isManaged } from '../automation/store.ts';
+import { collectEvidence, evidenceFor, saveEvidence } from '../automation/quality-evidence.ts';
 import { moveCard } from '../board/cards.ts';
 import { addSystemComment } from '../board/system-comments.ts';
 import { apiCard, findCard } from '../board/common.ts';
@@ -475,6 +478,92 @@ export class GitService {
     });
   }
 
+  /** Deliberately separate from the owner endpoint. The adapter MUST enforce the
+   * exact base branch, base revision, head and protection rules in one operation. */
+  async mergeByPolicy(card: Card, run: Run, policy: AutomationPolicy, allowed: () => boolean) {
+    const pr = card.pr;
+    if (
+      !pr ||
+      pr.state !== 'open' ||
+      this.#merging.has(pr.url) ||
+      !isManaged(this.#ctx, card.id) ||
+      !allowed()
+    )
+      return;
+    const repo = this.#matchPr(this.#reposOf(card), pr.url)?.repo;
+    const expected = evidenceFor(this.#ctx, card, run, policy);
+    if (
+      !repo ||
+      repo.id !== policy.repo_id ||
+      repo.provider !== 'github' ||
+      !expected?.protectedMerge ||
+      !expected.scope
+    )
+      return;
+    const conn = this.#connectionFor(repo);
+    if (!conn) return;
+    const connection = this.#ctx.repos.connections.get(conn.id);
+    if (!connection) return;
+    this.#merging.add(pr.url);
+    try {
+      const managed = isGithubApp(this.#ctx, conn.id);
+      const provider = managed
+        ? await this.#appProvider(conn.id, repo, 'system', 'git.automation', 'merge')
+        : this.#factory(
+            this.#ctx.connections.getSecret(conn.id, {
+              actor: 'system',
+              purpose: 'git.automation',
+            }),
+            'github',
+            undefined,
+          );
+      if (!provider.mergeProtected) return;
+      const proof = await collectEvidence(this.#ctx, provider, repo, card, run, policy);
+      saveEvidence(this.#ctx, card, proof);
+      if (
+        !proof ||
+        proof.state !== 'open' ||
+        proof.baseSha !== expected.baseSha ||
+        !proof.protectedMerge ||
+        !proof.scope ||
+        !proof.checks.length ||
+        this.#ctx.repos.connections.get(conn.id)?.updated_at !== connection.updated_at ||
+        this.#connectionFor(repo)?.id !== conn.id ||
+        !allowed()
+      )
+        return;
+      if (managed) appSelection(this.#ctx, conn.id, repo);
+      try {
+        await provider.mergeProtected(repo, pr.number, {
+          sha: proof.head,
+          base: proof.base,
+          baseSha: proof.baseSha,
+        });
+      } catch {
+        // A timeout might mean the merge succeeded. Only the read below can confirm it.
+      }
+      const receipt = await collectEvidence(this.#ctx, provider, repo, card, run, policy);
+      saveEvidence(this.#ctx, card, receipt);
+      if (receipt?.state !== 'merged' || !receipt.mergedSha) return;
+      this.#ctx.repos.auditLog.create({
+        action: 'git.automation_merged',
+        target: card.id,
+        actor: 'system',
+        details: {
+          number: pr.number,
+          sha: proof.head,
+          merged: receipt.mergedSha,
+          base: proof.base,
+          run_id: run.id,
+        },
+      });
+      const project = this.#ctx.repos.projects.get(card.project_id);
+      if (project) this.#applyPr(project, card, 'merged', 'success');
+    } finally {
+      this.#merging.delete(pr.url);
+    }
+  }
+
   /** Looks at open pull requests again; passes run one after the other. */
   sync(filter: SyncFilter = {}): Promise<void> {
     const key = JSON.stringify([
@@ -501,7 +590,15 @@ export class GitService {
     for (const project of this.#ctx.repos.projects.list()) {
       if (project.archived) continue;
       for (const card of this.#ctx.repos.cards.listByProject(project.id)) {
-        if (card.pr?.state !== 'open') continue;
+        if (card.pr?.state !== 'open') {
+          // A manual merge may precede the next webhook. Fetch its actual revision once.
+          if (card.pr?.state !== 'merged' || !isManaged(this.#ctx, card.id)) continue;
+          const last = this.#ctx.repos.runs.listByCard(card.id).at(-1);
+          if (!last) continue;
+          const policy = getPolicy(this.#ctx, project.id);
+          const proof = evidenceFor(this.#ctx, card, last, policy);
+          if (proof?.mergedSha) continue;
+        }
         const repo = this.#matchPr(this.#reposOf(card), card.pr.url)?.repo;
         if (!repo || !isHosted(repo.provider)) continue;
         if (filter.provider && repo.provider !== filter.provider) continue;
@@ -544,6 +641,18 @@ export class GitService {
     const list =
       found.state === 'open' ? await provider.listChecks(repo, found.head_sha) : undefined;
     const checks = list ? rollupChecks(list) : card.pr!.checks;
+    if (isManaged(this.#ctx, card.id)) {
+      const run = this.#ctx.repos.runs.listByCard(card.id).at(-1);
+      if (run?.status === 'succeeded') {
+        const policy = getPolicy(this.#ctx, project.id);
+        const ready = checks === 'success' || found.state === 'merged';
+        const proof =
+          ready && found.state !== 'closed'
+            ? await collectEvidence(this.#ctx, provider, repo, card, run, policy).catch(() => null)
+            : null;
+        if (ready) saveEvidence(this.#ctx, card, proof);
+      }
+    }
     this.#applyPr(project, card, found.state, checks);
     if (list && checks === 'failure' && found.head_sha)
       this.onCiFailure(
@@ -567,7 +676,8 @@ export class GitService {
     if (current.archived) return;
     if (state === 'merged') {
       addSystemComment(this.#ctx, card.id, 'pr.merged', { number: current.pr.number });
-      followRun(this.#ctx, card.id, this.#lastRun(card.id), 'done');
+      if (allowsClosure(this.#ctx, card.id))
+        followRun(this.#ctx, card.id, this.#lastRun(card.id), 'done');
     } else if (state === 'closed') {
       addSystemComment(this.#ctx, card.id, 'pr.closed', { number: current.pr.number });
       this.#backToTodo(project, card.id);

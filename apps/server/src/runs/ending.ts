@@ -1,3 +1,4 @@
+import { getPolicy, isManaged } from '../automation/store.ts';
 import type { AppContext } from '../context.ts';
 import type { RunService } from './service.ts';
 import { CONFIRMED_KINDS, NOT_COMPLETED } from './common.ts';
@@ -185,9 +186,30 @@ export class RunEnding {
       deliverReview(this.#ctx, this.#service, card, run);
       checkCriteria(this.#ctx, card, run);
       deliverSuggestion(this.#ctx, card, run);
-      if (card.kind === 'code' && card.agent_config.review_after_success && !card.archived) {
+      const policy = isManaged(this.#ctx, card.id) ? getPolicy(this.#ctx, card.project_id) : null;
+      const autoReview = policy && (policy.review || policy.goal !== 'pr');
+      if (
+        card.kind === 'code' &&
+        (card.agent_config.review_after_success || autoReview) &&
+        !card.archived
+      ) {
         try {
-          requestReview(this.#ctx, this.#service, card, run);
+          atomically(this.#ctx, () =>
+            requestReview(
+              this.#ctx,
+              this.#service,
+              autoReview
+                ? {
+                    ...card,
+                    agent_config: {
+                      ...card.agent_config,
+                      review_after_success: card.agent_config.review_after_success ?? 'same',
+                    },
+                  }
+                : card,
+              run,
+            ),
+          );
         } catch {
           addSystemComment(this.#ctx, card.id, 'review.not_started');
         }

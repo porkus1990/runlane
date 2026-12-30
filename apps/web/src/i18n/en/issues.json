@@ -17,5 +17,8 @@
   "syncing": "Syncing…",
   "imported": "Created {{count}} cards.",
   "truncated": "{{repo}}: {{count}} items loaded, the list is longer. The next sync continues from here.",
-  "paused": "GitHub reported its rate limit. Sync is paused until {{time}} and then continues."
+  "paused": "GitHub reported its rate limit. Sync is paused until {{time}} and then continues.",
+  "errors": {
+    "source_changed": "Issue sync permissions have changed. Check the connection and destination."
+  }
 }

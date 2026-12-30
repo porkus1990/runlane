@@ -1,0 +1,68 @@
+# Abnahme der Auftragsautomatik
+
+Ausgangsstand auf GitHub war `961a829`. Die Ausführung erfolgt im regulären Arbeitsbereich mit der Migration 0014. Die erste Aktivierung ist eine Entscheidung pro Projekt. Kein vorhandenes Projekt wurde umgestellt, keine kostenpflichtige Ausführung oder externe Zustellung wurde getestet. Die Live-Nachweise V01–V38 sind offen.
+
+## Lokale Ergebnisse
+
+- Im Produktionsbuild unter Chromium durchlief ein Ticket den Weg vom Auftrag über eine Abhängigkeit bis zum bestätigten Ergebnis. Der Browser zählte **null manuelle Kartenbewegungen** und genau einen Lauf für die Folgeaufgabe. Weitere Fälle decken Beobachtung, Pause, Fortsetzung, Rückfrage, Einmaltermin, Widerruf, Direktlink, Tastatur, Touch und deutsche sowie englische Texte ab. [Desktop](media/workspace/de/order-1440.png) und [Mobil](media/workspace/de/order-390.png) zeigen den Testausführer `fake`.
+- Zehn Projekte mit je 100 bestehenden Karten, zwei Neustarts aus einer Datenbankkopie und 100 Wiederholungen eines Auftrags erzeugten nur den erlaubten Lauf. Das 95. Perzentil der lokalen Regelaktivierung und wiederholten Einzelprüfung lag beim Abschlusslauf bei **34,1 ms** und das Maximum bei **96,0 ms**. Die Leerlaufprüfung bei gleichem Bestand lag im 95. Perzentil bei 2,19 ms mit ausgeschalteter und 2,38 ms mit eingeschalteter Regel. Der Test misst die Serverlogik auf dem lokalen Linux-Testsystem mit vier CPU-Kernen. Er misst weder Reaktionszeit eines echten Anbieters noch 1.000 gleichzeitig aktive Aufträge.
+- Nach Entzerrung der Testläufe bestanden die vorhandenen Grenztests für 5.000 wartende Läufe und für den Import von 10.000 Einträgen. Der Importlauf brauchte rund 94 Sekunden einschließlich Teststart. Der erste parallele Versuch überschritt das Zeitlimit. Die Grenzwerte der beiden Leistungstests blieben unverändert.
+- Die Integrationsrunde mit 107 Tests und die Sicherungsrunde mit 52 Tests überschnitten sich. Beide bestanden. Auch die Rollenmatrix für eigene und fremde Projekte, TypeScript für Server und Web, ESLint für geänderte TypeScript-Dateien und der Web-Build bestanden. Die Prüfung umfasst die betroffenen Bereiche. Eine vollständige Ausführung aller Tests dieses Monorepos auf allen Zielsystemen steht aus.
+- Simuliert wurden Ausführer und Kosten, Sentry-Antworten, Git-Provider, CI, Auslieferungsdienst und Messwerte. SQLite, die lokale HTTP-Schicht, der Serverneustart, Browser, lokale Git-Repositories und Dateisystemübergabe liefen tatsächlich.
+
+## Abgleich mit den 48 Paketen
+
+„Lokal“ bezeichnet implementiertes, lokal geprüftes Verhalten. „Teilweise“ weist aus, wo zusätzliche Entwicklung oder ein weitergehender Nachweis nötig ist. Die Zuordnung ersetzt keine Live-Abnahme.
+
+| Paket | Stand | Ergebnis oder offene Grenze |
+| --- | --- | --- |
+| RA01 | Lokal | Die [Startwege](auftragsautomatik.md) und die bestehenden Import-, Termin-, Trigger- und Sammeltests erfassen getrennte Auslöser. |
+| RA02 | Lokal | Import- und Starthinweise sind auf Deutsch und Englisch angepasst. |
+| RA03 | Lokal | Versionierte Projektregel, Prüfung der Besitzersitzung und Konflikt bei veraltetem Stand. |
+| RA04 | Lokal | Aktivierung übernimmt keine Bestandskarte. Der Pilot enthält 1.000 Karten. |
+| RA05 | Lokal | Dauerhafte Aufträge, eindeutige Vorgänge und Abgleich des Inhalts bei Wiederholung. |
+| RA06 | Lokal | Gemeinsame Entscheidung für Vorschau und Ausführung. Die Vorschau erzeugt keinen Lauf. |
+| RA07 | Lokal | Fällige Aufträge überstehen einen Neustart. Nicht bestätigte externe Wirkungen bleiben im Abgleich. |
+| RA08 | Teilweise | Der Einmaltermin lässt sich in einen Auftrag übernehmen. Serien und bisherige manuelle Starts verwenden weiterhin ihre eigenen Auslöser mit Sperren für laufende Aufträge. |
+| RA09 | Lokal | Eine fehlende Beschreibung kann der Besitzer nachreichen. Ein unklarer Repository-Bezug stoppt. |
+| RA10 | Lokal | Abhängigkeiten, Archivierung, freie Runner und Budget werden bei der Vergabe geprüft. |
+| RA11 | Lokal | Beide Boards und Ticketdetail beziehen den Auftragsstand vom Server. Die Bewegung folgt den Spaltenrollen. |
+| RA12 | Lokal | Der Browserlauf erreicht den Abschluss ohne Verschieben. Entwürfe bleiben ungestartet. |
+| RA13 | Lokal | Herkunft und Berechtigung sind getrennt. Externer Text erteilt keine Freigabe. |
+| RA14 | Teilweise | Identitäten aus Sync und Issues werden bei Wiederholung geprüft. Ein allgemeiner automatischer Abgleich verschiedener Fremdsysteme für denselben fachlichen Sachverhalt fehlt. |
+| RA15 | Lokal | Sentry-Überwachung mit Gruppen- und Versionsbindung. Der Besitzer bestätigt die Auslieferung. |
+| RA16 | Teilweise | [38 Anbindungen](automation-sources.md) mit Grenzen und bisherigen Rückkanälen. Es gibt keinen universellen Rückschreibdienst für alle Anbieter. |
+| RA17 | Teilweise | Feste Vorgaben, Aufgabentyp und verbindliches Wissen steuern die Prüfung. Freie Eingänge werden nicht per Modell selbstständig ergänzt und klassifiziert. |
+| RA18 | Teilweise | Kartenwahl, Projektvorgabe, Modell- und Fähigkeitsprüfung greifen. Keine selbstständige kostenbasierte Auswahl zwischen freigegebenen Ersatzanbietern. |
+| RA19 | Lokal | Gemeinsame Reservierungen und Sperre bei unklarer Abrechnung. Der 70-plus-70-Fall bei einem Budget von 100 ist abgedeckt. Strikte Ausführung erfordert eine durchsetzbare Grenze. |
+| RA20 | Teilweise | Eng begrenzte Konventionen und einmalige Fortsetzung. Andere Sachfragen und persönliche Entscheidungen bleiben offen. |
+| RA21 | Lokal | Pflichtteile, unabhängige Ideen, Tiefe, Herkunft und Budget werden getrennt geprüft. |
+| RA22 | Lokal | Separate Vergabe der bestätigten Revision. Überschneidende Schreibpfade warten. |
+| RA23 | Teilweise | Persönliche Übergaben bleiben erhalten. Automatische CI-Übergaben sind auf kontrollierte, bereits integrierte Entwicklerschritte beschränkt. Der vollständige Ablauf mit einem echten Anbieter ist offen. |
+| RA24 | Lokal | Pflichtteile, Codeintegration und Übergaben begrenzen den Abschluss. |
+| RA25 | Lokal | CI- und Browsernachweise sind an Kriterien und Revision gebunden. |
+| RA26 | Lokal | Begrenzte Nacharbeit für Tests und CI. Wiederholte Meldungen desselben Fehlers ergeben keine unbegrenzte Schleife. |
+| RA27 | Lokal | Die Codeprüfung benötigt Zugriff auf den konkreten Stand. Ein reiner Bericht genügt nicht. |
+| RA28 | Lokal | Unklare Zustellungen blockieren erneute Vergabe und unbestätigte Wiederholung. |
+| RA29 | Lokal | Ziel, Stand, geschützte Pfade, Prüfungen und persönliche Freigaben werden ausgewertet. |
+| RA30 | Teilweise | Geschützter Merge und Antwortverlust wurden lokal simuliert. GitHub REST bietet hier keine atomare Bindung des Zielstands. Dort bleibt der Merge manuell. |
+| RA31 | Teilweise | Getrennte Freigaben und Messbelege für Staging und Produktion. Ein separat eingerichteter Auslieferungsdienst muss die Anfragen ausführen. |
+| RA32 | Teilweise | Regressionen sperren weitere Anfragen. Bei bestätigter Umkehrbarkeit wird die Rücknahme zur Entscheidung angeboten. |
+| RA33 | Lokal | Eine gemeinsame Runner-Ursache wird für sichtbare Tickets zusammengefasst. |
+| RA34 | Lokal | Steuerung des Auftrags und seiner Teile im bestehenden Ticketdialog. |
+| RA35 | Lokal | Projektregel mit Vorschau, Bestätigung und Versionskonflikt. |
+| RA36 | Teilweise | Berechtigungen bei Zugriff und Live-Aktualisierung, bestehende Benachrichtigungseinstellungen. Eine zusätzliche tägliche Gesamtauswertung und neue Empfängerautomatik fehlen. |
+| RA37 | Teilweise | Bestehende Compose-, Sicherungs- und Sperrmechanismen sowie Betriebsanleitung. Kein dauerhaft laufender Server eingerichtet. |
+| RA38 | Teilweise | Vorhandene Runner-Bindungen und Fähigkeitsprüfungen. Kein realer Ausfalltest mit zwei unabhängigen Maschinen und beiden CLI-Anmeldungen. |
+| RA39 | Lokal | Auftrag, Projekt und Instanz können neue Arbeit sperren. Beendigung aktiver Arbeit ist getrennt steuerbar. |
+| RA40 | Lokal | Kosten, Wartegründe, überfällige Aufträge, manuelle Bewegungen, persönliche Entscheidungen, unbeaufsichtigte Abschlüsse und Alarme. |
+| RA41 | Teilweise | 100 Wiederholungen in ausgewählten Reihenfolgen und Neustarttests. Keine 100 Wiederholungen jeder externen Fehlerreihenfolge. |
+| RA42 | Teilweise | Browserfälle für Standardablauf, Rückfrage und Termin. Quellen und Teilaufgaben sind serverseitig geprüft. Der komplette Browserdurchlauf für diese Sonderfälle fehlt. |
+| RA43 | Teilweise | Lokaler Skalierungsfall, Rollenmatrix, Warteschlange und Kostenprüfungen bestanden. Der Vergleich mit ausgeschalteter Steuerung umfasst den Leerlauf. Ein Vergleich bei gleichzeitigen produktiven Eingängen steht aus. |
+| RA44 | Teilweise | Die Wiederherstellung pausiert die aktive Automatik und entwertet alte Freigaben. Der Abgleich mit externen Zielsystemen und die Netztrennung bleiben Betriebsschritte. |
+| RA45 | Teilweise | 32 synthetische Entscheidungen prüfen Beobachtung und Sperren. Kein vollständiger historischer Durchlauf sämtlicher Anbieterfälle. |
+| RA46 | Teilweise | Lokaler Pilot mit Testausführer bestanden. Die offenen Szenarien aus RA41–45 sind nicht als abgenommen gezählt. |
+| RA47 | Offen | Echte Pilotabnahme gemäß Vorgabe zurückgestellt. |
+| RA48 | Offen | Keine produktive Ausweitung auf Projekte, Ziele oder Verbindungen. |
+
+Die zugehörigen Tests liegen in [Serverautomatik](../apps/server/src/automation), [Planung](../apps/server/src/planning/planning.test.ts), [Wiederherstellung](../apps/server/src/backup/backup.test.ts) und [Browser](../e2e/automation-tasks.spec.ts). Für den Betrieb gelten die [Einrichtung](auftragsautomatik.md) und die [Anforderungen an Git und Auslieferung](automation-quality.md).

@@ -98,8 +98,11 @@ interface RawPr {
   merged?: boolean;
   merged_at?: string | null;
   body?: string | null;
-  head: { ref: string; sha: string };
-  base: { ref: string };
+  head: { ref: string; sha: string; repo?: { full_name: string } | null };
+  base: { ref: string; sha?: string; repo?: { full_name: string } };
+  merge_commit_sha?: string | null;
+  changed_files?: number;
+  draft?: boolean;
 }
 
 interface RawIssue {
@@ -509,6 +512,71 @@ export function createGithubProvider(options: GithubOptions): GitProvider {
 
     async getPullRequest(repo, number) {
       return toPr(await call<RawPr>('GET', `${repoPath(repo)}/pulls/${number}`));
+    },
+
+    // This is intentionally stricter than the UI rollup. A missing permission, truncated
+    // list, foreign head, draft or skipped check cannot be evidence for unattended acceptance.
+    async pullProof(repo, number) {
+      const base = repoPath(repo);
+      const ref = `${base}/pulls/${number}`;
+      const before = await call<RawPr>('GET', ref);
+      const sha = before.head.sha;
+      const name = `${repo.owner}/${repo.name}`.toLowerCase();
+      const matches = (pr: RawPr) =>
+        pr.number === number &&
+        pr.draft === false &&
+        pr.head.repo?.full_name.toLowerCase() === name &&
+        pr.base.repo?.full_name.toLowerCase() === name &&
+        pr.head.sha === sha &&
+        pr.base.ref === before.base.ref &&
+        pr.base.sha === before.base.sha;
+      if (!/^[a-f0-9]{40}$/.test(sha) || !matches(before) || !before.base.sha)
+        throw new ProviderError('rejected', 'Stand des Pull Requests nicht belegt.');
+      const checks = await call<{
+        total_count: number;
+        check_runs: Array<{
+          name: string;
+          head_sha: string;
+          status: string;
+          conclusion: string | null;
+        }>;
+      }>('GET', `${base}/commits/${sha}/check-runs?per_page=100`);
+      const statuses = await call<{
+        total_count: number;
+        statuses: Array<{ context: string; state: string }>;
+      }>('GET', `${base}/commits/${sha}/status?per_page=100`);
+      const files = await pages(
+        `${ref}/files`,
+        list<{ filename: string; previous_filename?: string; status: string }>,
+      );
+      const last = await call<RawPr>('GET', ref);
+      if (!matches(last))
+        throw new ProviderError('rejected', 'Der Pull Request hat sich geändert.');
+      const green =
+        checks.total_count === checks.check_runs.length &&
+        statuses.total_count === statuses.statuses.length &&
+        checks.check_runs.every(
+          (c) => c.status === 'completed' && c.conclusion === 'success' && c.head_sha === sha,
+        ) &&
+        statuses.statuses.every((s) => s.state === 'success');
+      const complete =
+        files.length === last.changed_files &&
+        files.every((f) => f.status !== 'renamed' || f.previous_filename);
+      return {
+        pull: toPr(last),
+        baseSha: before.base.sha,
+        mergedSha: last.merged ? (last.merge_commit_sha ?? null) : null,
+        paths: complete
+          ? files.flatMap((f) =>
+              f.previous_filename ? [f.filename, f.previous_filename] : [f.filename],
+            )
+          : null,
+        checks: green
+          ? [...checks.check_runs.map((c) => c.name), ...statuses.statuses.map((s) => s.context)]
+          : null,
+        // The REST merge API accepts an expected head, but cannot pin the target.
+        protectedMerge: false,
+      };
     },
 
     /**

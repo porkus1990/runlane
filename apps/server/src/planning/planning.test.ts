@@ -1,3 +1,4 @@
+import { defaultAutomationPolicy } from '@runlane/shared/automation';
 import { createHash } from 'node:crypto';
 import { newId } from '@runlane/db';
 import { READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE } from '@runlane/runner-core';
@@ -790,4 +791,56 @@ test('D05 dispatches to a real runner with a soft cost limit; strict mode stays 
       .map((c) => c.body)
       .join(' '),
   ).toContain('nicht garantiert');
+});
+test('an order on the exact revision serializes writers and does not adopt other plans', async () => {
+  const { repos } = app.ctx;
+  repos.projects.update(project.id, { defaults: { max_parallel_runs: 3 } });
+  repos.settings.setValue('max_parallel', 3);
+  repos.runners.create({
+    name: newId(),
+    kind: 'embedded',
+    status: 'online',
+    limits: { max_parallel: 3, resources: {} },
+    capabilities: {
+      os: 'linux',
+      executors: ['fake'],
+      labels: [],
+      tools: [READ_ONLY_CAPABILITY, STRICT_COST_FIXTURE],
+      execution: { revision: 1, isolation: 'none', no_shell: ['fake'] },
+    },
+  });
+  await price();
+  const url = await draft({
+    draft: {
+      ...flow(),
+      parallelism: 2,
+      steps: ['A', 'B', 'C'].map((key) => ({
+        ...step(key, 1),
+        role: 'planner',
+        phase: 'planning',
+      })),
+    },
+  });
+  const decision = await approve(url);
+  await call('PUT', '/api/projects/local/plan-start-policy', { enabled: true });
+  const started = await call('POST', url + '/start', { operation_id: newId(), ...decision });
+  expect(started.statusCode, started.body).toBe(200);
+  expect(repos.runs.list()).toHaveLength(0);
+  const configured = await call('PUT', '/api/projects/local/automation', {
+    ...defaultAutomationPolicy,
+    mode: 'pr',
+    budget_usd: 1,
+  });
+  expect(configured.statusCode, configured.body).toBe(200);
+  const input = { operation_id: newId(), revision: 1, policy_version: 1 };
+  expect((await call('POST', url + '/automation', { ...input, revision: 2 })).statusCode).toBe(409);
+  expect(repos.runs.list()).toHaveLength(0);
+  for (let i = 0; i < 2; i++) {
+    const response = await call('POST', url + '/automation', input);
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json().count).toBe(3);
+  }
+  const states = repos.automation.inProject(project.id).map((m) => m.intent.reason);
+  expect(repos.runs.list(), states.join(',')).toHaveLength(1);
+  expect(states).toContain('dependency');
 });

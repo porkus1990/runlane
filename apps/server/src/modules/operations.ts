@@ -1,3 +1,4 @@
+import { automationMetrics } from '../automation/metrics.ts';
 import { statfs, stat } from 'node:fs/promises';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
@@ -153,6 +154,7 @@ const operations: FastifyPluginAsync = async (app) => {
       retentionLines +
       renderSyncMetrics(ctx, now) +
       renderWebhookMetrics(ctx) +
+      automationMetrics(ctx) +
       extra +
       app.httpMetrics.render()
     );

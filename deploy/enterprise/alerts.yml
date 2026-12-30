@@ -6,6 +6,16 @@ groups:
         for: 2m
         labels: { severity: critical }
         annotations: { summary: 'Runlane metrics unavailable' }
+      - alert: RunlaneOrderStalled
+        expr: runlane_automation_overdue > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: 'Runlane has an order without a timely next check' }
+      - alert: RunlaneOrderWaiting
+        expr: runlane_automation_oldest_wait_seconds{reason=~"offline|budget"} > 900
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: 'Runlane orders are waiting for a runner or budget' }
       - alert: RunlaneQueueBlocked
         expr: runlane_queued_runs > 0 and on(instance, job, runlane_project, service) runlane_runners_online == 0
         for: 5m

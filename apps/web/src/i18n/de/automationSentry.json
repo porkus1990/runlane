@@ -1,0 +1,21 @@
+{
+  "title": "Sentry-Regressionen",
+  "connection": "Sentry-Verbindung",
+  "group": "Numerische Gruppen-ID",
+  "release": "Ausgelieferte Version",
+  "deployed": "Zeitpunkt der Auslieferung",
+  "hint": "Bestätige die Version mit der ausgelieferten Korrektur. Runlane prüft alle fünf Minuten. Eine neue Regression derselben Gruppe in genau dieser Version kann einmalig einen kostenpflichtigen Codeauftrag auslösen.",
+  "check": "Erforderlicher CI-Check (optional)",
+  "checkHint": "Gib den genauen Namen der automatischen Prüfung an. Ohne Angabe ist eine persönliche Abnahme der Kriterien erforderlich.",
+  "seen": "Zuletzt gesehen am {{date}}",
+  "revoke": "Freigabe entziehen",
+  "enable": "Regressionen prüfen und Auftrag erlauben",
+  "noConnection": "Verbinde unter Integrationen ein Sentry-Projekt mit diesem Projekt.",
+  "state": {
+    "watching": "Überwachung aktiv",
+    "commissioned": "Auftrag erteilt",
+    "pending": "Auftrag vorgemerkt",
+    "blocked": "Gesperrt. Projektregel und Verbindung prüfen",
+    "error": "Abruf fehlgeschlagen. Verbindung prüfen"
+  }
+}

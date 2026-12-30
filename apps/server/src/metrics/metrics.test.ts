@@ -43,6 +43,9 @@ test('all new metrics are present', async () => {
     'runlane_event_loop_delay_p99_seconds',
     'runlane_http_requests_total',
     'runlane_http_request_duration_seconds_bucket',
+    'runlane_automation_overdue',
+    'runlane_automation_reported_usd',
+    'runlane_automation_orders{state="waiting"}',
     'runlane_queued_runs',
   ])
     expect(body).toContain(name);

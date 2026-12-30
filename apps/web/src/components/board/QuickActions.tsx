@@ -1,3 +1,4 @@
+import { activeOrder, orderQuery } from '../../automation/api.ts';
 import { useConfirm } from '../Confirmation.tsx';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -22,6 +23,8 @@ export function QuickActions({
   const { t } = useTranslation('card');
   const ask = useConfirm();
   const slug = card.ref.replace(/-\d+$/, '').toLowerCase();
+  const order = useQuery(orderQuery(card.id));
+  const managed = activeOrder(order.data?.intent);
   const board = useQuery(boardQuery(slug));
   const move = useMoveCard(slug);
   const runs = useQuery(cardRunsQuery(card.ref));
@@ -31,14 +34,14 @@ export function QuickActions({
     role: board.data?.columns.find((c) => c.id === card.column_id)?.role,
     run: latest,
   });
-  const error = move.error ?? start.error ?? runs.error ?? board.error;
+  const error = order.error ?? move.error ?? start.error ?? runs.error ?? board.error;
   return (
     <Dialog title={card.title} onClose={close}>
       <Button onClick={open}>{t('quick.open')}</Button>
       <Select
         label={t('column')}
         value={card.column_id}
-        disabled={move.isPending}
+        disabled={managed || order.isLoading || !!order.error || move.isPending}
         onChange={async (e) => {
           const column_id = e.target.value;
           if (
@@ -59,16 +62,24 @@ export function QuickActions({
           </option>
         ))}
       </Select>
-      {latest && <RunActions key={latest.id} run={latest} onStarted={close} />}
-      {runs.data && step === 'start' && (
-        <Button
-          variant="secondary"
-          disabled={start.isPending}
-          onClick={() => start.mutate({ type: 'start', cardRef: card.ref }, { onSuccess: close })}
-        >
-          {t('runs:list.start')}
-        </Button>
+      {!managed && !order.isLoading && !order.error && !order.data?.plan_id && latest && (
+        <RunActions key={latest.id} run={latest} onStarted={close} />
       )}
+      {!managed &&
+        !order.data?.plan_id &&
+        (!order.data?.can_manage || order.data.policy.mode === 'off') &&
+        !order.isLoading &&
+        !order.error &&
+        runs.data &&
+        step === 'start' && (
+          <Button
+            variant="secondary"
+            disabled={start.isPending}
+            onClick={() => start.mutate({ type: 'start', cardRef: card.ref }, { onSuccess: close })}
+          >
+            {t('runs:list.start')}
+          </Button>
+        )}
       {error && (
         <p role="alert" className="text-danger">
           {errorText(t, error)}

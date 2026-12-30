@@ -90,6 +90,8 @@ const personal = new Set([
   '/api/me/notifications/push/:id',
 ]);
 const read = new Set([
+  '/api/projects/:id/automation',
+  '/api/cards/:id/automation',
   '/api/projects/:id',
   '/api/projects/:id/board',
   '/api/projects/:id/people',

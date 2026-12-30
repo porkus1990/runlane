@@ -14,6 +14,7 @@ export const sentrySnapshot = z.object({
   count: z.number().int().nonnegative(),
   state,
   regressed: z.boolean(),
+  release_hash: z.string().optional(),
   change: z.enum(['regression', 'increase']).optional(),
 });
 
@@ -75,6 +76,7 @@ export async function readSentry(c: Client, key: string, project: string | undef
       count: issue.count,
       state: issue.status,
       regressed: issue.substatus === 'regressed',
+      ...(issue.lastRelease && { release_hash: digest(issue.lastRelease.version) }),
     },
   };
 }

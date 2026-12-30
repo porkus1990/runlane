@@ -3,6 +3,7 @@
  * become hints, local changes win on the way back.
  */
 import type { FastifyInstance } from 'fastify';
+import { sourceGuard } from '../../automation/sources.ts';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import type { SyncMapping } from '@runlane/shared';
 import { syncMappingSchema } from '@runlane/shared';
@@ -185,6 +186,20 @@ describe('the source changes nothing by itself', () => {
     await w.run();
     await w.run();
     expect(app.ctx.repos.syncConflicts.list()).toHaveLength(2);
+  });
+
+  test('changed source input blocks the next assignment until the discrepancy is settled', async () => {
+    const w = await world('import');
+    expect(sourceGuard(app.ctx, w.card())).toBe(true);
+    w.edit({ title: 'Different instructions' });
+    await w.run();
+    await w.run();
+    expect(w.hints()).toEqual(['title']);
+    expect(sourceGuard(app.ctx, w.card())).toBe(false);
+    await w.decide('local');
+    expect(w.card().title).toBe('Alpha');
+    expect(sourceGuard(app.ctx, w.card())).toBe(true);
+    expect(app.ctx.repos.runs.list()).toHaveLength(0);
   });
 
   test('origin data follows silently, unless it was changed locally', async () => {

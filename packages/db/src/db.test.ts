@@ -154,6 +154,7 @@ describe('migrations', () => {
         'attachments',
         'audit_log',
         'auth_pending',
+        'automation_policies',
         'budget_holds',
         'card_comments',
         'card_events',
@@ -201,6 +202,8 @@ describe('migrations', () => {
         'sync_runs',
         'sync_sources',
         'users',
+        'work_intents',
+        'work_operations',
       ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });

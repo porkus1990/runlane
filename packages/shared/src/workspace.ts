@@ -23,6 +23,10 @@ export function isCapacityWait(reason: QueueReason | undefined): boolean {
 }
 
 export interface WorkCard {
+  causeKey?: string;
+  intentReason?: string;
+  intentNextAt?: string;
+  intentState?: string;
   id: string;
   project_id: string;
   title: string;
@@ -67,6 +71,13 @@ export function attention(
   | null {
   if (c.gmailPending) return 'gmailDelivery';
   if (c.status === 'queued' && c.queueReason) return 'waiting';
+  if (
+    c.intentState === 'decision' &&
+    !['question', 'approval', 'failed', 'cancelled'].includes(c.intentReason ?? '')
+  )
+    return 'unstarted';
+  if (c.intentState === 'waiting' || c.intentState === 'paused' || c.intentState === 'review')
+    return 'waiting';
   if (c.pending) return null;
   if (c.blocked) return 'unstarted';
   if (c.status === 'needs_input') return 'question';

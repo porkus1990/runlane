@@ -82,7 +82,9 @@ export function CardFace({
       {card.external_ref?.provider === 'sync' && (
         <CardOriginTile card={card} canManage={canManage} />
       )}
-      {work?.blocked ? (
+      {work?.intentReason ? (
+        <WorkBadge card={work} />
+      ) : work?.blocked ? (
         <span className="self-start ws-badge red">{t('workspace:unstarted')}</span>
       ) : (
         <BoardRunStatus projectId={card.project_id} cardId={card.id}>

@@ -105,6 +105,11 @@ export async function deleteProject(
     byChunk(cardIds, (m) => `DELETE FROM approvals WHERE card_id IN (${m})`, 'approvals');
     byChunk(runIds, (m) => `DELETE FROM attachments WHERE run_id IN (${m})`, 'attachments');
     byChunk(cardIds, (m) => `DELETE FROM attachments WHERE card_id IN (${m})`, 'attachments');
+    count(
+      'settings',
+      db.prepare('DELETE FROM settings WHERE key = ?').run('automation.sentry.' + project.id)
+        .changes,
+    );
     // Sync state of the issue providers lives in `settings`.
     count(
       'settings',

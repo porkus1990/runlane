@@ -93,6 +93,19 @@ export interface PrInfo {
   base: string;
 }
 
+/** Snapshot for automation, never inferred from the PR description or webhook payload. */
+export interface PullProof {
+  pull: PrInfo;
+  baseSha: string;
+  mergedSha: string | null;
+  /** Includes both sides of renames. Null means the provider could not prove completeness. */
+  paths: string[] | null;
+  /** Null unless every relevant check finished successfully. Neutral and skipped do not count. */
+  checks: string[] | null;
+  /** Includes provider-specific review, conflict, branch protection and required check rules. */
+  protectedMerge: boolean;
+}
+
 export interface NewPullRequest {
   head: string;
   base: string;
@@ -159,6 +172,18 @@ export interface GitProvider {
     patch: { title?: string; body?: string },
   ): Promise<PrInfo>;
   getPullRequest(repo: RepoRef, number: number): Promise<PrInfo>;
+  pullProof?(repo: RepoRef, number: number): Promise<PullProof>;
+  /** Only implement if the provider atomically verifies *both* revisions, the target branch
+   * and all protection rules at write time. A human merge endpoint is not a substitute. */
+  mergeProtected?(
+    repo: RepoRef,
+    number: number,
+    expected: {
+      sha: string;
+      base: string;
+      baseSha: string;
+    },
+  ): Promise<void>;
   /** Optional PNG artifact tied to the exact commit being reviewed. */
   reviewImage?(repo: RepoRef, sha: string, side: 'before' | 'after'): Promise<string | null>;
   pullFiles?(

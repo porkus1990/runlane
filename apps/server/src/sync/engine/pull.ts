@@ -63,6 +63,8 @@ export interface PullEnv {
 
 /** State of one pull, shared by its pages. */
 interface PullState extends PullEnv {
+  /** Identity of the board read from the connector, checked again per batch. */
+  externalBoardId: string;
   /** The connector accepts changes (needed to know whether a local value will overwrite the source). */
   canPush: boolean;
   /** Cards of this project that came from this board, by external ID; read once, only if needed. */
@@ -93,6 +95,7 @@ export async function pullLink(
   let knownCards: Map<string, string> | undefined;
   const state: PullState = {
     ...env,
+    externalBoardId: board.external_board_id,
     canPush: connector.push !== undefined && connector.describe().capabilities.includes('push'),
     knownCards: () =>
       (knownCards ??= cardsFromBoard(ctx, link, source.id, board.external_board_id)),
@@ -220,8 +223,14 @@ function processChunk(
   );
   const hinted = new Set(ctx.repos.syncConflicts.listOpenByLink(link.id).map((c) => c.item_id));
   ctx.db.transaction(() => {
+    // All items in this synchronous transaction come from the same board.
+    // Never label data returned by an earlier board as a newly configured one.
+    const board = ctx.repos.syncBoards.get(link.board_id);
+    if (!board || board.source_id !== source.id || board.external_board_id !== env.externalBoardId)
+      throw new SyncError('permanent', 'The board changed during the pull.');
     for (const item of items) {
       if (env.signal.aborted) throw new SyncError('transient', 'Run was aborted.');
+      const eventOffset = buffered.length;
       try {
         // A savepoint per item: one broken item (e.g. a rejected card value) rolls back alone.
         ctx.db.transaction(() =>
@@ -238,6 +247,7 @@ function processChunk(
           ),
         );
       } catch (error) {
+        buffered.length = eventOffset;
         if (error instanceof SyncError) throw error;
         bump(counts, 'item_errors');
         buffered.push({
@@ -595,7 +605,6 @@ function createFromItem(
 ): void {
   const { ctx } = env;
   const actor = syncActorFor(link.id);
-  const syncBoard = ctx.repos.syncBoards.get(link.board_id);
 
   const earlierId = env.knownCards().get(item.externalId);
   const earlier = earlierId ? ctx.repos.cards.get(earlierId) : undefined;
@@ -620,19 +629,8 @@ function createFromItem(
     return;
   }
 
-  // The item row comes first (without a card): a crash right after the card was created is then repaired
-  // by `findOrphan` instead of creating a second card.
-  const row =
-    existing ??
-    ctx.repos.syncItems.upsert({
-      link_id: link.id,
-      external_id: item.externalId,
-      card_id: null,
-      external_version: null,
-      now: env.now().toISOString(),
-    }).row;
-
-  // A crash between creating the card and storing its ID: the card is found again instead of doubled.
+  // The card, origin and sync row commit together in the item's savepoint.
+  // Write the complete row once and still repair older, incomplete imports.
   const orphan = existing && earlier?.external_ref?.['link_id'] === link.id ? earlier : undefined;
   const title =
     typeof mapped.values.get('title') === 'string'
@@ -653,7 +651,7 @@ function createFromItem(
     created = orphan;
     bump(counts, 'repaired');
   } else {
-    const result = createCard(
+    created = createCard(
       ctx,
       project,
       {
@@ -666,10 +664,8 @@ function createFromItem(
         fields: custom as Card['fields'],
       },
       actor,
+      externalRef(link, source, env.externalBoardId, item, mapped.url),
     );
-    created = ctx.repos.cards.update(result.id, {
-      external_ref: externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
-    })!;
     ctx.repos.cardEvents.create({
       card_id: created.id,
       type: 'sync_imported',
@@ -679,7 +675,7 @@ function createFromItem(
     bump(counts, 'created');
   }
 
-  const hashes: Record<string, string> = { ...row.base_hashes };
+  const hashes: Record<string, string> = { ...existing?.base_hashes };
   const statusValue: TargetValue = created.column_id;
   for (const [target, value] of mapped.values) {
     const ext = target === 'status' ? statusValue : value;
@@ -696,7 +692,9 @@ function createFromItem(
     external_id: item.externalId,
     card_id: created.id,
     external_version: item.version,
-    local_version: ctx.repos.cards.get(created.id)!.updated_at,
+    local_version: item.comments?.length
+      ? ctx.repos.cards.get(created.id)!.updated_at
+      : created.updated_at,
     base_hashes: hashes,
     now: env.now().toISOString(),
   });
@@ -717,7 +715,6 @@ function adoptCard(
   counts: PullCounts,
 ): void {
   const { ctx } = env;
-  const syncBoard = ctx.repos.syncBoards.get(link.board_id);
   const hashes: Record<string, string> = {};
   // Comments the card may already hold are not imported a second time.
   for (const comment of item.comments ?? []) hashes[`c:${comment.externalId}`] = '1';
@@ -730,7 +727,7 @@ function adoptCard(
       : card.external_ref?.['cockpit'];
   let linked = ctx.repos.cards.update(card.id, {
     external_ref: {
-      ...externalRef(link, source, syncBoard?.external_board_id, item, mapped.url),
+      ...externalRef(link, source, env.externalBoardId, item, mapped.url),
       // The former import still recognises its card.
       ...(typeof imported === 'string' ? { cockpit: imported } : {}),
     },

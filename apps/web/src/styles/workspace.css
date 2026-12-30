@@ -240,3 +240,21 @@
 .rl .ticket-item.dragging a {
   pointer-events: none;
 }
+.rl .shared-cause {
+  border-top: 1px solid var(--border);
+}
+.rl .shared-cause > summary {
+  cursor: pointer;
+  padding: 16px 20px;
+  line-height: 1.55;
+}
+.rl .shared-cause > summary span {
+  margin-inline-start: 0.6em;
+  white-space: nowrap;
+}
+.rl .shared-cause > p {
+  padding: 0 20px 14px;
+}
+.rl .shared-cause > .row {
+  border-top: 1px solid var(--border);
+}

@@ -30,3 +30,26 @@ test('one burst of 100 changes only invalidates the affected board, detail and c
     vi.useRealTimers();
   }
 });
+
+test('an order update refreshes the inbox and the affected ticket without reloading the board', () => {
+  const client = new QueryClient();
+  const b = batchChanges(client);
+  vi.useFakeTimers();
+  try {
+    const ticket = ['task-automation', 'card', 'card1'];
+    const other = ['task-automation', 'card', 'card2'];
+    const policy = ['task-automation', 'project', 'project1'];
+    const inbox = ['projects', 'workspace', 'inbox'];
+    const board = ['board', 'project1'];
+    for (const key of [ticket, other, policy, inbox, board]) client.setQueryData(key, {});
+    b.add({ type: 'automation.updated', project_id: 'project1', data: { card_id: 'card1' } });
+    vi.advanceTimersByTime(100);
+    for (const key of [ticket, policy, inbox])
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    for (const key of [other, board]) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  } finally {
+    b.cancel();
+    client.clear();
+    vi.useRealTimers();
+  }
+});

@@ -1,3 +1,5 @@
+import { fundRun, isManaged } from '../automation/store.ts';
+import { runLimits } from './limits.ts';
 import type { AppContext } from '../context.ts';
 import { openRunOf } from './state.ts';
 import { RESTRICTABLE, LEASE_MS, type EnqueueOptions } from './common.ts';
@@ -105,7 +107,7 @@ export class RunQueue {
     const parentId = options.parent?.id;
     const stopping = parentId && runnerHub(ctx).hasAssignedRun(parentId) ? parentId : undefined;
     // "Jetzt umsteuern" settles its own marker (`messages.ts`).
-    const byStart = !options.hints;
+    const byStart = !options.hints && !isManaged(ctx, card.id);
     ensureReconciled(ctx, card.id, stopping, byStart ? options.actor : undefined);
     const earlier = ctx.repos.runs.listByCard(card.id);
     if (earlier.some(({ id }) => ctx.repos.costs.hold(id)?.state === 'uncertain')) {
@@ -229,18 +231,29 @@ export class RunQueue {
           parent_run_id: parent?.id ?? null,
           not_before: notBefore,
         });
+        const funded = fundRun(
+          { ...ctx, repos },
+          card,
+          created,
+          Math.min(
+            runLimits(ctx, card, project).max_cost_usd,
+            dispatch?.costCard.agent_config.max_cost_usd ?? Infinity,
+          ),
+          !!options.mandate,
+        );
         repos.jobs.create({
           type: 'run',
           run_id: created.id,
           run_at: notBefore ?? new Date().toISOString(),
           payload: {
+            ...(funded !== undefined ? { soft_max_cost_usd: funded } : {}),
             approval_level: level,
             execution_profile: executionProfile,
             ...(card.kind === 'code' && repo ? { repo_id: repo.id } : {}),
             ...(resumeSession && { resume_session: true }),
             ...(feedback !== undefined && card.kind === 'code' ? { merge_base: true } : {}),
             ...(strictCostRequired ? { strict_cost_required: true } : {}),
-            ...(dispatch && !strictCostRequired
+            ...(dispatch && !strictCostRequired && funded === undefined
               ? { soft_max_cost_usd: dispatch.costCard.agent_config.max_cost_usd }
               : {}),
           },

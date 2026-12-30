@@ -59,10 +59,12 @@ function Property({
 }
 
 export function TaskProperties({
+  managed = false,
   card,
   board,
   save,
 }: {
+  managed?: boolean;
   card: ApiCard;
   board: BoardData;
   save: (patch: CardUpdate, base?: CardUpdate) => Promise<unknown>;
@@ -227,7 +229,7 @@ export function TaskProperties({
             </>
           }
         >
-          {!readOnly && !card.archived && (
+          {!managed && !readOnly && !card.archived && (
             <Select
               hideLabel
               label={t('column')}

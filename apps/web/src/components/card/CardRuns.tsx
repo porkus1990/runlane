@@ -1,3 +1,5 @@
+import { policyExpired, activeOrder, type TicketAutomation } from '../../automation/api.ts';
+import { OrderActions } from '../../automation/OrderStatus.tsx';
 import { useConfirm } from '../Confirmation.tsx';
 import { Recovery } from '../Recovery.tsx';
 import { canReview, Review } from './Review.tsx';
@@ -60,10 +62,12 @@ export function CardRuns({
   card,
   board,
   readOnly = false,
+  managed = false,
 }: {
   card: ApiCard;
   board: BoardData;
   readOnly?: boolean;
+  managed?: boolean;
 }) {
   const { t } = useTranslation('runs');
   const data = useQuery({
@@ -160,7 +164,9 @@ export function CardRuns({
       {!readOnly && latest?.status === 'needs_input' && (
         <p className="text-sm text-warning">{t('list.answerBelow')}</p>
       )}
-      {!readOnly && latest && <RunActions key={latest.id} run={latest} answer={false} />}
+      {!managed && !readOnly && latest && (
+        <RunActions key={latest.id} run={latest} answer={false} />
+      )}
       {latest && (
         <RunHints key={`hints-${latest.id}`} run={latest} edit={!readOnly && !card.archived} />
       )}
@@ -169,6 +175,9 @@ export function CardRuns({
 }
 
 export function RunFooter({
+  order,
+  orderUnavailable,
+  externalPending,
   card,
   board,
   close,
@@ -178,6 +187,9 @@ export function RunFooter({
 }: {
   card: ApiCard;
   board: BoardData;
+  order?: TicketAutomation | undefined;
+  orderUnavailable?: boolean;
+  externalPending?: boolean;
   close?: () => void;
   /** Shows the changes of a run without a pull request. */
   onChanges: () => void;
@@ -221,11 +233,35 @@ export function RunFooter({
   const finishable = step === 'finish' && !!doneColumn;
   // What only a person can do may still be handed to an agent, but not as the main button.
   const startable = step === 'start' || step === 'restart' || (step === 'finish' && !latest);
+  const managed = activeOrder(order?.intent);
+  const offer = !!(
+    order?.can_manage &&
+    order.policy.mode !== 'off' &&
+    !managed &&
+    startable &&
+    !order.plan_id &&
+    ['code', 'action', 'research'].includes(card.kind) &&
+    (!card.schedule || 'at' in card.schedule) &&
+    !card.archived
+  );
+  const direct = !order?.plan_id && !managed && (!offer || order?.policy.mode === 'observe');
   const waitsFor = latest?.status === 'queued' && work?.queueReason ? work : undefined;
   return (
     <footer className="tk-footer">
       {(start.error ?? move.error) && <Recovery error={start.error ?? move.error} />}
-      {!readOnly && startable && !card.archived && data.data && (
+      {offer && order && data.data && (
+        <p className="tk-what">
+          {card.schedule && order.policy.mode !== 'observe'
+            ? t('orders:takeSchedule')
+            : t('orders:description.' + order.policy.mode)}{' '}
+          {order.policy.paused
+            ? t('orders:pauseHint')
+            : policyExpired(order.policy)
+              ? t('orders:expiredHint')
+              : order.policy.mode !== 'observe' && t('orders:waitHint')}
+        </p>
+      )}
+      {direct && !offer && !readOnly && startable && !card.archived && data.data && (
         <p className="tk-what">
           {t('next.what.' + card.kind, { defaultValue: '' })}{' '}
           {card.kind === 'action' && board.repos.length > 0 && onKind && (
@@ -274,7 +310,16 @@ export function RunFooter({
             {t('card:review.title')}
           </Button>
         )}
-        {open && !readOnly && (
+        {order?.plan_id && (
+          <Link
+            className="btn"
+            to={'/projects/' + board.project.slug + '/planning'}
+            search={{ plan: order.plan_id }}
+          >
+            {t('orders:planLink')}
+          </Link>
+        )}
+        {open && !managed && !readOnly && (
           <Button
             variant="secondary"
             disabled={start.isPending}
@@ -293,11 +338,43 @@ export function RunFooter({
             {t('card:drawer.showRun')}
           </Link>
         )}
-        {!readOnly && startable && !card.archived && data.data && (
+        {!readOnly && order && !card.archived && (managed || (offer && data.data)) && (
+          <OrderActions
+            order={order}
+            card={card}
+            disabled={!!orderUnavailable || changingCard > 0 || changingAgent > 0}
+            starting={offer}
+            hasRun={!!open}
+            retryAllowed={
+              !!order.intent &&
+              !!data.data &&
+              !data.error &&
+              !externalPending &&
+              latest?.status !== 'succeeded' &&
+              [
+                'failed',
+                'cancelled',
+                'changed',
+                'policy_changed',
+                'source_changed',
+                'expired',
+                'configuration',
+              ].includes(order.intent.reason) &&
+              (!order.intent.run_id ||
+                data.data.runs.some(
+                  (run) =>
+                    run.id === order.intent?.run_id &&
+                    ['failed', 'timed_out', 'cancelled'].includes(run.status),
+                ))
+            }
+          />
+        )}
+        {direct && !readOnly && startable && !card.archived && data.data && (
           <Button
             variant={finishable ? 'secondary' : 'primary'}
             className={finishable ? '' : 'brand'}
             disabled={
+              !!orderUnavailable ||
               changingAgent > 0 ||
               changingCard > 0 ||
               !!data.error ||
@@ -322,7 +399,7 @@ export function RunFooter({
             )}
           </Button>
         )}
-        {!readOnly && finishable && !card.archived && data.data && (
+        {!managed && !readOnly && finishable && !card.archived && data.data && (
           <Button
             className="brand"
             disabled={move.isPending}

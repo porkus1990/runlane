@@ -1,3 +1,5 @@
+import { activeOrder, orderQuery } from '../../automation/api.ts';
+import { OrderStatus } from '../../automation/OrderStatus.tsx';
 import { useReviewReturn } from './Review.tsx';
 import { CommentText } from './Comments.tsx';
 import { Split } from './Split.tsx';
@@ -59,6 +61,8 @@ export function TaskEditor({
 }) {
   const { t } = useTranslation('card');
   const { card } = detail;
+  const order = useQuery(orderQuery(card.id));
+  const managed = activeOrder(order.data?.intent);
   const BodyView = card.external_ref?.provider === 'sync' ? ImportedText : MarkdownView;
   const returning = useReviewReturn();
   const [tab, setTab] = useState(returning ? 1 : 0);
@@ -183,6 +187,14 @@ export function TaskEditor({
               )}
 
               <CardApprovals cardRef={card.ref} />
+              {order.error && <Recovery error={order.error} />}
+              {order.data && (
+                <OrderStatus
+                  code={card.kind === 'code'}
+                  order={order.data}
+                  parts={detail.follow_ups}
+                />
+              )}
               {!card.archived && runs.data && <StartProblem data={runs.data} />}
               <div id="tk-panel-0" role="tabpanel" aria-labelledby="tk-tab-0" hidden={tab !== 0}>
                 {finished && latest && !card.archived && (
@@ -190,9 +202,9 @@ export function TaskEditor({
                     card={card}
                     run={latest}
                     events={detail.events}
-                    mayReview={rights.admin && step !== 'done' && step !== 'follow'}
+                    mayReview={!managed && rights.admin && step !== 'done' && step !== 'follow'}
                     board={board}
-                    followUps={detail.follow_ups ?? []}
+                    followUps={managed ? [] : (detail.follow_ups ?? [])}
                     readOnly={readOnly}
                   />
                 )}
@@ -273,7 +285,7 @@ export function TaskEditor({
                 )}
               </div>
               <div id="tk-panel-1" role="tabpanel" aria-labelledby="tk-tab-1" hidden={tab !== 1}>
-                <CardRuns card={card} board={board} readOnly={readOnly} />
+                <CardRuns managed={managed} card={card} board={board} readOnly={readOnly} />
               </div>
               <div id="tk-panel-2" role="tabpanel" aria-labelledby="tk-tab-2" hidden={tab !== 2}>
                 {tab === 2 && <History events={detail.events} />}
@@ -343,7 +355,9 @@ export function TaskEditor({
                         />
                       </Section>
 
-                      {finished && !running && !card.archived && <StartOver card={card} />}
+                      {!managed && finished && !running && !card.archived && (
+                        <StartOver card={card} />
+                      )}
                       <Button variant="secondary" onClick={archive}>
                         {card.archived ? t('restore') : t('archive')}
                       </Button>
@@ -352,11 +366,14 @@ export function TaskEditor({
                 </>
               )}
             </div>
-            <TaskProperties card={card} board={board} save={save} />
+            <TaskProperties managed={managed} card={card} board={board} save={save} />
           </div>
         </div>
       </div>
       <RunFooter
+        order={order.data}
+        orderUnavailable={order.isLoading || !!order.error}
+        externalPending={!!detail.external_pending?.length}
         card={card}
         board={board}
         close={onClose}
