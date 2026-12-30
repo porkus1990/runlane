@@ -2,6 +2,8 @@
 import type { Card, ColumnRole, Run } from '@runlane/shared';
 import { workState, type CardState, type WorkStateInput } from '@runlane/shared/work-state';
 import type { QueueReason } from '@runlane/shared/workspace';
+import { permissions } from '../auth/access.ts';
+import type { Auth } from '../auth/guard.ts';
 import type { AppContext } from '../context.ts';
 import { approvalsOfRun } from '../approvals/store.ts';
 import { cardRef } from '../board/common.ts';
@@ -12,6 +14,25 @@ import { isOwner, type Mandate } from './store.ts';
 
 export type Rights = WorkStateInput['rights'];
 export const OWNER_RIGHTS: Rights = { owner: true, develop: true, review: true, answer: true };
+
+/** The buttons the caller may use on the cards of a project. */
+export function rightsIn(ctx: AppContext, auth: Auth | null, project: string): Rights {
+  const readOnly = auth?.kind === 'token' && !auth.token.scopes.includes('api:write');
+  const p = permissions(ctx, auth, project).permissions;
+  const owner = !readOnly && p.admin;
+  return { owner, develop: !readOnly && p.edit, review: !readOnly && p.review, answer: owner };
+}
+
+/** The same for one card: whoever is responsible for its question may answer it. */
+export function rightsOn(
+  ctx: AppContext,
+  auth: Auth | null,
+  card: Card,
+  rights = rightsIn(ctx, auth, card.project_id),
+): Rights {
+  if (rights.answer || auth?.kind !== 'session') return rights;
+  return { ...rights, answer: decisionDetails(ctx, card)?.responsible === 'user:' + auth.user.id };
+}
 
 function cancelledBy(ctx: AppContext, run: Run): WorkStateInput['cancelledBy'] {
   if (run.status !== 'cancelled') return null;
@@ -50,6 +71,9 @@ export function cardState(
   if (!m) return null;
   const run = ctx.repos.runs.listByCard(card.id).at(-1);
   const role: ColumnRole = ctx.repos.columns.get(card.column_id)?.role ?? 'custom';
+  const calls = unresolved(ctx.repos.cardEvents.listByCard(card.id)).filter(
+    (e) => e.payload.tool !== SHELL_TOOL,
+  );
   const state = workState({
     order: m.intent,
     run: run ?? null,
@@ -58,9 +82,9 @@ export function cardState(
     pr: card.pr ? { state: card.pr.state, mergeable: mergeable(ctx, card) } : null,
     role,
     approval: run ? approvalOf(ctx, run) : null,
-    pluginPending: unresolved(ctx.repos.cardEvents.listByCard(card.id)).some(
-      (e) => e.payload.tool !== SHELL_TOOL,
-    ),
+    pluginPending: calls.length > 0,
+    pluginFinal: calls[0]?.payload.tool === 'gmail.send',
+    ownRules: m.origin === 'plan' || !!m.intent.series,
     rights,
   });
   if (!state) return null;
@@ -82,11 +106,6 @@ export function cardState(
   }
   if (state.code === 'open_points' && run?.result?.missing) extra.detail = run.result.missing;
   return extra;
-}
-
-/** Whether `rights` answer the open question of the card, besides the owner. */
-export function mayAnswer(ctx: AppContext, card: Card, userId: string | null) {
-  return !!userId && decisionDetails(ctx, card)?.responsible === 'user:' + userId;
 }
 
 /** The state of a card without an order that the standing order takes by itself. */

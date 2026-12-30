@@ -10,7 +10,7 @@ import { classify, toCard } from '../board/inbox.ts';
 import { runService } from '../runs/service.ts';
 import { TRIGGER_JOB } from '../runs/triggers.ts';
 import { awaitingPickup } from '../automation/pickup.ts';
-import { cardState, mayAnswer, upcomingState, type Rights } from '../automation/work-state.ts';
+import { cardState, rightsIn, rightsOn, upcomingState } from '../automation/work-state.ts';
 
 /** Cross-project view. Column names and automation settings remain project-specific. */
 const DUE_LOOKAHEAD_MS = 36 * 3_600_000;
@@ -53,31 +53,23 @@ const workspace: FastifyPluginAsync = async (app) => {
     );
     // A stopped order is no longer current, but its card still has a state.
     const mandates = new Map(all.map((m) => [m.card_id, m]));
-    const upcoming = new Map(
-      view === 'counts' ? [] : [...projects.keys()].flatMap((id) => [...awaitingPickup(ctx, id)]),
-    );
+    const upcoming = new Map([...projects.keys()].flatMap((id) => [...awaitingPickup(ctx, id)]));
     const readOnly =
       request.auth?.kind === 'token' && !request.auth.token.scopes.includes('api:write');
-    const userId = request.auth?.kind === 'session' ? request.auth.user.id : null;
-    const rightsOf = (project: string): Rights => {
-      const p = permissions(ctx, request.auth, project).permissions;
-      const owner = !readOnly && p.admin;
-      return {
-        owner,
-        develop: !readOnly && p.edit,
-        review: !readOnly && p.review,
-        answer: owner,
-      };
-    };
+    const rights = new Map([...projects.keys()].map((id) => [id, rightsIn(ctx, request.auth, id)]));
     const stateOf = (id: string, project: string, queued?: Parameters<typeof cardState>[4]) => {
       const m = mandates.get(id);
       const next = m ? undefined : upcoming.get(id);
       if (next) return upcomingState(next);
       const card = m && ctx.repos.cards.get(id);
       if (!card) return null;
-      const rights = rightsOf(project);
-      if (!rights.answer && !readOnly) rights.answer = mayAnswer(ctx, card, userId);
-      return cardState(ctx, card, m, rights, queued);
+      return cardState(
+        ctx,
+        card,
+        m,
+        rightsOn(ctx, request.auth, card, rights.get(project)),
+        queued,
+      );
     };
     const cards = rows.map((row) => {
       const { id, project_id, title, role, status, trigger, kind } = row;
@@ -116,7 +108,7 @@ const workspace: FastifyPluginAsync = async (app) => {
             !!trigger.require_ready &&
             !row.scheduled &&
             (!row.has_body || missingRepo)));
-      const state = view === 'counts' ? null : stateOf(id, project_id, queue?.queueReason);
+      const state = stateOf(id, project_id, queue?.queueReason);
       return {
         id,
         project_id,
@@ -164,7 +156,7 @@ const workspace: FastifyPluginAsync = async (app) => {
         queued: cards.some((c) => c.status === 'queued'),
       };
     // Whether the caller may create cards in a project (never only hidden in the client).
-    const rights = [...projects.keys()].map((id) => ({
+    const mayCreate = [...projects.keys()].map((id) => ({
       id,
       can_create: !readOnly && permissions(ctx, request.auth, id).permissions.edit,
     }));
@@ -172,7 +164,7 @@ const workspace: FastifyPluginAsync = async (app) => {
       return {
         rows: entries.slice(0, limit).map((e) => packWork(toCard(e))),
         next: cards.length > limit ? offset + limit : null,
-        projects: rights,
+        projects: mayCreate,
       };
     if (view === 'overview') {
       // Apart from "needs you": a due date asks for no decision.
@@ -184,14 +176,14 @@ const workspace: FastifyPluginAsync = async (app) => {
         waiting: waiting.map((e) => packWork(toCard(e))),
         waiting_count: waiting.length,
         ...(due.length ? { due: due.map((e) => packWork(toCard(e))) } : {}),
-        projects: rights,
+        projects: mayCreate,
       };
     }
     return {
       cards: entries.map(toCard),
       waiting: waiting.map(toCard),
       waiting_count: waiting.length,
-      projects: rights,
+      projects: mayCreate,
     };
   });
 };

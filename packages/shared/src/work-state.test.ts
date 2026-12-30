@@ -153,3 +153,26 @@ test('a stopped order is the owner’s while the card is open [3]', () => {
 test('a finished card that is taken out of "done" has no state of the order any more', () => {
   expect(workState(input({ reason: 'completed', state: 'done', role: 'todo' }))).toBeNull();
 });
+
+test('a sent mail can only be confirmed as performed', () => {
+  const found = workState(
+    input({
+      reason: 'external_unknown',
+      run: run('failed'),
+      pluginPending: true,
+      pluginFinal: true,
+    }),
+  )!;
+  expect([found.primary, ...found.secondary]).toEqual(['confirm_performed']);
+});
+
+test('a plan step or a series never offers what the server refuses for it', () => {
+  const buttons = (patch: Parameters<typeof input>[0]) => {
+    const found = workState(input({ ...patch, ownRules: true }))!;
+    return [found.primary, ...found.secondary];
+  };
+  expect(buttons({ reason: 'open_points' })).toEqual([null, 'stop']);
+  expect(buttons({ reason: 'stopped', state: 'revoked' })).toEqual([null]);
+  expect(buttons({ reason: 'merge_yours', pr })).toEqual(['merge', 'view_changes']);
+  expect(buttons({ run: run('needs_input') })).toEqual(['answer']);
+});

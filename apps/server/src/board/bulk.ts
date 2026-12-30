@@ -21,7 +21,12 @@ const label = z.string().trim().min(1).max(100);
 export const bulkSchema = z.strictObject({
   ids: z.array(idSchema).min(1).max(BULK_LIMIT),
   action: z.discriminatedUnion('type', [
-    z.strictObject({ type: z.literal('move'), column_id: idSchema }),
+    z.strictObject({
+      type: z.literal('move'),
+      column_id: idSchema,
+      /** "Done" although an agent still works or a pull request is open. */
+      confirm: z.boolean().optional(),
+    }),
     z.strictObject({ type: z.literal('priority'), priority: cardPrioritySchema }),
     z.strictObject({ type: z.literal('add_label'), label }),
     z.strictObject({ type: z.literal('remove_label'), label }),
@@ -87,7 +92,13 @@ function apply(ctx: AppContext, card: Card, action: Action, actor: Actor): BulkS
   switch (action.type) {
     case 'move':
       if (card.column_id === action.column_id) return 'unchanged';
-      moveCard(ctx, card.id, { column_id: action.column_id }, actor, 'bulk');
+      moveCard(
+        ctx,
+        card.id,
+        { column_id: action.column_id, ...(action.confirm ? { confirm: true } : {}) },
+        actor,
+        'bulk',
+      );
       return null;
     case 'priority':
       if (card.priority === action.priority) return 'unchanged';

@@ -4,6 +4,7 @@
  * the separate waiting list.
  */
 import { attention, isCapacityWait, type WorkCard } from '@runlane/shared/workspace';
+import type { CardState } from '@runlane/shared/work-state';
 
 export type InboxEntry = WorkCard & { bucket: 'action' | 'waiting' | null };
 
@@ -20,9 +21,10 @@ export function classify(card: WorkCard): InboxEntry {
     decision: null,
     bucket: 'waiting' as const,
   };
-  switch (attention(card)) {
-    case 'gmailDelivery':
-      return action('delivery', 'confirm_delivery');
+  const kind = attention(card);
+  if (kind === 'gmailDelivery') return action('delivery', 'confirm_delivery');
+  if (card.state) return byState(card, card.state, action, waiting);
+  switch (kind) {
     case 'question':
       return action('question', 'answer');
     case 'approval':
@@ -42,6 +44,32 @@ export function classify(card: WorkCard): InboxEntry {
       return waiting;
     default:
       return { ...card, bucket: null };
+  }
+}
+
+/** The one state of the card decides; the kinds only keep older clients informed. */
+function byState(
+  card: WorkCard,
+  state: CardState,
+  action: (kind: WorkCard['attention_kind'], decision: WorkCard['decision']) => InboxEntry,
+  waiting: InboxEntry,
+): InboxEntry {
+  switch (state.id) {
+    case 'ask':
+      return state.code === 'question'
+        ? action('question', 'answer')
+        : action('approval', 'decide');
+    case 'merge':
+      return action('review', 'review');
+    case 'you':
+      return card.status === 'failed' || card.status === 'timed_out'
+        ? action('failed', 'retry')
+        : action('start', 'complete');
+    case 'run':
+    case 'done':
+      return { ...card, bucket: null };
+    default:
+      return waiting;
   }
 }
 

@@ -211,6 +211,10 @@ export interface WorkStateInput {
   approval: 'pending' | 'expired' | null;
   /** A call of a plugin, such as a sent message, has no known outcome. */
   pluginPending: boolean;
+  /** That call is final once made, such as a sent mail: "not performed" cannot be confirmed. */
+  pluginFinal?: boolean;
+  /** A step of a plan or a series keeps its own rules: no "continue", "complete", "let decide". */
+  ownRules?: boolean;
   rights: {
     owner: boolean;
     develop: boolean;
@@ -241,6 +245,7 @@ export interface CardState extends WorkState {
 }
 
 const WORKING: readonly RunStatus[] = ['claimed', 'preparing', 'running'];
+const OWNED_ACTIONS: readonly WorkAction[] = ['continue', 'complete', 'let_decide'];
 const NEEDS_YOU: readonly WorkStateId[] = ['merge', 'ask', 'you'];
 
 function reasonOf(reason: string): WorkReason {
@@ -325,7 +330,10 @@ function buttons(
       if (code === 'question') return ['answer', 'let_decide'];
       return [code === 'approval_expired' ? 'resume_approval' : 'decide'];
     case 'you':
-      if (code === 'external_unknown') return ['confirm_performed', 'confirm_not_performed'];
+      if (code === 'external_unknown')
+        return input.pluginFinal
+          ? ['confirm_performed']
+          : ['confirm_performed', 'confirm_not_performed'];
       // A red pull request cannot be merged; the agent has to go on.
       if (code === 'checks_failed') return ['continue', 'complete'];
       return ['complete', 'continue', ...(merge ? (['merge'] as const) : [])];
@@ -349,7 +357,13 @@ export function workState(input: WorkStateInput): WorkState | null {
   const found = classify(input);
   if (!found) return null;
   const { id, code } = found;
-  const [primary, ...secondary] = buttons(id, code, input);
+  let [primary, ...secondary] = buttons(id, code, input);
+  if (input.ownRules) {
+    if (primary && OWNED_ACTIONS.includes(primary)) primary = null;
+    secondary = secondary.filter((action) => !OWNED_ACTIONS.includes(action));
+    // Ending the order is what is left for a person to do here.
+    if (id === 'you' && !primary && code !== 'stopped') secondary.push('stop');
+  }
   return {
     id,
     code,

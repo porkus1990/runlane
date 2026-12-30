@@ -13,10 +13,8 @@ import { accounting, active, getPolicy, policyHash, stale, guard } from '../auto
 import { savePolicy, command, commissionPlan, tick, next } from '../automation/service.ts';
 import { parse } from '../errors.ts';
 import { awaitingPickup } from '../automation/pickup.ts';
-import { cardState, OWNER_RIGHTS, upcomingState } from '../automation/work-state.ts';
+import { cardState, rightsOn, upcomingState } from '../automation/work-state.ts';
 type ById = { Params: { id: string } };
-/** What a member sees of the state on this page: the buttons of the card view decide themselves. */
-const MEMBER_RIGHTS = { owner: false, develop: false, review: false, answer: false };
 const owner = { config: { ownerOnly: true, sessionOnly: true } };
 const session = { config: { sessionOnly: true } };
 const canManage = (req: FastifyRequest) =>
@@ -63,7 +61,7 @@ const automation: FastifyPluginAsync = async (app) => {
     savePolicy(ctx, project, actorOf(req), parse(automationPolicySchema, req.body));
     return view(project.id, true);
   });
-  const detail = (id: string, manage: boolean) => {
+  const detail = (id: string, auth: FastifyRequest['auth'], manage: boolean) => {
     const { card } = findCard(ctx, id);
     const step = ctx.repos.plans.stepForCard(card.id);
     const plan_id = step
@@ -81,19 +79,19 @@ const automation: FastifyPluginAsync = async (app) => {
       intent: m?.intent ?? null,
       state: upcoming
         ? upcomingState(upcoming)
-        : cardState(ctx, card, m, manage ? OWNER_RIGHTS : MEMBER_RIGHTS),
+        : cardState(ctx, card, m, rightsOn(ctx, auth, card)),
       cost,
     };
   };
   app.get<ById>('/api/cards/:id/automation', session, async (req, reply) => {
     reply.header('Cache-Control', 'no-store');
-    return detail(req.params.id, canManage(req));
+    return detail(req.params.id, req.auth, canManage(req));
   });
   app.post<ById>('/api/cards/:id/automation', owner, async (req) => {
     const { card } = findCard(ctx, req.params.id);
     command(ctx, card.id, actorOf(req), parse(automationCommandSchema, req.body));
     sweep();
-    return detail(card.id, true);
+    return detail(card.id, req.auth, true);
   });
   app.post<ById>('/api/plans/:id/automation', owner, async (req) => {
     const input = parse(

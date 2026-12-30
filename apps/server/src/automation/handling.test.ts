@@ -283,7 +283,12 @@ test('an open plugin action is decided first, before "done" or "continue"', asyn
   });
   await p.end(run, { status: 'failed', exit_reason: 'external_unknown', result: null }, false);
   await p.sweep();
-  expect(await p.state(card.id)).toMatchObject({ id: 'you', code: 'external_unknown' });
+  expect(await p.state(card.id)).toMatchObject({
+    id: 'you',
+    code: 'external_unknown',
+    primary: 'confirm_performed',
+    secondary: [],
+  });
   const done = await p.command(card.id, 'complete', {}, 409);
   expect(done.error.code).toBe('runs.external_unknown');
   const on = await p.command(card.id, 'continue', {}, 409);
@@ -380,4 +385,36 @@ test('the overview carries the state next to the old fields', async () => {
   const rows = JSON.stringify(workspace);
   expect(rows).toContain('"code":"merge_yours"');
   expect(rows).toContain(card.id);
+});
+
+test('several cards to "done": refused without a yes, done with it', async () => {
+  const p = await automationProject(h);
+  const { card } = await p.finished();
+  const action = { type: 'move', column_id: h.column('Erledigt') };
+  const send = (extra: object) =>
+    h.api('POST', '/api/projects/demo/cards/bulk', {
+      ids: [card.id],
+      action: { ...action, ...extra },
+    });
+  expect((await send({})).results[0]).toMatchObject({ status: 'skipped', reason: 'refused' });
+  expect((await send({ confirm: true })).results[0]).toMatchObject({ status: 'changed' });
+  expect(p.intent(card.id)).toMatchObject({ state: 'done', reason: 'completed' });
+});
+
+test('"needs you" lists and counts exactly the cards whose state asks for a person', async () => {
+  const p = await automationProject(h);
+  const { card } = await p.finished();
+  const quiet = await h.card({ depends_on: [card.id] });
+  await p.sweep();
+  expect((await p.state(card.id)).needsYou).toBe(true);
+  expect((await p.state(quiet.id)).needsYou).toBe(false);
+  const counts = await h.api('GET', '/api/workspace?view=counts');
+  expect(counts).toMatchObject({ count: 1, waiting_count: 1 });
+  const overview = await h.api('GET', '/api/workspace?view=overview');
+  expect(overview.rows.map((r: unknown[]) => r[0])).toEqual([card.id]);
+  expect(overview.waiting.map((r: unknown[]) => r[0])).toEqual([quiet.id]);
+  // Stopped by the owner: the order rests, the card still asks for a decision.
+  await p.command(quiet.id, 'revoke');
+  expect((await p.state(quiet.id)).needsYou).toBe(true);
+  expect((await h.api('GET', '/api/workspace?view=counts')).count).toBe(2);
 });
