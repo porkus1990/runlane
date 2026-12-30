@@ -556,7 +556,7 @@ Kosten-, Token-, Schritt- und Zeitgrenzen, Tagesbudget der Instanz und des Proje
 
 **Planaufgaben und Kostengrenze.** Ohne striktes Budget gilt für eine vergebene Planaufgabe die Obergrenze der Schätzung je Versuch als weiche Grenze: Der Lauf wird beendet, wenn die gemeldeten Kosten darüber liegen; der Anbieter garantiert das nicht. Projekt- und Tagesbudget gelten weiter. Das strikte Profil bleibt gesperrt, solange es nicht erzwungen werden kann. Meldet ein Lauf nur Tokens (sichtbare Terminals), werden die Kosten aus der Preistabelle geschätzt (Cache-Tokens zum Eingabepreis) und als geschätzt gekennzeichnet; ohne Preis für Ausführer und Modell bleiben sie unbekannt.
 
-**Aufräumen.** Ist eine Karte seit einem Tag erledigt (Spalte „Fertig“, gemergt oder archiviert), entfernt der Runner ihre Worktrees; offene Änderungen werden vorher auf dem Karten-Branch gesichert. Jeder Spiegel wird höchstens einmal pro Woche mit `git gc` gepflegt.
+**Aufräumen.** Ist eine Karte erledigt (Spalte „Erledigt“, gemergt oder archiviert), entfernt der Runner ihre Worktrees innerhalb etwa einer Minute; offene Änderungen werden vorher auf dem Karten-Branch gesichert. Jeder Spiegel wird höchstens einmal pro Woche mit `git gc` gepflegt.
 
 ## Wartende Läufe
 

@@ -206,7 +206,7 @@ After "Cancel" the runner ends the agent and reports "cancelled" only once its p
 
 **Plan tasks and cost limit.** Without the strict budget the upper estimate per attempt is a soft limit for a dispatched plan task: the run stops when the reported cost passes it; the provider does not guarantee this. Project and daily budgets still apply. The strict profile stays closed while it cannot be enforced. If a run only reports tokens (visible terminals), the cost is estimated from the price table (cached tokens at the input rate) and marked as estimated; without a price for executor and model it stays unknown.
 
-**Cleanup.** When a card has been done for a day (column "done", merged or archived) the runner removes its worktrees; open changes are saved to the card branch first. Each mirror is maintained with `git gc` at most once a week.
+**Cleanup.** When a card is done (column "done", merged or archived) the runner removes its worktrees within about a minute; open changes are saved to the card branch first. Each mirror is maintained with `git gc` at most once a week.
 
 ## Waiting runs
 

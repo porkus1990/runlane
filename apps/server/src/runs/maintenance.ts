@@ -35,8 +35,8 @@ export class RunMaintenance {
   #ending: RunEnding;
   #recovery: RunRecovery;
   #service: RunCommands;
-  /** When each runner was last told which worktrees it can remove. */
-  #retiredAt = new Map<string, number>();
+  /** Per runner: the last look, the last full list and the cards it was told since then. */
+  #retired = new Map<string, { checked: number; full: number; told: Set<string> }>();
 
   constructor(
     ctx: AppContext,
@@ -106,26 +106,38 @@ export class RunMaintenance {
     hub.wake();
   }
 
-  /** Once an hour every runner learns which of its cards have been done for a day (P2-6). */
+  /**
+   * A merged or finished card gives its worktrees back within a minute. Once an hour the runner
+   * gets the full list again, in case it was busy or restarted in between.
+   */
   #retireWorktrees(now: number): void {
     const hub = runnerHub(this.#ctx);
     const { repos } = this.#ctx;
     const due = repos.runners
       .list()
-      .filter((r) => hub.isConnected(r.id) && now - (this.#retiredAt.get(r.id) ?? 0) >= 3_600_000);
+      .filter(
+        (r) => hub.isConnected(r.id) && now - (this.#retired.get(r.id)?.checked ?? 0) >= 60_000,
+      );
     if (!due.length) return;
     const recent = repos.runs.listStartedSince(new Date(now - 60 * 86_400_000).toISOString());
     for (const runner of due) {
-      this.#retiredAt.set(runner.id, now);
+      const last = this.#retired.get(runner.id);
+      const full = !last || now - last.full >= 3_600_000;
+      const told = full ? new Set<string>() : last.told;
+      this.#retired.set(runner.id, { checked: now, full: full ? now : last.full, told });
       const ids = new Set(recent.filter((r) => r.runner_id === runner.id).map((r) => r.card_id));
       const cards = [...ids].flatMap((id) => {
         const card = repos.cards.get(id);
-        if (!card || Date.parse(card.updated_at) > now - 86_400_000) return [];
+        if (!card) return [];
         const done =
           card.archived ||
           card.pr?.state === 'merged' ||
           repos.columns.get(card.column_id)?.role === 'done';
-        const project = done ? repos.projects.get(card.project_id) : undefined;
+        // Reopened: it is told again the next time it is done.
+        if (!done) told.delete(id);
+        if (!done || told.has(id)) return [];
+        told.add(id);
+        const project = repos.projects.get(card.project_id);
         return project ? [{ slug: project.slug, number: card.number }] : [];
       });
       if (cards.length) hub.retire(runner.id, cards.slice(0, 1000));
