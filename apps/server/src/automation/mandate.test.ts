@@ -6,7 +6,7 @@ import { defaultAutomationPolicy, type AutomationPolicy } from '@runlane/shared/
 import { createRunHarness, type RunHarness } from '../testing/runs.ts';
 import { runService } from '../runs/service.ts';
 import { tick } from './service.ts';
-import { createCard, updateCard } from '../board/cards.ts';
+import { createCard, moveCard, updateCard } from '../board/cards.ts';
 import { cardCreateSchema, type Card } from '@runlane/shared';
 
 let h: RunHarness;
@@ -280,6 +280,24 @@ test('a pinned agent cannot be replaced by an idle provider and a 70 + 70 alloca
   expect(db.spending(root.root_id).reduce((s, v) => s + v.reserved, 0)).toBe(70000000);
   expect((await h.api('GET', endpoint(first.id))).cost.reserved).toBe(70000000);
 });
+test('RA08 pickup skips bulk moves and same-column sorting, even with ready pickup on', async () => {
+  const { ctx } = h.app;
+  const c = await h.card({ column_id: h.column('Ideen') });
+  const actor = `user:${ctx.repos.users.list()[0]!.id}` as const;
+  await policy({ pickup: true });
+  moveCard(ctx, c.id, { column_id: h.column('Bereit') }, actor, 'bulk');
+  tick(ctx);
+  moveCard(ctx, c.id, { column_id: h.column('Bereit') }, actor);
+  tick(ctx);
+  expect(ctx.repos.automation.byCard(c.id)).toBeFalsy();
+  expect(h.runsOf(c.id)).toHaveLength(0);
+  moveCard(ctx, c.id, { column_id: h.column('Ideen') }, actor);
+  moveCard(ctx, c.id, { column_id: h.column('Bereit') }, actor);
+  tick(ctx);
+  tick(ctx);
+  expect(h.runsOf(c.id)).toHaveLength(1);
+});
+
 test('the ready column is worked off by itself, one code card after the other', async () => {
   const { ctx } = h.app;
   const low = await h.card({ title: 'Später', priority: 'niedrig' });
@@ -316,7 +334,8 @@ test('no budget means no limit, a budget of 0 stops paid runs', async () => {
   expect(ctx.repos.jobs.findByRun(run.id)?.payload.soft_max_cost_usd).toBeUndefined();
   const project = ctx.repos.projects.get(free.project_id)!;
   expect(runLimits(ctx, free, project, run.id).max_cost_usd).toBeNull();
-  expect((await h.service.claim(h.host(['claude-code'])))?.run.id).toBe(run.id);
+  expect(await h.service.claim(h.host(['claude-code']))).toBeNull();
+  expect((await h.service.claim(provision('claude-code')))?.run.id).toBe(run.id);
   ctx.repos.runs.update(run.id, { usage: { cost_usd: 500 } });
   expect(exceededLimit(ctx, ctx.repos.runs.get(run.id)!, free, project, 500, 500)).toBeNull();
 

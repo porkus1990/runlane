@@ -244,7 +244,8 @@ export async function processRelease(
       p.goal !== 'release' ||
       guard(ctx, m, current, p) ||
       (m.origin === 'plan' ? stepReady(ctx, current) : dependencies(ctx, current)) ||
-      reservedMicros(ctx, m.root_id) > Math.floor((policy.budget_usd ?? 0) * 1e6) ||
+      (policy.budget_usd !== null &&
+        reservedMicros(ctx, m.root_id) > Math.floor(policy.budget_usd * 1e6)) ||
       followUps(ctx, card.id).some((t) => t.archived || t.role !== 'done')
     )
       return;

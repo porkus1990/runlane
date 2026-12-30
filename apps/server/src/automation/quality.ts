@@ -201,7 +201,8 @@ export async function mergeApproved(
           (stepAccepted(ctx, fresh, run.id) ||
             canIntegratePlan(ctx, fresh, activeRun, activePolicy))
         : !dependencies(ctx, fresh)) &&
-      reservedMicros(ctx, m.root_id) <= Math.floor((policy.budget_usd ?? 0) * 1e6) &&
+      (policy.budget_usd === null ||
+        reservedMicros(ctx, m.root_id) <= Math.floor(policy.budget_usd * 1e6)) &&
       activePolicy.version === policy.version &&
       !policy.paused &&
       (!policy.valid_until || Date.parse(policy.valid_until) > Date.now()) &&

@@ -9,6 +9,7 @@ import {
   gt,
   inArray,
   isNotNull,
+  isNull,
   like,
   lt,
   or,
@@ -135,6 +136,23 @@ export function cardRepository(db: Db) {
   }
   return {
     ...base,
+    /** Polling the ready queue should not load every card body or run in a project. */
+    readyCode(projectId: string, ready: string[]) {
+      return db
+        .select({ id: cards.id, priority: cards.priority, sort: cards.sort })
+        .from(cards)
+        .where(
+          and(
+            eq(cards.project_id, projectId),
+            inArray(cards.column_id, ready),
+            eq(cards.kind, 'code'),
+            eq(cards.archived, false),
+            isNull(cards.schedule),
+            sql`NOT EXISTS (SELECT 1 FROM ${runs} WHERE ${runs.card_id} = ${cards.id})`,
+          ),
+        )
+        .all();
+    },
     /** Narrow projection. Never read every prompt, log or card body just to render the inbox. */
     workspace(
       projectIds: string[],

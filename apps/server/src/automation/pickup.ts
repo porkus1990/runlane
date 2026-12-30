@@ -4,6 +4,7 @@
  */
 import type { Card } from '@runlane/shared';
 import type { AppContext } from '../context.ts';
+import { sourceGuard } from './sources.ts';
 import { getPolicy, isOwner } from './store.ts';
 
 const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
@@ -15,6 +16,7 @@ const RANK = { hoch: 0, mittel: 1, niedrig: 2 };
 function trusted(ctx: AppContext, card: Card): boolean {
   const events = ctx.repos.cardEvents.listByCard(card.id);
   const last = events.filter((e) => e.type === 'created' || e.type === 'moved').at(-1);
+  if (last?.type === 'moved' && last.payload.reason !== 'move') return false;
   if (last?.actor.startsWith('user:')) return true;
   return !!last?.actor.startsWith('sync:') && card.external_ref?.type === 'git-files';
 }
@@ -37,29 +39,25 @@ export function nextPickup(ctx: AppContext, projectId: string) {
     if (intent.state === 'waiting' && !['dependency', 'scheduled'].includes(intent.reason))
       return null;
   }
-  const ready = new Set(
-    ctx.repos.columns
-      .listByProject(projectId)
-      .filter((c) => c.role === 'todo')
-      .map((c) => c.id),
-  );
-  const card = ctx.repos.cards
+  const ready = ctx.repos.columns
     .listByProject(projectId)
-    .filter((c) => ready.has(c.column_id) && c.kind === 'code' && !c.archived && !c.schedule)
+    .filter((c) => c.role === 'todo')
+    .map((c) => c.id);
+  if (!ready.length) return null;
+  const candidates = ctx.repos.cards
+    .readyCode(projectId, ready)
     .sort(
       (a, b) =>
         RANK[a.priority] - RANK[b.priority] || (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0),
-    )
-    .find((c) => {
-      const intent = orders.get(c.id)?.intent;
-      // New project rules void an order that never ran; the card is simply taken again.
-      if (intent && !(intent.state === 'decision' && intent.reason === 'policy_changed'))
-        return false;
-      return (
-        ctx.repos.runs.listByCard(c.id).length === 0 &&
-        !ctx.repos.plans.stepForCard(c.id) &&
-        trusted(ctx, c)
-      );
-    });
-  return card ? { card, owner: row.activated_by, policy: p } : null;
+    );
+  for (const { id } of candidates) {
+    const intent = orders.get(id)?.intent;
+    if (intent && !(intent.state === 'decision' && intent.reason === 'policy_changed')) continue;
+    const card = ctx.repos.cards.get(id);
+    if (!card || card.agent_config.profile === 'reviewer' || ctx.repos.plans.stepForCard(id))
+      continue;
+    if (trusted(ctx, card) && sourceGuard(ctx, card))
+      return { card, owner: row.activated_by, policy: p };
+  }
+  return null;
 }
