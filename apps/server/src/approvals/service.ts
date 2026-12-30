@@ -285,7 +285,11 @@ export function createApprovalService(ctx: AppContext) {
       if (approval.status !== 'expired') {
         throw new AppError(409, 'approvals.not_expired', 'Die Freigabe ist nicht abgelaufen.');
       }
-      return runs.resume(approval, actor);
+      const card = ctx.repos.cards.get(approval.card_id)!;
+      return atomically(ctx, () => {
+        acceptCard(ctx, card, actor);
+        return runs.resume(approval, actor);
+      });
     },
 
     /** Marks overdue requests; their runs stay paused until someone continues them. */

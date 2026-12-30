@@ -4,14 +4,14 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BULK_LIMIT, sendBulk, type BulkAction, type BulkResult } from '../../board/bulk.ts';
 import type { BoardCard } from '../../board/types.ts';
-import { api, errorText } from '../../lib/api.ts';
+import { errorText } from '../../lib/api.ts';
 import { useConfirm } from '../Confirmation.tsx';
 import { Button } from '../Button.tsx';
 import { Select } from '../Select.tsx';
 
 const TYPES = ['move', 'priority', 'add_label', 'remove_label', 'archive'] as const;
 type Type = (typeof TYPES)[number];
-const SKIPS = ['running', 'archived', 'unchanged', 'refused'] as const;
+const SKIPS = ['running', 'archived', 'unchanged', 'confirm', 'refused'] as const;
 
 /** The bar below the board while cards are selected. The button names how many cards it changes. */
 export function BulkBar({
@@ -57,35 +57,19 @@ export function BulkBar({
   const column = columns.find((c) => c.id === columnId) ?? columns[0];
   const ask = useConfirm();
   const { t: words } = useTranslation('state');
-  // "Done" for cards with a working agent or an open pull request is refused without a yes.
-  const done = run.variables?.action.type === 'move' ? run.variables.action.column_id : undefined;
-  const refused =
-    done && columns.find((c) => c.id === done)?.role === 'done'
-      ? (run.data?.filter((r) => r.reason === 'refused') ?? [])
-      : [];
-  const finish = useMutation({
-    mutationFn: async () => {
-      const count = refused.length;
-      const accepted = await ask({
-        title: words('confirm.title'),
-        message: words('confirm.bulk', { count }),
-        confirmLabel: words('confirm.yes'),
-      });
-      if (!accepted) return;
-      for (const card of refused)
-        await api(`/cards/${card.ref}/move`, {
-          method: 'POST',
-          body: { column_id: done, confirm: true },
-        });
-      run.reset();
-    },
-    onSettled: () =>
-      Promise.all(
-        [['board'], ['card'], ['projects']].map((queryKey) =>
-          client.invalidateQueries({ queryKey }),
-        ),
-      ),
-  });
+  // "Done" for cards with a working agent or an open pull request needs a yes.
+  const open = run.data?.filter((r) => r.reason === 'confirm') ?? [];
+  const finish = async () => {
+    const count = open.length;
+    const last = run.variables?.action;
+    const accepted = await ask({
+      title: words('confirm.title'),
+      message: words('confirm.bulk', { count }),
+      confirmLabel: words('confirm.yes'),
+    });
+    if (accepted && last?.type === 'move')
+      run.mutate({ ids: open.map((r) => r.id), action: { ...last, confirm: true } });
+  };
   const present = [...new Set(chosen.flatMap((c) => c.labels))].sort();
   const removed = present.includes(label) ? label : (present[0] ?? '');
   const action: BulkAction | null =
@@ -127,19 +111,19 @@ export function BulkBar({
           busy={run.isPending}
         />
       )}
-      {refused.length > 0 && (
+      {open.length > 0 && (
         <Button
           variant="secondary"
           className="self-start"
-          disabled={finish.isPending}
-          onClick={() => finish.mutate()}
+          disabled={run.isPending}
+          onClick={() => void finish()}
         >
-          {words('confirm.bulkButton', { count: refused.length })}
+          {words('confirm.bulkButton', { count: open.length })}
         </Button>
       )}
-      {(run.error ?? finish.error) && (
+      {run.error && (
         <p role="alert" className="text-danger">
-          {errorText(t, run.error ?? finish.error)}
+          {errorText(t, run.error)}
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-3">

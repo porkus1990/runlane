@@ -208,9 +208,7 @@ test('the owner sees the shared reservation in the project overlay and can revok
   await page.getByRole('button', { name: 'Stoppen', exact: true }).tap();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Stoppen' }).tap();
   await expect(pill(page)).toHaveText('Du bist dran');
-  await expect(page.getByRole('region', { name: 'Auftragsautomatik' })).toContainText(
-    'Von dir gestoppt.',
-  );
+  await expect(page.getByRole('region', { name: 'Auftragsautomatik' })).toContainText('Gestoppt.');
   expect(
     (await (await page.request.get('/api/cards/' + scheduled.id + '/runs')).json()).runs,
   ).toEqual([]);

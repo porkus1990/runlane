@@ -199,6 +199,8 @@ export function cardRepository(db: Db) {
             sql`${latest.status} is null and json_extract(${columns.trigger}, '$.on_enter') = 'start_run'`,
             sql`${lastAction} = 'start_blocked'`,
             sql`exists(select 1 from work_intents w where w.card_id = ${cards.id} and w.due is not null)`,
+            // Stopped, but still open: up to the owner.
+            sql`${columns.role} <> 'done' and exists(select 1 from work_intents w where w.card_id = ${cards.id} and json_extract(w.intent, '$.state') = 'revoked' and json_extract(w.intent, '$.reason') <> 'switched_off')`,
             gmailPending,
             dueBefore
               ? and(sql`${columns.role} <> 'done'`, lt(cards.due_at, dueBefore))

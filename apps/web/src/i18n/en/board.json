@@ -204,6 +204,7 @@
       "running": "Run active",
       "archived": "Archived",
       "unchanged": "Already so",
+      "confirm": "Needs confirmation",
       "refused": "Not possible"
     }
   }

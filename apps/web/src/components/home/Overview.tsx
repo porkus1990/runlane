@@ -247,11 +247,8 @@ export function Overview({
                   </div>
                 </div>
                 <span className="go">
-                  {state
-                    ? actionable && state.primary
-                      ? t('state:action.' + state.primary)
-                      : t('openCard')
-                    : t(actionable ? action : 'openCard')}
+                  {/* The link only opens the card; its buttons are there. */}
+                  {t(actionable && !state ? action : 'openCard')}
                   <Glyph name="ArrowRight" size={15} />
                 </span>
               </Link>

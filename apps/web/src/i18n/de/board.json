@@ -204,6 +204,7 @@
       "running": "Lauf aktiv",
       "archived": "Archiviert",
       "unchanged": "Schon so",
+      "confirm": "Rückfrage nötig",
       "refused": "Nicht möglich"
     }
   }

@@ -36,7 +36,7 @@ export const bulkSchema = z.strictObject({
 });
 type Action = z.infer<typeof bulkSchema>['action'];
 
-export type BulkSkip = 'unchanged' | 'archived' | 'running' | 'refused';
+export type BulkSkip = 'unchanged' | 'archived' | 'running' | 'confirm' | 'refused';
 export interface BulkResult {
   id: string;
   ref: string;
@@ -69,7 +69,7 @@ export function bulkChange(
       skip = apply(ctx, card, action, actor);
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
-      skip = 'refused';
+      skip = error.code === 'automation.confirm_complete' ? 'confirm' : 'refused';
     }
     return skip ? { ...result, status: 'skipped', reason: skip } : { ...result, status: 'changed' };
   });

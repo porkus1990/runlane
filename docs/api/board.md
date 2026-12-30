@@ -99,7 +99,8 @@ Enthält die Spalte Karten (auch archivierte) und fehlt `move_to`: 409 `board.co
 `{ "type": "priority", "priority" }`, `{ "type": "add_label" | "remove_label", "label" }`, `{ "type": "archive" }`,
 `{ "type": "restore" }`. Gehört eine Karte oder die Spalte nicht zum Projekt, ändert sich nichts (400
 `board.unknown_card` / `board.unknown_column`). Sonst je Karte `{ id, ref, status: "changed" | "skipped", reason? }` mit
-`reason` `running` (Archivieren bei offenem Lauf), `archived`, `unchanged` oder `refused`. Eine Sammelaktion startet nie
+`reason` `running` (Archivieren bei offenem Lauf), `archived`, `unchanged`,
+`confirm` (nach „Erledigt“ erst mit `confirm: true`: Lauf oder Pull Request offen) oder `refused`. Eine Sammelaktion startet nie
 einen Lauf: Spaltenauslöser greifen nicht; eine wartende Karte, deren Abhängigkeiten so erledigt werden, bleibt liegen
 (Kommentar auf der Karte); beim Wiederherstellen wird ein verstrichener einmaliger Zeitplan entfernt. Rechte wie beim
 Ändern einer Karte.

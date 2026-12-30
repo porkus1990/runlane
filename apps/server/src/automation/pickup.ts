@@ -111,7 +111,12 @@ function wanted(
   if (needsCode(ctx, card) || mayMergeNow(ctx, card, intent)) return true;
   const lastRun = ctx.repos.runs.listByCard(card.id).at(-1);
   // Which repository is meant is decided here, also for a card that ran before without code.
-  if (intent?.state === 'decision' && intent.reason === 'repository' && !card.agent_config.repo_id)
+  if (
+    intent?.state === 'decision' &&
+    intent.reason === 'repository' &&
+    !intent.run_id &&
+    !card.agent_config.repo_id
+  )
     return repositoryKnown(ctx, card) && trusted(ctx, card);
   // New project rules void an order that never ran; the card is simply taken again.
   const open =

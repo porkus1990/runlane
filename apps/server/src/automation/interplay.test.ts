@@ -276,3 +276,92 @@ test('an old review of a finished card does not wait for the owner', async () =>
   settleEndedReviews(p.ctx);
   expect(h.columnOf(review.card_id)).toBe('Erledigt');
 });
+
+test('an expired approval goes on after a change by somebody else', async () => {
+  const p = await automationProject(h);
+  const card = await h.card();
+  const run = await p.start();
+  const request = { kind: 'plan', title: 'Plan', text: 'So.', request: { hash: 'h1' } } as const;
+  const { id } = h.service.requestApproval(run.id, request);
+  await p.end(run, {}, false);
+  foreign(p, card.id);
+  await p.move(card.id, 'Wartet auf dich');
+  p.repos.approvals.update(id, { status: 'expired' });
+  await post(`/api/approvals/${id}/resume`, {});
+  expect((await p.start()).card_id).toBe(card.id);
+});
+
+test('another owner takes over an order whose owner is gone', async () => {
+  const p = await automationProject(h);
+  const card = await h.card();
+  await p.work({ completed: false, missing: 'x' });
+  await p.sweep();
+  p.repos.automation.update(p.repos.automation.byCard(card.id)!.id, { owner: 'user:gone' });
+  await p.sweep();
+  await p.command(card.id, 'continue');
+  expect((await p.start()).card_id).toBe(card.id);
+});
+
+test('words given to a waiting run that was put aside reach the agent', async () => {
+  const p = await automationProject(h);
+  const card = await h.card();
+  await p.sweep();
+  for (const text of ['Nimm die blaue Farbe.', 'Doch lieber die grüne.']) {
+    await p.move(card.id, 'Ideen');
+    await p.command(card.id, 'continue', { text });
+    const run = await p.start();
+    expect(run.prompt).toContain(text);
+    await p.end(run, { result: { summary: 'F', completed: false, missing: 'x' } });
+    await p.sweep();
+    await p.command(card.id, 'continue');
+  }
+});
+
+test('a stopped card is counted wherever it is put', async () => {
+  const p = await automationProject(h);
+  const card = await h.card();
+  await p.sweep();
+  await p.command(card.id, 'revoke');
+  await p.move(card.id, 'Ideen');
+  expect(await p.state(card.id)).toMatchObject({ code: 'stopped', needsYou: true });
+  expect((await h.api('GET', '/api/workspace?view=counts')).count).toBe(1);
+});
+
+test('a result is reviewed once, also when the automation is switched on later', async () => {
+  const p = await automationProject(h, toMerge);
+  const card = await h.card({ agent_config: { executor: 'fake', review_after_success: 'same' } });
+  await p.work({ completed: false, missing: 'x' });
+  await p.sweep();
+  await p.save({ ...toMerge, mode: 'off' });
+  await post(`/api/cards/${card.id}/runs`, {}, 201);
+  const { run } = (await h.service.claim(p.runner()))!;
+  await h.running(p.runner(), run);
+  const url = await p.open('runlane/a');
+  await p.end(run, {
+    result: { summary: 'F', completed: true, pr_url: url, revision: sha, tests },
+  });
+  await p.save(toMerge);
+  await p.sweep();
+  expect(h.events(card.id).filter((e) => e.type === 'review_requested')).toHaveLength(1);
+});
+
+test('the owner’s own edit accepts what somebody else changed before', async () => {
+  const p = await automationProject(h);
+  const card = await h.card();
+  await p.work({ completed: false, missing: 'x' });
+  await p.sweep();
+  foreign(p, card.id);
+  await h.api('PATCH', `/api/cards/${card.id}`, { body: 'So ist es richtig.' });
+  await h.api('PATCH', '/api/projects/demo', { defaults: { max_parallel_runs: 2 } });
+  await p.sweep();
+  expect(await p.state(card.id)).toMatchObject({ code: 'open_points' });
+});
+
+test('a repository the agent named wrongly starts no new runs', async () => {
+  const p = await automationProject(h, { ...toMerge, review: false });
+  const card = await h.card({ kind: 'action', body: 'Merge #1' });
+  await p.work({ pull_requests: [{ number: 1, repo: 'andere/quelle', action: 'merge' }] });
+  for (let i = 0; i < 3; i++) await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(1);
+  expect(await p.state(card.id)).toMatchObject({ code: 'repository' });
+});

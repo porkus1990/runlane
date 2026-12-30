@@ -92,7 +92,13 @@ export function cancelRuns(ctx: AppContext, cardId: string, actor: Actor) {
 }
 
 /** The order binds the card as it is now; its open runs go on. */
-function bind(ctx: AppContext, m: Mandate, card: Card, intent: AutomationIntent): Mandate {
+function bind(
+  ctx: AppContext,
+  m: Mandate,
+  card: Card,
+  intent: AutomationIntent,
+  owner = m.owner,
+): Mandate {
   const project = ctx.repos.projects.get(card.project_id)!;
   const scope_hash = scopeHash(ctx, card, project);
   for (const op of ctx.repos.automation.spending(m.root_id)) {
@@ -101,6 +107,7 @@ function bind(ctx: AppContext, m: Mandate, card: Card, intent: AutomationIntent)
       ctx.repos.automation.operations.update(op.id, { fingerprint: scope_hash });
   }
   return ctx.repos.automation.update(m.id, {
+    owner,
     scope_hash,
     policy_hash: authority(ctx, project.id),
     intent,
@@ -141,7 +148,7 @@ export function acceptCard(ctx: AppContext, card: Card, actor: Actor) {
   if (!changed && !m.intent.held) return;
   const { held: _h, changed_by: _c, ...intent } = m.intent;
   noteOwner(ctx, card.id, actor, 'accept');
-  bind(ctx, m, card, intent);
+  bind(ctx, m, card, intent, actor);
 }
 
 function mandateOf(ctx: AppContext, card: Card): Mandate {
@@ -170,11 +177,23 @@ export function continueOrder(ctx: AppContext, card: Card, actor: Actor, text?: 
     throw new AppError(409, 'automation.merged', 'Der Pull Request ist schon gemergt.');
   const open = runService(ctx).openRun(card.id);
   if (!card.archived && open && setAside(ctx, open)) {
-    // Its run still waits: it only has to be let go.
     noteOwner(ctx, card.id, actor, 'continue');
-    if (text) addComment(ctx, card.id, { body: text, kind: 'comment' }, actor);
-    const { held: _h, changed_by: _c, ...intent } = m.intent;
-    const next = bind(ctx, m, card, { ...intent, version: intent.version + 1 });
+    let next: Mandate;
+    if (text) {
+      // The prompt of the waiting run is fixed: another one with the owner's words takes its place.
+      addComment(ctx, card.id, { body: text, kind: 'comment' }, actor);
+      runService(ctx).cancel(open.id, 'system');
+      const parent = open.parent_run_id;
+      const intent = fresh(m.intent, {
+        run_id: parent,
+        ...(parent ? { resume: { text: text + '\n\n' + GO_ON, person: true } } : {}),
+      });
+      next = bind(ctx, m, card, intent, actor);
+    } else {
+      // Its run still waits: it only has to be let go.
+      const { held: _h, changed_by: _c, ...intent } = m.intent;
+      next = bind(ctx, m, card, { ...intent, version: intent.version + 1 }, actor);
+    }
     trace(ctx, next, actor, 'continue');
     return next;
   }
@@ -198,7 +217,7 @@ export function continueOrder(ctx: AppContext, card: Card, actor: Actor, text?: 
     parent_id: parent && active(parent.intent) ? m.intent.parent_id : null,
     ...(last ? { resume: { text: text || GO_ON, person: true } } : {}),
   });
-  const next = bind(ctx, m, ctx.repos.cards.get(card.id)!, intent);
+  const next = bind(ctx, m, ctx.repos.cards.get(card.id)!, intent, actor);
   trace(ctx, next, actor, 'continue');
   return next;
 }
@@ -334,7 +353,12 @@ export function adoptEdit(
   if (!content && m.scope_hash !== scopeHash(ctx, before, project)) return;
   const open = content ? runService(ctx).openRun(before.id) : undefined;
   let intent = content ? { ...m.intent, version: m.intent.version + 1 } : m.intent;
-  if (content) delete intent.changed_by;
+  if (content) {
+    // The owner has seen what somebody else changed before.
+    if (m.intent.changed_by || m.scope_hash !== scopeHash(ctx, before, project))
+      noteOwner(ctx, before.id, actor, 'accept');
+    delete intent.changed_by;
+  }
   if (open && open.status === 'queued' && !open.parent_run_id) {
     // Nothing has started yet: the first run is made again from the new text.
     intent = { ...intent, run_id: null, state: 'waiting', reason: 'queued' };
@@ -381,8 +405,11 @@ export function switchOff(ctx: AppContext, projectId: string, old: AutomationPol
 /** Switched on again: the resting orders take their cards as they are now and go on. */
 export function switchOn(ctx: AppContext, projectId: string, policy: AutomationPolicy) {
   if (!standing(policy)) return;
+  const by = ctx.repos.automation.policies.get(projectId)?.activated_by;
   for (const m of ctx.repos.automation.inProject(projectId)) {
-    if (m.intent.reason !== 'switched_off' || !isOwner(ctx, m.owner)) continue;
+    // Whoever switches it on answers for orders of somebody who is no owner any more.
+    const owner = isOwner(ctx, m.owner) ? m.owner : by;
+    if (m.intent.reason !== 'switched_off' || !owner || !isOwner(ctx, owner)) continue;
     const card = ctx.repos.cards.get(m.card_id);
     if (!card || card.archived) continue;
     if (ctx.repos.columns.get(card.column_id)?.role === 'done') {
@@ -402,7 +429,7 @@ export function switchOn(ctx: AppContext, projectId: string, policy: AutomationP
       ...(unstarted && !run.parent_run_id ? { run_id: null } : {}),
       ...(unstarted && run.parent_run_id ? { resume: { text: SWITCHED_ON } } : {}),
     });
-    const next = bind(ctx, m, card, intent);
+    const next = bind(ctx, m, card, intent, owner);
     trace(ctx, next, 'system', 'status');
     if (byHand && run.status === 'succeeded') reviewAutomatically(ctx, runService(ctx), card, run);
   }

@@ -396,7 +396,7 @@ test('several cards to "done": refused without a yes, done with it', async () =>
       ids: [card.id],
       action: { ...action, ...extra },
     });
-  expect((await send({})).results[0]).toMatchObject({ status: 'skipped', reason: 'refused' });
+  expect((await send({})).results[0]).toMatchObject({ status: 'skipped', reason: 'confirm' });
   expect((await send({ confirm: true })).results[0]).toMatchObject({ status: 'changed' });
   expect(p.intent(card.id)).toMatchObject({ state: 'done', reason: 'completed' });
 });
