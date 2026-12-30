@@ -25,6 +25,14 @@ async function api(page: Page, method: 'get' | 'post' | 'put', url: string, data
   return response.status() === 204 ? null : response.json();
 }
 
+/** The parts of the server's answers that the specs rewrite. */
+interface Answer {
+  card: { pr: unknown };
+  state: unknown;
+  cards: { id: string; pr: unknown }[];
+  rows: [string, ...unknown[]][];
+}
+
 interface Card {
   id: string;
   ref: string;
@@ -32,7 +40,7 @@ interface Card {
 }
 
 /** A project with the standing order of the automation, and cards with a scripted agent. */
-async function project(page: Page, slug: string) {
+async function project(page: Page, slug: string, { pickup = false } = {}) {
   const { project, columns } = await api(page, 'post', '/projects', {
     name: slug,
     slug,
@@ -45,7 +53,7 @@ async function project(page: Page, slug: string) {
     mode: 'pr',
     executor: 'fake',
     budget_usd: 5,
-    pickup: false,
+    pickup,
   });
   const column = (role: string) => columns.find((c: { role: string }) => c.role === role).id;
   const card = async (
@@ -113,9 +121,9 @@ async function shows(
   await page.goto(`/projects/${slug}/${card.ref}`);
   const drawer = page.locator('dialog.tk-drawer');
   await expect(drawer.locator('.tk-bar .state-pill')).toHaveText(expected.label);
-  await expect(drawer.getByRole('region', { name: 'Auftragsautomatik' })).toContainText(
-    expected.label,
-  );
+  await expect(
+    drawer.getByRole('region', { name: 'Auftragsautomatik' }).locator('.state-pill'),
+  ).toHaveText(expected.label);
   await expect(footer(page).locator('[data-action]')).toHaveText(expected.buttons);
   await expect(main(page)).toHaveCount(expected.main ? 1 : 0);
   if (expected.main) await expect(main(page)).toHaveText(expected.main);
@@ -207,14 +215,14 @@ for (const width of [1440, 390]) {
 
   test(`waiting for the limit (${width})`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    const p = await project(page, 'z-limit' + width);
+    // Only the standing order waits for a limit by itself; it also takes the card on its own.
+    const p = await project(page, 'z-limit' + width, { pickup: true });
     // A model of its own: the lock of a usage limit must not hold up other specs.
     const card = await p.card(
       'Wartet aufs Limit',
       { outcome: { status: 'failed', exit_reason: 'usage_limit', result: null } },
       { agent_config: { executor: 'fake', model: 'limit' + width } },
     );
-    await p.start(card);
     await reaches(page, card, 'limit');
     await shows(page, p.slug, card, at('limit'), {
       label: /^Wartet aufs Limit \(bis .*\d\d:\d\d\)$/,
@@ -329,6 +337,8 @@ for (const width of [1440, 390]) {
     await press(page, 'Erledigt');
     await reaches(page, card, 'done');
     await shows(page, p.slug, card, at('done'), { label: /^Erledigt$/, main: null, buttons: [] });
+    // Without a button there is no bar either; on the desktop it still holds "close".
+    await expect(footer(page)).toBeVisible({ visible: width > 530 });
     expect((await api(page, 'get', `/cards/${card.ref}`)).card.column_id).toBe(p.column('done'));
   });
 
@@ -343,7 +353,7 @@ for (const width of [1440, 390]) {
     const before = (await api(page, 'get', `/cards/${card.ref}`)).card.column_id;
     await page.goto('/projects/' + p.slug);
     await tile(page, card)
-      .getByRole('button', { name: /Schnell|· / })
+      .getByRole('button', { name: /· Schnellaktionen$/ })
       .click();
     const quick = page.getByRole('dialog', { name: 'Läuft noch' });
     await quick.getByRole('combobox').selectOption(p.column('done'));
@@ -355,7 +365,9 @@ for (const width of [1440, 390]) {
       .poll(async () => (await api(page, 'get', `/cards/${card.ref}`)).card.column_id)
       .toBe(before);
     await page.goto('/projects/' + p.slug);
-    await tile(page, card).getByRole('button', { name: /· / }).click();
+    await tile(page, card)
+      .getByRole('button', { name: /· Schnellaktionen$/ })
+      .click();
     await quick.getByRole('combobox').selectOption(p.column('done'));
     await question.getByRole('button', { name: 'Trotzdem erledigen' }).click();
     await reaches(page, card, 'done');
@@ -383,7 +395,7 @@ for (const width of [1440, 390]) {
           rights: { owner: true, develop: true, review: true, answer: true },
         })!;
       const pr = { number: 42, url, state: 'open', checks: 'success' };
-      const rewrite = (pattern: string, change: (data: any) => void) =>
+      const rewrite = (pattern: string, change: (data: Answer) => void) =>
         page.route(pattern, async (route: Route) => {
           if (route.request().method() !== 'GET') return route.continue();
           try {
@@ -401,7 +413,8 @@ for (const width of [1440, 390]) {
         for (const c of d.cards) if (c.id === card.id) c.pr = pr;
       });
       await rewrite('**/api/workspace?view=compact*', (d) => {
-        for (const row of d.rows) if (row[0] === card.id) row[6].state = state();
+        for (const row of d.rows)
+          if (row[0] === card.id) (row[6] as { state: unknown }).state = state();
       });
       await page.route(`**/api/cards/${card.id}/pull-request/merge`, async (route) => {
         if (route.request().method() === 'GET')

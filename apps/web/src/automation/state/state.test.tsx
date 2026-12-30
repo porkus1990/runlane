@@ -1,11 +1,7 @@
 /** Every state of a card: words, buttons for owner and member, and the fallback without one. */
 import { renderToString } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
-import {
-  workState,
-  type CardState,
-  type WorkStateInput,
-} from '@runlane/shared/work-state';
+import { workState, type CardState, type WorkStateInput } from '@runlane/shared/work-state';
 import type { WorkCard } from '@runlane/shared/workspace';
 import i18next from '../../i18n/index.ts';
 
@@ -80,7 +76,7 @@ const cases: [string, Partial<WorkStateInput>, string, string[], string[]][] = [
     ['Agent weitermachen lassen', 'Mergen', 'Erledigt'],
     [],
   ],
-  ['done', order('merged', 'done'), 'Erledigt', [], []],
+  ['done', { ...order('merged', 'done'), role: 'done' }, 'Erledigt', [], []],
 ];
 
 const buttons = (state: CardState) =>

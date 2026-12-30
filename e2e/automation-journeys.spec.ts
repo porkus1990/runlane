@@ -109,7 +109,9 @@ test('signed input stays a draft until assigned and an identical delivery create
   await page.goto('/projects/' + slug + '/' + card.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).press('Enter');
   await expect.poll(() => order(id), { timeout: 32000 }).toMatchObject({ state: 'done' });
-  await expect(page.getByText('Ziel erreicht', { exact: true })).toBeVisible({ timeout: 18000 });
+  await expect(page.locator('dialog.tk-drawer .tk-bar .state-pill')).toHaveText('Erledigt', {
+    timeout: 18000,
+  });
   expect(await receive()).toMatchObject({ duplicate: true, card_id: id });
   expect(await runs(id)).toHaveLength(1);
   await finish(1);

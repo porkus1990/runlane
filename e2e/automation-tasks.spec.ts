@@ -34,6 +34,10 @@ async function project(page: Page, slug: string) {
   return { policyUrl, card };
 }
 
+/** The one state of the open card, as its head shows it. */
+const pill = (page: Page) => page.locator('dialog.tk-drawer .tk-bar .state-pill');
+const footerButtons = (page: Page) => page.locator('dialog.tk-drawer .tk-footer [data-action]');
+
 test('the owner previews a project policy and observes an existing task without launching it', async ({
   page,
 }) => {
@@ -63,7 +67,7 @@ test('the owner previews a project policy and observes an existing task without 
   );
 });
 
-test('one order waits, pauses and resumes on mobile, then follows its predecessor without any board move', async ({
+test('one order waits through a project pause on mobile, then follows its predecessor without any board move', async ({
   page,
 }, info) => {
   const slug = 'vorgaenger';
@@ -76,19 +80,30 @@ test('one order waits, pauses and resumes on mobile, then follows its predecesso
   expect(update.ok(), await update.text()).toBe(true);
   const a = await card('Vorbereitung');
   const b = await card('Ergebnis prüfen', [a.id]);
-  const finish = measure(page, info, 4);
+  const finish = measure(page, info, 2);
   await page.goto('/projects/' + slug + '/' + b.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
-  await expect(
-    page.getByRole('dialog').getByText('Der Auftrag wartet auf seine Vorgänger.'),
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Pausieren', exact: true }).click();
-  await expect(page.getByText('Auftrag pausiert')).toBeVisible();
+  await expect(pill(page)).toHaveText('Wartet auf ' + a.ref);
+  await expect(footerButtons(page)).toHaveText(['Stoppen']);
+  // Pausing is a setting of the project; the open card follows it without a reload.
+  const pause = async (paused: boolean) => {
+    const current = (await (await page.request.get(policyUrl)).json()).policy;
+    const saved = await page.request.put(policyUrl, { data: { ...current, paused } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+  };
+  await pause(true);
+  await expect(pill(page)).toHaveText('Pausiert');
+  await expect(footerButtons(page)).toHaveText(['Stoppen']);
   await page.evaluate(() => localStorage.setItem('runlane.language', 'en'));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/tasks/' + slug + '/' + b.ref);
-  await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  // The full page has no drawer; the card's own section and footer carry the same state.
+  const onPage = page.getByRole('region', { name: 'Task automation' }).locator('.state-pill');
+  const actions = page.locator('.tk-footer [data-action]');
+  await expect(onPage).toHaveText('Paused');
+  await expect(actions).toHaveText(['Stop']);
+  await pause(false);
+  await expect(onPage).toHaveText('Waiting for ' + a.ref);
   await page.evaluate(() => localStorage.setItem('runlane.language', 'de'));
   await page.goto('/projects/' + slug + '/' + a.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
@@ -102,7 +117,7 @@ test('one order waits, pauses and resumes on mobile, then follows its predecesso
   expect((await (await page.request.get('/api/cards/' + b.id + '/runs')).json()).runs).toHaveLength(
     1,
   );
-  await finish(4);
+  await finish(2);
 });
 
 test('a human question stays in the ticket and resumes the same run exactly once', async ({
@@ -121,12 +136,13 @@ test('a human question stays in the ticket and resumes the same run exactly once
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
   const question = page.getByRole('region', { name: 'Rückfrage des Agenten' });
   await expect(question).toContainText('Auch Bedienbarkeit prüfen?', { timeout: 20000 });
-  await question.getByRole('button', { name: 'Antwort schreiben' }).click();
+  await expect(pill(page)).toHaveText('Frage an dich');
+  await page.locator('dialog.tk-drawer .tk-footer [data-action="answer"]').click();
   const field = page.getByLabel('Rückfrage beantworten');
   await expect(field).toBeFocused();
   await field.fill('Ja, bitte.');
   await page.getByRole('button', { name: 'Senden', exact: true }).click();
-  await expect(page.getByText('Ziel erreicht', { exact: true })).toBeVisible({ timeout: 24000 });
+  await expect(pill(page)).toHaveText('Erledigt', { timeout: 24000 });
   expect(
     (await (await page.request.get('/api/cards/' + ticket.id + '/runs')).json()).runs,
   ).toHaveLength(1);
@@ -179,9 +195,7 @@ test('the owner sees the shared reservation in the project overlay and can revok
   const finish = measure(page, info, 3);
   await page.goto('/projects/' + slug + '/' + t.ref);
   await page.getByRole('button', { name: 'Umsetzen lassen' }).click();
-  await expect(
-    page.getByRole('dialog').getByText('Der Auftrag wartet auf seine Vorgänger.'),
-  ).toBeVisible();
+  await expect(pill(page)).toHaveText('Wartet auf ' + a.ref);
   await expect(page.getByText(/Gesamtauftrag · gemeldet/)).toBeVisible();
   await page.screenshot({ path: info.outputPath('order-1440.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -189,13 +203,14 @@ test('the owner sees the shared reservation in the project overlay and can revok
   await page.goto('/projects/' + slug + '/' + scheduled.ref);
   await expect(page.getByText(/Der Auftrag übernimmt den einmaligen Termin/)).toBeVisible();
   await page.getByRole('button', { name: 'Umsetzen lassen' }).tap();
-  await expect(
-    page.getByRole('dialog').getByText('Der Auftrag wartet auf den vorgesehenen Termin.'),
-  ).toBeVisible();
+  await expect(pill(page)).toHaveText('Geplant');
   await page.reload();
-  await page.getByRole('button', { name: 'Auftrag widerrufen' }).tap();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Auftrag widerrufen' }).tap();
-  await expect(page.getByText('Auftrag widerrufen', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Stoppen', exact: true }).tap();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Stoppen' }).tap();
+  await expect(pill(page)).toHaveText('Du bist dran');
+  await expect(page.getByRole('region', { name: 'Auftragsautomatik' })).toContainText(
+    'Von dir gestoppt.',
+  );
   expect(
     (await (await page.request.get('/api/cards/' + scheduled.id + '/runs')).json()).runs,
   ).toEqual([]);
