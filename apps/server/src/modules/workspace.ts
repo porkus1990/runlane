@@ -59,7 +59,7 @@ const workspace: FastifyPluginAsync = async (app) => {
     const rights = new Map([...projects.keys()].map((id) => [id, rightsIn(ctx, request.auth, id)]));
     const stateOf = (id: string, project: string, queued?: Parameters<typeof cardState>[4]) => {
       const m = mandates.get(id);
-      const next = m ? undefined : upcoming.get(id);
+      const next = upcoming.get(id);
       if (next) return upcomingState(next);
       const card = m && ctx.repos.cards.get(id);
       if (!card) return null;

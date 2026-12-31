@@ -12,6 +12,7 @@ import {
 import type { AutomationIntent } from '@runlane/shared/automation';
 import type { AppContext } from '../context.ts';
 import { moveCard } from '../board/cards.ts';
+import { REPO_MOVED } from '../git/moved.ts';
 import { followUps, originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
 import { putAside } from './handling.ts';
@@ -76,8 +77,16 @@ function mayDoMore(ctx: AppContext, card: Card, intent: AutomationIntent | undef
   if (intent?.state !== 'decision' || intent.reason !== 'open_points') return false;
   const last = ctx.repos.runs.listByCard(card.id).at(-1);
   if (!last || !isFinalStatus(last.status)) return false;
-  return last.created_at < row.activated_at || partsDone(ctx, card, last);
+  return (
+    last.created_at < row.activated_at || partsDone(ctx, card, last) || movedSince(ctx, card, last)
+  );
 }
+
+/** The repository moved since: what could not be published then can be now. */
+const movedSince = (ctx: AppContext, card: Card, last: Run) =>
+  ctx.repos.cardEvents
+    .listByCard(card.id)
+    .some((e) => e.type === REPO_MOVED && e.created_at > last.created_at);
 
 /** The parts the last run left to cards of their own are all done since: the rest can follow. */
 function partsDone(ctx: AppContext, card: Card, last: Run): boolean {
@@ -283,13 +292,17 @@ export function nextPickup(ctx: AppContext, projectId: string) {
   return null;
 }
 
-/** The cards without an order that are taken as soon as there is a place, and what holds them. */
+/** A card without an order, or one that was left open and may get another try. */
+const waitsForTurn = (order: AutomationIntent | undefined) =>
+  !order || (order.state === 'decision' && order.reason === 'open_points');
+
+/** The cards that are taken (or taken again) as soon as there is a place, and what holds them. */
 export function awaitingPickup(ctx: AppContext, projectId: string) {
   const cards = new Map<string, 'queued' | 'paused'>();
   const found = standingOrder(ctx, projectId);
   if (!found) return cards;
   const paused = found.policy.paused || !!ctx.repos.settings.getValue('automation_paused');
-  for (const { card } of upcoming(ctx, projectId, (_id, _role, order) => !order))
+  for (const { card } of upcoming(ctx, projectId, (_id, _role, order) => waitsForTurn(order)))
     cards.set(card.id, paused ? 'paused' : 'queued');
   return cards;
 }
@@ -302,7 +315,7 @@ export function returnToReady(ctx: AppContext, projectId: string) {
   const target = columns.find((c) => c.role === 'ready') ?? columns.find((c) => c.role === 'todo');
   if (!target || target.trigger?.on_enter === 'start_run') return;
   const stuck = (_id: string, role: ColumnRole, order: AutomationIntent | undefined) =>
-    !order && (role === 'waiting' || role === 'blocked');
+    waitsForTurn(order) && (role === 'waiting' || role === 'blocked');
   for (const { card } of [...upcoming(ctx, projectId, stuck)])
     moveCard(ctx, card.id, { column_id: target.id }, 'system', 'pickup');
 }

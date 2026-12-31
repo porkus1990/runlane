@@ -4,6 +4,8 @@
 
 ## Unveröffentlicht
 
+- Zieht ein Repository zu einem anderen Besitzer um oder wird umbenannt, merkt Runlane das selbst und übernimmt die neue Adresse samt offener Pull Requests.
+- Offene Karten, die noch einen Versuch bekommen, erscheinen als eingereiht statt als „Du bist dran“.
 - Sicherheit: `ws` auf 8.23.4 angehoben (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
 - Recherche- und Aktionskarten mit Terminal sowie ein neuer Versuch für offene Punkte gelten für jede Daueraufgabe, auch „bis zum Pull Request“.
 - Wer „Automatisch“ wählt, bekommt als Voreinstellung die ganze Automatik: mergen, sobald die Tests des Agenten grün sind.

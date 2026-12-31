@@ -69,7 +69,7 @@ const automation: FastifyPluginAsync = async (app) => {
       ? (ctx.repos.plans.revisions.get(step.revision_id)?.plan_id ?? null)
       : null;
     const m = db.byCard(card.id);
-    const upcoming = m ? undefined : awaitingPickup(ctx, card.project_id).get(card.id);
+    const upcoming = awaitingPickup(ctx, card.project_id).get(card.id);
     const cost = m && manage ? accounting(ctx, m.root_id) : null;
     return {
       plan_id,

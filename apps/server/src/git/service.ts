@@ -30,6 +30,7 @@ import { allowsClosure, getPolicy, guard, isManaged } from '../automation/store.
 import { noteOwner, ownedCard } from '../automation/owner.ts';
 import { collectEvidence, evidenceFor, saveEvidence } from '../automation/quality-evidence.ts';
 import { protectedProvider } from './protected.ts';
+import { followMove } from './moved.ts';
 import { moveCard } from '../board/cards.ts';
 import { addSystemComment } from '../board/system-comments.ts';
 import { apiCard, findCard } from '../board/common.ts';
@@ -60,6 +61,9 @@ type ProviderFactory = (
 ) => GitProvider;
 type Log = ErrLog;
 
+/** How often the host is asked whether a repository still lives at its address. */
+const MOVE_CHECK_MS = 10 * 60_000;
+
 const GITHUB_PR_URL = /\/([^/]+)\/([^/]+)\/pull\/(\d+)$/;
 
 const sameRepo = (a: RepoRef, b: RepoRef) =>
@@ -70,6 +74,8 @@ export class GitService {
   #factory: ProviderFactory = (token, provider, baseUrl) =>
     createHostedProvider(provider, { token, baseUrl });
   #log: Log = () => {};
+  /** When a repository was last looked up, by its id. */
+  #looked = new Map<string, number>();
   #queue: Promise<unknown> = Promise.resolve();
   /** Passes that are queued but have not started; further requests join them. */
   #waiting = new Map<string, Promise<void>>();
@@ -766,10 +772,40 @@ export class GitService {
     return pass;
   }
 
+  /** Renamed or moved repositories are stored under their new address (see `moved.ts`). */
+  async #followMoves(providers: Map<string, GitProvider>): Promise<void> {
+    for (const project of this.#ctx.repos.projects.list()) {
+      if (project.archived) continue;
+      for (const repo of this.#ctx.repos.projectRepos.listByProject(project.id)) {
+        if (repo.provider !== 'github') continue;
+        if (Date.now() - (this.#looked.get(repo.id) ?? 0) < MOVE_CHECK_MS) continue;
+        this.#looked.set(repo.id, Date.now());
+        try {
+          const connection = this.#connectionFor(repo);
+          // A GitHub App is installed per owner: there the owner has to choose it anew.
+          if (!connection || isGithubApp(this.#ctx, connection.id)) continue;
+          let provider = providers.get(connection.id);
+          if (!provider) {
+            const token = this.#ctx.connections.getSecret(connection.id, {
+              actor: 'system',
+              purpose: 'git.pr_status',
+            });
+            provider = this.#factory(token, 'github', connection.baseUrl);
+            providers.set(connection.id, provider);
+          }
+          followMove(this.#ctx, repo, await provider.getRepo(repo.owner, repo.name));
+        } catch (error) {
+          this.#log(`Adresse von ${repo.owner}/${repo.name}`, error);
+        }
+      }
+    }
+  }
+
   async #sync(filter: SyncFilter): Promise<void> {
     // One provider (and one audit entry for the token) per connection and pass (D-54).
     const providers = new Map<string, GitProvider>();
     const limited = new Set<string>();
+    if (!Object.keys(filter).length) await this.#followMoves(providers);
     for (const project of this.#ctx.repos.projects.list()) {
       if (project.archived) continue;
       for (const card of this.#ctx.repos.cards.listByProject(project.id)) {

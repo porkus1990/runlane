@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- If a repository moves to another owner or is renamed, Runlane notices and takes over the new address, open pull requests included.
+- Open cards that will get another try show as queued instead of waiting for you.
 - Security: `ws` raised to 8.23.4 (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
 - A terminal for research and action cards and one more try for open points now apply to every standing order, also “up to the pull request”.
 - Choosing “automatic” now starts out with all of it: merge once the tests of the agent are green.
