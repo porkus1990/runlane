@@ -14,7 +14,6 @@ import type { AppContext } from '../context.ts';
 import { moveCard } from '../board/cards.ts';
 import { followUps, originOf } from '../runs/follow-ups.ts';
 import { sourceGuard } from './sources.ts';
-import { handsFree } from './hands-free.ts';
 import { putAside } from './handling.ts';
 import { namedNumbers } from './pull-link.ts';
 import { isParked } from '../runs/state.ts';
@@ -43,7 +42,7 @@ function needsCode(ctx: AppContext, card: Card): boolean {
   if (!last || !isFinalStatus(last.status) || last.result?.completed !== false) return false;
   const missing = last.result.missing ?? '';
   if (card.kind === 'action' && NEEDS_CODE.test(missing)) return true;
-  if (!handsFree(getPolicy(ctx, card.project_id))) return false;
+  if (!standing(getPolicy(ctx, card.project_id))) return false;
   // Pull requests it names are merged for it; as code it would have to open one of its own.
   if (card.kind === 'action' && namedNumbers(card).size) return false;
   return NEEDS_CODE.test(missing) || NEEDS_TOOLS.test(missing);
@@ -68,12 +67,12 @@ const MAX_LINKS = 4;
 const byUser = (actor: string) => actor.startsWith('user:');
 
 /**
- * What was left open before the owner let Runlane work without them gets one more try: the agent
- * may do more now.
+ * What was left open before the owner last set the rules of the standing order gets one more try:
+ * the agent may do more now.
  */
 function mayDoMore(ctx: AppContext, card: Card, intent: AutomationIntent | undefined): boolean {
   const row = ctx.repos.automation.policies.get(card.project_id);
-  if (!row || !handsFree(row.policy)) return false;
+  if (!row || !standing(row.policy)) return false;
   if (intent?.state !== 'decision' || intent.reason !== 'open_points') return false;
   const last = ctx.repos.runs.listByCard(card.id).at(-1);
   if (!last || !isFinalStatus(last.status)) return false;

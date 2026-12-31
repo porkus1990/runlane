@@ -98,8 +98,8 @@ export function buildRunPrompt(
       ...(isManaged(ctx, card.id) && standing(getPolicy(ctx, project.id))
         ? { decideAlone: true }
         : {}),
-      ...(isManaged(ctx, card.id) && handsFree(getPolicy(ctx, project.id))
-        ? { handsFree: true, doneParts: doneParts(ctx, card, project) }
+      ...(isManaged(ctx, card.id) && standing(getPolicy(ctx, project.id))
+        ? { allByItself: true, doneParts: doneParts(ctx, card, project) }
         : {}),
       knowledge,
       card: profile ? { ...card, body: instructions[profile] + '\n\n' + card.body } : card,

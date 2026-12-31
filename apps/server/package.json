@@ -37,6 +37,6 @@
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.1",
-    "ws": "^8.18.3"
+    "ws": "^8.23.4"
   }
 }

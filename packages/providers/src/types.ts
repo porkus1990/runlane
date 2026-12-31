@@ -94,6 +94,8 @@ export interface PrInfo {
   /** Set only if it applies: not ready to merge, or from a copy of the repository. */
   draft?: true;
   fork?: true;
+  /** The host says the branch does not merge into its base as it is. */
+  conflicting?: true;
 }
 
 /** Snapshot for automation, never inferred from the PR description or webhook payload. */

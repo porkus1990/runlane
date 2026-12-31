@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Security: `ws` raised to 8.23.4 (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
+- A terminal for research and action cards and one more try for open points now apply to every standing order, also “up to the pull request”.
+- Choosing “automatic” now starts out with all of it: merge once the tests of the agent are green.
+- A merge conflict goes to the agent right away, also while checks of GitHub are running.
 - Where Runlane merges by itself, it no longer waits for the checks of GitHub. The tests of the agent and the review by a second agent count; only a check that is already red goes back for rework.
 - In such projects research and action cards also get a terminal and the repository if they need them. The agent does everything within its reach and only names what really takes a person.
 - Cards with open points go on by themselves once their follow-up cards are done or the rules of the project allow more.

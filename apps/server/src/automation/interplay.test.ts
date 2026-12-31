@@ -445,24 +445,34 @@ test('a protected branch that insists on running checks is tried again later', a
   expect(p.intent(card.id)).toMatchObject({ state: 'review', reason: 'checks_pending' });
 });
 
-test('research that lacks a terminal goes on as code, once, and only hands-free', async () => {
-  for (const [policy, runs] of [
-    [upToPr, 1],
-    [toMerge, 2],
-  ] as const) {
+test('a conflict goes back to the agent, also while checks of the host run', async () => {
+  const p = await automationProject(h, toMerge);
+  const card = await h.card();
+  const url = await p.open('runlane/a');
+  p.provider.setChecks(sha, [{ name: 'ci', url: null, state: 'pending' }]);
+  const get = p.provider.getPullRequest.bind(p.provider);
+  p.provider.getPullRequest = async (...args) => ({ ...(await get(...args)), conflicting: true });
+  p.provider.mergePullRequest = async () => {
+    throw new ProviderError('rejected', 'conflict', 405);
+  };
+  await p.work({ pr_url: url, revision: sha, tests });
+  await p.work({ findings: [] });
+  await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(2);
+});
+
+test('research that lacks a terminal goes on as code, once, under every standing order', async () => {
+  for (const policy of [upToPr, toMerge]) {
     const p = await automationProject(h, policy);
     const card = await h.card({ kind: 'research' });
     await p.work({ completed: false, missing: 'Bash ist in dieser Sitzung deaktiviert.' });
     for (let i = 0; i < 3; i++) await p.sweep();
-    expect(h.runsOf(card.id)).toHaveLength(runs);
-    if (runs === 1) {
-      p.repos.cards.update(card.id, { archived: true });
-      continue;
-    }
+    expect(h.runsOf(card.id)).toHaveLength(2);
     expect(p.repos.cards.get(card.id)!.kind).toBe('code');
     await p.work({ completed: false, missing: 'Terminal: Zahlung fehlt' });
     for (let i = 0; i < 3; i++) await p.sweep();
     expect(h.runsOf(card.id)).toHaveLength(2);
+    p.repos.cards.update(card.id, { archived: true });
   }
 });
 
@@ -476,6 +486,18 @@ test('open points get one more try when Runlane may do more', async () => {
   const again = await p.work({ completed: false, missing: 'Zahlung' });
   expect(again.card_id).toBe(card.id);
   expect(again.prompt).toContain('Alles selbst erledigen');
+  for (let i = 0; i < 3; i++) await p.sweep();
+  expect(h.runsOf(card.id)).toHaveLength(2);
+});
+
+test('up to the pull request, rules set again are worth one more try too', async () => {
+  const p = await automationProject(h, upToPr);
+  const card = await h.card();
+  await p.work({ completed: false, missing: 'Handtest' });
+  for (let i = 0; i < 2; i++) await p.sweep();
+  await p.save({ ...upToPr, max_children: 3 });
+  const again = await p.work({ completed: false, missing: 'Zahlung' });
+  expect(again.card_id).toBe(card.id);
   for (let i = 0; i < 3; i++) await p.sweep();
   expect(h.runsOf(card.id)).toHaveLength(2);
 });

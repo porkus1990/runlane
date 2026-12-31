@@ -103,6 +103,7 @@ interface RawPr {
   merge_commit_sha?: string | null;
   changed_files?: number;
   draft?: boolean;
+  mergeable?: boolean | null;
 }
 
 interface RawIssue {
@@ -169,6 +170,7 @@ const toPr = (p: RawPr): PrInfo => ({
   ...previewLabel(p.body),
   base: p.base.ref,
   ...(p.draft ? { draft: true as const } : {}),
+  ...(p.mergeable === false ? { conflicting: true as const } : {}),
   ...(p.head.repo !== undefined &&
   p.base.repo &&
   p.head.repo?.full_name.toLowerCase() !== p.base.repo.full_name.toLowerCase()

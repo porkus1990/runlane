@@ -81,8 +81,8 @@ export const DO_IT_ALL = [
   .join('\n');
 
 export interface PromptInput {
-  /** The project merges by itself (`handsFree`); see `DO_IT_ALL`. */
-  handsFree?: boolean;
+  /** The standing order of the project covers this run; see `DO_IT_ALL`. */
+  allByItself?: boolean;
   /** Parts of this card that became cards of their own and are done, e.g. `DEMO-4 · Title`. */
   doneParts?: readonly string[];
   /** The run belongs to the standing order for the project; see `DECIDE_ALONE`. */
@@ -368,7 +368,7 @@ export function buildPrompt(input: PromptInput): string {
     input.action
       ? section('Ablauf', actionRules(input.action))
       : section('Arbeitsregeln', workRules(input)),
-    input.handsFree && !input.action ? section('Alles selbst erledigen', DO_IT_ALL) : '',
+    input.allByItself && !input.action ? section('Alles selbst erledigen', DO_IT_ALL) : '',
     input.doneParts?.length
       ? section(
           'Schon erledigte Folgekarten',

@@ -101,6 +101,10 @@ function PolicyEditor({ project, repos, data }: { data: Response } & Props) {
               change({
                 mode,
                 goal: mode === 'auto' ? draft.goal : 'pr',
+                // Choosing "automatic" means all of it; stopping at the pull request stays a choice.
+                ...(mode === 'auto' && draft.mode !== 'auto'
+                  ? { goal: 'merge' as const, trust_tests: true }
+                  : {}),
                 ...(mode === 'off' ? { paused: false, allow_sources: false } : {}),
               });
             }}

@@ -709,8 +709,9 @@ export class GitService {
             const after = await provider.getPullRequest(repo, number);
             if (after.state !== 'merged') {
               const rejected = error instanceof ProviderError && error.code === 'rejected';
-              // A protected branch insists on the checks: only then they are waited for.
-              if (checks === 'pending') return fail('checks_pending', number);
+              // A protected branch insists on the checks: only then they are waited for. A
+              // branch that does not merge at all is the agent's to mend, whatever the checks say.
+              if (checks === 'pending' && !after.conflicting) return fail('checks_pending', number);
               if (own && rejected && this.onConflict(card.id, run.id, found.base)) return;
               if (!(error instanceof ProviderError)) throw error;
               return fail(rejected ? 'merge_conflict' : 'merge_forbidden', number);

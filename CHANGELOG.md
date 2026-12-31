@@ -4,6 +4,10 @@
 
 ## Unveröffentlicht
 
+- Sicherheit: `ws` auf 8.23.4 angehoben (GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
+- Recherche- und Aktionskarten mit Terminal sowie ein neuer Versuch für offene Punkte gelten für jede Daueraufgabe, auch „bis zum Pull Request“.
+- Wer „Automatisch“ wählt, bekommt als Voreinstellung die ganze Automatik: mergen, sobald die Tests des Agenten grün sind.
+- Ein Merge-Konflikt geht sofort an den Agenten, auch solange Prüfungen von GitHub laufen.
 - Merged Runlane selbst, wartet es nicht mehr auf die Prüfungen von GitHub. Es zählen die Tests des Agenten und die Prüfung durch einen zweiten Agenten; nur eine schon rote Prüfung geht zur Nacharbeit zurück.
 - In solchen Projekten bekommen auch Recherche- und Aktionskarten Terminal und Repository, wenn sie es brauchen. Der Agent erledigt alles Erreichbare selbst und nennt nur noch, was wirklich ein Mensch tun muss.
 - Karten mit offenen Punkten laufen von selbst weiter, wenn ihre Folgekarten fertig sind oder die Regeln des Projekts mehr erlauben.
